@@ -1,5 +1,5 @@
 import { renameSync } from 'node:fs'
-import { proceso, ffprobe } from './proceso.mjs'
+import { proceso, ffprobe, etapaAudio } from './proceso.mjs'
 import { patron } from './audio.mjs'
 
 function exigir(ok,motivo) {
@@ -86,8 +86,8 @@ export async function verificar(ruta) {
   // Tras verificar PTS desde cero y continuidad, cada índice corresponde
   // a su instante de presentación. No se duplican ni eliminan cuadros.
   pistas(await inspeccionar(ruta))
-  const entrada=['-hide_banner','-nostats','-copyts','-i',ruta]
-  const {log}=await proceso('volumen',[...entrada,'-vn','-af','ebur128=peak=true','-f','null','-'])
+  const entrada=['-hide_banner','-copyts','-i',ruta]
+  const {log}=await etapaAudio('volumen',[...entrada,'-vn','-af','ebur128=peak=true','-f','null','-'])
   const niveles=nivel(log)
   const pcm=await proceso('ráfagas',[...entrada,'-vn','-f','f32le','-'])
   const y=await proceso('marcas',[...entrada,'-an','-vf','crop=48:48:72:72,extractplanes=y,scale=1:1:flags=area',

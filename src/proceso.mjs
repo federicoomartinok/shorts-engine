@@ -4,8 +4,14 @@ import { setPriority } from 'node:os'
 export const ffmpeg = ()=>process.env.MOTOR_FFMPEG || 'ffmpeg'
 export const ffprobe = ()=>process.env.MOTOR_FFPROBE || 'ffprobe'
 
+// Las etapas de análisis y mezcla escriben a archivo o al muxer null.
+// Reservamos stdout para progreso y dejamos intactos los informes de stderr.
+export function etapaAudio(etapa,args,opciones) {
+  return proceso(etapa,['-nostats','-progress','pipe:1',...args],{...opciones,progreso:true})
+}
+
 export function proceso(etapa,args,{
-  bin=ffmpeg(), cuadros, plazo=Number(process.env.MOTOR_PLAZO_MS??30000), signal
+  bin=ffmpeg(), cuadros, plazo=Number(process.env.MOTOR_PLAZO_MS??30000), signal, progreso=false
 }={}) {
   return new Promise((resolve,reject)=>{
     if (!Number.isInteger(plazo) || plazo<1 || plazo>2147483647) throw Error('ENTORNO plazo')
@@ -24,7 +30,16 @@ export function proceso(etapa,args,{
     }
     hijo.on('error',e=>cancelar(e.message))
     hijo.stdin.on('error',e=>cancelar(e.message))
-    hijo.stdout.on('data',b=>{salida.push(b); avance()})
+    let pendiente='', micros=-1
+    hijo.stdout.on('data',b=>{
+      if (!progreso) { salida.push(b); avance(); return }
+      const lineas=(pendiente+b).split(/\r?\n/)
+      pendiente=lineas.pop()
+      for(const linea of lineas) {
+        const valor=Number(/^out_time_us=(\d+)$/.exec(linea)?.[1])
+        if (valor>micros) { micros=valor; avance() }
+      }
+    })
     hijo.stderr.on('data',b=>{
       diagnostico=(diagnostico+b).slice(-12000)
       const frame=Number(b.toString().match(/frame=\s*(\d+)/)?.[1])
