@@ -6,6 +6,7 @@
 - Solo se publica el candidato de la corrida en curso.
 - Se rechazan los textos sin caracteres visibles.
 - Un PID reutilizado ya no bloquea el candado de render.
+- `@napi-rs/canvas` pasa de 1.1.1 a 1.2.1 (Skia m158), sin cambios en los cuadros de la demo.
 
 ## 0.1.0 - 2026-12-12
 
