@@ -1,0 +1,14 @@
+{
+  "total": 1,
+  "escenas": [
+    {
+      "id": "pregunta", "anim": "tarjeta", "toma": "lado",
+      "texto": "¿Cuatro lados?", "frase": "Un cuadrado tiene cuatro lados"
+    },
+    {
+      "id": "respuesta", "anim": "tarjeta", "toma": "forma",
+      "texto": "Cuatro iguales.", "frase": "Es cierto los cuatro son iguales cierto",
+      "veredicto": {"valor": "CIERTO", "en": "@cierto$"}
+    }
+  ]
+}
