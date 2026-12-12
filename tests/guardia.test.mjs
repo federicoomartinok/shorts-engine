@@ -2,7 +2,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { spawn,spawnSync } from 'node:child_process'
 import { once } from 'node:events'
-import { mkdirSync,mkdtempSync,readFileSync,readdirSync,rmSync,writeFileSync } from 'node:fs'
+import { mkdirSync,mkdtempSync,readFileSync,readdirSync,rmSync,utimesSync,writeFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { tomar } from '../src/guardia.mjs'
 
 function preparar(t) {
@@ -38,6 +39,38 @@ for (const caso of ['vacío','ilegible','muerto']) test('recuperación de candad
   tomar(dir)()
 })
 
+// Otro programa que está vivo mientras dura la prueba.
+function ajeno(t) {
+  const hijo=spawn(process.execPath,['-e','setInterval(()=>{},1000)'],{windowsHide:true,stdio:'ignore'})
+  t.after(()=>hijo.kill())
+  return String(hijo.pid)
+}
+
+test('un candado anterior al proceso que hoy usa su PID es huérfano',t=>{
+  const dir=preparar(t)
+  writeFileSync(dir+'/pid',ajeno(t))
+  const antes=new Date(Date.now()-3600000)
+  utimesSync(dir+'/pid',antes,antes)
+  t.mock.method(console,'warn',()=>{})
+  tomar(dir)()
+})
+
+test('el candado identifica al proceso y no solo a su PID',t=>{
+  const dir=preparar(t)
+  rmSync(dir,{recursive:true})
+  const liberar=tomar(dir)
+  const [propio]=readdirSync(dir)
+  assert.match(propio,/_[0-9a-f-]+\.pid$/)
+  // El dueño vivo de verdad se respeta, y el mensaje dice qué candado es.
+  assert.throws(()=>tomar(dir),e=>e.message==='PC ocupada: candado '+join(dir,propio)+' del PID '+process.pid)
+  liberar()
+  // La misma identidad con el PID de otro programa: el PID se reutilizó.
+  mkdirSync(dir)
+  writeFileSync(dir+'/'+propio,ajeno(t))
+  t.mock.method(console,'warn',()=>{})
+  tomar(dir)()
+})
+
 test('dos procesos recuperan el mismo candado y solo uno entra',{timeout:10000},async t=>{
   const dir=preparar(t)
   writeFileSync(dir+'/pid',muerto())
@@ -60,7 +93,9 @@ test('dos procesos recuperan el mismo candado y solo uno entra',{timeout:10000},
   const respuestas=hijos.map(h=>once(h,'message').then(([m])=>m))
   for(const h of hijos) h.send('tomar')
   const resultado=await Promise.all(respuestas)
-  assert.deepEqual([...resultado].sort(),['PC ocupada','adquirido'])
+  const [ocupada,adquirido]=[...resultado].sort()
+  assert.equal(adquirido,'adquirido')
+  assert.ok(ocupada.startsWith('PC ocupada: candado '+join(dir,readdirSync(dir)[0])+' del PID '))
   const ganador=hijos[resultado.indexOf('adquirido')]
   assert.equal(readFileSync(dir+'/'+readdirSync(dir)[0],'utf8'),String(ganador.pid))
   ganador.send('liberar')
