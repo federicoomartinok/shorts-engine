@@ -1,4 +1,5 @@
-import { mkdirSync } from 'node:fs'
+import { existsSync,mkdirSync,rmSync } from 'node:fs'
+import { randomUUID } from 'node:crypto'
 import { tomar } from './guardia.mjs'
 import { setPriority,freemem } from 'node:os'
 import { leer } from './leer.mjs'
@@ -15,10 +16,15 @@ export async function trabajo(dir,datos=leer(),render=componer) {
   const liberar=tomar()
   try {
     await entorno()
+    // Nada de una corrida anterior puede pasar por el resultado de esta.
+    for (const nombre of ['salida.part.mp4','linea.json','firmas.bin','mezcla.wav'])
+      rmSync(dir+'/'+nombre,{force:true})
+    const corrida=randomUUID()
     const inicio=performance.now()
-    await render(l,dir)
+    await render({...l,corrida},dir)
     const segundos=(performance.now()-inicio)/1000
-    const resultado=await publicar(dir)
+    if (!existsSync(dir+'/salida.part.mp4')) throw Error('CODIFICADOR no escribió el candidato')
+    const resultado=await publicar(dir,corrida)
     return {...resultado,segundos,maxKiBNode:process.resourceUsage().maxRSS}
   } finally { liberar() }
 }

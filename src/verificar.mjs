@@ -82,7 +82,7 @@ export function sincronia(audio,luma) {
 
 export async function inspeccionar(ruta) {
   const {datos}=await proceso('sondeo',['-v','error','-show_streams','-show_frames',
-    '-show_entries','frame=stream_index,pts,nb_samples:stream','-of','json',ruta],{bin:ffprobe()})
+    '-show_entries','frame=stream_index,pts,nb_samples:stream:format_tags=comment','-of','json',ruta],{bin:ffprobe()})
   return JSON.parse(datos)
 }
 
@@ -102,10 +102,12 @@ const flotantes=b=>new Float32Array(b.buffer,b.byteOffset,b.length/4)
 const frases=linea=>linea.escenas.map(e=>({id:e.id,desde:e.subtitulos[0].muestra,
   hasta:e.subtitulos.at(-1).muestra+e.subtitulos.at(-1).largo}))
 
-export async function verificar(ruta,dir=dirname(ruta)) {
+export async function verificar(ruta,dir=dirname(ruta),corrida) {
   // Tras verificar PTS desde cero y continuidad, cada índice corresponde
   // a su instante de presentación. No se duplican ni eliminan cuadros.
-  pistas(await inspeccionar(ruta))
+  const sondeo=await inspeccionar(ruta)
+  exigir(!corrida || sondeo.format?.tags?.comment===corrida,'candidato de otra corrida')
+  pistas(sondeo)
   const {linea,firmas,mezcla}=compuesto(dir)
   const entrada=['-hide_banner','-copyts','-i',ruta]
   const {log}=await etapaAudio('volumen',[...entrada,'-vn','-af','ebur128=peak=true','-f','null','-'])
@@ -123,9 +125,9 @@ export async function verificar(ruta,dir=dirname(ruta)) {
   return {cuadros:360,...niveles,desvios,peorNivel,...voz}
 }
 
-export async function publicar(dir) {
+export async function publicar(dir,corrida) {
   const candidato=dir+'/salida.part.mp4'
-  const informe=await verificar(candidato)
+  const informe=await verificar(candidato,dir,corrida)
   try { renameSync(candidato,dir+'/salida.mp4') }
   catch (e) { throw Error('No se pudo reemplazar el máster. Se conserva '+candidato+' '+e.code) }
   return informe

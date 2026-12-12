@@ -19,7 +19,7 @@ export async function componer(l,dir) {
     '-colorspace','bt709','-color_primaries','bt709','-color_trc','bt709','-color_range','tv',
     '-c:v','libx264','-preset','veryfast','-threads:v','4','-crf','16',
     '-x264-params','colorprim=bt709:transfer=bt709:colormatrix=bt709',
-    '-c:a','aac','-b:a','192k','-ar','48000',dir+'/salida.part.mp4']
+    '-c:a','aac','-b:a','192k','-ar','48000','-metadata','comment='+l.corrida,dir+'/salida.part.mp4']
   await proceso('CODIFICADOR',args,{cuadros:{total:l.cuadros,dibujar}})
   writeFileSync(dir+'/firmas.bin',firmas)
   // La línea se escribe al final: solo describe una composición terminada.

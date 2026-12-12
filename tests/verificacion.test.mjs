@@ -1,9 +1,10 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdirSync,mkdtempSync,rmSync } from 'node:fs'
+import { copyFileSync,existsSync,mkdirSync,mkdtempSync,rmSync } from 'node:fs'
 import { setPriority } from 'node:os'
 import { trabajo } from '../src/trabajo.mjs'
 import { proceso } from '../src/proceso.mjs'
+import { leer } from '../src/leer.mjs'
 import { publicar } from '../src/verificar.mjs'
 import { comparar,CELDAS,TOLERANCIA,DISTINTO } from '../src/firma.mjs'
 import { comprobarVoz } from '../src/voz.mjs'
@@ -60,6 +61,28 @@ test('la imagen y el audio del candidato se comparan con lo compuesto',async t=>
   ]) await t.test(nombre,async()=>{
     await otroAudio(master,part,filtro)
     await assert.rejects(publicar(dir),/QA AUDIO/)
+  })
+})
+
+const PRODUCIDOS=['salida.part.mp4','linea.json','firmas.bin','mezcla.wav']
+
+test('solo se publica lo compuesto en esta corrida',async t=>{
+  mkdirSync('build',{recursive:true})
+  const dir=mkdtempSync('build/viejo-')
+  t.after(()=>rmSync(dir,{recursive:true,force:true}))
+  await trabajo(dir)
+  // Una corrida anterior, completa y válida, que quedó sin publicar.
+  copyFileSync(dir+'/salida.mp4',dir+'/salida.part.mp4')
+  for (const nombre of PRODUCIDOS) copyFileSync(dir+'/'+nombre,dir+'/anterior-'+nombre)
+
+  await t.test('un render que no escribe nada no publica el candidato anterior',async()=>{
+    await assert.rejects(trabajo(dir,leer(),async()=>{}),/no escribió el candidato/)
+    assert.equal(existsSync(dir+'/salida.part.mp4'),false)
+  })
+  await t.test('un candidato de otra corrida no se publica aunque reaparezca',async()=>{
+    await assert.rejects(trabajo(dir,leer(),async()=>{
+      for (const nombre of PRODUCIDOS) copyFileSync(dir+'/anterior-'+nombre,dir+'/'+nombre)
+    }),/otra corrida/)
   })
 })
 
