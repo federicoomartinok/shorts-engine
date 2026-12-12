@@ -4,7 +4,7 @@ import { setPriority } from 'node:os'
 import { createCanvas } from '@napi-rs/canvas'
 import { leer } from '../src/leer.mjs'
 import { compilar } from '../src/compilar.mjs'
-import { tarjeta } from '../src/tarjeta.mjs'
+import { tarjeta, colores } from '../src/tarjeta.mjs'
 import { escribir } from '../src/texto.mjs'
 import { EN_PRUEBA, salidaDe } from './comun.mjs'
 
@@ -96,4 +96,39 @@ for (const formato of EN_PRUEBA) test(formato+': la escala es la misma en los do
     ctx=>ctx.transform(1,0,0.1,1,0,0),
     ctx=>ctx.scale(-1,1)
   ]) falla(formato,titulo(preparar),/pregunta texto cuadro 0 ESCALA_DESPAREJA/)
+})
+
+// Una capa opaca sobre la parte izquierda del título, en esa proporción.
+const tapar=parte=>despues((ctx,f,d)=>{
+  const t=tituloDe(d)
+  const medir=createCanvas(1,1).getContext('2d')
+  medir.font=t.size+'px MotorBold'
+  const ancho=Math.max(...t.renglones.map(r=>medir.measureText(r.texto).width))
+  const x=t.renglones[0].x-ancho/2, y=t.renglones[0].y-t.size
+  ctx.fillStyle=colores.fondo
+  ctx.fillRect(x,y,ancho*parte,t.renglones.at(-1).y-y+t.size/2)
+})
+
+for (const formato of EN_PRUEBA) test(formato+': un texto tapado no compila',()=>{
+  falla(formato,tapar(1),/pregunta texto cuadro 89 TEXTO_NO_SE_VE cambia el 0 %/)
+  falla(formato,tapar(0.5),/texto cuadro 89 TEXTO_NO_SE_VE cambia el [45]\d %/)
+  // Apenas rozado sigue pasando.
+  linea(formato,leer(),{modulos:tapar(0.02)})
+  falla(formato,titulo(ctx=>ctx.globalAlpha=0.1),/TEXTO_NO_SE_VE/)
+})
+
+// Un punto del camino entre el color del fondo y el de la tinta.
+const entre=q=>'#'+[1,3,5].map(i=>{
+  const [a,b]=[colores.fondo,colores.tinta].map(c=>parseInt(c.slice(i,i+2),16))
+  return Math.round(a+(b-a)*q).toString(16).padStart(2,'0')
+}).join('')
+
+for (const formato of EN_PRUEBA) test(formato+': un texto casi del color del fondo no compila',()=>{
+  const color=(id,c)=>conDisposicion(t=>t.id===id ? {...t,color:c} : t)
+  for (const q of [0,0.03,0.2])
+    falla(formato,color('texto',entre(q)),/pregunta texto cuadro 89 TEXTO_NO_SE_VE cambia el 0 %/)
+  // Apagado pero legible sí pasa.
+  linea(formato,leer(),{modulos:color('texto',entre(0.35))})
+  // El sello se mide contra su propio fondo, no contra el de la escena.
+  falla(formato,color('sello',colores.tinta),/respuesta sello cuadro \d+ TEXTO_NO_SE_VE/)
 })

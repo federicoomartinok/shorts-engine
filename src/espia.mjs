@@ -1,5 +1,5 @@
 import { createCanvas } from '@napi-rs/canvas'
-import { caja, escribiendo } from './texto.mjs'
+import { caja, escribir, escribiendo, filtrando, trozos, visible } from './texto.mjs'
 
 const PROTOTIPO = Object.getPrototypeOf(createCanvas(1,1).getContext('2d'))
 
@@ -50,4 +50,64 @@ export function comparar(l,lienzo,declarados) {
     const [falta] = faltan
     if (falta) throw error(falta.id,'TEXTO_NO_DIBUJADO')
   }
+}
+
+// Fijados con controles: en la demo cambia el 100 % de la tinta de cada texto y
+// la luminancia salta 169 niveles o más. Un texto tapado o del color del fondo
+// cambia el 0 %; tapado a medias, cerca del 50 %. NIVEL deja afuera un color a
+// menos de un cuarto del camino entre el fondo y la tinta.
+export const NIVEL = 48
+export const PARTE = 0.9
+
+const luma = (d,i)=>0.2126*d[i]+0.7152*d[i+1]+0.0722*d[i+2]
+
+// Qué parte de la tinta del texto cambia la imagen compuesta, comparando la
+// escena completa con y sin él dentro de su caja.
+export function visibilidad(lienzo,mascara,escena,t,f,parte) {
+  const mia = (id,i)=>id===t.id && (parte===undefined || i===parte)
+  const {width,height} = mascara.canvas
+  const cajas = trozos(t,f,escena).map(p=>{
+    mascara.font = t.size+'px MotorBold'
+    mascara.textAlign = 'center'
+    return caja(mascara.measureText(p.texto),p.x,p.y)
+  }).filter((_,i)=>mia(t.id,i))
+  const x = Math.max(0,Math.floor(Math.min(...cajas.map(c=>c.a))))
+  const y = Math.max(0,Math.floor(Math.min(...cajas.map(c=>c.c))))
+  const w = Math.min(width,Math.ceil(Math.max(...cajas.map(c=>c.b))))-x
+  const h = Math.min(height,Math.ceil(Math.max(...cajas.map(c=>c.d))))-y
+  const leer = ctx=>ctx.getImageData(x,y,w,h).data
+  lienzo.dibujar(f)
+  const con = leer(lienzo.ctx)
+  filtrando((id,i)=>!mia(id,i),()=>lienzo.dibujar(f))
+  const sin = leer(lienzo.ctx)
+  mascara.clearRect(0,0,width,height)
+  filtrando(mia,()=>escribir(mascara,{...t,rect:undefined,color:'#fff'},f,escena))
+  const tinta = leer(mascara)
+  let total = 0, cambian = 0
+  for (let i=0;i<tinta.length;i+=4) {
+    if (tinta[i+3]<250) continue
+    total++
+    if (Math.abs(luma(con,i)-luma(sin,i))>=NIVEL) cambian++
+  }
+  return total ? cambian/total : 0
+}
+
+const medio = (desde,hasta)=>Math.floor((desde+hasta-1)/2)
+
+// Cada texto se lee a mitad de su intervalo, ya quieto.
+export function lecturas(t,escena) {
+  const lista = [{f:medio(t.desde,t.hasta)}]
+  return lista.filter(({f})=>visible(t,f) && f>=escena.inicio && f<escena.fin)
+}
+
+export function comprobarVisibles(l,lienzo,disposiciones) {
+  const {width,height} = lienzo.ctx.canvas
+  const mascara = createCanvas(width,height).getContext('2d')
+  l.escenas.forEach((e,i)=>{
+    for (const t of disposiciones[i]) for (const {f,parte} of lecturas(t,e)) {
+      const vista = visibilidad(lienzo,mascara,e,t,f,parte)
+      if (!(vista>=PARTE)) throw Error(l.salida+' '+e.id+' '+t.id+' cuadro '+f+
+        ' TEXTO_NO_SE_VE cambia el '+Math.floor(vista*100)+' % de su tinta')
+    }
+  })
 }

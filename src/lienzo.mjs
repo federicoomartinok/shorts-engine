@@ -1,7 +1,7 @@
 import { createCanvas } from '@napi-rs/canvas'
 import { FORMATOS, MARCA } from './formatos.mjs'
 import { recursos, caja, trozos, visible } from './texto.mjs'
-import { espiar, comparar } from './espia.mjs'
+import { espiar, comparar, comprobarVisibles } from './espia.mjs'
 import { tarjeta, colores } from './tarjeta.mjs'
 
 export const MODULOS = Object.freeze({tarjeta})
@@ -14,7 +14,7 @@ function disponer(l,e,rec,modulos) {
 
 // Cada texto, con su fondo, tiene que quedar en la zona segura en todos los
 // cuadros en que se ve, sin pisar a otro y sin bajar del tamaño mínimo. Después
-// se dibuja: lo pintado tiene que ser lo medido.
+// se dibuja: lo pintado tiene que ser lo medido y cada texto se tiene que ver.
 export function comprobar(l,modulos=MODULOS) {
   const rec = recursos(l.fuente)
   const {minimo} = FORMATOS[l.formato], {x0,y0,x1,y1} = l.zona
@@ -54,6 +54,7 @@ export function comprobar(l,modulos=MODULOS) {
     }
   })
   comparar(l,lienzo,declarados)
+  comprobarVisibles(l,lienzo,disposiciones)
 }
 
 export function dibujante(l,modulos=MODULOS) {

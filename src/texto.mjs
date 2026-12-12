@@ -59,9 +59,16 @@ export function caja(m,x,y) {
     c:y-m.actualBoundingBoxAscent,d:y+m.actualBoundingBoxDescent}
 }
 
-let enCurso
+let enCurso, pintable
 // El id del texto que se está dibujando, para que el chequeo sepa de quién es.
 export const escribiendo = ()=>enCurso
+
+// Dibuja sin los trozos que no pasen el filtro. El fondo del texto se conserva.
+export function filtrando(filtro,dibujar) {
+  pintable = filtro
+  try { return dibujar() }
+  finally { pintable = undefined }
+}
 
 // La única función que dibuja texto. Los módulos le pasan un texto de su
 // disposición; fuera de su intervalo no dibuja nada.
@@ -76,7 +83,8 @@ export function escribir(ctx,t,f,escena) {
     }
     if (t.color) ctx.fillStyle = t.color
     enCurso = t.id
-    trozos(t,f,escena).forEach(p=>{
+    trozos(t,f,escena).forEach((p,i)=>{
+      if (pintable && !pintable(t.id,i)) return
       ctx.fillText(p.texto,p.x,p.y)
     })
   } finally {
