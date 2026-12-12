@@ -2,6 +2,7 @@
 
 ## Sin publicar
 
+- El README muestra el recorrido del motor en un diagrama animado (`npm run diagrama`).
 - `escenas.json` declara `version`, `fps` y `salidas` con su formato y sus zonas. Cada salida tiene carpeta, máster y verificación propios, en `build/demo/<id>/`.
 - Cada escena tiene `rotulo` y dura lo que su toma o una `ventana` en muestras; la cantidad de escenas es libre.
 - Cada formato tiene su composición, con tamaño mínimo de texto y zona segura.
