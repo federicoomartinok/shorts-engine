@@ -1,0 +1,75 @@
+import { spawn } from 'node:child_process'
+import { setPriority } from 'node:os'
+
+export const ffmpeg = ()=>process.env.MOTOR_FFMPEG || 'ffmpeg'
+export const ffprobe = ()=>process.env.MOTOR_FFPROBE || 'ffprobe'
+
+export function proceso(etapa,args,{
+  bin=ffmpeg(), cuadros, plazo=Number(process.env.MOTOR_PLAZO_MS??30000), signal
+}={}) {
+  return new Promise((resolve,reject)=>{
+    if (!Number.isInteger(plazo) || plazo<1 || plazo>2147483647) throw Error('ENTORNO plazo')
+    const hijo=spawn(bin,args,{windowsHide:true})
+    let ultimo=-1, diagnostico='', fallo, timer, terminado=!cuadros
+    const salida=[]
+    function cancelar(motivo) {
+      fallo ??= motivo
+      if (hijo.pid && hijo.exitCode===null && !hijo.killed) hijo.kill('SIGKILL')
+    }
+    const abortar=()=>cancelar('cancelado')
+    function avance() {
+      clearTimeout(timer)
+      timer=setTimeout(()=>cancelar('sin progreso'),plazo)
+    }
+    hijo.on('error',e=>cancelar(e.message))
+    hijo.stdin.on('error',e=>cancelar(e.message))
+    hijo.stdout.on('data',b=>{salida.push(b); avance()})
+    hijo.stderr.on('data',b=>{
+      diagnostico=(diagnostico+b).slice(-12000)
+      if (!cuadros || /frame=\s*\d+|time=\d+:/.test(b.toString())) avance()
+    })
+    hijo.once('close',(codigo,senial)=>{
+      clearTimeout(timer)
+      signal?.removeEventListener('abort',abortar)
+      process.off('SIGINT',abortar)
+      process.off('SIGTERM',abortar)
+      if (fallo || codigo!==0 || !terminado) {
+        const error=Error(etapa+' PID '+hijo.pid+' último cuadro '+ultimo+' '+(fallo||senial||'salida '+codigo)+'\n'+diagnostico.trim().split('\n').slice(-20).join('\n'))
+        error.pid=hijo.pid
+        reject(error)
+      } else resolve({datos:Buffer.concat(salida),log:diagnostico})
+    })
+    signal?.addEventListener('abort',abortar)
+    process.once('SIGINT',abortar)
+    process.once('SIGTERM',abortar)
+    avance()
+    if (signal?.aborted) return abortar()
+    if (hijo.pid) {
+      try { setPriority(hijo.pid,10) } catch (e) { if(e.code!=='ERR_SYSTEM_ERROR') cancelar(e.message) }
+    }
+    function enviar() {
+      try {
+        while (!fallo && cuadros && ultimo+1<cuadros.total) {
+          const buffer=cuadros.dibujar(ultimo+1)
+          const libre=hijo.stdin.write(buffer)
+          ultimo++
+          avance()
+          if (!libre) {
+            hijo.stdin.once('drain',enviar)
+            return
+          }
+        }
+        terminado=true
+        hijo.stdin.end()
+        avance()
+      } catch(e) { cancelar(e.message) }
+    }
+    enviar()
+  })
+}
+
+export async function entorno() {
+  const {datos}=await proceso('ENTORNO ffmpeg',['-hide_banner','-encoders'])
+  if (!/\blibx264\b/.test(datos.toString())) throw Error('ENTORNO falta libx264')
+  await proceso('ENTORNO ffprobe',['-version'],{bin:ffprobe()})
+}
