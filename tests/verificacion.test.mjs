@@ -20,9 +20,10 @@ export const otraImagen = (master,part,filtro)=>proceso('copia',['-y','-i',maste
 // Atrasa el tramo [a, b) de muestras sobre el silencio que le sigue.
 const corrido=(a,b,d=4800)=>'asplit=3[x][y][z];[x]atrim=end_sample='+a+'[p];'+
   '[y]atrim=start_sample='+a+':end_sample='+b+',asetpts=PTS-STARTPTS,adelay='+d+'S:all=1[q];'+
-  '[z]atrim=start_sample='+(b+d)+',asetpts=PTS-STARTPTS[r];[p][q][r]concat=n=3:v=0:a=1,atrim=end_sample=576000'
-const otroAudio=(master,part,filtro)=>proceso('copia',
-  ['-y','-i',master,'-c:v','copy','-af',filtro,'-c:a','aac','-b:a','192k',part])
+  '[z]atrim=start_sample='+(b+d)+',asetpts=PTS-STARTPTS[r];[p][q][r]concat=n=3:v=0:a=1'
+// El recorte final quita la cola de AAC, que según la versión de FFmpeg cambia la duración.
+const otroAudio=(master,part,filtro)=>proceso('copia',['-y','-i',master,'-c:v','copy',
+  '-af',filtro+',atrim=end_sample=576000','-c:a','aac','-b:a','192k',part])
 
 test('la imagen y el audio del candidato se comparan con lo compuesto',async t=>{
   mkdirSync('build',{recursive:true})
