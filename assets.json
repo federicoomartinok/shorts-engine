@@ -10,5 +10,35 @@
     "sha256": "108b4e57c9c796d3d38d0428ca7ee39de47ad93187302718d9b2d8864b9b716b",
     "spdx": "OFL-1.1",
     "origen": "https://github.com/Omnibus-Type/Archivo"
+  },
+  {
+    "ruta": "tests/oro/win32-x64/30.png",
+    "sha256": "559d9d44e2a2d91c0008ec09a6c3eaf0dfcba5726a5e73fdec7e877aadba4095",
+    "spdx": "Apache-2.0",
+    "origen": "Demo sintética, cuadro 30"
+  },
+  {
+    "ruta": "tests/oro/win32-x64/180.png",
+    "sha256": "14bf94792daa0819aad4568f4a22bdd1887665c0a5fe9d24c2c1768d482e4ce9",
+    "spdx": "Apache-2.0",
+    "origen": "Demo sintética, cuadro 180"
+  },
+  {
+    "ruta": "tests/oro/win32-x64/329.png",
+    "sha256": "329efa2385c5b9efd73189f80ce631a35f919060183ba140b1c3f7692ebc80d7",
+    "spdx": "Apache-2.0",
+    "origen": "Demo sintética, cuadro 329"
+  },
+  {
+    "ruta": "tests/oro/win32-x64/330.png",
+    "sha256": "f88bc6caf5bab0e44ef7dc650c8a02f5aee39fa85c9a69c4c14b3e014e292e42",
+    "spdx": "Apache-2.0",
+    "origen": "Demo sintética, cuadro 330"
+  },
+  {
+    "ruta": "tests/oro/win32-x64/331.png",
+    "sha256": "d5a05533f79a1b3b7b4d2611ff20f202c6ab96b1f8929d095ccff093988bd217",
+    "spdx": "Apache-2.0",
+    "origen": "Demo sintética, cuadro 331"
   }
 ]
