@@ -10,6 +10,6 @@ npm test
 npm run demo
 ```
 
-La demo sintetiza el sonido y verifica el candidato antes de publicar `build/demo/salida.mp4` (12 s, 1080p30). El plazo sin avance de cada proceso se ajusta en milisegundos con MOTOR_PLAZO_MS.
+La demo sintetiza el sonido y verifica el candidato antes de publicar `build/demo/salida.mp4` (12 s, 1080p30). Además de pistas, volumen y marcas, compara la imagen de cada cuadro con la compuesta y el audio con la mezcla, frase por frase y en ventanas de 100 ms. El plazo sin avance de cada proceso se ajusta en milisegundos con MOTOR_PLAZO_MS.
 
 ![Segunda tarjeta de la demo](tests/oro/win32-x64/330.png)
