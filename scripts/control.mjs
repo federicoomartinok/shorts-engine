@@ -1,0 +1,29 @@
+import { readFileSync } from 'node:fs'
+import { execFileSync } from 'node:child_process'
+import { mensaje, privacidad, tamano, licencias, recurso } from './reglas.mjs'
+
+const git = (...args) => execFileSync('git',args,{windowsHide:true})
+const modo = process.argv[2]
+if (modo === 'mensaje') {
+  mensaje(readFileSync(process.argv[3],'utf8'))
+} else {
+  const leer = ruta => modo === 'staged' ? git('show',':'+ruta) : readFileSync(ruta)
+  const recursos = JSON.parse(leer('assets.json'))
+  const archivos = git('ls-files','-z').toString().split('\0').filter(Boolean)
+  licencias(JSON.parse(leer('package-lock.json')))
+  for (const ruta of archivos) {
+    try {
+      const datos = leer(ruta)
+      const item = recursos.find(r => r.ruta === ruta)
+      privacidad(ruta)
+      tamano(ruta,datos.length,item)
+      if (item || /^(assets|tests\/oro)\/|\.(ttf|png)$/i.test(ruta)) recurso(item,datos)
+      if (!/\.(png|ttf)$/i.test(ruta)) privacidad(datos.toString())
+    } catch (e) { throw Error(e.message+' en archivo '+archivos.indexOf(ruta)) }
+  }
+  for (const item of recursos) if (!archivos.includes(item.ruta)) throw Error('Falta recurso')
+  if (modo !== 'staged') {
+    mensaje(git('log','--format=%B').toString())
+    mensaje(process.env.PR_BODY ?? '')
+  }
+}
