@@ -2,6 +2,7 @@ import Ajv from 'ajv/dist/2020.js'
 import { readFileSync } from 'node:fs'
 import { hash, recurso } from '../scripts/reglas.mjs'
 import { FORMATOS, zonaSegura } from './formatos.mjs'
+import { separar } from './subtitulos.mjs'
 
 // Una hora: acota lo que se le puede pedir a la memoria y al disco.
 const MAXIMO = 3600*48000
@@ -62,11 +63,12 @@ export function validar(datos, palabras) {
     }
   }
   for (const id of repetidos(datos.escenas.map(e=>e.id))) errores.push(id+' ID repetido')
+  const dicho = texto=>separar(texto).join(' ')
   for (const e of datos.escenas) {
     if (e.ventana!==undefined && e.pausa!==undefined) errores.push(e.id+' pausa con ventana')
     if (e.recortarVoz && e.ventana===undefined) errores.push(e.id+' recortarVoz sin ventana')
     if (!Object.hasOwn(palabras,e.toma)) errores.push(e.id+' toma desconocida')
-    else if (palabras[e.toma].map(p=>p.palabra).join(' ') !== e.frase)
+    else if (dicho(palabras[e.toma].map(p=>p.palabra).join(' ')) !== dicho(e.frase))
       errores.push(e.id+' frase equivocada')
     else if (e.ventana<palabras[e.toma].at(-1).fin && !e.recortarVoz)
       errores.push(e.id+' VOZ_NO_ENTRA '+palabras[e.toma].at(-1).fin+' muestras en una ventana de '+e.ventana)

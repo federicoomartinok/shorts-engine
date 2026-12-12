@@ -287,3 +287,53 @@ for (const formato of EN_PRUEBA) test(formato+': la palabra destacada cambia de 
   const apagado=conDisposicion(t=>t.destacado ? {...t,destacado:entre(0.03)} : t)
   assert.throws(()=>linea(formato,d,{modulos:apagado}),/subtitulo-0 cuadro 64 TEXTO_NO_SE_VE/)
 })
+
+// La demo con la primera entrada de la toma cambiada y la frase ajustada.
+function primeraEntrada(entrada,config) {
+  const d=agrupada(config,{palabras:3})
+  d.palabras.lado[0].palabra=entrada
+  d.escenas[0].frase=d.palabras.lado.map(p=>p.palabra).join(' ')
+  return d
+}
+// Las palabras destacadas de la primera escena, tal como las parte la composición.
+function destacadas(formato,d) {
+  const l=linea(formato,d)
+  return l.escenas[0].subtitulos.flatMap(s=>s.enfasis.map(v=>s.texto.split(' ')[v.palabra]))
+}
+
+for (const formato of EN_PRUEBA) test(formato+': con una entrada de varias palabras se destaca la pedida',()=>{
+  const pedir=(...enfasis)=>destacadas(formato,primeraEntrada('Un gran',{palabras:3,enfasis}))
+  assert.deepEqual(pedir('cuadrado'),['cuadrado'])
+  assert.deepEqual(pedir('gran'),['gran'])
+  // La entrada entera destaca todas sus palabras.
+  assert.deepEqual(pedir('un gran'),['Un','gran'])
+  // Lo pintado es lo pedido: el trozo de otro color es esa palabra.
+  const l=linea(formato,primeraEntrada('Un gran',{palabras:3,enfasis:['cuadrado']}))
+  const pintados=[]
+  const d=dibujante(l), pintar=d.ctx.fillText.bind(d.ctx)
+  d.ctx.fillText=(s,x,y)=>{ if (d.ctx.fillStyle===colores.enfasis.toLowerCase()) pintados.push(s); pintar(s,x,y) }
+  d.dibujar(l.escenas[0].subtitulos[0].enfasis[0].inicio)
+  assert.deepEqual(pintados,['cuadrado'])
+  // En bloques escritos, la entrada tiene que caber en el suyo para saber cuándo se dice.
+  const escrito=enfasis=>primeraEntrada('Un gran',
+    {bloques:[{texto:'Un gran cuadrado',inicio:40000,fin:120000},{texto:'tiene cuatro lados',inicio:130000,fin:260000}],enfasis})
+  assert.deepEqual(destacadas(formato,escrito(['cuadrado','un gran'])),['Un','gran','cuadrado'])
+})
+
+for (const formato of EN_PRUEBA) test(formato+': los espacios de más en una entrada no cambian nada',()=>{
+  const limpia=linea(formato,agrupada({palabras:3,enfasis:['un']},{palabras:3}))
+  for (const entrada of ['Un ',' Un','\tUn\n']) {
+    const d=primeraEntrada(entrada,{palabras:3,enfasis:['un']})
+    assert.deepEqual(linea(formato,d).escenas[0].subtitulos,limpia.escenas[0].subtitulos)
+    const {fuente,huella,palabras,...datos}=d
+    validar(datos,palabras)
+    // También sin tocar la frase, y palabra por palabra.
+    datos.escenas[0].frase=leer().escenas[0].frase
+    validar(datos,palabras)
+    delete d.escenas[0].subtitulos
+    assert.equal(linea(formato,d).escenas[0].subtitulos[0].texto,'Un')
+  }
+  // Un renglón sin tinta se rechaza con un error propio.
+  const vacio=conDisposicion(t=>t.id==='etiqueta' ? {...t,renglones:[{...t.renglones[0],texto:''}]} : t)
+  falla(formato,vacio,/pregunta etiqueta cuadro \d+ TEXTO_NO_SE_VE/)
+})

@@ -1,6 +1,6 @@
 import { comprobar } from './lienzo.mjs'
 import { zonaSegura } from './formatos.mjs'
-import { bloquear } from './subtitulos.mjs'
+import { bloquear, separar } from './subtitulos.mjs'
 
 export const cuadro = muestra => Math.round(muestra/1600)
 export function intervalos(largos) {
@@ -47,7 +47,8 @@ export function compilar({escenas,total,fps,palabras,salidas,huella,fuente},
     }
     // El último corte se redondea y puede quedar antes del fin de la ventana.
     const limite = Math.min(muestras,cuadros*1600-base)
-    const lista = palabras[toma]
+    // Los espacios de más de una transcripción no cuentan.
+    const lista = palabras[toma].map(p=>({...p,palabra:separar(p.palabra).join(' ')}))
     const dichas = !recortarVoz ? lista : lista.map(p=>({...p,fin:Math.min(p.fin,limite)}))
       .filter(p=>p.inicio<p.fin && instante(p.inicio)<instante(p.fin))
     if (!dichas.length) errores.push(id+' VOZ_NO_ENTRA en '+muestras+' muestras')

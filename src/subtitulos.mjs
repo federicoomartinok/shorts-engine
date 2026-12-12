@@ -8,6 +8,9 @@ export const RENGLONES = 2
 export const separar = texto => texto.split(/[ \t\r\n]+/).filter(Boolean)
 const clave = palabra => palabra.toLocaleLowerCase('es').replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu,'')
 
+// Las palabras de una entrada de la toma, que puede traer varias.
+const partes = p => separar(p.palabra).map(palabra=>({...p,palabra,entrada:p.palabra}))
+
 // Corta al llegar al máximo de palabras o después de una pausa.
 export function agrupar(palabras,{palabras:maximo,pausa=PAUSA}) {
   const grupos = []
@@ -26,7 +29,7 @@ export function bloquear(escena,dichas,errores) {
   const config = escena.subtitulos
   if (!config) return dichas.map(p=>({texto:p.palabra,inicio:p.inicio,fin:p.fin}))
   const {id} = escena
-  const marcadas = new Set((config.enfasis??[]).map(clave))
+  const marcadas = new Set((config.enfasis??[]).map(v=>clave(separar(v).join(' '))))
   const halladas = new Set()
   // Las palabras de cada bloque, cada una con sus tiempos si la toma los tiene.
   let bloques
@@ -41,22 +44,31 @@ export function bloquear(escena,dichas,errores) {
         '" y dice "'+(puestas[i]??'')+'"')
       return []
     }
-    // Con una entrada de la toma por palabra de la frase se sabe cuándo se dice.
-    const porPalabra = dichas.length===frase.length && dichas.every((p,i)=>p.palabra===frase[i])
+    const dichos = dichas.flatMap(partes)
+    const alineados = dichos.length===frase.length && dichos.every((p,i)=>p.palabra===frase[i])
     let k = 0, fin = 0
     bloques = config.bloques.map((b,i)=>{
       if (b.inicio<fin || b.fin<=b.inicio) errores.push(id+' bloque '+(i+1)+' tiempos desordenados')
       fin = b.fin
       return {inicio:b.inicio,fin:b.fin,
-        palabras:textos[i].map(texto=>({...(porPalabra ? dichas[k++] : {}),palabra:texto}))}
+        palabras:textos[i].map(palabra=>{
+          const d = alineados ? dichos[k++] : undefined
+          // De una entrada de varias palabras solo se sabe cuándo se dice si
+          // cabe entera en el bloque.
+          const sabido = d && (d.entrada===d.palabra || (d.inicio>=b.inicio && d.fin<=b.fin))
+          return sabido ? d : {palabra,entrada:d?.entrada}
+        })}
     })
-  } else bloques = agrupar(dichas,config).map(g=>({inicio:g[0].inicio,fin:g.at(-1).fin,palabras:g}))
+  } else bloques = agrupar(dichas,config).map(g=>
+    ({inicio:g[0].inicio,fin:g.at(-1).fin,palabras:g.flatMap(partes)}))
   const lista = bloques.map(b=>({
     texto:b.palabras.map(p=>p.palabra).join(' '), inicio:b.inicio, fin:b.fin,
     renglones:config.renglones??RENGLONES,
     enfasis:b.palabras.flatMap((p,palabra)=>{
-      if (!marcadas.has(clave(p.palabra))) return []
-      halladas.add(clave(p.palabra))
+      // Se pide una palabra o una entrada entera: entonces van todas las suyas.
+      const pedidas = [p.palabra,p.entrada??p.palabra].map(clave).filter(c=>marcadas.has(c))
+      if (!pedidas.length) return []
+      for (const c of pedidas) halladas.add(c)
       if (p.inicio===undefined) {
         errores.push(id+' '+p.palabra+' ENFASIS_SIN_TIEMPO')
         return []

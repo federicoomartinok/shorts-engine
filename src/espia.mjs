@@ -75,6 +75,7 @@ export function visibilidad(lienzo,mascara,escena,t,f,parte) {
   const y = Math.max(0,Math.floor(Math.min(...cajas.map(c=>c.c))))
   const w = Math.min(width,Math.ceil(Math.max(...cajas.map(c=>c.b))))-x
   const h = Math.min(height,Math.ceil(Math.max(...cajas.map(c=>c.d))))-y
+  if (!(w>0 && h>0)) return 0
   const leer = ctx=>ctx.getImageData(x,y,w,h).data
   lienzo.dibujar(f)
   const con = leer(lienzo.ctx)
