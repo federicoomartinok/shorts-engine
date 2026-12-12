@@ -53,7 +53,7 @@ export function comparar(l,lienzo,declarados) {
 }
 
 // Fijados con controles: en la demo cambia el 100 % de la tinta de cada texto y
-// la luminancia salta 169 niveles o más. Un texto tapado o del color del fondo
+// la luminancia salta 144 niveles o más. Un texto tapado o del color del fondo
 // cambia el 0 %; tapado a medias, cerca del 50 %. NIVEL deja afuera un color a
 // menos de un cuarto del camino entre el fondo y la tinta.
 export const NIVEL = 48
@@ -81,7 +81,7 @@ export function visibilidad(lienzo,mascara,escena,t,f,parte) {
   filtrando((id,i)=>!mia(id,i),()=>lienzo.dibujar(f))
   const sin = leer(lienzo.ctx)
   mascara.clearRect(0,0,width,height)
-  filtrando(mia,()=>escribir(mascara,{...t,rect:undefined,color:'#fff'},f,escena))
+  filtrando(mia,()=>escribir(mascara,{...t,rect:undefined,color:'#fff',destacado:'#fff'},f,escena))
   const tinta = leer(mascara)
   let total = 0, cambian = 0
   for (let i=0;i<tinta.length;i+=4) {
@@ -94,9 +94,13 @@ export function visibilidad(lienzo,mascara,escena,t,f,parte) {
 
 const medio = (desde,hasta)=>Math.floor((desde+hasta-1)/2)
 
-// Cada texto se lee a mitad de su intervalo, ya quieto.
+// Cada texto se lee a mitad de su intervalo, ya quieto; cada palabra con
+// énfasis, además, a mitad del suyo.
 export function lecturas(t,escena) {
   const lista = [{f:medio(t.desde,t.hasta)}]
+  t.renglones.flatMap(r=>r.tramos??[r]).forEach((p,parte)=>{
+    if (p.desde!==undefined) lista.push({f:medio(p.desde,p.hasta),parte})
+  })
   return lista.filter(({f})=>visible(t,f) && f>=escena.inicio && f<escena.fin)
 }
 

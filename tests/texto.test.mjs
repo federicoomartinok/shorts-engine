@@ -1,11 +1,16 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import fc from 'fast-check'
 import { setPriority } from 'node:os'
 import { createCanvas } from '@napi-rs/canvas'
-import { leer } from '../src/leer.mjs'
+import { leer, validar } from '../src/leer.mjs'
 import { compilar } from '../src/compilar.mjs'
+import { agrupar } from '../src/subtitulos.mjs'
+import { sintetizar } from '../src/audio.mjs'
+import { dibujante } from '../src/lienzo.mjs'
 import { tarjeta, colores } from '../src/tarjeta.mjs'
 import { escribir } from '../src/texto.mjs'
+import { hash } from '../scripts/reglas.mjs'
 import { EN_PRUEBA, salidaDe } from './comun.mjs'
 
 setPriority(10)
@@ -131,4 +136,154 @@ for (const formato of EN_PRUEBA) test(formato+': un texto casi del color del fon
   linea(formato,leer(),{modulos:color('texto',entre(0.35))})
   // El sello se mide contra su propio fondo, no contra el de la escena.
   falla(formato,color('sello',colores.tinta),/respuesta sello cuadro \d+ TEXTO_NO_SE_VE/)
+})
+
+// La demo con subtítulos agrupados en sus dos escenas.
+function agrupada(primera={palabras:3},segunda=primera) {
+  const d=leer()
+  d.escenas[0].subtitulos=primera
+  d.escenas[1].subtitulos=segunda
+  return d
+}
+const textos=l=>l.escenas.map(e=>e.subtitulos.map(s=>s.texto))
+
+test('los grupos y sus tiempos son idénticos en los dos formatos',()=>{
+  const d=agrupada({palabras:3,enfasis:['cuadrado','LADOS']},{palabras:4,renglones:3,enfasis:['cierto']})
+  const [a,b]=EN_PRUEBA.map(f=>linea(f,d))
+  assert.deepEqual(b.escenas.map(e=>e.subtitulos),a.escenas.map(e=>e.subtitulos))
+  assert.deepEqual(textos(a),[['Un cuadrado tiene','cuatro lados'],['Es cierto','los cuatro son iguales','cierto']])
+  assert.deepEqual(a.escenas[0].subtitulos.map(s=>[s.inicio,s.fin]),[[30,99],[108,156]])
+  // La palabra clave se destaca mientras se dice.
+  assert.deepEqual(a.escenas[0].subtitulos[0].enfasis,[{palabra:1,inicio:54,fin:75}])
+  assert.deepEqual(a.escenas[1].subtitulos.map(s=>s.enfasis.map(v=>v.palabra)),[[1],[],[0]])
+  // La voz, y con ella la mezcla, no cambia al agrupar.
+  const suelta=linea('horizontal')
+  assert.equal(hash(sintetizar(a)),hash(sintetizar(suelta)))
+  assert.deepEqual(a.eventos,suelta.eventos)
+  // Un máximo distinto sí cambia los grupos.
+  assert.notDeepEqual(textos(linea('vertical',agrupada())),textos(b))
+})
+
+test('el grupo se corta en las pausas y nunca cruza de escena',()=>{
+  // Los huecos de la primera toma son de 14400 muestras; los de la segunda, de 9600 a 24000.
+  assert.deepEqual(textos(linea('horizontal',agrupada({palabras:20,pausa:14400})))[0],
+    ['Un','cuadrado','tiene','cuatro','lados'])
+  assert.deepEqual(textos(linea('horizontal',agrupada({palabras:4,pausa:14401})))[0],
+    ['Un cuadrado tiene cuatro','lados'])
+  // Sin decir otra cosa, corta a los 0,4 s.
+  assert.deepEqual(textos(linea('horizontal',agrupada({palabras:20}))),
+    [['Un cuadrado tiene cuatro lados'],['Es cierto','los cuatro son iguales','cierto']])
+  const l=linea('horizontal',agrupada({palabras:20,pausa:480000}))
+  for (const e of l.escenas) assert.ok(e.subtitulos.every(s=>s.inicio>=e.inicio && s.fin<=e.fin))
+  assert.deepEqual(textos(l).map(e=>e.length),[1,1])
+})
+
+test('cada palabra queda una sola vez y en orden',()=>{
+  const lista=fc.array(fc.record({silencio:fc.integer({min:0,max:40000}),largo:fc.integer({min:1,max:40000})}),{minLength:1})
+  fc.assert(fc.property(lista,fc.integer({min:1,max:8}),fc.integer({min:0,max:30000}),(crudas,palabras,pausa)=>{
+    let fin=0
+    const dichas=crudas.map((c,i)=>({palabra:'p'+i,inicio:fin+c.silencio,fin:fin+=c.silencio+c.largo}))
+    const grupos=agrupar(dichas,{palabras,pausa})
+    assert.deepEqual(grupos.flat(),dichas)
+    for (const g of grupos) {
+      assert.ok(g.length>0 && g.length<=palabras)
+      assert.ok(g.every((p,i)=>!i || p.inicio-g[i-1].fin<pausa))
+    }
+  }),{seed:17})
+})
+
+// Los bloques escritos a mano de las dos escenas del ejemplo.
+const escritos=()=>[
+  {bloques:[{texto:'Un cuadrado',inicio:40000,fin:120000},{texto:'tiene cuatro lados',inicio:130000,fin:260000}],
+    enfasis:['cuadrado']},
+  {bloques:[{texto:'Es cierto',inicio:0,fin:70000},{texto:'los cuatro son iguales',inicio:80000,fin:230000},
+    {texto:'cierto',inicio:240000,fin:268800}]}
+]
+
+for (const formato of EN_PRUEBA) test(formato+': bloques escritos con sus tiempos',()=>{
+  const l=linea(formato,agrupada(...escritos()))
+  assert.deepEqual(l.escenas[0].subtitulos.map(s=>[s.texto,s.inicio,s.fin]),
+    [['Un cuadrado',25,75],['tiene cuatro lados',81,163]])
+  assert.deepEqual(l.escenas[0].subtitulos[0].enfasis,[{palabra:1,inicio:54,fin:75}])
+  const {palabras,fuente,huella,...datos}=agrupada(...escritos())
+  validar(datos,palabras)
+  for (const [cambiar,error] of [
+    [b=>b[1].texto='cuadrado tiene cuatro lados',/pregunta BLOQUES_NO_COINCIDEN palabra 3: se esperaba "tiene" y dice "cuadrado"/],
+    [b=>b[1].texto='tiene lados',/palabra 4: se esperaba "cuatro" y dice "lados"/],
+    [b=>b[1].texto='tiene cuatro',/palabra 5: se esperaba "lados" y dice ""/],
+    [b=>b[1].texto+=' lados',/palabra 6: se esperaba "" y dice "lados"/],
+    [b=>b[1].texto='cuatro tiene lados',/BLOQUES_NO_COINCIDEN/],
+    [b=>b.pop(),/BLOQUES_NO_COINCIDEN/],
+    [b=>b[1].inicio=110000,/bloque 2 tiempos desordenados/],
+    [b=>b[1].fin=300000,/EVENTO_FUERA_DE_ESCENA/],
+    [b=>{b[0].fin=80000; b[0].inicio=75000},/cuadrado ENFASIS_FUERA_DE_BLOQUE/]
+  ]) {
+    const d=agrupada(...escritos())
+    cambiar(d.escenas[0].subtitulos.bloques)
+    assert.throws(()=>linea(formato,d),error)
+  }
+})
+
+test('sin tiempos por palabra valen los bloques, no el énfasis',()=>{
+  const d=agrupada(...escritos())
+  d.palabras.lado=[{palabra:d.escenas[0].frase,inicio:48000,fin:249600}]
+  delete d.escenas[0].subtitulos.enfasis
+  assert.equal(linea('vertical',d).escenas[0].subtitulos.length,2)
+  d.escenas[0].subtitulos.enfasis=['cuadrado']
+  assert.throws(()=>linea('vertical',d),/pregunta cuadrado ENFASIS_SIN_TIEMPO/)
+})
+
+test('esquema de los subtítulos',()=>{
+  for (const [config,error] of [
+    [{},/anyOf/],
+    [{palabras:0},/>= 1/],
+    [{palabras:3,renglones:9},/<= 4/],
+    [{palabras:3,extra:1},/additional/],
+    [{palabras:3,bloques:[]},/anyOf/],
+    [{bloques:[{texto:'Un'}]},/inicio/]
+  ]) {
+    const {palabras,fuente,huella,...datos}=agrupada(config)
+    assert.throws(()=>validar(datos,palabras),error)
+  }
+  assert.throws(()=>linea('horizontal',agrupada({palabras:3,enfasis:['triángulo']})),
+    /pregunta triángulo ENFASIS_NO_ENCONTRADO/)
+})
+
+// Palabras largas y seguidas, para que no alcancen los renglones.
+function largas(renglones) {
+  const d=agrupada({palabras:20,renglones,pausa:480000},{palabras:2})
+  d.palabras.lado=Array.from({length:12},(_,i)=>({palabra:'extraordinario',inicio:i*19200,fin:i*19200+9600}))
+  d.escenas[0].frase=d.palabras.lado.map(p=>p.palabra).join(' ')
+  return d
+}
+
+for (const formato of EN_PRUEBA) test(formato+': un bloque que no entra',()=>{
+  const corto=largas(2)
+  corto.palabras.lado.length=3
+  linea(formato,corto)
+  assert.throws(()=>linea(formato,largas(1)),
+    /pregunta subtitulo-0 cuadro 0 BLOQUE_NO_ENTRA \d+ renglones, máximo 1/)
+  assert.throws(()=>linea(formato,largas(2)),/subtitulo-0 cuadro 0 BLOQUE_NO_ENTRA \d+ renglones, máximo 2/)
+  const palabra=agrupada({palabras:1})
+  palabra.escenas[0].frase=palabra.escenas[0].frase.replace('cuadrado','W'.repeat(60))
+  palabra.palabras.lado[1].palabra='W'.repeat(60)
+  assert.throws(()=>linea(formato,palabra),/subtitulo-1 cuadro \d+ TEXTO_DESBORDA/)
+})
+
+for (const formato of EN_PRUEBA) test(formato+': la palabra destacada cambia de color y tiene que verse',()=>{
+  const d=agrupada({palabras:3,enfasis:['cuadrado']},{palabras:3})
+  const l=linea(formato,d)
+  const [marca]=l.escenas[0].subtitulos[0].enfasis
+  const destacados=f=>{
+    const rgba=dibujante(l).dibujar(f).data()
+    const [r,g,b]=[1,3,5].map(i=>parseInt(colores.enfasis.slice(i,i+2),16))
+    let n=0
+    for (let i=0;i<rgba.length;i+=4) if (rgba[i]===r && rgba[i+1]===g && rgba[i+2]===b) n++
+    return n
+  }
+  assert.equal(destacados(marca.inicio-1),0)
+  assert.ok(destacados(marca.inicio)>100 && destacados(marca.fin-1)>100)
+  assert.equal(destacados(marca.fin),0)
+  const apagado=conDisposicion(t=>t.destacado ? {...t,destacado:entre(0.03)} : t)
+  assert.throws(()=>linea(formato,d,{modulos:apagado}),/subtitulo-0 cuadro 64 TEXTO_NO_SE_VE/)
 })

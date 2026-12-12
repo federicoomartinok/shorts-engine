@@ -1,5 +1,6 @@
 import { comprobar } from './lienzo.mjs'
 import { zonaSegura } from './formatos.mjs'
+import { bloquear } from './subtitulos.mjs'
 
 export const cuadro = muestra => Math.round(muestra/1600)
 export function intervalos(largos) {
@@ -35,7 +36,8 @@ export function compilar({escenas,total,fps,palabras,salidas,huella,fuente},
   const linea = {versionMotor:'0.1.0',huella,fuente,fps,salida:salida.id,formato:salida.formato,
     zona,cuadros,escenas:[],eventos:[],marcas:[...marcas]}
   const errores = []
-  escenas.forEach(({id,anim,rotulo,texto,toma,veredicto,recortarVoz},i)=>{
+  escenas.forEach((escena,i)=>{
+    const {id,anim,rotulo,texto,toma,veredicto,recortarVoz} = escena
     const tramo = tramos[i], muestras = largos[i]
     const {base,inicio,fin} = tramo
     const instante = local=>cuadro(base+local)
@@ -49,13 +51,22 @@ export function compilar({escenas,total,fps,palabras,salidas,huella,fuente},
     const dichas = !recortarVoz ? lista : lista.map(p=>({...p,fin:Math.min(p.fin,limite)}))
       .filter(p=>p.inicio<p.fin && instante(p.inicio)<instante(p.fin))
     if (!dichas.length) errores.push(id+' VOZ_NO_ENTRA en '+muestras+' muestras')
-    // La voz va palabra por palabra, aparte de lo que se muestra.
-    const voz = dichas.map(p=>({muestra:base+p.inicio,largo:p.fin-p.inicio}))
-    const subtitulos = dichas.map(p=>{
+    // La voz va palabra por palabra; los subtítulos, como pida la escena.
+    const voz = dichas.map(p=>{
       if (p.fin>limite && p.fin<=muestras) errores.push(id+' '+p.palabra+' VOZ_NO_ENTRA en el último cuadro')
-      const desde = instante(p.inicio), hasta = instante(p.fin)
-      validar('subtitulo '+p.palabra,desde,hasta,p.inicio<muestras && p.fin<=muestras)
-      return {texto:p.palabra,inicio:desde,fin:hasta,muestra:base+p.inicio,largo:p.fin-p.inicio}
+      validar('voz '+p.palabra,instante(p.inicio),instante(p.fin),p.inicio<muestras && p.fin<=muestras)
+      return {muestra:base+p.inicio,largo:p.fin-p.inicio}
+    })
+    const subtitulos = (dichas.length ? bloquear(escena,dichas,errores) : []).map(b=>{
+      const desde = instante(b.inicio), hasta = instante(b.fin)
+      validar('subtitulo '+b.texto,desde,hasta,b.inicio<muestras && b.fin<=limite)
+      const enfasis = b.enfasis?.map(v=>{
+        const marca = {palabra:v.palabra,inicio:instante(v.inicio),fin:instante(v.fin)}
+        validar('enfasis '+b.texto,marca.inicio,marca.fin,true)
+        return marca
+      })
+      return {texto:b.texto,inicio:desde,fin:hasta,muestra:base+b.inicio,largo:b.fin-b.inicio,
+        ...(enfasis && {renglones:b.renglones,enfasis})}
     })
     if (veredicto) {
       const {valor,en} = veredicto

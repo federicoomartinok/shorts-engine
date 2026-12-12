@@ -38,6 +38,8 @@ export function comprobar(l,modulos=MODULOS) {
           vistos.add(t)
           if (!(t.size>=minimo)) fallo('TEXTO_CHICO '+t.size+' px, mínimo '+minimo)
           if (!t.renglones.every(r=>rec.glifo(r.texto))) fallo('GLIFO_FALTA')
+          if (t.renglones.length>t.maximo)
+            fallo('BLOQUE_NO_ENTRA '+t.renglones.length+' renglones, máximo '+t.maximo)
         }
         const propias = trozos(t,f,e).map(p=>{
           const medida = caja(rec.medir(p.texto,t.size),p.x,p.y)

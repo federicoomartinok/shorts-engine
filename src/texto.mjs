@@ -45,10 +45,11 @@ export function formato(ctx,size) {
 export const INTERLINEADO = 1.12
 
 // Lo que un texto de la disposición muestra en el cuadro f: un trozo por renglón,
-// ya corrido.
+// o por tramo si el renglón tiene palabras con énfasis, ya corrido.
 export function trozos(t,f,escena) {
   const dx = t.dx?.[f-escena.inicio]??0, dy = t.dy?.[f-escena.inicio]??0
-  return t.renglones.map(r=>({texto:r.texto,x:r.x+dx,y:r.y+dy}))
+  return t.renglones.flatMap(r=>(r.tramos??[r]).map(p=>
+    ({texto:p.texto,x:p.x+dx,y:r.y+dy,destacado:p.desde<=f && f<p.hasta})))
 }
 
 export const visible = (t,f)=>f>=t.desde && f<t.hasta
@@ -82,9 +83,11 @@ export function escribir(ctx,t,f,escena) {
       ctx.fillRect(a,c,b-a,d-c)
     }
     if (t.color) ctx.fillStyle = t.color
+    const base = ctx.fillStyle
     enCurso = t.id
     trozos(t,f,escena).forEach((p,i)=>{
       if (pintable && !pintable(t.id,i)) return
+      ctx.fillStyle = p.destacado ? t.destacado : base
       ctx.fillText(p.texto,p.x,p.y)
     })
   } finally {
@@ -132,18 +135,37 @@ export function recursos(fuente) {
     return partir(palabras,size,b)
   }
   // Achica desde nominal hasta piso. Si ni así entra, devuelve la versión del
-  // piso y el chequeo la rechaza.
-  function ajustar(texto,{ancho,alto=Infinity,nominal,piso,maximo=1}) {
+  // piso y el chequeo la rechaza. Con partirSiempre, un máximo de un renglón
+  // también se parte: así se sabe cuántos harían falta.
+  function ajustar(texto,{ancho,alto=Infinity,nominal,piso,maximo=1,partirSiempre=false}) {
     const palabras = texto.split(/[ \t\r\n]+/).filter(Boolean)
     for (let size=nominal;;size=Math.max(piso,size-2)) {
       const entero = anchoDe(texto,size)<=ancho
-      const renglones = entero || maximo===1 ? [texto] : partir(palabras,size,ancho)
+      const uno = entero || (maximo===1 && !partirSiempre)
+      const renglones = uno ? [texto] : partir(palabras,size,ancho)
       const entra = renglones.length<=maximo && renglones.length*size*INTERLINEADO<=alto &&
         renglones.every(r=>anchoDe(r,size)<=ancho)
       if (entra || size===piso)
-        return {size,renglones:entero || maximo===1 ? renglones :
+        return {size,renglones:uno ? renglones :
           balancear(palabras,size,ancho,renglones.length)}
     }
   }
-  return {medir,anchoDe,ajustar,glifo:texto=>[...texto].every(glifo)}
+  // Parte un renglón centrado en x para que las palabras con énfasis se puedan
+  // pintar aparte. ventanas lleva el número de palabra dentro del renglón.
+  function tramos(texto,x,size,ventanas) {
+    const palabras = texto.split(' ')
+    const ancho = n=>medir(palabras.slice(0,n).join(' '),size).width
+    const izquierda = x-ancho(palabras.length)/2
+    const lista = []
+    for (let i=0;i<palabras.length;) {
+      let j = i+1
+      if (!ventanas[i]) while (j<palabras.length && !ventanas[j]) j++
+      const trozo = palabras.slice(i,j).join(' ')
+      const propio = medir(trozo,size).width
+      lista.push({texto:trozo,x:izquierda+ancho(j)-propio/2,...ventanas[i]})
+      i = j
+    }
+    return lista
+  }
+  return {medir,anchoDe,ajustar,tramos,glifo:texto=>[...texto].every(glifo)}
 }

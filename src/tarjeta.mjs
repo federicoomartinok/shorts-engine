@@ -1,7 +1,7 @@
 import { escribir, INTERLINEADO } from './texto.mjs'
 
-const fondo = '#082F35', tinta = '#FFF1CB'
-export const colores = Object.freeze({fondo,tinta})
+const fondo = '#082F35', tinta = '#FFF1CB', enfasis = '#FFB454'
+export const colores = Object.freeze({fondo,tinta,enfasis})
 
 export function estado(linea,escena,f) {
   const activos = linea.eventos.filter(v=>v.cuadro<=f)
@@ -27,6 +27,25 @@ function cambios(linea,e) {
   return {marcador,sello:evento && {desde:evento.cuadro,hasta:e.fin,texto:evento.valor}}
 }
 
+// Un grupo de subtítulos en los renglones que pide el formato, con el último
+// apoyado en y. Los grupos y sus tiempos vienen de la línea: acá solo se parten.
+function grupo(s,i,{x,y,ancho,nominal,piso},rec) {
+  const {size,renglones} = rec.ajustar(s.texto,{ancho,nominal,piso,maximo:s.renglones,partirSiempre:true})
+  const paso = Math.round(size*INTERLINEADO)
+  const primero = y-(renglones.length-1)*paso
+  let antes = 0
+  return {id:'subtitulo-'+i,desde:s.inicio,hasta:s.fin,size,maximo:s.renglones,destacado:enfasis,
+    renglones:renglones.map((texto,n)=>{
+      const cantidad = texto.split(' ').length
+      const ventanas = []
+      for (const v of s.enfasis) if (v.palabra>=antes && v.palabra<antes+cantidad)
+        ventanas[v.palabra-antes] = {desde:v.inicio,hasta:v.fin}
+      antes += cantidad
+      const renglon = {texto,x,y:primero+n*paso}
+      return ventanas.length ? {...renglon,tramos:rec.tramos(texto,x,size,ventanas)} : renglon
+    })}
+}
+
 // La disposición es una lista de textos: con qué id, cuándo se ven, con qué
 // tamaño, en qué renglones, con qué fondo y por dónde se mueven. La usan el
 // chequeo y el dibujo.
@@ -39,7 +58,9 @@ function horizontal({linea,escena:e},zona,rec) {
     uno('etiqueta',e.rotulo,36,zona.x0+Math.max(184,Math.ceil(rec.anchoDe(e.rotulo,36)/2)),zona.y0+88),
     ...marcador.map((m,i)=>uno('marcador-'+i,m.texto,36,zona.x1-144,zona.y0+88,m.desde,m.hasta)),
     {...uno('texto',e.texto,174,cx,cy+2),dx:preparar(e)},
-    ...e.subtitulos.map((s,i)=>uno('subtitulo-'+i,s.texto,62,cx,zona.y1-78,s.inicio,s.fin))
+    ...e.subtitulos.map((s,i)=>s.renglones
+      ? grupo(s,i,{x:cx,y:zona.y1-78,ancho:Math.round((zona.x1-zona.x0)*0.8),nominal:62,piso:44},rec)
+      : uno('subtitulo-'+i,s.texto,62,cx,zona.y1-78,s.inicio,s.fin))
   ]
   if (sello) textos.push({...uno('sello',sello.texto,50,cx,cy+159,sello.desde,sello.hasta),
     color:fondo,rect:{a:cx-136,b:cx+136,c:cy+92,d:cy+188}})
@@ -64,7 +85,10 @@ function vertical({linea,escena:e},zona,rec) {
     ...marcador.map((m,i)=>bloque('marcador-'+i,m.texto,{nominal:60,piso:38},alturas(0.13),m.desde,m.hasta)),
     {...bloque('texto',e.texto,{nominal:176,piso:112,maximo:4,alto:alto*0.42},alturas(0.45)),
       dy:preparar(e)},
-    ...e.subtitulos.map((s,i)=>bloque('subtitulo-'+i,s.texto,{nominal:104,piso:60},alturas(0.96),s.inicio,s.fin))
+    // Un grupo crece hacia arriba y usa menos letra: tiene que dejar libre el sello.
+    ...e.subtitulos.map((s,i)=>s.renglones
+      ? grupo(s,i,{x:cx,y:alturas(0.96),ancho,nominal:76,piso:48},rec)
+      : bloque('subtitulo-'+i,s.texto,{nominal:104,piso:60},alturas(0.96),s.inicio,s.fin))
   ]
   if (sello) {
     const centro = alturas(0.78)

@@ -18,9 +18,19 @@ const salida = objeto({
   formato:{enum:Object.keys(FORMATOS)},
   zonas:{type:'array',items:zona}
 },['id','formato'])
+// Grupos automáticos por cantidad de palabras y pausas, o bloques escritos con
+// sus tiempos en muestras desde el comienzo de la escena.
+const enfasis = {type:'array',items:texto}
+const renglones = {type:'integer',minimum:1,maximum:4}
+const bloque = objeto({texto,inicio:entero,fin:entero})
+const subtitulos = {anyOf:[
+  objeto({palabras:{type:'integer',minimum:1,maximum:20},renglones,pausa:entero,enfasis},['palabras']),
+  objeto({bloques:{type:'array',minItems:1,items:bloque},renglones,enfasis},['bloques'])
+]}
 const escena = objeto({
   id:texto, anim:{const:'tarjeta'}, toma:texto, rotulo:texto, texto, frase:texto,
   ventana:{type:'integer',minimum:1600,maximum:MAXIMO}, pausa:entero, recortarVoz:{type:'boolean'},
+  subtitulos,
   veredicto:objeto({
     valor:{enum:['CIERTO','FALSO','?']},
     en:{type:'string',pattern:'^(@[\\p{L}]+(?:#[1-9]\\d*|\\$)?(?:[+-]\\d+(?:\\.\\d+)?)?|fin-\\d+(?:\\.\\d+)?)$'}
