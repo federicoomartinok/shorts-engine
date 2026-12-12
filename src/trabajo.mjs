@@ -1,4 +1,5 @@
-import { mkdirSync,rmSync } from 'node:fs'
+import { mkdirSync } from 'node:fs'
+import { tomar } from './guardia.mjs'
 import { setPriority,freemem } from 'node:os'
 import { leer } from './leer.mjs'
 import { compilar } from './compilar.mjs'
@@ -11,11 +12,7 @@ export async function trabajo(dir,datos=leer(),render=componer) {
   const l=compilar(datos)
   if (freemem()<1024**3) throw Error('PC sin memoria libre')
   mkdirSync(dir,{recursive:true})
-  const guardia='build/render.lock'
-  try { mkdirSync(guardia) } catch(e) {
-    if (e.code==='EEXIST') throw Error('PC ocupada')
-    throw e
-  }
+  const liberar=tomar()
   try {
     await entorno()
     const inicio=performance.now()
@@ -23,5 +20,5 @@ export async function trabajo(dir,datos=leer(),render=componer) {
     const segundos=(performance.now()-inicio)/1000
     const resultado=await publicar(dir)
     return {...resultado,segundos,maxKiBNode:process.resourceUsage().maxRSS}
-  } finally { rmSync(guardia,{recursive:true}) }
+  } finally { liberar() }
 }

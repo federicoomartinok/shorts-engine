@@ -1,10 +1,31 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import fc from 'fast-check'
+import { createCanvas } from '@napi-rs/canvas'
 import { leer, validar } from '../src/leer.mjs'
 import { compilar, intervalos } from '../src/compilar.mjs'
 import { estado, preparar } from '../src/tarjeta.mjs'
 import { readFileSync } from 'node:fs'
+
+test('el borde del sello cuenta aunque su texto quede libre',t=>{
+  const datos=leer()
+  const prototipo=Object.getPrototypeOf(createCanvas(1,1).getContext('2d'))
+  const medir=prototipo.measureText
+  let descenso=90 // Línea base 542, justo al borde superior del fondo (632).
+  t.mock.method(prototipo,'measureText',function(texto) {
+    const m=medir.call(this,texto)
+    if (texto!==datos.escenas[1].texto) return m
+    return {
+      actualBoundingBoxLeft:m.actualBoundingBoxLeft,
+      actualBoundingBoxRight:m.actualBoundingBoxRight,
+      actualBoundingBoxAscent:m.actualBoundingBoxAscent,
+      actualBoundingBoxDescent:descenso
+    }
+  })
+  compilar(datos)
+  descenso++
+  assert.throws(()=>compilar(datos),/respuesta sello cuadro 330 SOLAPE/)
+})
 
 test('esquemas, identidad de toma y tiempos',()=>{
   for (const [cambiar,error] of [

@@ -2,13 +2,27 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { mkdtempSync,readFileSync,writeFileSync,rmSync,mkdirSync } from 'node:fs'
 import { hash } from '../scripts/reglas.mjs'
-import { proceso, entorno, exigirX264 } from '../src/proceso.mjs'
+import { proceso, entorno, exigirX264, etapaAudio } from '../src/proceso.mjs'
 import { trabajo } from '../src/trabajo.mjs'
 import { leer } from '../src/leer.mjs'
 import { existsSync } from 'node:fs'
 import { setPriority } from 'node:os'
 
 setPriority(10)
+test('audio con progreso supera el plazo sin interrupción',async()=>{
+  const inicio=performance.now(), plazo=2500
+  const {log}=await etapaAudio('audio en tiempo real',['-hide_banner','-re','-f','lavfi',
+    '-i','sine=duration=4:sample_rate=48000','-af','ebur128=peak=true','-f','null','-'],{plazo})
+  assert.ok(performance.now()-inicio>plazo)
+  assert.match(log,/Summary:/)
+})
+
+test('repetir el mismo tiempo de audio no renueva el plazo',{timeout:5000},async()=>{
+  await assert.rejects(proceso('audio detenido',['-e',
+    'const id=setInterval(()=>console.log("out_time_us=42"),50);setTimeout(()=>clearInterval(id),3000)'],
+    {bin:process.execPath,progreso:true,plazo:800}),/sin progreso/)
+})
+
 test('entorno ausente',async t=>{
   assert.throws(()=>exigirX264('libx264rgb'),/ENTORNO falta libx264/)
   const original=process.env.MOTOR_FFMPEG

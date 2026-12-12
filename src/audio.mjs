@@ -1,5 +1,5 @@
 import { writeFileSync } from 'node:fs'
-import { proceso } from './proceso.mjs'
+import { etapaAudio } from './proceso.mjs'
 
 export function patron(k,n) {
   const onda=new Float32Array(n)
@@ -30,11 +30,11 @@ export function sintetizar(l) {
 export async function mezclar(l,dir) {
   const raw=dir+'/senal.f32', mezcla=dir+'/mezcla.wav'
   writeFileSync(raw,sintetizar(l))
-  const entrada=['-hide_banner','-nostats','-y','-f','f32le','-ar','48000','-ac','1','-i',raw,'-af']
+  const entrada=['-hide_banner','-y','-f','f32le','-ar','48000','-ac','1','-i',raw,'-af']
   const previo='aresample=192000,alimiter=limit=0.7:level=0:latency=1,'
   const filtro=previo+'loudnorm=I=-14:TP=-2.5:print_format=json:LRA='
   const medir=async (etapa,opciones,destino)=>{
-    const {log}=await proceso(etapa,[...entrada,filtro+opciones+',aresample=48000',...destino])
+    const {log}=await etapaAudio(etapa,[...entrada,filtro+opciones+',aresample=48000',...destino])
     return JSON.parse(log.slice(log.lastIndexOf('{'),log.lastIndexOf('}')+1))
   }
   const a=await medir('medición','11',['-f','null','-'])

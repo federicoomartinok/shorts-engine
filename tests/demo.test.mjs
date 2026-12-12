@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdirSync,mkdtempSync,rmSync,readFileSync,statSync,existsSync } from 'node:fs'
+import { mkdirSync,mkdtempSync,rmSync,readFileSync,statSync,existsSync,copyFileSync,writeFileSync,readdirSync } from 'node:fs'
 import { hash } from '../scripts/reglas.mjs'
 import { trabajo } from '../src/trabajo.mjs'
 import { leer } from '../src/leer.mjs'
@@ -55,7 +55,7 @@ test('máster, fallos de pistas y candidatos con audio desplazado',async t=>{
   for(const [filtro,error] of [
     ['adelay=3200S:all=1,atrim=end_sample=576000',/SINCRONIA .*desvío 2/],
     ['atrim=start_sample=3200,asetpts=PTS-STARTPTS,apad=whole_len=576000',/SINCRONIA .*desvío -2/],
-    ['lowpass=f=350:p=2,volume=3dB',/LUFS/],
+    ['lowpass=f=350:p=2,volume=3dB,atrim=end_sample=576000',/LUFS/],
     ['atrim=end_sample=576000,areverse',/INCONCLUSA/]
   ]) {
     await proceso('copia',['-y','-i',master,'-c:v','copy','-af',filtro,'-c:a','aac','-b:a','192k',part])
@@ -63,4 +63,18 @@ test('máster, fallos de pistas y candidatos con audio desplazado',async t=>{
     assert.ok(existsSync(part))
     assert.deepEqual(huella(),original)
   }
+  await t.test('si falla el reemplazo se conservan candidato y destino',async()=>{
+    const bloqueo=dir+'/bloqueo'
+    const destino=bloqueo+'/salida.mp4', candidato=bloqueo+'/salida.part.mp4'
+    mkdirSync(destino,{recursive:true})
+    writeFileSync(destino+'/testigo','intacto')
+    copyFileSync(master,candidato)
+    await assert.rejects(publicar(bloqueo),e=>{
+      assert.ok(e.message.startsWith('No se pudo reemplazar el máster. Se conserva '+candidato+' '))
+      return true
+    })
+    assert.equal(hash(readFileSync(candidato)),original[0])
+    assert.deepEqual(readdirSync(destino),['testigo'])
+    assert.equal(readFileSync(destino+'/testigo','utf8'),'intacto')
+  })
 })
