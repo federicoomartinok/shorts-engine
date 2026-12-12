@@ -1,0 +1,66 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { mkdirSync,mkdtempSync,rmSync,readFileSync,statSync,existsSync } from 'node:fs'
+import { hash } from '../scripts/reglas.mjs'
+import { trabajo } from '../src/trabajo.mjs'
+import { leer } from '../src/leer.mjs'
+import { proceso } from '../src/proceso.mjs'
+import { inspeccionar,pistas,nivel,publicar,sincronia } from '../src/verificar.mjs'
+
+test('fallo previo impide componer',async()=>{
+  const datos=leer()
+  datos.escenas[1].veredicto.en='fin-0'
+  let arranco=false
+  await assert.rejects(trabajo('build/trampa',datos,()=>{arranco=true}),/EVENTO_FUERA_DE_ESCENA/)
+  assert.equal(arranco,false)
+})
+
+test('silencio, marcas ausentes y niveles fuera de margen bloquean',()=>{
+  const y=Buffer.alloc(360), pcm=new Float32Array(576000)
+  assert.throws(()=>sincronia(pcm,y),/INCONCLUSA marcas/)
+  for(const i of [30,180,330]) y[i]=210
+  assert.throws(()=>sincronia(pcm,y),/INCONCLUSA ráfaga/)
+  assert.throws(()=>nivel('Summary: I: -14 LUFS Peak: -1.4 dBTP'),/pico/)
+  assert.throws(()=>nivel('Summary: I: -15.1 LUFS Peak: -2 dBTP'),/LUFS/)
+})
+
+test('máster, fallos de pistas y candidatos con audio desplazado',async t=>{
+  mkdirSync('build',{recursive:true})
+  const dir=mkdtempSync('build/test-')
+  t.after(()=>rmSync(dir,{recursive:true,force:true}))
+  const informe=await trabajo(dir)
+  console.log(informe)
+  assert.equal(informe.cuadros,360)
+  assert.equal(informe.desvios.length,3)
+  const master=dir+'/salida.mp4', part=dir+'/salida.part.mp4'
+  const huella=()=>[hash(readFileSync(master)),statSync(master).mtimeMs]
+  const original=huella()
+  const datos=await inspeccionar(master)
+  for (const [cambiar,error] of [
+    [d=>d.streams.pop(),/dos pistas/],
+    [d=>d.streams[0].width=10,/video/],
+    [d=>d.streams[1].sample_rate='44100',/audio/],
+    [d=>d.streams[0].color_transfer='unknown',/color/],
+    [d=>d.streams[1].start_pts++,/inicio/],
+    [d=>d.streams[0].duration_ts--,/fin/],
+    [d=>d.frames.splice(d.frames.findIndex(f=>!f.stream_index),1),/cuadros/],
+    [d=>d.frames.find(f=>!f.stream_index).pts++,/PTS video/],
+    [d=>d.frames.find(f=>f.stream_index).pts++,/PTS audio/],
+    [d=>d.frames.findLast(f=>f.stream_index).nb_samples=0,/fin decodificado/]
+  ]) {
+    const copia=structuredClone(datos)
+    cambiar(copia)
+    assert.throws(()=>pistas(copia),error)
+  }
+  for(const [filtro,error] of [
+    ['adelay=3200S:all=1,atrim=end_sample=576000',/SINCRONIA .*desvío 2/],
+    ['atrim=start_sample=3200,asetpts=PTS-STARTPTS,apad=whole_len=576000',/SINCRONIA .*desvío -2/],
+    ['lowpass=f=350:p=2,volume=3dB',/LUFS/],
+    ['atrim=end_sample=576000,areverse',/INCONCLUSA/]
+  ]) {
+    await proceso('copia',['-y','-i',master,'-c:v','copy','-af',filtro,'-c:a','aac','-b:a','192k',part])
+    await assert.rejects(publicar(dir),error)
+    assert.ok(existsSync(part))
+    assert.deepEqual(huella(),original)
+  }
+})

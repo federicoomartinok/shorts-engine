@@ -1,0 +1,105 @@
+import { renameSync } from 'node:fs'
+import { proceso, ffprobe } from './proceso.mjs'
+import { patron } from './audio.mjs'
+
+function exigir(ok,motivo) {
+  if (!ok) throw Error('QA '+motivo)
+}
+
+export function pistas({streams,frames}) {
+  const v=streams.find(s=>s.codec_type==='video')
+  const a=streams.find(s=>s.codec_type==='audio')
+  exigir(streams.length===2 && a && v,'dos pistas')
+  exigir(v.codec_name==='h264' && v.width===1920 && v.height===1080 &&
+    v.pix_fmt==='yuv420p' && v.avg_frame_rate==='30/1','formato de video')
+  exigir(a.codec_name==='aac' && +a.sample_rate===48000 && a.channels===1,'formato de audio')
+  exigir(v.color_range==='tv' && [v.color_space,v.color_transfer,v.color_primaries]
+    .every(x=>x==='bt709'),'color')
+  for(const s of [v,a]) {
+    const [num,den]=s.time_base.split('/').map(Number)
+    const lista=frames.filter(f=>f.stream_index===s.index)
+    exigir(s.start_pts===0 && s.duration_ts*num===12*den,'inicio o fin '+s.codec_type)
+    if (s===v) exigir(lista.length===360,'cuadros')
+    let muestra=0
+    for(const f of lista) {
+      exigir(f.pts*num*48000===muestra*den,'PTS '+s.codec_type)
+      muestra+=s===v?1600:f.nb_samples
+    }
+    // AAC puede entregar relleno en el último bloque de 1024 muestras.
+    exigir(muestra>=576000 && muestra-576000<(s===a?1024:1),'fin decodificado')
+  }
+}
+
+export function nivel(log) {
+  const resumen=log.slice(log.lastIndexOf('Summary:'))
+  const lufs=Number(resumen.match(/I:\s*([-\d.]+) LUFS/)?.[1])
+  const pico=Number(resumen.match(/Peak:\s*([-\d.]+) dB/)?.[1])
+  exigir(Math.abs(lufs+14)<=1,'LUFS '+lufs)
+  exigir(pico<=-1.5,'pico '+pico)
+  return {lufs,pico}
+}
+
+// Correlación normalizada del comienzo del chirrido. Se explora cada muestra
+// en cuatro cuadros a cada lado y se descartan máximos ambiguos.
+export function localizar(audio,k,centro) {
+  const ref=patron(k,9600)
+  let energia=0
+  for(let j=0;j<ref.length;j+=8) energia+=ref[j]**2
+  const valores=[]
+  let mejor=-1, offset=0
+  for(let i=-6400;i<=6400;i++) {
+    let suma=0,potencia=0
+    for(let j=0;j<ref.length;j+=8) {
+      const x=audio[centro+i+j]
+      suma+=x*ref[j]
+      potencia+=x*x
+    }
+    const r=suma/Math.sqrt(energia*potencia||1)
+    valores.push(r)
+    if (r>mejor) {mejor=r; offset=i}
+  }
+  exigir(mejor>0.75 && !valores.some((v,i)=>Math.abs(i-6400-offset)>800 && v>mejor*0.85),
+    'INCONCLUSA ráfaga '+k)
+  return centro+offset
+}
+
+export function sincronia(audio,luma) {
+  const marcas=[]
+  exigir(luma.length===360,'INCONCLUSA luminancia')
+  luma.forEach((y,i)=>{if(y>180) marcas.push(i)})
+  exigir(marcas.length===3,'INCONCLUSA marcas')
+  return [30,180,330].map((f,k)=>{
+    const muestra=localizar(audio,k,f*1600)
+    const desvio=muestra/1600-marcas[k]
+    exigir(marcas[k]===f && Math.abs(desvio)<=1,'SINCRONIA '+f+' desvío '+desvio)
+    return desvio
+  })
+}
+
+export async function inspeccionar(ruta) {
+  const {datos}=await proceso('sondeo',['-v','error','-show_streams','-show_frames',
+    '-show_entries','frame=stream_index,pts,nb_samples:stream','-of','json',ruta],{bin:ffprobe()})
+  return JSON.parse(datos)
+}
+
+export async function verificar(ruta) {
+  // Tras verificar PTS desde cero y continuidad, cada índice corresponde
+  // a su instante de presentación. No se duplican ni eliminan cuadros.
+  pistas(await inspeccionar(ruta))
+  const entrada=['-hide_banner','-nostats','-copyts','-i',ruta]
+  const {log}=await proceso('volumen',[...entrada,'-vn','-af','ebur128=peak=true','-f','null','-'])
+  const niveles=nivel(log)
+  const pcm=await proceso('ráfagas',[...entrada,'-vn','-f','f32le','-'])
+  const y=await proceso('marcas',[...entrada,'-an','-vf','crop=48:48:72:72,extractplanes=y,scale=1:1:flags=area',
+    '-fps_mode','passthrough','-f','rawvideo','-'])
+  const audio=new Float32Array(pcm.datos.buffer,pcm.datos.byteOffset,pcm.datos.length/4)
+  return {cuadros:360,...niveles,desvios:sincronia(audio,y.datos)}
+}
+
+export async function publicar(dir) {
+  const candidato=dir+'/salida.part.mp4'
+  const informe=await verificar(candidato)
+  try { renameSync(candidato,dir+'/salida.mp4') }
+  catch (e) { throw Error('No se pudo reemplazar el máster. Se conserva '+candidato+' '+e.code) }
+  return informe
+}
