@@ -5,6 +5,7 @@ import { recurso } from '../scripts/reglas.mjs'
 
 setTextRenderer('portable')
 const fondo = '#082F35', tinta = '#FFF1CB'
+const selloRect = {a:824,b:1096,c:632,d:728}
 
 // Los dos registros Unicode de Archivo Bold usan cmap formato 4 (BMP).
 function mapa(b) {
@@ -86,8 +87,14 @@ export function comprobar(l) {
           metricas.set(clave,ctx.measureText(texto))
         }
         const m = metricas.get(clave)
-        const a=x-m.actualBoundingBoxLeft, b=x+m.actualBoundingBoxRight
-        const c=y-m.actualBoundingBoxAscent, d=y+m.actualBoundingBoxDescent
+        let a=x-m.actualBoundingBoxLeft, b=x+m.actualBoundingBoxRight
+        let c=y-m.actualBoundingBoxAscent, d=y+m.actualBoundingBoxDescent
+        if (campo==='sello') {
+          a=Math.min(a,selloRect.a)
+          b=Math.max(b,selloRect.b)
+          c=Math.min(c,selloRect.c)
+          d=Math.max(d,selloRect.d)
+        }
         if (a<0 || b>1920 || c<0 || d>1080) fallo('TEXTO_DESBORDA')
         if (cajas.some(r=>a<r.b && b>r.a && c<r.d && d>r.c)) fallo('SOLAPE')
         cajas.push({a,b,c,d})
@@ -122,7 +129,8 @@ export function dibujante(l) {
       ctx.save()
       formato(ctx,size)
       if (campo==='sello') {
-        ctx.fillRect(824,632,272,96)
+        const {a,b,c,d}=selloRect
+        ctx.fillRect(a,c,b-a,d-c)
         ctx.fillStyle = fondo
       }
       ctx.fillText(texto,x,y)
