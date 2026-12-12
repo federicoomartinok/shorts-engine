@@ -4,7 +4,8 @@ import { hash, recurso } from '../scripts/reglas.mjs'
 
 export const muestras = 6 * 48000
 const ajv = new Ajv({allErrors:true,strict:true})
-const texto = {type:'string',minLength:1}
+// Al menos un carácter visible: no alcanzan espacios, controles ni invisibles.
+const texto = {type:'string',pattern:'[^\\p{White_Space}\\p{Default_Ignorable_Code_Point}\\p{Cc}]'}
 const entero = {type:'integer',minimum:0,maximum:muestras}
 const objeto = (properties,required=Object.keys(properties)) =>
   ({type:'object',properties,required,additionalProperties:false})
