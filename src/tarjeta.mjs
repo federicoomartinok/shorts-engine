@@ -77,7 +77,7 @@ function vertical({linea,escena:e},zona,rec) {
     const {size,renglones} = rec.ajustar(texto,{ancho,...medidas})
     const paso = Math.round(size*INTERLINEADO)
     const primero = y-Math.round((renglones.length-1)*paso/2)
-    return {id,desde,hasta,size,renglones:renglones.map((r,i)=>({texto:r,x:cx,y:primero+i*paso}))}
+    return {id,desde,hasta,size,maximo:medidas.maximo,renglones:renglones.map((r,i)=>({texto:r,x:cx,y:primero+i*paso}))}
   }
   const {marcador,sello} = cambios(linea,e)
   const textos = [

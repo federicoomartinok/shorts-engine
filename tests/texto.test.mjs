@@ -337,3 +337,16 @@ for (const formato of EN_PRUEBA) test(formato+': los espacios de más en una ent
   const vacio=conDisposicion(t=>t.id==='etiqueta' ? {...t,renglones:[{...t.renglones[0],texto:''}]} : t)
   falla(formato,vacio,/pregunta etiqueta cuadro \d+ TEXTO_NO_SE_VE/)
 })
+
+for (const formato of EN_PRUEBA) test(formato+': un título de más de 4 renglones no compila',()=>{
+  const conTitulo=n=>{
+    const d=leer()
+    d.escenas[0].texto=Array(n).fill('Cuadrilátero').join(' ')
+    return d
+  }
+  // En horizontal el título no se parte: ya se salía de la zona.
+  if (formato==='horizontal')
+    return assert.throws(()=>linea(formato,conTitulo(5)),/pregunta texto cuadro \d+ TEXTO_DESBORDA/)
+  linea(formato,conTitulo(4))
+  assert.throws(()=>linea(formato,conTitulo(5)),/pregunta texto cuadro 0 BLOQUE_NO_ENTRA 5 renglones, máximo 4/)
+})
