@@ -12,6 +12,12 @@
     "origen": "https://github.com/Omnibus-Type/Archivo"
   },
   {
+    "ruta": "assets/diagramas/recorrido.svg",
+    "sha256": "475540da9f1e1601157380a6ba9b33879c68a0eea4d42fbaf19805532f2257cb",
+    "spdx": "Apache-2.0",
+    "origen": "Generado con scripts/diagrama.mjs"
+  },
+  {
     "ruta": "tests/oro/win32-x64/30.png",
     "sha256": "559d9d44e2a2d91c0008ec09a6c3eaf0dfcba5726a5e73fdec7e877aadba4095",
     "spdx": "Apache-2.0",
