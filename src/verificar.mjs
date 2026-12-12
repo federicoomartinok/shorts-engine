@@ -2,6 +2,7 @@ import { readFileSync,renameSync } from 'node:fs'
 import { dirname } from 'node:path'
 import { hash } from '../scripts/reglas.mjs'
 import { comparar } from './firma.mjs'
+import { comprobarVoz } from './voz.mjs'
 import { proceso, ffprobe, etapaAudio } from './proceso.mjs'
 import { patron } from './audio.mjs'
 
@@ -90,26 +91,36 @@ function compuesto(dir) {
   const linea=JSON.parse(readFileSync(dir+'/linea.json'))
   const firmas=readFileSync(dir+'/firmas.bin')
   exigir(hash(firmas)===linea.hashFirmas,'IMAGEN firmas de otra composición')
-  return {linea,firmas}
+  const mezcla=dir+'/mezcla.wav'
+  exigir(hash(readFileSync(mezcla))===linea.hashAudio,'AUDIO mezcla de otra composición')
+  return {linea,firmas,mezcla}
 }
+
+const flotantes=b=>new Float32Array(b.buffer,b.byteOffset,b.length/4)
+
+// Cada frase va de su primera palabra al final de la última.
+const frases=linea=>linea.escenas.map(e=>({id:e.id,desde:e.subtitulos[0].muestra,
+  hasta:e.subtitulos.at(-1).muestra+e.subtitulos.at(-1).largo}))
 
 export async function verificar(ruta,dir=dirname(ruta)) {
   // Tras verificar PTS desde cero y continuidad, cada índice corresponde
   // a su instante de presentación. No se duplican ni eliminan cuadros.
   pistas(await inspeccionar(ruta))
-  const {linea,firmas}=compuesto(dir)
+  const {linea,firmas,mezcla}=compuesto(dir)
   const entrada=['-hide_banner','-copyts','-i',ruta]
   const {log}=await etapaAudio('volumen',[...entrada,'-vn','-af','ebur128=peak=true','-f','null','-'])
   const niveles=nivel(log)
   const pcm=await proceso('ráfagas',[...entrada,'-vn','-f','f32le','-'])
   const y=await proceso('marcas',[...entrada,'-an','-vf','crop=48:48:72:72,extractplanes=y,scale=1:1:flags=area',
     '-fps_mode','passthrough','-f','rawvideo','-'])
-  const audio=new Float32Array(pcm.datos.buffer,pcm.datos.byteOffset,pcm.datos.length/4)
+  const audio=flotantes(pcm.datos)
   const desvios=sincronia(audio,y.datos)
+  const esperado=await proceso('mezcla',['-hide_banner','-i',mezcla,'-f','f32le','-'])
+  const voz=comprobarVoz(audio,flotantes(esperado.datos),frases(linea))
   const vistas=await proceso('firmas',[...entrada,'-an','-vf','extractplanes=y,scale=32:18:flags=area',
     '-fps_mode','passthrough','-f','rawvideo','-'])
   const peorNivel=comparar(firmas,vistas.datos,linea.cuadros)
-  return {cuadros:360,...niveles,desvios,peorNivel}
+  return {cuadros:360,...niveles,desvios,peorNivel,...voz}
 }
 
 export async function publicar(dir) {

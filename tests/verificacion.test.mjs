@@ -6,6 +6,7 @@ import { trabajo } from '../src/trabajo.mjs'
 import { proceso } from '../src/proceso.mjs'
 import { publicar } from '../src/verificar.mjs'
 import { comparar,CELDAS,TOLERANCIA,DISTINTO } from '../src/firma.mjs'
+import { comprobarVoz } from '../src/voz.mjs'
 
 setPriority(10)
 
@@ -14,6 +15,13 @@ export const otraImagen = (master,part,filtro)=>proceso('copia',['-y','-i',maste
   '-fps_mode','passthrough','-c:v','libx264','-preset','veryfast','-threads:v','4','-crf','16',
   '-colorspace','bt709','-color_primaries','bt709','-color_trc','bt709','-color_range','tv',
   '-x264-params','colorprim=bt709:transfer=bt709:colormatrix=bt709','-c:a','copy',part])
+
+// Atrasa el tramo [a, b) de muestras sobre el silencio que le sigue.
+const corrido=(a,b,d=4800)=>'asplit=3[x][y][z];[x]atrim=end_sample='+a+'[p];'+
+  '[y]atrim=start_sample='+a+':end_sample='+b+',asetpts=PTS-STARTPTS,adelay='+d+'S:all=1[q];'+
+  '[z]atrim=start_sample='+(b+d)+',asetpts=PTS-STARTPTS[r];[p][q][r]concat=n=3:v=0:a=1,atrim=end_sample=576000'
+const otroAudio=(master,part,filtro)=>proceso('copia',
+  ['-y','-i',master,'-c:v','copy','-af',filtro,'-c:a','aac','-b:a','192k',part])
 
 test('la imagen y el audio del candidato se comparan con lo compuesto',async t=>{
   mkdirSync('build',{recursive:true})
@@ -37,6 +45,22 @@ test('la imagen y el audio del candidato se comparan con lo compuesto',async t=>
     await otraImagen(master,part,filtro)
     await assert.rejects(publicar(dir),/QA IMAGEN/)
   })
+
+  await t.test('una recodificación fiel del audio pasa',async()=>{
+    await otroAudio(master,part,'anull')
+    console.log(await publicar(dir))
+  })
+  for (const [nombre,filtro] of [
+    ['silencio de 2,5 a 5,5 s y de 7 a 10,5 s',"volume=0:enable='between(t,2.5,5.5)+between(t,7,10.5)'"],
+    // Palabras sin ráfaga marcada: las marcas siguen en su lugar.
+    ['la primera frase corrida 100 ms después de su ráfaga',corrido(84000,252000)],
+    ['una sola palabra corrida 100 ms',corrido(132000,160800)],
+    ['una palabra 12 dB más baja',"volume=0.25:enable='between(t,2.8,3.3)'"],
+    ['silencio en el hueco entre las dos frases',"volume=0:enable='between(t,5.3,5.95)'"]
+  ]) await t.test(nombre,async()=>{
+    await otroAudio(master,part,filtro)
+    await assert.rejects(publicar(dir),/QA AUDIO/)
+  })
 })
 
 test('firmas: tolerancia de compresión y parecido con los vecinos',()=>{
@@ -53,4 +77,10 @@ test('firmas: tolerancia de compresión y parecido con los vecinos',()=>{
   // Donde la imagen no cambia, los vecinos son iguales y no se les exige nada.
   const quieta=serie([50,50,50,50])
   assert.equal(comparar(quieta,quieta,4),0)
+})
+
+test('un parecido ambiguo bloquea',()=>{
+  // Un tono puro coincide igual de bien en cada período: no se sabe dónde quedó.
+  const tono=Float32Array.from({length:48000},(_,i)=>Math.sin(2*Math.PI*i/48))
+  assert.throws(()=>comprobarVoz(tono,tono,[{id:'tono',desde:9600,hasta:38400}]),/ambiguo/)
 })
