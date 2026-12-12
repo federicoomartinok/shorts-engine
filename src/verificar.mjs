@@ -104,8 +104,8 @@ function compuesto(dir) {
 const flotantes=b=>new Float32Array(b.buffer,b.byteOffset,b.length/4)
 
 // Cada frase va de su primera palabra al final de la última.
-const frases=linea=>linea.escenas.map(e=>({id:e.id,desde:e.subtitulos[0].muestra,
-  hasta:e.subtitulos.at(-1).muestra+e.subtitulos.at(-1).largo}))
+const frases=linea=>linea.escenas.map(e=>({id:e.id,desde:e.voz[0].muestra,
+  hasta:e.voz.at(-1).muestra+e.voz.at(-1).largo}))
 
 export async function verificar(ruta,dir=dirname(ruta),corrida) {
   // Tras verificar PTS desde cero y continuidad, cada índice corresponde

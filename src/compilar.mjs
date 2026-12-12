@@ -49,6 +49,8 @@ export function compilar({escenas,total,fps,palabras,salidas,huella,fuente},
     const dichas = !recortarVoz ? lista : lista.map(p=>({...p,fin:Math.min(p.fin,limite)}))
       .filter(p=>p.inicio<p.fin && instante(p.inicio)<instante(p.fin))
     if (!dichas.length) errores.push(id+' VOZ_NO_ENTRA en '+muestras+' muestras')
+    // La voz va palabra por palabra, aparte de lo que se muestra.
+    const voz = dichas.map(p=>({muestra:base+p.inicio,largo:p.fin-p.inicio}))
     const subtitulos = dichas.map(p=>{
       if (p.fin>limite && p.fin<=muestras) errores.push(id+' '+p.palabra+' VOZ_NO_ENTRA en el último cuadro')
       const desde = instante(p.inicio), hasta = instante(p.fin)
@@ -66,7 +68,7 @@ export function compilar({escenas,total,fps,palabras,salidas,huella,fuente},
         linea.eventos.push({escena:id,valor,cuadro:f})
       }
     }
-    linea.escenas.push({...tramo,muestras,id,anim,version:1,rotulo,texto,toma,subtitulos})
+    linea.escenas.push({...tramo,muestras,id,anim,version:1,rotulo,texto,toma,voz,subtitulos})
   })
   if (linea.eventos.filter(e=>e.valor!=='?').length!==total) errores.push('Total incorrecto')
   if (errores.length) throw Error(errores.join('\n'))
