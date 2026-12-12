@@ -69,6 +69,7 @@ test('máster, fallos de pistas y candidatos con audio desplazado',async t=>{
     mkdirSync(destino,{recursive:true})
     writeFileSync(destino+'/testigo','intacto')
     copyFileSync(master,candidato)
+    for (const nombre of ['linea.json','firmas.bin']) copyFileSync(dir+'/'+nombre,bloqueo+'/'+nombre)
     await assert.rejects(publicar(bloqueo),e=>{
       assert.ok(e.message.startsWith('No se pudo reemplazar el máster. Se conserva '+candidato+' '))
       return true

@@ -1,4 +1,7 @@
-import { renameSync } from 'node:fs'
+import { readFileSync,renameSync } from 'node:fs'
+import { dirname } from 'node:path'
+import { hash } from '../scripts/reglas.mjs'
+import { comparar } from './firma.mjs'
 import { proceso, ffprobe, etapaAudio } from './proceso.mjs'
 import { patron } from './audio.mjs'
 
@@ -82,10 +85,19 @@ export async function inspeccionar(ruta) {
   return JSON.parse(datos)
 }
 
-export async function verificar(ruta) {
+// Lo que la composición declaró haber producido junto al candidato.
+function compuesto(dir) {
+  const linea=JSON.parse(readFileSync(dir+'/linea.json'))
+  const firmas=readFileSync(dir+'/firmas.bin')
+  exigir(hash(firmas)===linea.hashFirmas,'IMAGEN firmas de otra composición')
+  return {linea,firmas}
+}
+
+export async function verificar(ruta,dir=dirname(ruta)) {
   // Tras verificar PTS desde cero y continuidad, cada índice corresponde
   // a su instante de presentación. No se duplican ni eliminan cuadros.
   pistas(await inspeccionar(ruta))
+  const {linea,firmas}=compuesto(dir)
   const entrada=['-hide_banner','-copyts','-i',ruta]
   const {log}=await etapaAudio('volumen',[...entrada,'-vn','-af','ebur128=peak=true','-f','null','-'])
   const niveles=nivel(log)
@@ -93,7 +105,11 @@ export async function verificar(ruta) {
   const y=await proceso('marcas',[...entrada,'-an','-vf','crop=48:48:72:72,extractplanes=y,scale=1:1:flags=area',
     '-fps_mode','passthrough','-f','rawvideo','-'])
   const audio=new Float32Array(pcm.datos.buffer,pcm.datos.byteOffset,pcm.datos.length/4)
-  return {cuadros:360,...niveles,desvios:sincronia(audio,y.datos)}
+  const desvios=sincronia(audio,y.datos)
+  const vistas=await proceso('firmas',[...entrada,'-an','-vf','extractplanes=y,scale=32:18:flags=area',
+    '-fps_mode','passthrough','-f','rawvideo','-'])
+  const peorNivel=comparar(firmas,vistas.datos,linea.cuadros)
+  return {cuadros:360,...niveles,desvios,peorNivel}
 }
 
 export async function publicar(dir) {
