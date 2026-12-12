@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { mkdtempSync,readFileSync,writeFileSync,rmSync,mkdirSync } from 'node:fs'
 import { hash } from '../scripts/reglas.mjs'
-import { proceso, entorno } from '../src/proceso.mjs'
+import { proceso, entorno, exigirX264 } from '../src/proceso.mjs'
 import { trabajo } from '../src/trabajo.mjs'
 import { leer } from '../src/leer.mjs'
 import { existsSync } from 'node:fs'
@@ -10,6 +10,7 @@ import { setPriority } from 'node:os'
 
 setPriority(10)
 test('entorno ausente',async t=>{
+  assert.throws(()=>exigirX264('libx264rgb'),/ENTORNO falta libx264/)
   const original=process.env.MOTOR_FFMPEG
   t.after(()=>{if(original) process.env.MOTOR_FFMPEG=original
     else delete process.env.MOTOR_FFMPEG})
@@ -19,8 +20,8 @@ test('entorno ausente',async t=>{
 
 const casos={
   bloqueado:'process.stdin.pause()',
-  colgado:'process.stdin.resume()',
-  muerto:'process.stdin.once("data",()=>process.exit(7))'
+  colgado:'process.stdin.resume(); setInterval(()=>console.error("frame=4 time=00:00:00.13"),100)',
+  muerto:'let n=0; process.stdin.on("data",b=>{n+=b.length;if(n>=16588800)process.exit(7)})'
 }
 for (const [nombre,accion] of Object.entries(casos)) test(nombre,async t=>{
   mkdirSync('build',{recursive:true})
@@ -39,6 +40,7 @@ for (const [nombre,accion] of Object.entries(casos)) test(nombre,async t=>{
       if(nombre!=='muerto') assert.match(e.message,/sin progreso/)
       if(nombre==='colgado') assert.match(e.message,/cuadro 3/)
       if(nombre==='bloqueado') assert.match(e.message,/cuadro 0/)
+      if(nombre==='muerto') assert.match(e.message,/cuadro [12]/)
       assert.throws(()=>process.kill(e.pid,0),{code:'ESRCH'})
       return true
     })

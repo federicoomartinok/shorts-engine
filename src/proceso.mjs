@@ -11,6 +11,7 @@ export function proceso(etapa,args,{
     if (!Number.isInteger(plazo) || plazo<1 || plazo>2147483647) throw Error('ENTORNO plazo')
     const hijo=spawn(bin,args,{windowsHide:true})
     let ultimo=-1, diagnostico='', fallo, timer, terminado=!cuadros
+    let codificados=0, tiempo=''
     const salida=[]
     function cancelar(motivo) {
       fallo ??= motivo
@@ -26,7 +27,10 @@ export function proceso(etapa,args,{
     hijo.stdout.on('data',b=>{salida.push(b); avance()})
     hijo.stderr.on('data',b=>{
       diagnostico=(diagnostico+b).slice(-12000)
-      if (!cuadros || /frame=\s*\d+|time=\d+:/.test(b.toString())) avance()
+      const frame=Number(b.toString().match(/frame=\s*(\d+)/)?.[1])
+      const pts=b.toString().match(/time=(\d+:\d+:\d+\.\d+)/)?.[1]
+      if (frame>codificados) { codificados=frame; avance() }
+      if (pts>tiempo) { tiempo=pts; avance() }
     })
     hijo.once('close',(codigo,senial)=>{
       clearTimeout(timer)
@@ -68,8 +72,12 @@ export function proceso(etapa,args,{
   })
 }
 
+export function exigirX264(datos) {
+  if (!/\blibx264\b/.test(datos.toString())) throw Error('ENTORNO falta libx264')
+}
+
 export async function entorno() {
   const {datos}=await proceso('ENTORNO ffmpeg',['-hide_banner','-encoders'])
-  if (!/\blibx264\b/.test(datos.toString())) throw Error('ENTORNO falta libx264')
+  exigirX264(datos)
   await proceso('ENTORNO ffprobe',['-version'],{bin:ffprobe()})
 }
