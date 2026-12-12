@@ -40,5 +40,35 @@
     "sha256": "d5a05533f79a1b3b7b4d2611ff20f202c6ab96b1f8929d095ccff093988bd217",
     "spdx": "Apache-2.0",
     "origen": "Demo sintética, cuadro 331"
+  },
+  {
+    "ruta": "tests/oro/win32-x64/vertical/30.png",
+    "sha256": "0dfd23b699ee9761f38c14171a81a473457c107c656ea6247ea61c6d40d4d636",
+    "spdx": "Apache-2.0",
+    "origen": "Demo sintética en vertical, cuadro 30"
+  },
+  {
+    "ruta": "tests/oro/win32-x64/vertical/180.png",
+    "sha256": "e4c155f37ef51ef170fd12368752e104a79abfcf17bef19a486a235baf7679dd",
+    "spdx": "Apache-2.0",
+    "origen": "Demo sintética en vertical, cuadro 180"
+  },
+  {
+    "ruta": "tests/oro/win32-x64/vertical/329.png",
+    "sha256": "c9d621172b74147a3196c1c04d6fd3ec8098b041227a2865ee3dc3918dc99deb",
+    "spdx": "Apache-2.0",
+    "origen": "Demo sintética en vertical, cuadro 329"
+  },
+  {
+    "ruta": "tests/oro/win32-x64/vertical/330.png",
+    "sha256": "4c21b074c0931b9f59e050773148dfe711d20c6fd1a0d4385e78797ba4955694",
+    "spdx": "Apache-2.0",
+    "origen": "Demo sintética en vertical, cuadro 330"
+  },
+  {
+    "ruta": "tests/oro/win32-x64/vertical/331.png",
+    "sha256": "4af18e1f5b81323e56bc0b027ad70d2692914ee0752b5def0af87d7be4b84c8d",
+    "spdx": "Apache-2.0",
+    "origen": "Demo sintética en vertical, cuadro 331"
   }
 ]

@@ -4,11 +4,12 @@ import { mkdirSync,mkdtempSync,rmSync,readFileSync,statSync,existsSync,copyFileS
 import { hash } from '../scripts/reglas.mjs'
 import { trabajo } from '../src/trabajo.mjs'
 import { leer } from '../src/leer.mjs'
+import { EN_PRUEBA, solo, demo } from './comun.mjs'
 import { proceso } from '../src/proceso.mjs'
 import { inspeccionar,pistas,nivel,publicar,sincronia } from '../src/verificar.mjs'
 
-test('fallo previo impide componer',async()=>{
-  const datos=leer()
+for (const formato of EN_PRUEBA) test(formato+': fallo previo impide componer',async()=>{
+  const datos=solo(formato)
   datos.escenas[1].veredicto.en='fin-0'
   let arranco=false
   await assert.rejects(trabajo('build/trampa',datos,()=>{arranco=true}),/EVENTO_FUERA_DE_ESCENA/)
@@ -24,11 +25,11 @@ test('silencio, marcas ausentes y niveles fuera de margen bloquean',()=>{
   assert.throws(()=>nivel('Summary: I: -15.1 LUFS Peak: -2 dBTP'),/LUFS/)
 })
 
-test('máster, fallos de pistas y candidatos con audio desplazado',async t=>{
+for (const formato of EN_PRUEBA) test(formato+': máster, fallos de pistas y candidatos con audio desplazado',async t=>{
   mkdirSync('build',{recursive:true})
-  const dir=mkdtempSync('build/test-')
-  t.after(()=>rmSync(dir,{recursive:true,force:true}))
-  const informe=await trabajo(dir)
+  const raiz=mkdtempSync('build/test-'), dir=raiz+'/'+formato
+  t.after(()=>rmSync(raiz,{recursive:true,force:true}))
+  const [informe]=await demo(raiz,solo(formato))
   console.log(informe)
   assert.equal(informe.cuadros,360)
   assert.equal(informe.desvios.length,3)
@@ -36,6 +37,8 @@ test('máster, fallos de pistas y candidatos con audio desplazado',async t=>{
   const huella=()=>[hash(readFileSync(master)),statSync(master).mtimeMs]
   const original=huella()
   const datos=await inspeccionar(master)
+  const linea=JSON.parse(readFileSync(dir+'/linea.json'))
+  pistas(datos,linea)
   for (const [cambiar,error] of [
     [d=>d.streams.pop(),/dos pistas/],
     [d=>d.streams[0].width=10,/video/],
@@ -50,7 +53,7 @@ test('máster, fallos de pistas y candidatos con audio desplazado',async t=>{
   ]) {
     const copia=structuredClone(datos)
     cambiar(copia)
-    assert.throws(()=>pistas(copia),error)
+    assert.throws(()=>pistas(copia,linea),error)
   }
   for(const [filtro,error] of [
     ['adelay=3200S:all=1,atrim=end_sample=576000',/SINCRONIA .*desvío 2/],

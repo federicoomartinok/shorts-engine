@@ -1,14 +1,16 @@
-// Firma de un cuadro: 32×18 promedios de luminancia BT.709 en rango de TV,
-// en la misma escala que el plano Y del mp4 decodificado.
+// Firma de un cuadro: promedios de luminancia BT.709 en rango de TV, en la misma
+// escala que el plano Y del mp4 decodificado. Las celdas son de 60×60: 32×18 en
+// horizontal y 18×32 en vertical.
+export const CELDA = 60
 export const CELDAS = 32*18
 
-export function firmar(rgba) {
-  const firma=Buffer.alloc(CELDAS)
+export function firmar(rgba,ancho=1920) {
+  const firma=Buffer.alloc(CELDAS), columnas=ancho/CELDA
   for (let celda=0;celda<CELDAS;celda++) {
-    const x0=celda%32*60, y0=Math.floor(celda/32)*60
+    const x0=celda%columnas*60, y0=Math.floor(celda/columnas)*60
     let r=0,g=0,b=0
     for (let y=y0;y<y0+60;y++) {
-      for (let i=(y*1920+x0)*4, fin=i+240;i<fin;i+=4) {
+      for (let i=(y*ancho+x0)*4, fin=i+240;i<fin;i+=4) {
         r+=rgba[i]
         g+=rgba[i+1]
         b+=rgba[i+2]

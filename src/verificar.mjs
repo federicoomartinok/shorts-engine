@@ -1,7 +1,8 @@
 import { readFileSync,renameSync } from 'node:fs'
 import { dirname } from 'node:path'
 import { hash } from '../scripts/reglas.mjs'
-import { comparar } from './firma.mjs'
+import { comparar,CELDA } from './firma.mjs'
+import { FORMATOS,MARCAS_DEMO } from './formatos.mjs'
 import { comprobarVoz } from './voz.mjs'
 import { proceso, ffprobe, etapaAudio } from './proceso.mjs'
 import { patron } from './audio.mjs'
@@ -10,27 +11,30 @@ function exigir(ok,motivo) {
   if (!ok) throw Error('QA '+motivo)
 }
 
-export function pistas({streams,frames}) {
+// Lo esperado sale de la línea compuesta: tamaño, fps y cantidad de cuadros.
+export function pistas({streams,frames},linea) {
+  const {ancho,alto}=FORMATOS[linea.formato], {cuadros,fps}=linea
+  const total=cuadros*1600
   const v=streams.find(s=>s.codec_type==='video')
   const a=streams.find(s=>s.codec_type==='audio')
   exigir(streams.length===2 && a && v,'dos pistas')
-  exigir(v.codec_name==='h264' && v.width===1920 && v.height===1080 &&
-    v.pix_fmt==='yuv420p' && v.avg_frame_rate==='30/1','formato de video')
+  exigir(v.codec_name==='h264' && v.width===ancho && v.height===alto &&
+    v.pix_fmt==='yuv420p' && v.avg_frame_rate===fps+'/1','formato de video')
   exigir(a.codec_name==='aac' && +a.sample_rate===48000 && a.channels===1,'formato de audio')
   exigir(v.color_range==='tv' && [v.color_space,v.color_transfer,v.color_primaries]
     .every(x=>x==='bt709'),'color')
   for(const s of [v,a]) {
     const [num,den]=s.time_base.split('/').map(Number)
     const lista=frames.filter(f=>f.stream_index===s.index)
-    exigir(s.start_pts===0 && s.duration_ts*num===12*den,'inicio o fin '+s.codec_type)
-    if (s===v) exigir(lista.length===360,'cuadros')
+    exigir(s.start_pts===0 && s.duration_ts*num*fps===cuadros*den,'inicio o fin '+s.codec_type)
+    if (s===v) exigir(lista.length===cuadros,'cuadros')
     let muestra=0
     for(const f of lista) {
       exigir(f.pts*num*48000===muestra*den,'PTS '+s.codec_type)
       muestra+=s===v?1600:f.nb_samples
     }
     // AAC puede entregar relleno en el último bloque de 1024 muestras.
-    exigir(muestra>=576000 && muestra-576000<(s===a?1024:1),'fin decodificado')
+    exigir(muestra>=total && muestra-total<(s===a?1024:1),'fin decodificado')
   }
 }
 
@@ -67,12 +71,13 @@ export function localizar(audio,k,centro) {
   return centro+offset
 }
 
-export function sincronia(audio,luma) {
+// Solo para la demo: tres ráfagas conocidas con su marca visual.
+export function sincronia(audio,luma,esperadas=MARCAS_DEMO,cuadros=360) {
   const marcas=[]
-  exigir(luma.length===360,'INCONCLUSA luminancia')
+  exigir(luma.length===cuadros,'INCONCLUSA luminancia')
   luma.forEach((y,i)=>{if(y>180) marcas.push(i)})
-  exigir(marcas.length===3,'INCONCLUSA marcas')
-  return [30,180,330].map((f,k)=>{
+  exigir(marcas.length===esperadas.length,'INCONCLUSA marcas')
+  return esperadas.map((f,k)=>{
     const muestra=localizar(audio,k,f*1600)
     const desvio=muestra/1600-marcas[k]
     exigir(marcas[k]===f && Math.abs(desvio)<=1,'SINCRONIA '+f+' desvío '+desvio)
@@ -107,22 +112,27 @@ export async function verificar(ruta,dir=dirname(ruta),corrida) {
   // a su instante de presentación. No se duplican ni eliminan cuadros.
   const sondeo=await inspeccionar(ruta)
   exigir(!corrida || sondeo.format?.tags?.comment===corrida,'candidato de otra corrida')
-  pistas(sondeo)
   const {linea,firmas,mezcla}=compuesto(dir)
+  pistas(sondeo,linea)
+  const {ancho,alto}=FORMATOS[linea.formato], marca=FORMATOS[linea.formato].marca(linea.zona)
   const entrada=['-hide_banner','-copyts','-i',ruta]
   const {log}=await etapaAudio('volumen',[...entrada,'-vn','-af','ebur128=peak=true','-f','null','-'])
   const niveles=nivel(log)
-  const pcm=await proceso('ráfagas',[...entrada,'-vn','-f','f32le','-'])
-  const y=await proceso('marcas',[...entrada,'-an','-vf','crop=48:48:72:72,extractplanes=y,scale=1:1:flags=area',
-    '-fps_mode','passthrough','-f','rawvideo','-'])
+  const pcm=await proceso('audio',[...entrada,'-vn','-f','f32le','-'])
   const audio=flotantes(pcm.datos)
-  const desvios=sincronia(audio,y.datos)
+  let desvios=[]
+  if (linea.marcas.length) {
+    const y=await proceso('marcas',[...entrada,'-an','-vf',
+      'crop=48:48:'+(marca.x+8)+':'+(marca.y+8)+',extractplanes=y,scale=1:1:flags=area',
+      '-fps_mode','passthrough','-f','rawvideo','-'])
+    desvios=sincronia(audio,y.datos,linea.marcas,linea.cuadros)
+  }
   const esperado=await proceso('mezcla',['-hide_banner','-i',mezcla,'-f','f32le','-'])
   const voz=comprobarVoz(audio,flotantes(esperado.datos),frases(linea))
-  const vistas=await proceso('firmas',[...entrada,'-an','-vf','extractplanes=y,scale=32:18:flags=area',
+  const vistas=await proceso('firmas',[...entrada,'-an','-vf','extractplanes=y,scale='+ancho/CELDA+':'+alto/CELDA+':flags=area',
     '-fps_mode','passthrough','-f','rawvideo','-'])
   const peorNivel=comparar(firmas,vistas.datos,linea.cuadros)
-  return {cuadros:360,...niveles,desvios,peorNivel,...voz}
+  return {cuadros:linea.cuadros,...niveles,desvios,peorNivel,...voz}
 }
 
 export async function publicar(dir,corrida) {

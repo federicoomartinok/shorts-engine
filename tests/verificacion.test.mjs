@@ -2,9 +2,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { copyFileSync,existsSync,mkdirSync,mkdtempSync,rmSync } from 'node:fs'
 import { setPriority } from 'node:os'
-import { trabajo } from '../src/trabajo.mjs'
 import { proceso } from '../src/proceso.mjs'
-import { leer } from '../src/leer.mjs'
+import { EN_PRUEBA, solo, demo } from './comun.mjs'
 import { publicar } from '../src/verificar.mjs'
 import { comparar,CELDAS,TOLERANCIA,DISTINTO } from '../src/firma.mjs'
 import { comprobarVoz } from '../src/voz.mjs'
@@ -25,11 +24,18 @@ const corrido=(a,b,d=4800)=>'asplit=3[x][y][z];[x]atrim=end_sample='+a+'[p];'+
 const otroAudio=(master,part,filtro)=>proceso('copia',['-y','-i',master,'-c:v','copy',
   '-af',filtro+',atrim=end_sample=576000','-c:a','aac','-b:a','192k',part])
 
-test('la imagen y el audio del candidato se comparan con lo compuesto',async t=>{
+// Lo que cubre cada candidato negativo, según dónde quedan la marca y el texto.
+const TAPADAS={
+  horizontal:['drawbox=x=200:y=0:w=1720:h=1080:c=black:t=fill','drawbox=x=0:y=200:w=1920:h=880:c=black:t=fill'],
+  vertical:['drawbox=x=0:y=150:w=1080:h=1770:c=black:t=fill','drawbox=x=0:y=400:w=1080:h=1040:c=black:t=fill']
+}
+
+for (const formato of EN_PRUEBA)
+test(formato+': la imagen y el audio del candidato se comparan con lo compuesto',async t=>{
   mkdirSync('build',{recursive:true})
-  const dir=mkdtempSync('build/verificacion-')
-  t.after(()=>rmSync(dir,{recursive:true,force:true}))
-  console.log(await trabajo(dir))
+  const raiz=mkdtempSync('build/verificacion-'), dir=raiz+'/'+formato
+  t.after(()=>rmSync(raiz,{recursive:true,force:true}))
+  console.log(await demo(raiz,solo(formato)))
   const master=dir+'/salida.mp4', part=dir+'/salida.part.mp4'
 
   await t.test('una recodificación fiel pasa',async()=>{
@@ -37,8 +43,8 @@ test('la imagen y el audio del candidato se comparan con lo compuesto',async t=>
     console.log(await publicar(dir))
   })
   for (const [nombre,filtro] of [
-    ['negro salvo la zona de marcas','drawbox=x=200:y=0:w=1720:h=1080:c=black:t=fill'],
-    ['imagen tapada de y=200 para abajo','drawbox=x=0:y=200:w=1920:h=880:c=black:t=fill'],
+    ['negro salvo la zona de marcas',TAPADAS[formato][0]],
+    ['imagen tapada donde está el contenido',TAPADAS[formato][1]],
     ['357 cuadros negros y solo quedan 30, 180 y 330',
       "drawbox=c=black:t=fill:enable='not(eq(n,30)+eq(n,180)+eq(n,330))'"],
     ['3 cuadros repetidos antes del corte y 3 quitados al final de la escena',
@@ -67,21 +73,21 @@ test('la imagen y el audio del candidato se comparan con lo compuesto',async t=>
 
 const PRODUCIDOS=['salida.part.mp4','linea.json','firmas.bin','mezcla.wav']
 
-test('solo se publica lo compuesto en esta corrida',async t=>{
+for (const formato of EN_PRUEBA) test(formato+': solo se publica lo compuesto en esta corrida',async t=>{
   mkdirSync('build',{recursive:true})
-  const dir=mkdtempSync('build/viejo-')
-  t.after(()=>rmSync(dir,{recursive:true,force:true}))
-  await trabajo(dir)
+  const raiz=mkdtempSync('build/viejo-'), dir=raiz+'/'+formato
+  t.after(()=>rmSync(raiz,{recursive:true,force:true}))
+  await demo(raiz,solo(formato))
   // Una corrida anterior, completa y válida, que quedó sin publicar.
   copyFileSync(dir+'/salida.mp4',dir+'/salida.part.mp4')
   for (const nombre of PRODUCIDOS) copyFileSync(dir+'/'+nombre,dir+'/anterior-'+nombre)
 
   await t.test('un render que no escribe nada no publica el candidato anterior',async()=>{
-    await assert.rejects(trabajo(dir,leer(),async()=>{}),/no escribió el candidato/)
+    await assert.rejects(demo(raiz,solo(formato),async()=>{}),/no escribió el candidato/)
     assert.equal(existsSync(dir+'/salida.part.mp4'),false)
   })
   await t.test('un candidato de otra corrida no se publica aunque reaparezca',async()=>{
-    await assert.rejects(trabajo(dir,leer(),async()=>{
+    await assert.rejects(demo(raiz,solo(formato),async()=>{
       for (const nombre of PRODUCIDOS) copyFileSync(dir+'/anterior-'+nombre,dir+'/'+nombre)
     }),/otra corrida/)
   })
