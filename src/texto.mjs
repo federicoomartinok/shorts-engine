@@ -44,6 +44,47 @@ export function formato(ctx,size) {
 
 export const INTERLINEADO = 1.12
 
+// Lo que un texto de la disposición muestra en el cuadro f: un trozo por renglón,
+// ya corrido.
+export function trozos(t,f,escena) {
+  const dx = t.dx?.[f-escena.inicio]??0, dy = t.dy?.[f-escena.inicio]??0
+  return t.renglones.map(r=>({texto:r.texto,x:r.x+dx,y:r.y+dy}))
+}
+
+export const visible = (t,f)=>f>=t.desde && f<t.hasta
+
+// La caja de la tinta, con el origen en x,y y el estado actual del contexto.
+export function caja(m,x,y) {
+  return {a:x-m.actualBoundingBoxLeft,b:x+m.actualBoundingBoxRight,
+    c:y-m.actualBoundingBoxAscent,d:y+m.actualBoundingBoxDescent}
+}
+
+let enCurso
+// El id del texto que se está dibujando, para que el chequeo sepa de quién es.
+export const escribiendo = ()=>enCurso
+
+// La única función que dibuja texto. Los módulos le pasan un texto de su
+// disposición; fuera de su intervalo no dibuja nada.
+export function escribir(ctx,t,f,escena) {
+  if (!visible(t,f)) return
+  ctx.save()
+  try {
+    formato(ctx,t.size)
+    if (t.rect) {
+      const {a,b,c,d} = t.rect
+      ctx.fillRect(a,c,b-a,d-c)
+    }
+    if (t.color) ctx.fillStyle = t.color
+    enCurso = t.id
+    trozos(t,f,escena).forEach(p=>{
+      ctx.fillText(p.texto,p.x,p.y)
+    })
+  } finally {
+    enCurso = undefined
+    ctx.restore()
+  }
+}
+
 // Funciones de texto comunes a las composiciones y al chequeo.
 export function recursos(fuente) {
   registrar(fuente)

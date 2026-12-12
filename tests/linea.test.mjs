@@ -17,8 +17,8 @@ for (const formato of EN_PRUEBA) test(formato+': el borde del sello cuenta aunqu
   const disposicion=tarjeta.componer[formato](
     {linea:compilar(datos,{salida}),escena:compilar(datos,{salida}).escenas[1]},
     zonaSegura(salida),recursos(datos.fuente))
-  const ultimo=disposicion.find(d=>d.campo==='texto').renglones.at(-1)
-  const {rect}=disposicion.find(d=>d.campo==='sello')
+  const ultimo=disposicion.find(d=>d.id==='texto').renglones.at(-1)
+  const {rect}=disposicion.find(d=>d.id==='sello')
   const prototipo=Object.getPrototypeOf(createCanvas(1,1).getContext('2d'))
   const medir=prototipo.measureText
   let descenso=rect.c-ultimo.y // Justo al borde superior del fondo.
@@ -130,7 +130,7 @@ for (const formato of EN_PRUEBA) test(formato+': errores antes de dibujar',()=>{
 
 test('dibujo sin reloj ni azar',()=>{
   const impuro=/\bDate\b|performance|Math\.random/
-  for (const nombre of ['tarjeta','lienzo','texto'])
+  for (const nombre of ['tarjeta','lienzo','texto','espia'])
     assert.doesNotMatch(readFileSync('src/'+nombre+'.mjs','utf8'),impuro)
   assert.match('Math.random()',impuro)
 })
@@ -205,7 +205,7 @@ test('con dos redes manda el mayor margen de cada lado',()=>{
 
 test('el chequeo y el dibujo usan la misma disposición',()=>{
   const corrida=dx=>conVertical((p,zona,rec)=>tarjeta.componer.vertical(p,zona,rec)
-    .map(t=>t.campo!=='texto' ? t : {...t,renglones:t.renglones.map(r=>({...r,x:r.x+dx}))}))
+    .map(t=>t.id!=='texto' ? t : {...t,renglones:t.renglones.map(r=>({...r,x:r.x+dx}))}))
   const l=vertical()
   const original=hash(dibujante(l).dibujar(30).data())
   const modulos=corrida(20)
