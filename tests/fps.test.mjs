@@ -260,3 +260,17 @@ for(const [fps,inicio,medio,fin] of [[24,24,30,36],[60,60,75,90]]) {
     assert.throws(()=>linea(d),/PALABRA_SIN_CUADRO/)
   })
 }
+
+test('el recorte llega hasta el último cuadro disponible en muestras',()=>{
+  const recorte=fps=>{
+    const d=clip(fps)
+    d.escenas.pop()
+    d.total=0
+    Object.assign(d.escenas[0],{ventana:48900,recortarVoz:true,frase:'uno dos'})
+    d.palabras.antes.push({palabra:'dos',inicio:48000,fin:50000})
+    return linea(d).escenas[0].subtitulos.at(-1)
+  }
+  // A 24 fps el video se acaba en 48000. A 60 llega a 48800.
+  assert.throws(()=>recorte(24),/dos PALABRA_SIN_CUADRO/)
+  assert.deepEqual(recorte(60),{texto:'dos',inicio:60,fin:61,muestra:48000,largo:800})
+})

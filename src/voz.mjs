@@ -68,6 +68,7 @@ export const desvioMaximo = fps => Math.min(porCuadro(fps),1600)
 // Se busca ambigüedad por frase en tramos de hasta seis segundos.
 // Se difiere el diagnóstico para dar prioridad al de las marcas.
 export function frases(escenas,fps=30) {
+  const tope=desvioMaximo(fps)
   const audio=new Float32Array(6*48000)
   const mezcla=new Float32Array(audio.length)
   let muestra=0,indice=0,usados=0,ambigua,corrida
@@ -86,7 +87,7 @@ export function frases(escenas,fps=30) {
           if(mezcla.subarray(0,usados).some(x=>x!==0)) {
             const {ambiguo,desfase}=correlacion(audio.subarray(0,usados),mezcla,0,usados)
             if(ambiguo) ambigua=escena.id
-            if(Math.abs(desfase)>1600) corrida=escena.id+' corrido '+desfase+' muestras'
+            if(Math.abs(desfase)>tope) corrida=escena.id+' corrido '+desfase+' muestras'
           }
           usados=0
           if(fin) indice++

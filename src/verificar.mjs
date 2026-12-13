@@ -74,8 +74,9 @@ export function localizar(audio,k,centro,margen=4*porCuadro(30)) {
   return centro+offset
 }
 
-export function sincronia(audio,luma,marcas=marcasDemo(30),cuadros=360,fps=30) {
-  return sincronizar(luma,marcas,cuadros,fps,(k,f)=>localizar(audio,k,f*porCuadro(fps),4*porCuadro(fps)))
+export function sincronia(audio,luma,marcas,cuadros,fps=30) {
+  const paso=porCuadro(fps)
+  return sincronizar(luma,marcas??marcasDemo(fps),cuadros??12*fps,fps,(k,f)=>localizar(audio,k,f*paso,4*paso))
 }
 
 function sincronizar(luma,marcasVideo,cuadros,fps,posicion) {
