@@ -2,7 +2,7 @@
 
 ## Sin publicar
 
-- La verificación compara la imagen de todos los cuadros y todo el audio con lo compuesto.
+- La verificación compara Y, Cb y Cr en celdas de 8×8 de todos los cuadros y el audio por banda cada 100 ms. Las referencias se procesan en flujo.
 - Solo se publica el candidato de la corrida en curso.
 - Se rechazan los textos sin caracteres visibles.
 - Un PID reutilizado ya no bloquea el candado de render.
