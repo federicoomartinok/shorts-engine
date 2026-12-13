@@ -10,12 +10,18 @@ function exigir(ok,motivo) {
   if (!ok) throw Error('QA '+motivo)
 }
 
+// Side data que cambia cómo se muestra la imagen sin tocar los cuadros.
+const PRESENTACION=['Display Matrix','Stereo 3D','Spherical Mapping','Frame Cropping']
+
 export function pistas({streams,frames}) {
   const v=streams.find(s=>s.codec_type==='video')
   const a=streams.find(s=>s.codec_type==='audio')
   exigir(streams.length===2 && a && v,'dos pistas')
   exigir(v.codec_name==='h264' && v.width===1920 && v.height===1080 &&
     v.pix_fmt==='yuv420p' && v.avg_frame_rate==='30/1','formato de video')
+  // Sin declarar (ausente o 0:1) se reproduce como 1:1.
+  exigir([undefined,'0:1','1:1'].includes(v.sample_aspect_ratio),'aspecto '+v.sample_aspect_ratio)
+  exigir(!v.side_data_list?.some(d=>PRESENTACION.includes(d.side_data_type)),'orientación o recorte')
   exigir(a.codec_name==='aac' && +a.sample_rate===48000 && a.channels===1,'formato de audio')
   exigir(v.color_range==='tv' && [v.color_space,v.color_transfer,v.color_primaries]
     .every(x=>x==='bt709'),'color')
@@ -93,8 +99,9 @@ export async function inspeccionar(ruta) {
 }
 
 // Lo que la composición declaró haber producido junto al candidato.
-async function compuesto(dir) {
+async function compuesto(dir,corrida) {
   const linea=JSON.parse(readFileSync(dir+'/linea.json'))
+  exigir(!corrida || linea.corrida===corrida,'línea de otra corrida')
   const firmas=dir+'/firmas.bin'
   exigir(await huella(firmas)===linea.hashFirmas,'IMAGEN firmas de otra composición')
   const mezcla=dir+'/mezcla.wav'
@@ -136,7 +143,7 @@ export async function verificar(ruta,dir=dirname(ruta),corrida) {
   const sondeo=await inspeccionar(ruta)
   exigir(!corrida || sondeo.format?.tags?.comment===corrida,'candidato de otra corrida')
   pistas(sondeo)
-  const {linea,firmas,mezcla}=await compuesto(dir)
+  const {linea,firmas,mezcla}=await compuesto(dir,corrida)
   const entrada=['-hide_banner','-copyts','-i',ruta]
   const {log}=await etapaAudio('volumen',[...entrada,'-vn','-af','ebur128=peak=true','-f','null','-'])
   const niveles=nivel(log)
@@ -157,7 +164,10 @@ export async function verificar(ruta,dir=dirname(ruta),corrida) {
 
 export async function publicar(dir,corrida) {
   const candidato=dir+'/salida.part.mp4'
+  // La verificación abre el candidato varias veces por su ruta.
+  const antes=await huella(candidato)
   const informe=await verificar(candidato,dir,corrida)
+  exigir(await huella(candidato)===antes,'candidato cambió durante la verificación')
   try { renameSync(candidato,dir+'/salida.mp4') }
   catch (e) { throw Error('No se pudo reemplazar el máster. Se conserva '+candidato+' '+e.code) }
   return informe
