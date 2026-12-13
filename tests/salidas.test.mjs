@@ -66,7 +66,7 @@ test('las dos salidas de un mismo guion',async t=>{
     const hashes=Object.fromEntries(archivos.map(n=>[n,hash(readFileSync(carpeta+'/'+n))]))
     assert.deepEqual(aprobado.sha256,hashes)
     assert.equal(informes.find(i=>i.salida===f).mp4,carpeta+'/salida.mp4')
-    return [aprobado.corrida,hashes,statSync(carpeta+'/salida.mp4').mtimeMs]
+    return [hash(readFileSync(dir+'/aprobado.json')),hashes,statSync(carpeta+'/salida.mp4').mtimeMs]
   }
   let rechazada
   for (const [nombre,sabotear,error,candidato] of [
