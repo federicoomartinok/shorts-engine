@@ -1,4 +1,5 @@
 import { cpSync,readFileSync } from 'node:fs'
+import { basename,dirname } from 'node:path'
 import { leer } from '../src/leer.mjs'
 import { trabajo } from '../src/trabajo.mjs'
 import { componer } from '../src/componer.mjs'
@@ -11,7 +12,8 @@ export const solo = (formato,datos=leer())=>({...datos,salidas:[salidaDe(formato
 export const demo = (dir,datos=leer(),render=componer)=>trabajo(dir,datos,render,{marcas:MARCAS_DEMO})
 
 export function vigente(destino) {
-  const {corrida}=JSON.parse(readFileSync(destino+'/aprobado.json'))
+  const {salidas}=JSON.parse(readFileSync(dirname(destino)+'/aprobado.json'))
+  const {corrida}=salidas.find(s=>s.id===basename(destino))
   return destino+'/corridas/'+corrida
 }
 
