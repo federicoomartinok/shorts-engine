@@ -81,7 +81,8 @@ function fallar(t,metodo,ruta,{antes=()=>{},veces=Infinity}={}) {
   const real=fs[metodo]
   let fallas=0
   const mock=t.mock.method(fs,metodo,(...args)=>{
-    if (args.at(-1)!==ruta || fallas>=veces) return real(...args)
+    const destino=metodo==='renameSync'?args[1]:args[0]
+    if (destino!==ruta || fallas>=veces) return real(...args)
     fallas++
     antes()
     throw error
@@ -94,6 +95,20 @@ function fallar(t,metodo,ruta,{antes=()=>{},veces=Infinity}={}) {
   }
   t.after(restaurar)
   return {error,restaurar,fallas:()=>fallas}
+}
+
+for (const veces of [1,Infinity]) {
+  const pasajero=veces===1
+  test('EPERM '+(pasajero?'pasajero':'permanente')+' al leer un candado vivo conserva al dueño',t=>{
+    const dir=preparar(t)
+    const archivo=join(dir,'pid')
+    writeFileSync(archivo,String(process.pid))
+    const leer=readFileSync
+    const falla=fallar(t,'readFileSync',archivo,{veces})
+    assert.throws(()=>tomar(dir),pasajero?/PC ocupada/:e=>e===falla.error)
+    assert.equal(falla.fallas(),pasajero?1:51)
+    assert.equal(leer(archivo,'utf8'),String(process.pid))
+  })
 }
 
 // El otro proceso entra justo cuando falla la operación.
