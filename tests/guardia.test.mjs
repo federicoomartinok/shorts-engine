@@ -2,6 +2,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { spawn,spawnSync } from 'node:child_process'
 import { once } from 'node:events'
+import fs from 'node:fs'
+import { syncBuiltinESMExports } from 'node:module'
 import { mkdirSync,mkdtempSync,readFileSync,readdirSync,rmSync,utimesSync,writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { tomar } from '../src/guardia.mjs'
@@ -69,6 +71,86 @@ test('el candado identifica al proceso y no solo a su PID',t=>{
   writeFileSync(dir+'/'+propio,ajeno(t))
   t.mock.method(console,'warn',()=>{})
   tomar(dir)()
+})
+
+// Simula Windows y hace fallar con EPERM una operación de fs sobre una ruta.
+function fallar(t,metodo,ruta,{antes=()=>{},veces=Infinity}={}) {
+  const plataforma=Object.getOwnPropertyDescriptor(process,'platform')
+  Object.defineProperty(process,'platform',{...plataforma,value:'win32'})
+  const error=Object.assign(Error('EPERM simulado'),{code:'EPERM'})
+  const real=fs[metodo]
+  let fallas=0
+  const mock=t.mock.method(fs,metodo,(...args)=>{
+    const destino=metodo==='renameSync'?args[1]:args[0]
+    if (destino!==ruta || fallas>=veces) return real(...args)
+    fallas++
+    antes()
+    throw error
+  })
+  syncBuiltinESMExports()
+  const restaurar=()=>{
+    Object.defineProperty(process,'platform',plataforma)
+    mock.mock.restore()
+    syncBuiltinESMExports()
+  }
+  t.after(restaurar)
+  return {error,restaurar,fallas:()=>fallas}
+}
+
+for (const veces of [1,Infinity]) {
+  const pasajero=veces===1
+  test('EPERM '+(pasajero?'pasajero':'permanente')+' al leer un candado vivo conserva al dueño',t=>{
+    const dir=preparar(t)
+    const archivo=join(dir,'pid')
+    writeFileSync(archivo,String(process.pid))
+    const leer=readFileSync
+    const falla=fallar(t,'readFileSync',archivo,{veces})
+    assert.throws(()=>tomar(dir),pasajero?/PC ocupada/:e=>e===falla.error)
+    assert.equal(falla.fallas(),pasajero?1:51)
+    assert.equal(leer(archivo,'utf8'),String(process.pid))
+  })
+}
+
+// El otro proceso entra justo cuando falla la operación.
+for (const [metodo,destino] of [['readdirSync',d=>d],['unlinkSync',d=>join(d,'pid')],['rmdirSync',d=>d]])
+  test('EPERM de '+metodo+' mientras otro toma el candado termina en PC ocupada',t=>{
+    const dir=preparar(t)
+    writeFileSync(dir+'/pid',muerto())
+    const antes=()=>{
+      rmSync(dir+'/pid',{force:true})
+      writeFileSync(dir+'/ganador',String(process.pid))
+    }
+    const falla=fallar(t,metodo,destino(dir),{antes,veces:metodo==='readdirSync'?1:Infinity})
+    assert.throws(()=>tomar(dir),/PC ocupada/)
+    assert.equal(falla.fallas(),1)
+  })
+
+// El destino estorbó al renombrar y ya no está al volver a mirar.
+test('EPERM de renameSync sin destino a la vista se reintenta',t=>{
+  const dir=preparar(t)
+  rmSync(dir,{recursive:true})
+  const falla=fallar(t,'renameSync',dir,{veces:1})
+  tomar(dir)()
+  assert.equal(falla.fallas(),1)
+})
+
+for (const metodo of ['readdirSync','rmdirSync']) test('EPERM permanente de '+metodo+' sale con el error original en poco tiempo',t=>{
+  const dir=preparar(t)
+  writeFileSync(dir+'/pid',muerto())
+  const falla=fallar(t,metodo,dir)
+  const inicio=Date.now()
+  assert.throws(()=>tomar(dir),e=>e===falla.error)
+  assert.ok(Date.now()-inicio<5000)
+  assert.equal(falla.fallas(),51)
+})
+
+test('la liberación del candado propio informa su EPERM sin reintentar',t=>{
+  const dir=preparar(t)
+  rmSync(dir,{recursive:true})
+  const liberar=tomar(dir)
+  const falla=fallar(t,'rmdirSync',dir)
+  assert.throws(liberar,e=>e===falla.error)
+  assert.equal(falla.fallas(),1)
 })
 
 test('dos procesos recuperan el mismo candado y solo uno entra',{timeout:10000},async t=>{

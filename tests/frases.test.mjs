@@ -1,0 +1,37 @@
+﻿import test from 'node:test'
+import assert from 'node:assert/strict'
+import { frases } from '../src/voz.mjs'
+
+function comprobar(mezcla,desfase) {
+  const prueba=frases([{id:'larga',subtitulos:[{muestra:0,largo:mezcla.length}]}])
+  const pares=new Float32Array(2*mezcla.length)
+  for(let i=0;i<mezcla.length;i++) {
+    pares[2*i]=mezcla[i-desfase]??0
+    pares[2*i+1]=mezcla[i]
+  }
+  prueba.medir(pares)
+  prueba.terminar()
+}
+
+// Una referencia no periódica seguida de un último tramo de silencio digital.
+const larga=new Float32Array(7*48000)
+let estado=1
+for(let i=0;i<5*48000;i++) {
+  estado=(Math.imul(1664525,estado)+1013904223)>>>0
+  larga[i]=estado/2**32-.5
+}
+
+test('la cola muda de una frase larga no inventa un desfase',()=>{
+  comprobar(larga,0)
+})
+
+test('la cola muda no oculta un desfase real de dos cuadros',()=>{
+  assert.throws(()=>comprobar(larga,3200),/corrido 3200 muestras/)
+})
+
+test('un impulso muy tenue todavía permite medir el desfase',()=>{
+  const tenue=new Float32Array(48000)
+  tenue[8000]=2**-20
+  comprobar(tenue,0)
+  assert.throws(()=>comprobar(tenue,3200),/corrido 3200 muestras/)
+})

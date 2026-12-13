@@ -4,6 +4,8 @@ Nació para videos largos. Pese al nombre, genera video 16:9 y 9:16 desde un mis
 
 <img src="assets/diagramas/recorrido.svg" alt="Recorrido del motor. Un solo archivo, escenas.json, junto con los tiempos de cada palabra, declara una salida horizontal 16:9 y una vertical 9:16. Antes de renderizar se chequean las dos; si algo falla, no se renderiza nada. Después, de a una salida por vez: mezcla de audio, dibujo y codificación, y verificación del mp4. Si la verificación pasa, sale el video final; si falla, ese video no se publica y queda el anterior." width="720">
 
+El diagrama se escribe desde `scripts/diagrama.mjs`: después de cambiarlo, `npm run diagrama` y copiar en `assets.json` el sha256 que imprime.
+
 Requiere Node ≥22 (CI en 26), FFmpeg con libx264 y FFprobe en PATH o indicados por MOTOR_FFMPEG y MOTOR_FFPROBE. Probado con FFmpeg 9.1 en Windows x64. El motor no distribuye ni instala FFmpeg.
 
 ```sh
@@ -12,8 +14,28 @@ npm test
 npm run demo
 ```
 
-La demo sintetiza el sonido y verifica el candidato antes de publicar `build/demo/horizontal/salida.mp4` (1920×1080) y `build/demo/vertical/salida.mp4` (1080×1920), de 12 s a 30 fps. Además de pistas, volumen y marcas, compara la imagen de cada cuadro con la compuesta y el audio con la mezcla, frase por frase y en ventanas de 100 ms. El plazo sin avance de cada proceso se ajusta en milisegundos con MOTOR_PLAZO_MS.
+La demo sintetiza el sonido y verifica el candidato antes de publicar cada salida (12 s, 1080p30). Además de pistas, volumen y marcas, compara los tres canales de cada cuadro con la composición y el audio con la mezcla por bandas en ventanas de 100 ms. Consultá los [límites medidos de la verificación](VERIFICACION.md). El plazo sin avance de cada proceso se ajusta en milisegundos con MOTOR_PLAZO_MS.
+
+## Dónde queda el video
+
+La demo imprime las dos rutas aprobadas. En `build/demo/horizontal/` y `build/demo/vertical/`, leé `aprobado.json`. Su campo `corrida` identifica la carpeta `corridas/<corrida>/`, que contiene `salida.mp4`, `linea.json`, `firmas.bin` y `mezcla.wav`. El campo `sha256` guarda la huella de cada archivo.
+
+Todas las salidas se verifican antes de reemplazar los indicadores, uno por salida. Cada reemplazo es atómico. Una interrupción del sistema entre dos reemplazos puede dejar salidas de distintas corridas. Si falla la composición o la verificación, se conservan las aprobadas. La carpeta rechazada queda disponible hasta que termine la siguiente corrida de esa salida. Para conservar una versión anterior, copiala antes de volver a ejecutar la demo.
 
 ![Segunda tarjeta de la demo](tests/oro/win32-x64/330.png)
 
-El diagrama se escribe desde `scripts/diagrama.mjs`: después de cambiarlo, `npm run diagrama` y copiar en `assets.json` el sha256 que imprime.
+## Anclas y subtítulos
+
+En `veredicto.en`, `@cierto` elige la primera aparición y `@cierto$` la última. Para palabras con cifras o signos usá comillas simples. Por ejemplo, `@'C++'#2+0.3` marca 0,3 segundos después de la segunda aparición de C++, `@'C#'$` marca el último C# y `@'-2'` busca el número negativo. Los sufijos se escriben fuera de las comillas.
+
+Las anclas y el énfasis ignoran mayúsculas, diferencias entre NFC y NFD y puntuación de frase en los bordes. Así, `¿Cierto?` coincide con `cierto`. Se conservan los acentos y los signos distintivos como `+`, `#`, `%`, `$`, `&`, `@` y el menos de un número.
+
+Cada escena puede incluir `"subtitulos": {"palabras": 3, "enfasis": ["cuadrado"]}`. Se agrupan hasta tres entradas de la toma y se corta al llegar a una pausa de 19 200 muestras (0,4 s), ajustable con `pausa`. El énfasis se aplica por palabra mientras se dice. También se puede destacar una entrada completa. Los bloques usan dos renglones por defecto y admiten de uno a cuatro con `renglones`.
+
+Para fijar los tiempos a mano, usá por ejemplo `"subtitulos": {"bloques": [{"texto": "Un cuadrado", "inicio": 40000, "fin": 120000}, {"texto": "tiene cuatro lados", "inicio": 130000, "fin": 260000}]}`. Los tiempos son muestras desde el comienzo de la escena a 48 kHz. Quien escribe el bloque decide cuándo aparece, incluso antes de la voz. Los textos deben reproducir la frase en orden. La toma sigue definiendo el audio.
+
+## Qué se comprueba antes del render
+
+El motor controla las cajas y el dibujo de cada cuadro. Para medir la visibilidad compara la composición con tinta y sin ella tras la entrada, al 25 %, 50 % y 75 %, en el último cuadro visible y cuando cambian otras capas declaradas, incluidos sello, marcador y subtítulos. También comprueba las palabras destacadas. Un cambio entre muestras puede pasar inadvertido.
+
+Los módulos son código de confianza. El control intercepta las llamadas de texto durante la composición y el dibujo, incluso sobre otro lienzo. Si un módulo pega como imagen texto ya dibujado en otro lienzo fuera de ese control, el motor no lo detecta.

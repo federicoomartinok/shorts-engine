@@ -11,10 +11,11 @@ export function etapaAudio(etapa,args,opciones) {
 }
 
 export function proceso(etapa,args,{
-  bin=ffmpeg(), cuadros, plazo=Number(process.env.MOTOR_PLAZO_MS??30000), signal, progreso=false
+  bin=ffmpeg(), cuadros, bloque, cola=0, recibir, plazo=Number(process.env.MOTOR_PLAZO_MS??30000), signal, progreso=false
 }={}) {
   return new Promise((resolve,reject)=>{
     if (!Number.isInteger(plazo) || plazo<1 || plazo>2147483647) throw Error('ENTORNO plazo')
+    if(recibir && (!Number.isSafeInteger(bloque) || bloque<1)) throw Error('ENTORNO bloque')
     const hijo=spawn(bin,args,{windowsHide:true})
     let ultimo=-1, diagnostico='', fallo, timer, terminado=!cuadros
     let codificados=0, tiempo=''
@@ -31,7 +32,26 @@ export function proceso(etapa,args,{
     hijo.on('error',e=>cancelar(e.message))
     hijo.stdin.on('error',e=>cancelar(e.message))
     let pendiente='', micros=-1
+    // Los cortes de stdout no respetan los límites de los cuadros.
+    const buffer=recibir && Buffer.alloc(bloque)
+    let usados=0
     hijo.stdout.on('data',b=>{
+      if (recibir) {
+        if (fallo) return
+        avance()
+        try {
+          for(let i=0;i<b.length;) {
+            const n=b.copy(buffer,usados,i)
+            usados+=n
+            i+=n
+            if(usados===bloque) {
+              recibir(buffer)
+              usados=0
+            }
+          }
+        } catch(e) { cancelar(e) }
+        return
+      }
       if (!progreso) { salida.push(b); avance(); return }
       const lineas=(pendiente+b).split(/\r?\n/)
       pendiente=lineas.pop()
@@ -52,6 +72,10 @@ export function proceso(etapa,args,{
       signal?.removeEventListener('abort',abortar)
       process.off('SIGINT',abortar)
       process.off('SIGTERM',abortar)
+      if (fallo instanceof Error) return reject(fallo)
+      if (!fallo && usados && usados===cola) {
+        try { recibir(buffer.subarray(0,usados)) } catch(e) { return reject(e) }
+      } else if (usados!==cola) fallo ??= "bloque incompleto"
       if (fallo || codigo!==0 || !terminado) {
         const error=Error(etapa+' PID '+hijo.pid+' último cuadro '+ultimo+' '+(fallo||senial||'salida '+codigo)+'\n'+diagnostico.trim().split('\n').slice(-20).join('\n'))
         error.pid=hijo.pid

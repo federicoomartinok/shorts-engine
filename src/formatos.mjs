@@ -8,8 +8,9 @@ export const FORMATOS = Object.freeze({
   vertical:{ancho:1080,alto:1920,minimo:38,
     marca:zona=>({x:2*Math.round((zona.x0+zona.x1-MARCA)/4),y:64})}
 })
-// Cuadros de las ráfagas y marcas de sincronía. Son de la demo, no de un video.
-export const MARCAS_DEMO = Object.freeze([30,180,330])
+// Segundos de las ráfagas y marcas de sincronía. Son de la demo, no de un video.
+const SEGUNDOS_DEMO = Object.freeze([1,6,11])
+export const marcasDemo = fps => SEGUNDOS_DEMO.map(s=>s*fps)
 
 // Zona segura de una salida: el mayor margen de cada lado manda.
 export function zonaSegura(salida) {
