@@ -57,7 +57,7 @@ test('la imagen y el audio del candidato se comparan con lo compuesto',async t=>
     ['matriz BT.601','scale=in_color_matrix=bt709:out_color_matrix=bt601'],
     ['rango completo','scale=in_range=tv:out_range=pc,setparams=range=tv'],
     ['zona dañada',"delogo=x=900:y=460:w=96:h=64:enable='eq(n,90)'"],
-    ['un cuadro repetido','loop=loop=1:size=1:start=5,trim=end_frame=360,setpts=N/30/TB']
+    ['un cuadro repetido',"loop=loop=1:size=1:start=5,select='not(eq(n,7))',setpts=N/30/TB"]
   ]) await t.test(nombre+' con etiquetas BT.709',async()=>{
     await otraImagen(base,part,filtro)
     await assert.rejects(publicar(dir,corrida),/QA IMAGEN detalle/)
@@ -75,7 +75,7 @@ test('la imagen y el audio del candidato se comparan con lo compuesto',async t=>
   })
   for(const [nombre,filtro] of [
     ...tonos,
-    ['clic',"aeval='val(0)+0.45*between(n,96000,96015)',pan=mono|c0=c0"],
+    ['clic',"aeval='val(0)+0.45*between(n,259200,259215)',pan=mono|c0=c0"],
     ['ruido',"aeval='val(0)+0.08*(random(0)-0.5)*between(t,1.9,2.4)',pan=mono|c0=c0"]
   ]) await t.test(nombre,async()=>{
     await otroAudio(base,part,filtro)
