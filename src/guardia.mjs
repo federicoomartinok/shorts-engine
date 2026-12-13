@@ -89,18 +89,15 @@ export function tomar(dir='build/render.lock') {
         try { renameSync(temporal,dir) }
         catch (e) {
           if (['EEXIST','ENOTEMPTY'].includes(e.code)) continue
-          if (process.platform==='win32' && e.code==='EPERM') {
-            // Windows también usa EPERM si el destino ya existe.
-            try { readdirSync(dir); continue } catch { throw e }
-          }
           throw e
         }
         adquirido=true
         if (recuperado) console.warn('Se recuperó el candado de render huérfano')
         return ()=>retirar(dir,[nombre])
       } catch (e) {
-        // En Windows, EPERM en cualquier paso puede ser que otro esté cambiando
-        // el candado: se vuelve a mirar quién lo tiene, hasta 50 veces.
+        // Windows da EPERM si el destino del renombre ya existe y también en
+        // cualquier paso mientras otro cambia el candado: se vuelve a mirar
+        // quién lo tiene, hasta 50 veces.
         if (process.platform!=='win32' || e.code!=='EPERM' || ++reintentos>50) throw e
         Atomics.wait(new Int32Array(new SharedArrayBuffer(4)),0,0,10)
       }

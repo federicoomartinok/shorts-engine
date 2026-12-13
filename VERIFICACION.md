@@ -47,7 +47,7 @@ El límite es 0,010 RMS en cada banda. Los tonos de prueba tienen amplitud de pi
 | Voz armónica fiel | 0,000573 | 0,000223 | 0,000058 |
 | Tono de 3 kHz sobre palabra | 0,003016 | 0,013034 | 0,008534 |
 
-En la voz armónica, el menor máximo entre los ocho tonos dio 0,01261. El clic de 16 muestras de amplitud 0,45 dio 0,01880. El ruido añadido de amplitud ±0,04 dio 0,01557, un corte de 200 ms dio 0,09528, bajar a la mitad el nivel dio 0,06073 e invertir el audio dio 0,14225. Son resultados de esos ejemplos. Un clic aislado de una muestra o una bajada de nivel pequeña pueden pasar.
+En la voz armónica, el menor máximo entre los ocho tonos dio 0,01261. El clic de 16 muestras de amplitud 0,45 dio 0,01880. El ruido añadido de amplitud ±0,04 dio 0,01557, un corte de 200 ms dio 0,09528, bajar a la mitad el nivel dio 0,06073 e invertir el audio dio 0,14225. Son resultados de esos ejemplos. Un clic aislado de una muestra o una bajada de nivel pequeña pueden pasar. Como el límite es absoluto, un sonido cuyo nivel en cada banda no pasa de 0,010 RMS (unos −40 dBFS), por ejemplo una música muy tenue en una pausa, puede faltar entero sin que la verificación lo vea. El control anterior, relativo a la energía de cada ventana, lo detectaba en una pausa.
 
 ## Almacenamiento
 
