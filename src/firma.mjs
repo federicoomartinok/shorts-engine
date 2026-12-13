@@ -26,7 +26,8 @@ export function firmar(rgba,ancho=1920) {
 // no se distinguen de la compresión.
 export const TOLERANCIA = 8
 export const DISTINTO = 3
-const VECINOS = 3
+// Cuántos cuadros a cada lado se comparan: 0,1 s, y nunca menos de tres.
+export const vecinos = fps => Math.max(3,Math.round(fps/10))
 
 function diferencia(a,b) {
   let peor=0, suma=0
@@ -38,7 +39,8 @@ function diferencia(a,b) {
   return {peor,suma}
 }
 
-export function comparar(compuestas,decodificadas,cuadros) {
+export function comparar(compuestas,decodificadas,cuadros,fps) {
+  const lado=vecinos(fps)
   const largo=cuadros*CELDAS
   if (compuestas.length!==largo || decodificadas.length!==largo)
     throw Error('QA IMAGEN cantidad de cuadros')
@@ -49,7 +51,7 @@ export function comparar(compuestas,decodificadas,cuadros) {
     const {peor,suma}=diferencia(vista,propia)
     if (peor>TOLERANCIA) throw Error('QA IMAGEN cuadro '+f+' difiere '+peor+' niveles')
     if (peor>peorNivel) peorNivel=peor
-    for (let v=Math.max(0,f-VECINOS);v<=Math.min(cuadros-1,f+VECINOS);v++) {
+    for (let v=Math.max(0,f-lado);v<=Math.min(cuadros-1,f+lado);v++) {
       if (v===f || diferencia(propia,de(compuestas,v)).peor<=DISTINTO) continue
       if (diferencia(vista,de(compuestas,v)).suma<=suma)
         throw Error('QA IMAGEN cuadro '+f+' se parece al '+v)

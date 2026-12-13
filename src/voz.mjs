@@ -1,7 +1,9 @@
+import { porCuadro } from './reloj.mjs'
+
 export const VENTANA = 4800
 
-// Correlación normalizada de mezcla[a, b) contra el audio corrido hasta cuatro
-// cuadros a cada lado. Se busca cada 4 muestras y se afina alrededor del máximo.
+// Correlación normalizada de mezcla[a, b) contra el audio corrido hasta 6400
+// muestras (133 ms) a cada lado. Se busca cada 4 muestras y se afina alrededor del máximo.
 export function correlacion(audio,mezcla,a,b) {
   let energia=0
   for (let j=a;j<b;j+=4) energia+=mezcla[j]**2
@@ -52,14 +54,18 @@ export function residuos(audio,mezcla,desfase) {
 // correla 0,954 y deja 0,56; un silencio deja 1.
 export const PARECIDO = 0.98
 export const RESIDUO = 0.05
-const DESVIO = 1600
+// Desvío de audio admitido: un cuadro, y nunca más de 1600 muestras (33 ms).
+// Son 1600 a 24, 25 y 30 fps, 960 a 50 y 800 a 60.
+const MAXIMO = 1600
+export const desvioMaximo = fps => Math.min(porCuadro(fps),MAXIMO)
 
-export function comprobarVoz(audio,mezcla,frases) {
+export function comprobarVoz(audio,mezcla,frases,fps) {
+  const tope=desvioMaximo(fps)
   function ubicar(nombre,a,b) {
     const c=correlacion(audio,mezcla,a,b)
     if (c.ambiguo) throw Error('QA AUDIO '+nombre+' ambiguo')
     if (!(c.r>=PARECIDO)) throw Error('QA AUDIO '+nombre+' no coincide con la mezcla '+c.r.toFixed(3))
-    if (Math.abs(c.desfase)>DESVIO) throw Error('QA AUDIO '+nombre+' corrido '+c.desfase+' muestras')
+    if (!(Math.abs(c.desfase)<=tope)) throw Error('QA AUDIO '+nombre+' corrido '+c.desfase+' muestras')
     return c
   }
   // Las frases van primero: dicen cuál falló.

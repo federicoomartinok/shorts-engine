@@ -3,18 +3,12 @@ import assert from 'node:assert/strict'
 import { copyFileSync,existsSync,mkdirSync,mkdtempSync,rmSync } from 'node:fs'
 import { setPriority } from 'node:os'
 import { proceso } from '../src/proceso.mjs'
-import { EN_PRUEBA, solo, demo } from './comun.mjs'
+import { EN_PRUEBA, solo, demo, otraImagen } from './comun.mjs'
 import { publicar } from '../src/verificar.mjs'
 import { comparar,CELDAS,TOLERANCIA,DISTINTO } from '../src/firma.mjs'
 import { comprobarVoz } from '../src/voz.mjs'
 
 setPriority(10)
-
-// Recodifica el máster con otra imagen y deja el audio intacto.
-export const otraImagen = (master,part,filtro)=>proceso('copia',['-y','-i',master,'-vf',filtro,
-  '-fps_mode','passthrough','-c:v','libx264','-preset','veryfast','-threads:v','4','-crf','16',
-  '-colorspace','bt709','-color_primaries','bt709','-color_trc','bt709','-color_range','tv',
-  '-x264-params','colorprim=bt709:transfer=bt709:colormatrix=bt709','-c:a','copy',part])
 
 // Atrasa el tramo [a, b) de muestras sobre el silencio que le sigue.
 const corrido=(a,b,d=4800)=>'asplit=3[x][y][z];[x]atrim=end_sample='+a+'[p];'+
@@ -99,18 +93,18 @@ test('firmas: tolerancia de compresión y parecido con los vecinos',()=>{
   const paso=DISTINTO+1
   const serie=niveles=>Buffer.from(niveles.flatMap(n=>[n,...Array(CELDAS-1).fill(50)]))
   const compuestas=serie([50,50+paso,50+2*paso,50+3*paso])
-  assert.equal(comparar(compuestas,serie([50,50+paso,50+2*paso,50+3*paso]),4),0)
+  assert.equal(comparar(compuestas,serie([50,50+paso,50+2*paso,50+3*paso]),4,30),0)
   assert.ok(paso<=TOLERANCIA)
-  assert.throws(()=>comparar(compuestas,serie([50,50,50+2*paso,50+3*paso]),4),/cuadro 1 se parece al 0/)
-  assert.throws(()=>comparar(compuestas,serie([50+TOLERANCIA+1,50+paso,50+2*paso,50+3*paso]),4),/difiere/)
-  assert.throws(()=>comparar(compuestas,compuestas.subarray(CELDAS),4),/cantidad/)
+  assert.throws(()=>comparar(compuestas,serie([50,50,50+2*paso,50+3*paso]),4,30),/cuadro 1 se parece al 0/)
+  assert.throws(()=>comparar(compuestas,serie([50+TOLERANCIA+1,50+paso,50+2*paso,50+3*paso]),4,30),/difiere/)
+  assert.throws(()=>comparar(compuestas,compuestas.subarray(CELDAS),4,30),/cantidad/)
   // Donde la imagen no cambia, los vecinos son iguales y no se les exige nada.
   const quieta=serie([50,50,50,50])
-  assert.equal(comparar(quieta,quieta,4),0)
+  assert.equal(comparar(quieta,quieta,4,30),0)
 })
 
 test('un parecido ambiguo bloquea',()=>{
   // Un tono puro coincide igual de bien en cada período: no se sabe dónde quedó.
   const tono=Float32Array.from({length:48000},(_,i)=>Math.sin(2*Math.PI*i/48))
-  assert.throws(()=>comprobarVoz(tono,tono,[{id:'tono',desde:9600,hasta:38400}]),/ambiguo/)
+  assert.throws(()=>comprobarVoz(tono,tono,[{id:'tono',desde:9600,hasta:38400}],30),/ambiguo/)
 })

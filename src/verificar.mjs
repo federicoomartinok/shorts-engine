@@ -3,7 +3,8 @@ import { dirname } from 'node:path'
 import { hash } from '../scripts/reglas.mjs'
 import { comparar,CELDA } from './firma.mjs'
 import { FORMATOS,marcasDemo } from './formatos.mjs'
-import { comprobarVoz } from './voz.mjs'
+import { comprobarVoz,desvioMaximo } from './voz.mjs'
+import { FPS,porCuadro } from './reloj.mjs'
 import { proceso, ffprobe, etapaAudio } from './proceso.mjs'
 import { patron } from './audio.mjs'
 
@@ -14,7 +15,8 @@ function exigir(ok,motivo) {
 // Lo esperado sale de la línea compuesta: tamaño, fps y cantidad de cuadros.
 export function pistas({streams,frames},linea) {
   const {ancho,alto}=FORMATOS[linea.formato], {cuadros,fps}=linea
-  const total=cuadros*1600
+  exigir(FPS.includes(fps),'fps fuera de la lista '+fps)
+  const paso=porCuadro(fps), total=cuadros*paso
   const v=streams.find(s=>s.codec_type==='video')
   const a=streams.find(s=>s.codec_type==='audio')
   exigir(streams.length===2 && a && v,'dos pistas')
@@ -31,7 +33,7 @@ export function pistas({streams,frames},linea) {
     let muestra=0
     for(const f of lista) {
       exigir(f.pts*num*48000===muestra*den,'PTS '+s.codec_type)
-      muestra+=s===v?1600:f.nb_samples
+      muestra+=s===v?paso:f.nb_samples
     }
     // AAC puede entregar relleno en el último bloque de 1024 muestras.
     exigir(muestra>=total && muestra-total<(s===a?1024:1),'fin decodificado')
@@ -72,15 +74,16 @@ export function localizar(audio,k,centro) {
 }
 
 // Solo para la demo: tres ráfagas conocidas con su marca visual.
-export function sincronia(audio,luma,esperadas=marcasDemo(30),cuadros=360) {
+export function sincronia(audio,luma,esperadas=marcasDemo(30),cuadros=360,fps=30) {
+  const paso=porCuadro(fps), tope=desvioMaximo(fps)
   const marcas=[]
   exigir(luma.length===cuadros,'INCONCLUSA luminancia')
   luma.forEach((y,i)=>{if(y>180) marcas.push(i)})
   exigir(marcas.length===esperadas.length,'INCONCLUSA marcas')
   return esperadas.map((f,k)=>{
-    const muestra=localizar(audio,k,f*1600)
-    const desvio=muestra/1600-marcas[k]
-    exigir(marcas[k]===f && Math.abs(desvio)<=1,'SINCRONIA '+f+' desvío '+desvio)
+    const muestra=localizar(audio,k,f*paso)
+    const desvio=muestra/paso-marcas[k]
+    exigir(marcas[k]===f && Math.abs(muestra-marcas[k]*paso)<=tope,'SINCRONIA '+f+' desvío '+desvio)
     return desvio
   })
 }
@@ -125,13 +128,13 @@ export async function verificar(ruta,dir=dirname(ruta),corrida) {
     const y=await proceso('marcas',[...entrada,'-an','-vf',
       'crop=48:48:'+(marca.x+8)+':'+(marca.y+8)+',extractplanes=y,scale=1:1:flags=area',
       '-fps_mode','passthrough','-f','rawvideo','-'])
-    desvios=sincronia(audio,y.datos,linea.marcas,linea.cuadros)
+    desvios=sincronia(audio,y.datos,linea.marcas,linea.cuadros,linea.fps)
   }
   const esperado=await proceso('mezcla',['-hide_banner','-i',mezcla,'-f','f32le','-'])
-  const voz=comprobarVoz(audio,flotantes(esperado.datos),frases(linea))
+  const voz=comprobarVoz(audio,flotantes(esperado.datos),frases(linea),linea.fps)
   const vistas=await proceso('firmas',[...entrada,'-an','-vf','extractplanes=y,scale='+ancho/CELDA+':'+alto/CELDA+':flags=area',
     '-fps_mode','passthrough','-f','rawvideo','-'])
-  const peorNivel=comparar(firmas,vistas.datos,linea.cuadros)
+  const peorNivel=comparar(firmas,vistas.datos,linea.cuadros,linea.fps)
   return {cuadros:linea.cuadros,...niveles,desvios,peorNivel,...voz}
 }
 
