@@ -35,7 +35,7 @@ function compartidos({size,renglones}) {
 test('dos renglones de un título no comparten tinta',()=>{
   const d=guion(), l=compilado(d)
   const titulo=tarjeta.componer.vertical({linea:l,escena:l.escenas[0]},l.zona,recursos(d.fuente))
-    .find(t=>t.campo==='texto')
+    .find(t=>t.id==='texto')
   assert.equal(titulo.size,176)
   assert.deepEqual(titulo.renglones.map(r=>r.texto),['pppppp','ẮẮẮẮẮẮ'])
   assert.equal(compartidos(titulo),0)
@@ -45,7 +45,7 @@ test('dos renglones de un título no comparten tinta',()=>{
 })
 
 test('renglones pisados de un mismo texto no compilan',()=>{
-  const fijo=(p,zona,rec)=>tarjeta.componer.vertical(p,zona,rec).map(t=>t.campo!=='texto' ? t :
+  const fijo=(p,zona,rec)=>tarjeta.componer.vertical(p,zona,rec).map(t=>t.id!=='texto' ? t :
     {...t,renglones:t.renglones.map((r,i)=>({...r,y:t.renglones[0].y+i*197}))})
   const modulos={tarjeta:{...tarjeta,componer:{...tarjeta.componer,vertical:fijo}}}
   assert.throws(()=>compilado(guion(),modulos),/vertical pregunta texto cuadro \d+ SOLAPE/)
