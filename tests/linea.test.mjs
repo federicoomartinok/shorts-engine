@@ -57,7 +57,7 @@ test('esquemas, identidad de toma y tiempos',()=>{
     [e=>e.pausa=0,/pausa con ventana/],
     [e=>{delete e.ventana; e.recortarVoz=true},/recortarVoz sin ventana/],
     [(e,p,d)=>d.version=2,/constant/],
-    [(e,p,d)=>d.fps=60,/constant/],
+    [(e,p,d)=>d.fps=29,/allowed values/],
     [(e,p,d)=>d.salidas[1].formato='cuadrado',/allowed values/],
     [(e,p,d)=>d.salidas[1].id='horizontal',/ID de salida repetido/],
     [(e,p,d)=>d.salidas[1].id='../fuera',/pattern/],
