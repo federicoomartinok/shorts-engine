@@ -99,3 +99,22 @@ test('dibujo sin reloj ni azar',()=>{
   assert.doesNotMatch(readFileSync('src/tarjeta.mjs','utf8'),impuro)
   assert.match('Math.random()',impuro)
 })
+
+test('ningún texto puede quedar en blanco',()=>{
+  // Espacios, U+00A0, saltos, ancho cero y relleno invisible.
+  const blancos=['   ','  ','\t\n','​','ㅤ']
+  for (const [campo,cambiar] of [
+    ['texto',(d,v)=>d.escenas[0].texto=v],
+    ['frase',(d,v)=>d.escenas[0].frase=v],
+    ['id',(d,v)=>d.escenas[0].id=v],
+    ['toma',(d,v)=>d.escenas[0].toma=v],
+    ['palabra',(d,v)=>d.palabras.lado[0].palabra=v]
+  ]) for (const blanco of blancos) {
+    const {escenas,palabras,total}=leer()
+    cambiar({escenas,palabras},blanco)
+    assert.throws(()=>validar({escenas,total},palabras),/pattern/,campo+' '+JSON.stringify(blanco))
+  }
+  const {escenas,palabras,total}=leer()
+  escenas[0].texto=' ¿Cuatro lados?'
+  validar({escenas,total},palabras)
+})

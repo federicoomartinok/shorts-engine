@@ -1,0 +1,137 @@
+import {deflateRawSync,inflateRawSync} from 'node:zlib'
+import {openSync,closeSync,readSync,writeFileSync} from 'node:fs'
+
+export const CELDAS=240*135, TAM=3*CELDAS
+
+// BT.709 de rango limitado. Cada muestra resume 8×8 píxeles.
+export function firmar(a) {
+  const firma=Buffer.alloc(TAM)
+  let c=0
+  for(let y=0;y<1080;y+=8) for(let x=0;x<1920;x+=8) {
+    let r=0,g=0,b=0
+    for(let j=y;j<y+8;j++) {
+      for(let i=(j*1920+x)*4,end=i+32;i<end;i+=4) {
+        r+=a[i]
+        g+=a[i+1]
+        b+=a[i+2]
+      }
+    }
+    const luz=.2126*r+.7152*g+.0722*b
+    firma[c]=Math.round(16+219*luz/(255*64))
+    firma[CELDAS+c]=Math.round(128+112*(b-luz)/(255*64*(1-.0722)))
+    firma[2*CELDAS+c]=Math.round(128+112*(r-luz)/(255*64*(1-.2126)))
+    c++
+  }
+  return firma
+}
+
+export function escritor(ruta) {
+  const fd=openSync(ruta,'w')
+  let anterior
+  return {
+    guardar(firma) {
+      const datos=anterior?.equals(firma) ? Buffer.alloc(0) : deflateRawSync(firma)
+      const largo=Buffer.alloc(4)
+      largo.writeUInt32LE(datos.length)
+      try {
+        writeFileSync(fd,largo)
+        if(datos.length) writeFileSync(fd,datos)
+      } catch(e) {
+        if(e.code==='ENOSPC') throw Error('PC sin espacio para las firmas de imagen')
+        throw e
+      }
+      anterior=firma
+    },
+    cerrar:()=>closeSync(fd)
+  }
+}
+
+export function lector(ruta) {
+  const fd=openSync(ruta,'r')
+  let anterior
+  function leer(n) {
+    const b=Buffer.alloc(n)
+    if(readSync(fd,b)!==n) throw Error('QA IMAGEN firma incompleta')
+    return b
+  }
+  return {
+    siguiente() {
+      const n=leer(4).readUInt32LE()
+      if(n>TAM+1024) throw Error("QA IMAGEN largo inválido")
+      if(n) anterior=inflateRawSync(leer(n),{maxOutputLength:TAM})
+      if(anterior?.length!==TAM) throw Error('QA IMAGEN firma inválida')
+      return anterior
+    },
+    cerrar:()=>closeSync(fd)
+  }
+}
+
+
+// RMS local de los errores de las celdas. La última región vuelve hacia
+// adentro para que los bordes se midan con el mismo número de muestras.
+export function diferencias(a,b) {
+  const max=[]
+  const n=16
+  for(let k=0;k<3;k++) {
+    let peor=0
+    for(let y=0;y<135;y+=n) for(let x=0;x<240;x+=n) {
+      const y0=Math.min(y,135-n)
+      let suma=0
+      for(let j=y0;j<y0+n;j++) {
+        for(let i=k*CELDAS+j*240+x,fin=i+n;i<fin;i++) suma+=(a[i]-b[i])**2
+      }
+      peor=Math.max(peor,suma)
+    }
+    max.push(Math.sqrt(peor)/n)
+  }
+  return max
+}
+
+
+// El parecido temporal resuelve reemplazos por un vecino que aún están
+// dentro del margen espacial. Solo se retienen tres referencias a cada lado.
+export const DISTINTO=3
+function distancia(a,b) {
+  let suma=0,peor=0
+  for(let i=0;i<CELDAS;i++) {
+    const d=Math.abs(a[i]-b[i])
+    suma+=d*d
+    peor=Math.max(peor,d)
+  }
+  return {suma,peor}
+}
+
+export const TOLERANCIA=[1.55,3.6,3.6]
+
+export function comparar(referencia,cuadros) {
+  const vecinos=new Map()
+  let f=0
+  const maximos=[0,0,0]
+  return {
+    recibir(vista) {
+      if(f>=cuadros) throw Error('QA IMAGEN cantidad de cuadros')
+      for(let j=f;j<=Math.min(f+3,cuadros-1);j++) {
+        if(!vecinos.has(j)) vecinos.set(j,referencia.siguiente())
+      }
+      const propia=vecinos.get(f)
+      const valores=diferencias(propia,vista)
+      for(const [k,v] of valores.entries()) {
+        if(!(v<=TOLERANCIA[k]))
+          throw Error('QA IMAGEN detalle cuadro '+f+' canal '+k+' difiere RMS '+v.toFixed(4))
+      }
+      const costo=distancia(propia,vista).suma
+      for(const [j,otra] of vecinos) {
+        if(otra===propia || distancia(propia,otra).peor<=DISTINTO) continue
+        if(distancia(otra,vista).suma<=costo)
+          throw Error('QA IMAGEN cuadro '+f+' se parece al '+j)
+      }
+      vecinos.delete(f-3)
+      valores.forEach((v,k)=>{ maximos[k]=Math.max(maximos[k],v) })
+      f++
+    },
+    terminar() {
+      if(f!==cuadros) throw Error('QA IMAGEN cantidad de cuadros')
+      return maximos
+    }
+  }
+}

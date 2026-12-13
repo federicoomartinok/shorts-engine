@@ -1,0 +1,91 @@
+export const VENTANA = 4800
+
+// Correlación normalizada de mezcla[a, b) contra el audio corrido hasta cuatro
+// cuadros a cada lado. Se busca cada 4 muestras y se afina alrededor del máximo.
+export function correlacion(audio,mezcla,a,b) {
+  let energia=0
+  for (let j=a;j<b;j+=4) energia+=mezcla[j]**2
+  function en(d) {
+    let suma=0,potencia=0
+    for (let j=a;j<b;j+=4) {
+      const x=audio[j+d]||0
+      suma+=x*mezcla[j]
+      potencia+=x*x
+    }
+    return suma/Math.sqrt(energia*potencia||1)
+  }
+  const grueso=[]
+  let r=-1, desfase=0
+  for (let d=-6400;d<=6400;d+=4) {
+    const v=en(d)
+    grueso.push([d,v])
+    if (v>r) { r=v; desfase=d }
+  }
+  const centro=desfase
+  for (let d=centro-3;d<=centro+3;d++) {
+    const v=en(d)
+    if (v>r) { r=v; desfase=d }
+  }
+  const ambiguo=grueso.some(([d,v])=>Math.abs(d-desfase)>800 && v>r*0.85)
+  return {r,desfase,ambiguo}
+}
+
+// Dos pasabajos de primer orden separan el error en tres bandas que
+// suman el original. Se conserva el estado entre ventanas de 100 ms.
+export const LIMITE_AUDIO=.010
+export function bandas() {
+  let bajo=0, medio=0
+  const maximos=[0,0,0]
+  return {
+    medir(pares) {
+      const suma=[0,0,0]
+      for(let i=0;i<pares.length;i+=2) {
+        const error=pares[i]-pares[i+1]
+        bajo+=.04*(error-bajo)
+        medio+=.4*(error-medio)
+        suma[0]+=bajo**2
+        suma[1]+=(medio-bajo)**2
+        suma[2]+=(error-medio)**2
+      }
+      suma.forEach((s,k)=>{ maximos[k]=Math.max(maximos[k],Math.sqrt(s/VENTANA)) })
+    },
+    maximos,
+    terminar() {
+      for(const [i,rms] of maximos.entries()) {
+        if(!(rms<=LIMITE_AUDIO)) throw Error('QA AUDIO banda '+i+' RMS '+rms.toFixed(6))
+      }
+      return maximos
+    }
+  }
+}
+
+// Una señal periódica puede coincidir en más de una posición. La igualdad
+// por bandas no resuelve esa ambigüedad temporal.
+// Se busca ambigüedad por frase en tramos de hasta seis segundos.
+// Se difiere el diagnóstico para dar prioridad al de las marcas.
+export function frases(escenas) {
+  const audio=new Float32Array(6*48000)
+  const mezcla=new Float32Array(audio.length)
+  let muestra=0,indice=0,usados=0,ambigua
+  return {
+    medir(pares) {
+      for(let i=0;i<pares.length;i+=2,muestra++) {
+        const escena=escenas[indice]
+        if(!escena || muestra<escena.subtitulos[0].muestra) continue
+        const ultima=escena.subtitulos.at(-1)
+        const fin=muestra+1===ultima.muestra+ultima.largo
+        audio[usados]=pares[i]
+        mezcla[usados++]=pares[i+1]
+        if(fin || usados===audio.length) {
+          if(correlacion(audio.subarray(0,usados),mezcla,0,usados).ambiguo) ambigua=escena.id
+          usados=0
+          if(fin) indice++
+        }
+      }
+    },
+    terminar() {
+      if(ambigua!==undefined) throw Error('QA AUDIO frase '+ambigua+' ambiguo')
+      if(indice!==escenas.length) throw Error('QA AUDIO frase incompleta')
+    }
+  }
+}
