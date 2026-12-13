@@ -1,6 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdirSync,mkdtempSync,readFileSync,rmSync,writeFileSync } from 'node:fs'
+import { cpSync,mkdirSync,mkdtempSync,readFileSync,rmSync,writeFileSync } from 'node:fs'
+import { resolve } from 'node:path'
+import { pathToFileURL } from 'node:url'
 import { setPriority } from 'node:os'
 import { leer, validar } from '../src/leer.mjs'
 import { compilar } from '../src/compilar.mjs'
@@ -274,3 +276,34 @@ test('el recorte llega hasta el último cuadro disponible en muestras',()=>{
   assert.throws(()=>recorte(24),/dos PALABRA_SIN_CUADRO/)
   assert.deepEqual(recorte(60),{texto:'dos',inicio:60,fin:61,muestra:48000,largo:800})
 })
+
+// Los demás clips terminan en múltiplos de 4800 muestras: el último bloque de la
+// verificación de audio entra entero. Acá queda incompleto.
+for (const [fps,cuadros,resto] of [[24,25,2000],[60,61,800]]) {
+  test(cuadros+' cuadros a '+fps+' fps: una falla solo en la cola de '+resto+' muestras se rechaza',async t=>{
+    const raiz=carpeta(t,'cola'), datos=clip(fps), total=cuadros*porCuadro(fps), entero=total-resto
+    datos.escenas.pop()
+    datos.total=0
+    datos.escenas[0].ventana=total
+    assert.equal(total%4800,resto)
+    const [informe]=await trabajo(raiz,solo('horizontal',datos),componer)
+    assert.equal(informe.cuadros,cuadros)
+    const dir=copia(raiz+'/horizontal')
+    // Un tono que empieza donde empieza el bloque incompleto.
+    await proceso('copia',['-y','-i',dir+'/salida.mp4','-c:v','copy','-af',
+      "aeval='val(0)+if(gte(n,"+entero+"),0.1*sin(2*PI*3000*t),0)':c=same,atrim=end_sample="+total,
+      '-c:a','aac','-b:a','192k',dir+'/salida.part.mp4'])
+    await assert.rejects(publicar(dir),/QA AUDIO banda/)
+
+    // Se rompe a propósito una copia del verificador: sin medir el bloque
+    // incompleto acepta el mismo candidato, así que el rechazo salió de la cola.
+    const roto=raiz+'/roto'
+    cpSync('src',roto,{recursive:true})
+    const original=readFileSync(roto+'/verificar.mjs','utf8')
+    const sinCola=original.replace('error.medir(pares)','if (pares.length===VENTANA*2) error.medir(pares)')
+    assert.notEqual(sinCola,original)
+    writeFileSync(roto+'/verificar.mjs',sinCola)
+    const mutante=await import(pathToFileURL(resolve(roto+'/verificar.mjs')))
+    await mutante.publicar(dir)
+  })
+}
