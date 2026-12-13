@@ -75,3 +75,18 @@ test('cancelación',async()=>{
   control.abort()
   await assert.rejects(tarea,/cancelado/)
 })
+
+test('stdout por bloques conserva límites y rechaza una cola truncada',async()=>{
+  const bloques=[]
+  const leer=(bloque,recibir=b=>bloques.push(b.toString()),cola=0)=>proceso('flujo',
+    ['-e','process.stdout.write("ab");setTimeout(()=>process.stdout.write("cdef"),20)'],
+    {bin:process.execPath,bloque,recibir,cola})
+  assert.equal((await leer(3)).datos.length,0)
+  assert.deepEqual(bloques,['abc','def'])
+  await assert.rejects(leer(4),/bloque incompleto/)
+  await leer(4,undefined,2)
+  assert.deepEqual(bloques.slice(-2),['abcd','ef'])
+  await assert.rejects(leer(4,undefined,1),/bloque incompleto/)
+  await assert.rejects(leer(0),/ENTORNO bloque/)
+  await assert.rejects(leer(2,()=>{ throw Error('QA flujo') }),/QA flujo/)
+})

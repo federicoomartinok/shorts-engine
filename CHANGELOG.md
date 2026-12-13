@@ -6,13 +6,15 @@
 - Cada escena tiene `rotulo` y dura lo que su toma o una `ventana` en muestras; la cantidad de escenas es libre.
 - Cada formato tiene su composición, con tamaño mínimo de texto y zona segura.
 - Las ráfagas y marcas de sincronía se comprueban solo en la demo; el resto de la verificación sale de `linea.json`.
-- La verificación compara la imagen de todos los cuadros y todo el audio con lo compuesto.
+- La verificación compara Y, Cb y Cr en celdas de 8×8 de todos los cuadros y el audio por banda cada 100 ms. Las referencias se procesan en flujo.
 - Solo se publica el candidato de la corrida en curso.
 - Una palabra que no llega a un cuadro se muestra junto a la vecina, con su voz entera; si no tiene con quién, o si no queda video donde decirla, se rechaza con `PALABRA_SIN_CUADRO`. `recortarVoz` solo quita lo que cae fuera de la ventana.
 - El interlineado vertical se abre cuando la tinta de dos renglones se tocaría, y la composición se rechaza si dos renglones de un mismo texto se pisan.
 - Se rechazan los textos sin caracteres visibles.
 - Un PID reutilizado ya no bloquea el candado de render.
 - `@napi-rs/canvas` pasa de 1.1.1 a 1.2.1 (Skia m158), sin cambios en los cuadros de la demo.
+- Si se deniega el acceso al leer el candado, se conserva el archivo del dueño.
+- En Windows, dos procesos que recuperan el mismo candado ya no terminan con `EPERM`: el segundo informa que la PC está ocupada.
 
 ## 0.1.0 - 2026-12-12
 

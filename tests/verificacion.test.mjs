@@ -1,18 +1,18 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { copyFileSync,existsSync,mkdirSync,mkdtempSync,rmSync } from 'node:fs'
+import { readFileSync,copyFileSync,existsSync,mkdirSync,mkdtempSync,rmSync } from 'node:fs'
 import { setPriority } from 'node:os'
 import { proceso } from '../src/proceso.mjs'
 import { EN_PRUEBA, solo, demo } from './comun.mjs'
 import { publicar } from '../src/verificar.mjs'
-import { comparar,CELDAS,TOLERANCIA,DISTINTO } from '../src/firma.mjs'
-import { comprobarVoz } from '../src/voz.mjs'
+import { comparar,diferencias,CELDAS,TAM,TOLERANCIA,DISTINTO } from '../src/firma.mjs'
+import { frases } from '../src/voz.mjs'
 
 setPriority(10)
 
 // Recodifica el máster con otra imagen y deja el audio intacto.
-export const otraImagen = (master,part,filtro)=>proceso('copia',['-y','-i',master,'-vf',filtro,
-  '-fps_mode','passthrough','-c:v','libx264','-preset','veryfast','-threads:v','4','-crf','16',
+export const otraImagen = (master,part,filtro,hilos=4)=>proceso('copia',['-y','-i',master,'-vf',filtro,
+  '-fps_mode','passthrough','-c:v','libx264','-preset','veryfast','-threads:v',String(hilos),'-crf','16',
   '-colorspace','bt709','-color_primaries','bt709','-color_trc','bt709','-color_range','tv',
   '-x264-params','colorprim=bt709:transfer=bt709:colormatrix=bt709','-c:a','copy',part])
 
@@ -37,6 +37,64 @@ test(formato+': la imagen y el audio del candidato se comparan con lo compuesto'
   t.after(()=>rmSync(raiz,{recursive:true,force:true}))
   console.log(await demo(raiz,solo(formato)))
   const master=dir+'/salida.mp4', part=dir+'/salida.part.mp4'
+
+  const base=dir+'/base.mp4'
+  copyFileSync(master,base)
+  const corrida=JSON.parse(readFileSync(dir+'/linea.json')).corrida
+  await t.test('control de líneas con tres hilos',async()=>{
+    await otraImagen(base,part,'null',3)
+    console.log(await publicar(dir,corrida))
+    copyFileSync(base,master)
+  })
+  const vertical=formato==='vertical'
+  for (const [nombre,x,y,w,h,cuando] of vertical ? [
+    ['sello durante el último segundo',378,1167,264,2,'gte(n,330)'],
+    ['horizontal sobre texto',378,1166,264,2,'eq(n,359)'],
+    ['vertical sobre texto',509,1095,2,140,'eq(n,330)'],
+    ['horizontal sobre fondo',0,3,264,2,'eq(n,0)'],
+    ['vertical sobre fondo',1075,816,2,264,'eq(n,173)']
+  ] : [
+    ['sello durante el último segundo',828,680,264,2,'gte(n,330)'],
+    ['horizontal sobre texto',828,679,264,2,'eq(n,359)'],
+    ['vertical sobre texto',959,632,2,96,'eq(n,330)'],
+    ['horizontal sobre fondo',0,3,264,2,'eq(n,0)'],
+    ['vertical sobre fondo',1915,816,2,264,'eq(n,173)']
+  ]) await t.test(nombre,async()=>{
+    await otraImagen(base,part,`drawbox=x=${x}:y=${y}:w=${w}:h=${h}:c=${nombre.includes('fondo')?'white':'black'}:t=fill:enable='${cuando}'`,3)
+    await assert.rejects(publicar(dir,corrida),/QA IMAGEN detalle/)
+    assert.deepEqual(readFileSync(master),readFileSync(base))
+  })
+
+  for(const [nombre,filtro] of [
+    ['grises','hue=s=0'],
+    ['matriz BT.601','scale=in_color_matrix=bt709:out_color_matrix=bt601'],
+    ['rango completo','scale=in_range=tv:out_range=pc,setparams=range=tv'],
+    ['zona dañada',vertical ? "delogo=x=480:y=700:w=96:h=120:enable='eq(n,90)'" : "delogo=x=900:y=460:w=96:h=64:enable='eq(n,90)'"],
+    ['un cuadro repetido',"loop=loop=1:size=1:start=5,select='not(eq(n,7))',setpts=N/30/TB"]
+  ]) await t.test(nombre+' con etiquetas BT.709',async()=>{
+    await otraImagen(base,part,filtro)
+    await assert.rejects(publicar(dir,corrida),/QA IMAGEN detalle/)
+    assert.deepEqual(readFileSync(master),readFileSync(base))
+  })
+
+  const tonos=[120,1000,3000,10000].flatMap(hz=>[1.9,5.3].map(t=>[
+    hz+' Hz a los '+t+' s',
+    `aeval='val(0)+0.025*sin(2*PI*${hz}*t)*between(t,${t},${t+.5})',pan=mono|c0=c0`
+  ]))
+  await t.test('control de tonos y ruido con AAC',async()=>{
+    await otroAudio(base,part,'anull')
+    console.log(await publicar(dir,corrida))
+    copyFileSync(base,master)
+  })
+  for(const [nombre,filtro] of [
+    ...tonos,
+    ['clic',"aeval='val(0)+0.45*between(n,259200,259215)',pan=mono|c0=c0"],
+    ['ruido',"aeval='val(0)+0.08*(random(0)-0.5)*between(t,1.9,2.4)',pan=mono|c0=c0"]
+  ]) await t.test(nombre,async()=>{
+    await otroAudio(base,part,filtro)
+    await assert.rejects(publicar(dir,corrida),/QA AUDIO banda/)
+    assert.deepEqual(readFileSync(master),readFileSync(base))
+  })
 
   await t.test('una recodificación fiel pasa',async()=>{
     await otraImagen(master,part,'null')
@@ -97,20 +155,45 @@ test('firmas: tolerancia de compresión y parecido con los vecinos',()=>{
   // Cada cuadro aclara una celda un poco más: dentro de la tolerancia, los vecinos
   // solo se distinguen por el parecido.
   const paso=DISTINTO+1
-  const serie=niveles=>Buffer.from(niveles.flatMap(n=>[n,...Array(CELDAS-1).fill(50)]))
+  const serie=niveles=>niveles.map(n=>{
+    const cuadro=Buffer.alloc(TAM,50)
+    cuadro[0]=n
+    return cuadro
+  })
   const compuestas=serie([50,50+paso,50+2*paso,50+3*paso])
-  assert.equal(comparar(compuestas,serie([50,50+paso,50+2*paso,50+3*paso]),4),0)
-  assert.ok(paso<=TOLERANCIA)
-  assert.throws(()=>comparar(compuestas,serie([50,50,50+2*paso,50+3*paso]),4),/cuadro 1 se parece al 0/)
-  assert.throws(()=>comparar(compuestas,serie([50+TOLERANCIA+1,50+paso,50+2*paso,50+3*paso]),4),/difiere/)
-  assert.throws(()=>comparar(compuestas,compuestas.subarray(CELDAS),4),/cantidad/)
+  function probar(referencias,vistas) {
+    let i=0
+    const prueba=comparar({siguiente:()=>referencias[i++]},referencias.length)
+    vistas.forEach(prueba.recibir)
+    return prueba.terminar()[0]
+  }
+  assert.equal(probar(compuestas,serie([50,50+paso,50+2*paso,50+3*paso])),0)
+  assert.ok(paso/16<=TOLERANCIA[0])
+  assert.throws(()=>probar(compuestas,serie([50,50,50+2*paso,50+3*paso])),/cuadro 1 se parece al 0/)
+  const exceso=Math.ceil(16*TOLERANCIA[0])+1
+  assert.throws(()=>probar(compuestas,serie([50+exceso,50+paso,50+2*paso,50+3*paso])),/difiere/)
+  assert.throws(()=>probar(compuestas,compuestas.slice(0,-1)),/cantidad/)
   // Donde la imagen no cambia, los vecinos son iguales y no se les exige nada.
   const quieta=serie([50,50,50,50])
-  assert.equal(comparar(quieta,quieta,4),0)
+  assert.equal(probar(quieta,quieta),0)
+  assert.throws(()=>probar(quieta,quieta.slice(1)),/cantidad/)
 })
 
 test('un parecido ambiguo bloquea',()=>{
   // Un tono puro coincide igual de bien en cada período: no se sabe dónde quedó.
   const tono=Float32Array.from({length:48000},(_,i)=>Math.sin(2*Math.PI*i/48))
-  assert.throws(()=>comprobarVoz(tono,tono,[{id:'tono',desde:9600,hasta:38400}]),/ambiguo/)
+  const prueba=frases([{id:'tono',subtitulos:[{muestra:9600,largo:28800}]}])
+  prueba.medir(Float32Array.from({length:tono.length*2},(_,i)=>tono[Math.floor(i/2)]))
+  assert.throws(()=>prueba.terminar(),/ambiguo/)
+})
+
+test('el último bloque de cada plano pesa igual en ambas orientaciones',()=>{
+  for(const columnas of [135,240]) for(let k=0;k<3;k++) {
+    const referencia=Buffer.alloc(TAM), vista=Buffer.alloc(TAM)
+    vista[(k+1)*CELDAS-1]=64
+    const esperado=[0,0,0]
+    esperado[k]=4
+    assert.deepEqual(diferencias(referencia,vista,columnas),esperado)
+    assert.throws(()=>comparar({siguiente:()=>referencia},1,columnas).recibir(vista),/QA IMAGEN detalle/)
+  }
 })
