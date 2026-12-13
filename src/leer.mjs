@@ -1,23 +1,35 @@
 import Ajv from 'ajv/dist/2020.js'
 import { readFileSync } from 'node:fs'
 import { hash, recurso } from '../scripts/reglas.mjs'
+import { FORMATOS, zonaSegura } from './formatos.mjs'
 
-export const muestras = 6 * 48000
+// Una hora: acota lo que se le puede pedir a la memoria y al disco.
+const MAXIMO = 3600*48000
 const ajv = new Ajv({allErrors:true,strict:true})
 // Al menos un carácter visible: no alcanzan espacios, controles ni invisibles.
 const texto = {type:'string',pattern:'[^\\p{White_Space}\\p{Default_Ignorable_Code_Point}\\p{Cc}]'}
-const entero = {type:'integer',minimum:0,maximum:muestras}
+const entero = {type:'integer',minimum:0,maximum:MAXIMO}
 const objeto = (properties,required=Object.keys(properties)) =>
   ({type:'object',properties,required,additionalProperties:false})
+const zona = objeto({nombre:texto,arriba:entero,derecha:entero,abajo:entero,izquierda:entero})
+// El id nombra la carpeta de la salida. Sin zonas hay un error propio: ZONA_FALTA.
+const salida = objeto({
+  id:{type:'string',pattern:'^[a-z0-9]+(?:-[a-z0-9]+)*$'},
+  formato:{enum:Object.keys(FORMATOS)},
+  zonas:{type:'array',items:zona}
+},['id','formato'])
 const escena = objeto({
-  id:texto, anim:{const:'tarjeta'}, toma:texto, texto, frase:texto,
+  id:texto, anim:{const:'tarjeta'}, toma:texto, rotulo:texto, texto, frase:texto,
+  ventana:{type:'integer',minimum:1600,maximum:MAXIMO}, pausa:entero, recortarVoz:{type:'boolean'},
   veredicto:objeto({
     valor:{enum:['CIERTO','FALSO','?']},
     en:{type:'string',pattern:'^(@[\\p{L}]+(?:#[1-9]\\d*|\\$)?(?:[+-]\\d+(?:\\.\\d+)?)?|fin-\\d+(?:\\.\\d+)?)$'}
   })
-},['id','anim','toma','texto','frase'])
+},['id','anim','toma','rotulo','texto','frase'])
 const guion = ajv.compile(objeto({
-  total:entero, escenas:{type:'array',minItems:2,maxItems:2,items:escena}
+  version:{const:1}, fps:{const:30},
+  salidas:{type:'array',minItems:1,items:salida},
+  total:entero, escenas:{type:'array',minItems:1,items:escena}
 }))
 const tomas = ajv.compile({type:'object',additionalProperties:{
   type:'array',minItems:1,items:objeto({palabra:texto,inicio:entero,fin:entero})
@@ -29,7 +41,9 @@ export function validar(datos, palabras) {
     if (!test(entrada)) errores.push(ajv.errorsText(test.errors))
   }
   if (errores.length) throw Error(errores.join('\n'))
-  const ids = new Set()
+  const repetidos = lista=>lista.filter((v,i)=>lista.indexOf(v)!==i)
+  for (const id of repetidos(datos.salidas.map(s=>s.id))) errores.push(id+' ID de salida repetido')
+  for (const s of datos.salidas) zonaSegura(s)
   for (const [nombre,lista] of Object.entries(palabras)) {
     let fin = 0
     for (const p of lista) {
@@ -37,12 +51,15 @@ export function validar(datos, palabras) {
       fin = p.fin
     }
   }
+  for (const id of repetidos(datos.escenas.map(e=>e.id))) errores.push(id+' ID repetido')
   for (const e of datos.escenas) {
-    if (ids.has(e.id)) errores.push(e.id+' ID repetido')
-    ids.add(e.id)
+    if (e.ventana!==undefined && e.pausa!==undefined) errores.push(e.id+' pausa con ventana')
+    if (e.recortarVoz && e.ventana===undefined) errores.push(e.id+' recortarVoz sin ventana')
     if (!Object.hasOwn(palabras,e.toma)) errores.push(e.id+' toma desconocida')
     else if (palabras[e.toma].map(p=>p.palabra).join(' ') !== e.frase)
       errores.push(e.id+' frase equivocada')
+    else if (e.ventana<palabras[e.toma].at(-1).fin && !e.recortarVoz)
+      errores.push(e.id+' VOZ_NO_ENTRA '+palabras[e.toma].at(-1).fin+' muestras en una ventana de '+e.ventana)
   }
   if (errores.length) throw Error(errores.join('\n'))
   return {...datos,palabras}

@@ -3,8 +3,7 @@ import assert from 'node:assert/strict'
 import { mkdtempSync,readFileSync,writeFileSync,rmSync,mkdirSync } from 'node:fs'
 import { hash } from '../scripts/reglas.mjs'
 import { proceso, entorno, exigirX264, etapaAudio } from '../src/proceso.mjs'
-import { trabajo } from '../src/trabajo.mjs'
-import { leer } from '../src/leer.mjs'
+import { EN_PRUEBA, solo, demo } from './comun.mjs'
 import { existsSync } from 'node:fs'
 import { setPriority } from 'node:os'
 
@@ -37,16 +36,18 @@ const casos={
   colgado:'process.stdin.resume(); setInterval(()=>console.error("frame=4 time=00:00:00.13"),100)',
   muerto:'let n=0; process.stdin.on("data",b=>{n+=b.length;if(n>=16588800)process.exit(7)})'
 }
-for (const [nombre,accion] of Object.entries(casos)) test(nombre,async t=>{
+for (const formato of EN_PRUEBA) for (const [nombre,accion] of Object.entries(casos))
+test(formato+': '+nombre,async t=>{
   mkdirSync('build',{recursive:true})
   const dir=mkdtempSync('build/falso-')
   t.after(()=>rmSync(dir,{recursive:true,force:true}))
-  const master=dir+'/salida.mp4'
+  const master=dir+'/'+formato+'/salida.mp4'
+  mkdirSync(dir+'/'+formato)
   writeFileSync(master,'anterior')
   const original=hash(readFileSync(master))
   const bin=process.execPath, buffer=Buffer.alloc(1920*1080*4)
   const inicio=performance.now()
-  await assert.rejects(trabajo(dir,leer(),()=>proceso('CODIFICADOR',['-e',
+  await assert.rejects(demo(dir,solo(formato),()=>proceso('CODIFICADOR',['-e',
     'console.error("prueba"); setInterval(()=>{},9999); '+accion],
     {bin,plazo:1200,cuadros:{total:4,dibujar:()=>buffer}})),e=>{
       assert.match(e.message,/CODIFICADOR PID \d+ último cuadro \d+/)
@@ -61,7 +62,7 @@ for (const [nombre,accion] of Object.entries(casos)) test(nombre,async t=>{
   assert.ok(performance.now()-inicio<6000)
   assert.equal(hash(readFileSync(master)),original)
   assert.equal(existsSync('build/render.lock'),false)
-  await assert.rejects(trabajo(dir,leer(),async()=>{
+  await assert.rejects(demo(dir,solo(formato),async()=>{
     await proceso('siguiente',['-e','process.stdin.resume()'],{bin})
     throw Error('siguiente iniciado')
   }),/siguiente iniciado/)
@@ -77,12 +78,15 @@ test('cancelación',async()=>{
 
 test('stdout por bloques conserva límites y rechaza una cola truncada',async()=>{
   const bloques=[]
-  const leer=(bloque,recibir=b=>bloques.push(b.toString()))=>proceso('flujo',
+  const leer=(bloque,recibir=b=>bloques.push(b.toString()),cola=0)=>proceso('flujo',
     ['-e','process.stdout.write("ab");setTimeout(()=>process.stdout.write("cdef"),20)'],
-    {bin:process.execPath,bloque,recibir})
+    {bin:process.execPath,bloque,recibir,cola})
   assert.equal((await leer(3)).datos.length,0)
   assert.deepEqual(bloques,['abc','def'])
   await assert.rejects(leer(4),/bloque incompleto/)
+  await leer(4,undefined,2)
+  assert.deepEqual(bloques.slice(-2),['abcd','ef'])
+  await assert.rejects(leer(4,undefined,1),/bloque incompleto/)
   await assert.rejects(leer(0),/ENTORNO bloque/)
   await assert.rejects(leer(2,()=>{ throw Error('QA flujo') }),/QA flujo/)
 })

@@ -1,12 +1,25 @@
 {
+  "version": 1,
+  "fps": 30,
+  "salidas": [
+    { "id": "horizontal", "formato": "horizontal", "zonas": [
+      {"nombre": "general", "arriba": 54, "derecha": 96, "abajo": 54, "izquierda": 96}
+    ] },
+    { "id": "vertical", "formato": "vertical", "zonas": [
+      {"nombre": "red-a", "arriba": 200, "derecha": 140, "abajo": 400, "izquierda": 60},
+      {"nombre": "red-b", "arriba": 120, "derecha": 120, "abajo": 480, "izquierda": 80}
+    ] }
+  ],
   "total": 1,
   "escenas": [
     {
-      "id": "pregunta", "anim": "tarjeta", "toma": "lado",
+      "id": "pregunta", "anim": "tarjeta", "toma": "lado", "ventana": 288000,
+      "rotulo": "01   /   PREGUNTA",
       "texto": "¿Cuatro lados?", "frase": "Un cuadrado tiene cuatro lados"
     },
     {
-      "id": "respuesta", "anim": "tarjeta", "toma": "forma",
+      "id": "respuesta", "anim": "tarjeta", "toma": "forma", "pausa": 19200,
+      "rotulo": "02   /   RESPUESTA",
       "texto": "Cuatro iguales.", "frase": "Es cierto los cuatro son iguales cierto",
       "veredicto": {"valor": "CIERTO", "en": "@cierto$"}
     }

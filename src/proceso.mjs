@@ -11,7 +11,7 @@ export function etapaAudio(etapa,args,opciones) {
 }
 
 export function proceso(etapa,args,{
-  bin=ffmpeg(), cuadros, bloque, recibir, plazo=Number(process.env.MOTOR_PLAZO_MS??30000), signal, progreso=false
+  bin=ffmpeg(), cuadros, bloque, cola=0, recibir, plazo=Number(process.env.MOTOR_PLAZO_MS??30000), signal, progreso=false
 }={}) {
   return new Promise((resolve,reject)=>{
     if (!Number.isInteger(plazo) || plazo<1 || plazo>2147483647) throw Error('ENTORNO plazo')
@@ -73,7 +73,9 @@ export function proceso(etapa,args,{
       process.off('SIGINT',abortar)
       process.off('SIGTERM',abortar)
       if (fallo instanceof Error) return reject(fallo)
-      if (usados) fallo ??= "bloque incompleto"
+      if (!fallo && usados && usados===cola) {
+        try { recibir(buffer.subarray(0,usados)) } catch(e) { return reject(e) }
+      } else if (usados!==cola) fallo ??= "bloque incompleto"
       if (fallo || codigo!==0 || !terminado) {
         const error=Error(etapa+' PID '+hijo.pid+' último cuadro '+ultimo+' '+(fallo||senial||'salida '+codigo)+'\n'+diagnostico.trim().split('\n').slice(-20).join('\n'))
         error.pid=hijo.pid

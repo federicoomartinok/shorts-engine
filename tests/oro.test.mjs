@@ -5,10 +5,13 @@ import { createCanvas,loadImage,getTextRenderer } from '@napi-rs/canvas'
 import { hash } from '../scripts/reglas.mjs'
 import { leer } from '../src/leer.mjs'
 import { compilar } from '../src/compilar.mjs'
-import { dibujante } from '../src/tarjeta.mjs'
+import { dibujante } from '../src/lienzo.mjs'
+import { FORMATOS, MARCAS_DEMO } from '../src/formatos.mjs'
+import { EN_PRUEBA, salidaDe } from './comun.mjs'
 
 setPriority(10)
-const l=compilar(leer())
+const linea=formato=>compilar(leer(),{salida:salidaDe(formato),marcas:MARCAS_DEMO})
+const carpeta={horizontal:'tests/oro/win32-x64/',vertical:'tests/oro/win32-x64/vertical/'}
 function comparar(a,b,exacto=false) {
   assert.equal(a.length,b.length)
   if (exacto) return assert.equal(hash(a),hash(b))
@@ -22,17 +25,20 @@ function comparar(a,b,exacto=false) {
   if (malos>a.length/4*1e-5) throw Error('Demasiados píxeles')
 }
 
-test('oro y desplazamiento de 1 px',async()=>{
+for (const formato of EN_PRUEBA) test(formato+': oro y desplazamiento de 1 px',async()=>{
+  const l=linea(formato), {ancho,alto}=FORMATOS[formato]
   assert.equal(getTextRenderer(),'portable')
   const d=dibujante(l)
   for(const f of [30,180,329,330,331]) {
-    const ref=createCanvas(1920,1080)
-    ref.getContext('2d').drawImage(await loadImage('tests/oro/win32-x64/'+f+'.png'),0,0)
+    const ref=createCanvas(ancho,alto)
+    ref.getContext('2d').drawImage(await loadImage(carpeta[formato]+f+'.png'),0,0)
     comparar(ref.data(),d.dibujar(f).data(),process.platform==='win32' && process.arch==='x64')
   }
   const original=Buffer.from(d.dibujar(330).data())
   const pintar=d.ctx.fillText.bind(d.ctx)
-  d.ctx.fillText=(s,x,y)=>pintar(s,x+Number(s===l.escenas[1].texto),y)
+  // En vertical el texto va partido en renglones.
+  const titulo=l.escenas[1].texto, renglones=[titulo,...titulo.split(' ')]
+  d.ctx.fillText=(s,x,y)=>pintar(s,x+Number(renglones.includes(s)),y)
   const movido=d.dibujar(330).data()
   assert.throws(()=>comparar(original,movido),/niveles|píxeles/)
   assert.throws(()=>comparar(original,movido,true))
@@ -41,7 +47,8 @@ test('oro y desplazamiento de 1 px',async()=>{
   assert.throws(()=>comparar(original,cambio),/píxeles/)
 })
 
-test('estado sucio y orden arbitrario',()=>{
+for (const formato of EN_PRUEBA) test(formato+': estado sucio y orden arbitrario',()=>{
+  const l=linea(formato)
   const frio=hash(dibujante(l).dibujar(330).data())
   const {dibujar,ctx}=dibujante(l)
   for(let i=0;i<50;i++) {

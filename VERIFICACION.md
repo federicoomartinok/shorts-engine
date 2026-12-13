@@ -1,14 +1,16 @@
 # Qué verifica la publicación
 
-El motor compara el candidato decodificado con dos referencias de la misma corrida, antes de renombrarlo. Verifica también el identificador de corrida en el candidato y en la línea, las huellas SHA-256 de las referencias, que el candidato no cambie mientras se lo verifica, formato, píxel de aspecto 1:1 (o sin declarar), que no haya metadatos de rotación, espejado, recorte o proyección, PTS, cantidad de cuadros y muestras, volumen integrado, pico y sincronía de las tres marcas. Si falla un control o se agota el espacio al escribir la referencia, no se reemplaza el máster.
+El motor compara el candidato decodificado con dos referencias de la misma corrida, antes de renombrarlo. Verifica también el identificador de corrida en el candidato y en la línea, las huellas SHA-256 de las referencias, que el candidato no cambie mientras se lo verifica, formato, píxel de aspecto 1:1 (o sin declarar), que no haya metadatos de rotación, espejado, recorte o proyección, PTS, cantidad de cuadros y muestras, volumen integrado, pico y sincronía de las tres marcas de la demo. Si falla un control o se agota el espacio al escribir la referencia, no se reemplaza el máster.
 
 La referencia describe lo que produjo el compositor. Un error que ya está en la composición o en la mezcla puede pasar. No se garantiza igualdad bit a bit, legibilidad del texto ni autenticidad frente a quien pueda reescribir a la vez todas las referencias y el candidato.
 
+El motor detecta cambios accidentales en sus archivos mientras trabaja, pero no protege contra otro programa que escriba a propósito en su carpeta e ignore el candado. Antes de cambiar el indicador vuelve a calcular las huellas de cada salida y no publica si alguna difiere de la tomada al verificarla.
+
 ## Imagen
 
-En cada cuadro se promedian los valores R, G y B de cada celda de 8×8 píxeles. El motor calcula Y, Cb y Cr con BT.709 de rango limitado, redondeando una vez por canal. La luminancia usa 0,2126 R + 0,7152 G + 0,0722 B. Los códigos de Y van de 16 a 235 y los de croma de 16 a 240. Se contrasta con el plano decodificado reducido por área a 240×135, con las tres componentes a igual resolución.
+En cada cuadro se promedian los valores R, G y B de cada celda de 8×8 píxeles. El motor calcula Y, Cb y Cr con BT.709 de rango limitado, redondeando una vez por canal. La luminancia usa 0,2126 R + 0,7152 G + 0,0722 B. Los códigos de Y van de 16 a 235 y los de croma de 16 a 240. Se contrasta con el plano decodificado reducido por área a 240×135 o 135×240, con las tres componentes a igual resolución.
 
-Se toma la raíz del promedio de los errores al cuadrado (RMS) en cada región de 16×16 celdas (128×128 píxeles). La última fila de regiones se desplaza hacia arriba para incluir el borde inferior sin reducir la superficie evaluada. Basta una región de un canal de un cuadro por encima del límite para bloquear. Se conserva además la comparación temporal de luminancia con los tres vecinos de cada lado cuando difieren más de tres niveles en alguna celda. Un cuadro quieto repetido en lugar de otro idéntico es indistinguible por contenido.
+Se toma la raíz del promedio de los errores al cuadrado (RMS) en cada región de 16×16 celdas (128×128 píxeles). La última región se desplaza hacia adentro para incluir el borde inferior o derecho sin reducir la superficie evaluada. Basta una región de un canal de un cuadro por encima del límite para bloquear. Se conserva además la comparación temporal de luminancia con los tres vecinos de cada lado cuando difieren más de tres niveles en alguna celda. Un cuadro quieto repetido en lugar de otro idéntico es indistinguible por contenido.
 
 Los límites RMS son **1,55 para Y y 3,60 para Cb y Cr**. Al reducir el candidato se indican los centros de croma a media muestra en ambos ejes (`in_h_chr_pos=128:in_v_chr_pos=128`). Sin ese ajuste, incluso con x264 sin pérdida el error máximo en bordes saturados llegaba a 3,50 y 4,02 en Cb y Cr. La codificación de la demo se mantiene intacta.
 
@@ -48,6 +50,8 @@ El límite es 0,010 RMS en cada banda. Los tonos de prueba tienen amplitud de pi
 | Tono de 3 kHz sobre palabra | 0,003016 | 0,013034 | 0,008534 |
 
 En la voz armónica, el menor máximo entre los ocho tonos dio 0,01261. El clic de 16 muestras de amplitud 0,45 dio 0,01880. El ruido añadido de amplitud ±0,04 dio 0,01557, un corte de 200 ms dio 0,09528, bajar a la mitad el nivel dio 0,06073 e invertir el audio dio 0,14225. Son resultados de esos ejemplos. Un clic aislado de una muestra o una bajada de nivel pequeña pueden pasar. Como el límite es absoluto, un sonido cuyo nivel en cada banda no pasa de 0,010 RMS (unos −40 dBFS), por ejemplo una música muy tenue en una pausa, puede faltar entero sin que la verificación lo vea. El control anterior, relativo a la energía de cada ventana, lo detectaba en una pausa.
+
+La medición del desfase por frase admite hasta 1600 muestras. Cada tramo de hasta seis segundos se compara si tiene energía mayor que cero. Solo se excluye de la correlación el silencio digital, que sigue bajo control por bandas. En una frase de siete segundos, el último segundo mudo no debe ocultar un desplazamiento de 3200 muestras. Incluso un impulso de amplitud 2⁻²⁰ (energía 2⁻⁴⁰) permite detectar ese desplazamiento.
 
 ## Almacenamiento
 

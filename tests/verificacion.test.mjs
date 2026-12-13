@@ -3,12 +3,11 @@ import assert from 'node:assert/strict'
 import fs,{ readFileSync,copyFileSync,existsSync,mkdirSync,mkdtempSync,rmSync } from 'node:fs'
 import { syncBuiltinESMExports } from 'node:module'
 import { setPriority } from 'node:os'
-import { trabajo } from '../src/trabajo.mjs'
 import { componer } from '../src/componer.mjs'
 import { proceso } from '../src/proceso.mjs'
-import { leer } from '../src/leer.mjs'
+import { EN_PRUEBA, solo, demo, copia, vigente } from './comun.mjs'
 import { publicar,inspeccionar } from '../src/verificar.mjs'
-import { comparar,TAM,TOLERANCIA,DISTINTO } from '../src/firma.mjs'
+import { comparar,diferencias,CELDAS,TAM,TOLERANCIA,DISTINTO } from '../src/firma.mjs'
 import { frases } from '../src/voz.mjs'
 
 setPriority(10)
@@ -27,11 +26,19 @@ const corrido=(a,b,d=4800)=>'asplit=3[x][y][z];[x]atrim=end_sample='+a+'[p];'+
 const otroAudio=(master,part,filtro)=>proceso('copia',['-y','-i',master,'-c:v','copy',
   '-af',filtro+',atrim=end_sample=576000','-c:a','aac','-b:a','192k',part])
 
-test('la imagen y el audio del candidato se comparan con lo compuesto',async t=>{
+// Lo que cubre cada candidato negativo, según dónde quedan la marca y el texto.
+const TAPADAS={
+  horizontal:['drawbox=x=200:y=0:w=1720:h=1080:c=black:t=fill','drawbox=x=0:y=200:w=1920:h=880:c=black:t=fill'],
+  vertical:['drawbox=x=0:y=150:w=1080:h=1770:c=black:t=fill','drawbox=x=0:y=400:w=1080:h=1040:c=black:t=fill']
+}
+
+for (const formato of EN_PRUEBA)
+test(formato+': la imagen y el audio del candidato se comparan con lo compuesto',async t=>{
   mkdirSync('build',{recursive:true})
-  const dir=mkdtempSync('build/verificacion-')
-  t.after(()=>rmSync(dir,{recursive:true,force:true}))
-  console.log(await trabajo(dir))
+  const raiz=mkdtempSync('build/verificacion-')
+  t.after(()=>rmSync(raiz,{recursive:true,force:true}))
+  console.log(await demo(raiz,solo(formato)))
+  const dir=copia(raiz+'/'+formato)
   const master=dir+'/salida.mp4', part=dir+'/salida.part.mp4'
 
   const base=dir+'/base.mp4'
@@ -42,7 +49,14 @@ test('la imagen y el audio del candidato se comparan con lo compuesto',async t=>
     console.log(await publicar(dir,corrida))
     copyFileSync(base,master)
   })
-  for (const [nombre,x,y,w,h,cuando] of [
+  const vertical=formato==='vertical'
+  for (const [nombre,x,y,w,h,cuando] of vertical ? [
+    ['sello durante el último segundo',378,1167,264,2,'gte(n,330)'],
+    ['horizontal sobre texto',378,1166,264,2,'eq(n,359)'],
+    ['vertical sobre texto',509,1095,2,140,'eq(n,330)'],
+    ['horizontal sobre fondo',0,3,264,2,'eq(n,0)'],
+    ['vertical sobre fondo',1075,816,2,264,'eq(n,173)']
+  ] : [
     ['sello durante el último segundo',828,680,264,2,'gte(n,330)'],
     ['horizontal sobre texto',828,679,264,2,'eq(n,359)'],
     ['vertical sobre texto',959,632,2,96,'eq(n,330)'],
@@ -58,7 +72,7 @@ test('la imagen y el audio del candidato se comparan con lo compuesto',async t=>
     ['grises','hue=s=0'],
     ['matriz BT.601','scale=in_color_matrix=bt709:out_color_matrix=bt601'],
     ['rango completo','scale=in_range=tv:out_range=pc,setparams=range=tv'],
-    ['zona dañada',"delogo=x=900:y=460:w=96:h=64:enable='eq(n,90)'"],
+    ['zona dañada',vertical ? "delogo=x=480:y=700:w=96:h=120:enable='eq(n,90)'" : "delogo=x=900:y=460:w=96:h=64:enable='eq(n,90)'"],
     ['un cuadro repetido',"loop=loop=1:size=1:start=5,select='not(eq(n,7))',setpts=N/30/TB"]
   ]) await t.test(nombre+' con etiquetas BT.709',async()=>{
     await otraImagen(base,part,filtro)
@@ -85,9 +99,9 @@ test('la imagen y el audio del candidato se comparan con lo compuesto',async t=>
     assert.deepEqual(readFileSync(master),readFileSync(base))
   })
 
-  const copia=(opciones,entrada=[])=>proceso('copia',['-y',...entrada,'-i',base,'-c','copy',...opciones,part])
+  const sinRecodificar=(opciones,entrada=[])=>proceso('copia',['-y',...entrada,'-i',base,'-c','copy',...opciones,part])
   await t.test('una copia sin recodificar pasa',async()=>{
-    await copia([])
+    await sinRecodificar([])
     console.log(await publicar(dir,corrida))
     copyFileSync(base,master)
   })
@@ -99,7 +113,7 @@ test('la imagen y el audio del candidato se comparan con lo compuesto',async t=>
       v=>v.side_data_list?.some(d=>d.side_data_type==='Display Matrix'),/QA orientación/]
   ]) await t.test(nombre,async t=>{
     t.after(()=>copyFileSync(base,master))
-    await copia(opciones,entrada)
+    await sinRecodificar(opciones,entrada)
     const v=(await inspeccionar(part)).streams.find(s=>s.codec_type==='video')
     console.log(v.sample_aspect_ratio,v.side_data_list)
     assert.ok(declarado(v),'ffprobe no informa la alteración')
@@ -138,8 +152,8 @@ test('la imagen y el audio del candidato se comparan con lo compuesto',async t=>
     console.log(await publicar(dir))
   })
   for (const [nombre,filtro] of [
-    ['negro salvo la zona de marcas','drawbox=x=200:y=0:w=1720:h=1080:c=black:t=fill'],
-    ['imagen tapada de y=200 para abajo','drawbox=x=0:y=200:w=1920:h=880:c=black:t=fill'],
+    ['negro salvo la zona de marcas',TAPADAS[formato][0]],
+    ['imagen tapada donde está el contenido',TAPADAS[formato][1]],
     ['357 cuadros negros y solo quedan 30, 180 y 330',
       "drawbox=c=black:t=fill:enable='not(eq(n,30)+eq(n,180)+eq(n,330))'"],
     ['3 cuadros repetidos antes del corte y 3 quitados al final de la escena',
@@ -168,23 +182,28 @@ test('la imagen y el audio del candidato se comparan con lo compuesto',async t=>
 
 const PRODUCIDOS=['salida.part.mp4','linea.json','firmas.bin','mezcla.wav']
 
-test('solo se publica lo compuesto en esta corrida',async t=>{
+for (const formato of EN_PRUEBA) test(formato+': solo se publica lo compuesto en esta corrida',async t=>{
   mkdirSync('build',{recursive:true})
-  const dir=mkdtempSync('build/viejo-')
-  t.after(()=>rmSync(dir,{recursive:true,force:true}))
+  const raiz=mkdtempSync('build/viejo-')
+  t.after(()=>rmSync(raiz,{recursive:true,force:true}))
   // Una corrida anterior, completa y válida, que quedó sin publicar. Con otro
   // texto y otros tiempos, para que sus firmas y su mezcla sean distintas.
-  const antes=leer()
+  const antes=solo(formato)
   antes.escenas[0].texto='¿Cuántos lados?'
   antes.palabras.lado.at(-1).fin-=4800
-  await trabajo(dir,antes)
+  await demo(raiz,antes)
+  const dir=copia(raiz+'/'+formato)
   copyFileSync(dir+'/salida.mp4',dir+'/salida.part.mp4')
   for (const nombre of PRODUCIDOS) copyFileSync(dir+'/'+nombre,dir+'/anterior-'+nombre)
-  rmSync(dir+'/salida.mp4')
 
   await t.test('un render que no escribe nada no publica el candidato anterior',async()=>{
-    await assert.rejects(trabajo(dir,leer(),async()=>{}),/no escribió el candidato/)
-    assert.equal(existsSync(dir+'/salida.part.mp4'),false)
+    await assert.rejects(demo(raiz,solo(formato),async()=>{}),/no escribió el candidato/)
+    assert.equal(existsSync(raiz+'/'+formato+'/salida.part.mp4'),false)
+  })
+  await t.test('un candidato de otra corrida no se publica aunque reaparezca',async()=>{
+    await assert.rejects(demo(raiz,solo(formato),async(l,d)=>{
+      for (const nombre of PRODUCIDOS) copyFileSync(dir+'/anterior-'+nombre,d+'/'+nombre)
+    }),/otra corrida/)
   })
   // Cada pieza vieja, sola, junto al resto recién compuesto.
   for (const [nombre,motivo] of [
@@ -193,11 +212,12 @@ test('solo se publica lo compuesto en esta corrida',async t=>{
     ['firmas.bin',/IMAGEN firmas de otra composición/],
     ['mezcla.wav',/AUDIO mezcla de otra composición/]
   ]) await t.test('no se publica si '+nombre+' es de otra corrida',async()=>{
-    await assert.rejects(trabajo(dir,leer(),async(l,d)=>{
+    const aprobada=vigente(raiz+'/'+formato)
+    await assert.rejects(demo(raiz,solo(formato),async(l,d)=>{
       await componer(l,d)
-      copyFileSync(dir+'/anterior-'+nombre,dir+'/'+nombre)
+      copyFileSync(dir+'/anterior-'+nombre,d+'/'+nombre)
     }),motivo)
-    assert.equal(existsSync(dir+'/salida.mp4'),false)
+    assert.equal(vigente(raiz+'/'+formato),aprobada)
   })
 })
 
@@ -235,4 +255,15 @@ test('un parecido ambiguo bloquea',()=>{
   const prueba=frases([{id:'tono',subtitulos:[{muestra:9600,largo:28800}]}])
   prueba.medir(Float32Array.from({length:tono.length*2},(_,i)=>tono[Math.floor(i/2)]))
   assert.throws(()=>prueba.terminar(),/ambiguo/)
+})
+
+test('el último bloque de cada plano pesa igual en ambas orientaciones',()=>{
+  for(const columnas of [135,240]) for(let k=0;k<3;k++) {
+    const referencia=Buffer.alloc(TAM), vista=Buffer.alloc(TAM)
+    vista[(k+1)*CELDAS-1]=64
+    const esperado=[0,0,0]
+    esperado[k]=4
+    assert.deepEqual(diferencias(referencia,vista,columnas),esperado)
+    assert.throws(()=>comparar({siguiente:()=>referencia},1,columnas).recibir(vista),/QA IMAGEN detalle/)
+  }
 })

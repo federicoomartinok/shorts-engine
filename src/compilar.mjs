@@ -1,5 +1,5 @@
-import { muestras } from './leer.mjs'
-import { comprobar } from './tarjeta.mjs'
+import { comprobar } from './lienzo.mjs'
+import { zonaSegura } from './formatos.mjs'
 
 export const cuadro = muestra => Math.round(muestra/1600)
 export function intervalos(largos) {
@@ -13,7 +13,26 @@ export function intervalos(largos) {
   })
 }
 
-function resolver(en, lista) {
+// Con ventana manda la ventana. Sin ella, la voz más la pausa declarada,
+// completada hasta un cuadro entero para no cortar el final de la toma.
+export const largo = (escena,palabras) =>
+  escena.ventana ?? Math.ceil((palabras.at(-1).fin+(escena.pausa??0))/1600)*1600
+
+// Una palabra que no llega a un cuadro se muestra junto a la que sigue y, si es
+// la última, junto a la anterior. El criterio son sus cuadros, no su duración.
+export function agrupar(palabras,instante) {
+  const grupos = []
+  let espera = []
+  for (const p of palabras) {
+    espera.push(p)
+    if (instante(p.inicio)<instante(p.fin)) { grupos.push(espera); espera = [] }
+  }
+  if (espera.length && grupos.length) grupos.at(-1).push(...espera)
+  else if (espera.length) grupos.push(espera)
+  return grupos
+}
+
+function resolver(en, lista, muestras) {
   if (en.startsWith('fin-')) return muestras-Math.round(Number(en.slice(4))*48000)
   const [,texto,orden,ajuste] = /^@(\p{L}+)(#\d+|\$)?(.*)$/u.exec(en)
   const opciones = lista.filter(p=>p.palabra===texto)
@@ -21,38 +40,62 @@ function resolver(en, lista) {
   return p ? p.inicio + Math.round(Number(ajuste)*48000) : NaN
 }
 
-export function compilar({escenas,total,palabras,huella,fuente}) {
-  const tramos = intervalos(escenas.map(()=>muestras))
-  const linea = {versionMotor:'0.1.0',huella,fuente,cuadros:tramos.at(-1).fin,
-    escenas:[],eventos:[],marcas:[30,180,330]}
+export function compilar({escenas,total,fps,palabras,salidas,huella,fuente},
+  {salida=salidas[0],marcas=[],modulos}={}) {
+  const zona = zonaSegura(salida)
+  const largos = escenas.map(e=>largo(e,palabras[e.toma]))
+  const tramos = intervalos(largos)
+  const cuadros = tramos.at(-1).fin
+  const linea = {versionMotor:'0.1.0',huella,fuente,fps,salida:salida.id,formato:salida.formato,
+    zona,cuadros,escenas:[],eventos:[],marcas:[...marcas]}
   const errores = []
-  escenas.forEach(({id,anim,texto,toma,veredicto},i)=>{
-    const tramo = tramos[i]
+  escenas.forEach(({id,anim,rotulo,texto,toma,veredicto,recortarVoz},i)=>{
+    const tramo = tramos[i], muestras = largos[i]
     const {base,inicio,fin} = tramo
     const instante = local=>cuadro(base+local)
-    function validar(campo,desde,hasta) {
-      if (!(inicio<=desde && desde<hasta && hasta<=fin))
+    function validar(campo,desde,hasta,dentro) {
+      if (!(dentro && inicio<=desde && desde<hasta && hasta<=fin))
         errores.push(id+' '+campo+' cuadro '+desde+' EVENTO_FUERA_DE_ESCENA ['+inicio+', '+fin+')')
     }
+    // El último corte se redondea y puede quedar antes del fin de la ventana.
+    const limite = Math.min(muestras,cuadros*1600-base)
     const lista = palabras[toma]
-    const subtitulos = lista.map(p=>{
-      const desde = instante(p.inicio), hasta = instante(p.fin)
-      validar('subtitulo '+p.palabra,desde,hasta)
-      return {texto:p.palabra,inicio:desde,fin:hasta,muestra:base+p.inicio,largo:p.fin-p.inicio}
+    // Se recorta en muestras y solo lo que cae fuera de la ventana.
+    const enVentana = !recortarVoz ? lista : lista.filter(p=>p.inicio<muestras)
+    const dichas = !recortarVoz ? lista : enVentana.filter(p=>p.inicio<limite)
+      .map(p=>({...p,fin:Math.min(p.fin,limite)}))
+    // Si el último corte redondeó antes, no hay ni video donde decirla.
+    for (const p of enVentana) if (recortarVoz && p.inicio>=limite)
+      errores.push(id+' '+p.palabra+' PALABRA_SIN_CUADRO después del último cuadro')
+    if (!dichas.length) errores.push(id+' VOZ_NO_ENTRA en '+muestras+' muestras')
+    for (const p of dichas) if (p.fin>limite && p.fin<=muestras)
+      errores.push(id+' '+p.palabra+' VOZ_NO_ENTRA en el último cuadro')
+    const tomada = p=>({muestra:base+p.inicio,largo:p.fin-p.inicio})
+    const subtitulos = agrupar(dichas,instante).map(grupo=>{
+      const texto = grupo.map(p=>p.palabra).join(' ')
+      const primera = grupo[0], ultima = grupo.at(-1)
+      const desde = instante(primera.inicio), hasta = instante(ultima.fin)
+      if (desde===hasta) errores.push(id+' '+texto+' PALABRA_SIN_CUADRO cuadro '+desde)
+      else validar('subtitulo '+texto,desde,hasta,primera.inicio<muestras && ultima.fin<=muestras)
+      // Agrupadas, cada palabra conserva su propio tramo de voz.
+      return {texto,inicio:desde,fin:hasta,...tomada({inicio:primera.inicio,fin:ultima.fin}),
+        ...(grupo.length>1 && {voz:grupo.map(tomada)})}
     })
     if (veredicto) {
       const {valor,en} = veredicto
-      const f = instante(resolver(en,lista))
+      const muestra = resolver(en,lista,muestras)
+      const f = instante(muestra)
       if (Number.isNaN(f)) errores.push(id+' veredicto '+en+' cuadro '+inicio+' ANCLA_NO_ENCONTRADA')
       else {
-        validar('veredicto '+en,f,fin)
+        // El límite se comprueba en muestras: el redondeo puede meterla adentro.
+        validar('veredicto '+en,f,fin,muestra>=0 && muestra<muestras)
         linea.eventos.push({escena:id,valor,cuadro:f})
       }
     }
-    linea.escenas.push({...tramo,id,anim,version:1,texto,toma,subtitulos})
+    linea.escenas.push({...tramo,muestras,id,anim,version:1,rotulo,texto,toma,subtitulos})
   })
   if (linea.eventos.filter(e=>e.valor!=='?').length!==total) errores.push('Total incorrecto')
   if (errores.length) throw Error(errores.join('\n'))
-  comprobar(linea)
+  comprobar(linea,modulos)
   return linea
 }
