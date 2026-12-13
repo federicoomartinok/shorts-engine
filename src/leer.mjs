@@ -4,6 +4,7 @@ import { hash, recurso } from '../scripts/reglas.mjs'
 import { FORMATOS, zonaSegura } from './formatos.mjs'
 import { separar } from './subtitulos.mjs'
 import { FPS, porCuadro } from './reloj.mjs'
+import { RANGO_LUFS } from './volumen.mjs'
 
 // Una hora: acota lo que se le puede pedir a la memoria y al disco.
 const MAXIMO = 3600*48000
@@ -40,9 +41,10 @@ const escena = objeto({
 },['id','anim','toma','rotulo','texto','frase'])
 const guion = ajv.compile(objeto({
   version:{const:1}, fps:{enum:FPS},
+  audio:objeto({lufs:{type:'number',minimum:RANGO_LUFS.minimo,maximum:RANGO_LUFS.maximo}},[]),
   salidas:{type:'array',minItems:1,items:salida},
   total:entero, escenas:{type:'array',minItems:1,items:escena}
-}))
+},['version','fps','salidas','total','escenas']))
 const tomas = ajv.compile({type:'object',additionalProperties:{
   type:'array',minItems:1,items:objeto({palabra:texto,inicio:entero,fin:entero})
 }})

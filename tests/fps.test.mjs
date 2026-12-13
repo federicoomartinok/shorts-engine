@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdirSync,mkdtempSync,rmSync } from 'node:fs'
+import { mkdirSync,mkdtempSync,readFileSync,rmSync,writeFileSync } from 'node:fs'
 import { setPriority } from 'node:os'
 import { leer, validar } from '../src/leer.mjs'
 import { compilar } from '../src/compilar.mjs'
@@ -168,4 +168,27 @@ test('una ventana menor que un cuadro se rechaza en cada fps',()=>{
     armar(porCuadro(fps))()
     assert.throws(armar(porCuadro(fps)-1),/ventana/)
   }
+})
+
+test('el objetivo de volumen es opcional y tiene rango',()=>{
+  const armar=audio=>{
+    const {palabras,fuente,huella,...datos}=clip(30,audio && {audio})
+    return ()=>validar(datos,palabras)
+  }
+  for (const audio of [undefined,{},{lufs:-24},{lufs:-17},{lufs:-12}]) armar(audio)()
+  for (const lufs of [-24.1,-11.9,'-14']) assert.throws(armar({lufs}),/audio\/lufs/)
+  assert.throws(armar({pico:-1}),/additional/)
+  assert.equal(linea(clip(30)).lufs,-14)
+  assert.equal(linea(clip(30,{audio:{lufs:-17}})).lufs,-17)
+})
+
+test('un proyecto a -17 pasa y el mismo video contra -14 falla',async t=>{
+  const raiz=carpeta(t,'volumen'), dir=raiz+'/horizontal'
+  const informe=await renderizar(raiz,'horizontal',clip(30,{audio:{lufs:-17}}),30)
+  console.log(informe)
+  assert.ok(Math.abs(informe.lufs+17)<=1)
+  writeFileSync(dir+'/salida.part.mp4',readFileSync(dir+'/salida.mp4'))
+  const declarada=JSON.parse(readFileSync(dir+'/linea.json'))
+  writeFileSync(dir+'/linea.json',JSON.stringify({...declarada,lufs:-14}))
+  await assert.rejects(publicar(dir),/QA LUFS -1[678](\.\d)? con objetivo -14/)
 })

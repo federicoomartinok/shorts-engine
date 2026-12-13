@@ -2,6 +2,7 @@ import { comprobar } from './lienzo.mjs'
 import { zonaSegura } from './formatos.mjs'
 import { bloquear, separar } from './subtitulos.mjs'
 import { porCuadro } from './reloj.mjs'
+import { LUFS } from './volumen.mjs'
 
 export function intervalos(largos,paso) {
   let base = 0, inicio = 0
@@ -35,14 +36,14 @@ function resolver(en, lista, muestras) {
   return p ? p.inicio + Math.round(Number(ajuste)*48000) : NaN
 }
 
-export function compilar({escenas,total,fps,palabras,salidas,huella,fuente},
+export function compilar({escenas,total,fps,audio,palabras,salidas,huella,fuente},
   {salida=salidas[0],marcas=[],modulos}={}) {
   const zona = zonaSegura(salida)
   const paso = porCuadro(fps), cuadro = muestra=>Math.round(muestra/paso)
   const duraciones = largos(escenas,palabras,paso)
   const tramos = intervalos(duraciones,paso)
   const cuadros = tramos.at(-1).fin
-  const linea = {versionMotor:'0.1.0',huella,fuente,fps,salida:salida.id,formato:salida.formato,
+  const linea = {versionMotor:'0.1.0',huella,fuente,fps,lufs:audio?.lufs??LUFS,salida:salida.id,formato:salida.formato,
     zona,cuadros,escenas:[],eventos:[],marcas:[...marcas]}
   const errores = []
   escenas.forEach((escena,i)=>{

@@ -5,6 +5,7 @@ import { comparar,CELDA } from './firma.mjs'
 import { FORMATOS,marcasDemo } from './formatos.mjs'
 import { comprobarVoz,desvioMaximo } from './voz.mjs'
 import { FPS,porCuadro } from './reloj.mjs'
+import { LUFS,TOLERANCIA_LUFS,PICO } from './volumen.mjs'
 import { proceso, ffprobe, etapaAudio } from './proceso.mjs'
 import { patron } from './audio.mjs'
 
@@ -40,12 +41,12 @@ export function pistas({streams,frames},linea) {
   }
 }
 
-export function nivel(log) {
+export function nivel(log,objetivo=LUFS) {
   const resumen=log.slice(log.lastIndexOf('Summary:'))
   const lufs=Number(resumen.match(/I:\s*([-\d.]+) LUFS/)?.[1])
   const pico=Number(resumen.match(/Peak:\s*([-\d.]+) dB/)?.[1])
-  exigir(Math.abs(lufs+14)<=1,'LUFS '+lufs)
-  exigir(pico<=-1.5,'pico '+pico)
+  exigir(Math.abs(lufs-objetivo)<=TOLERANCIA_LUFS,'LUFS '+lufs+' con objetivo '+objetivo)
+  exigir(pico<=PICO,'pico '+pico)
   return {lufs,pico}
 }
 
@@ -120,7 +121,7 @@ export async function verificar(ruta,dir=dirname(ruta),corrida) {
   const {ancho,alto}=FORMATOS[linea.formato], marca=FORMATOS[linea.formato].marca(linea.zona)
   const entrada=['-hide_banner','-copyts','-i',ruta]
   const {log}=await etapaAudio('volumen',[...entrada,'-vn','-af','ebur128=peak=true','-f','null','-'])
-  const niveles=nivel(log)
+  const niveles=nivel(log,linea.lufs)
   const pcm=await proceso('audio',[...entrada,'-vn','-f','f32le','-'])
   const audio=flotantes(pcm.datos)
   let desvios=[]

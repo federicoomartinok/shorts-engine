@@ -34,7 +34,7 @@ export async function mezclar(l,dir) {
   writeFileSync(raw,sintetizar(l))
   const entrada=['-hide_banner','-y','-f','f32le','-ar','48000','-ac','1','-i',raw,'-af']
   const previo='aresample=192000,alimiter=limit=0.7:level=0:latency=1,'
-  const filtro=previo+'loudnorm=I=-14:TP=-2.5:print_format=json:LRA='
+  const filtro=previo+'loudnorm=I='+l.lufs+':TP=-2.5:print_format=json:LRA='
   const medir=async (etapa,opciones,destino)=>{
     const {log}=await etapaAudio(etapa,[...entrada,filtro+opciones+',aresample=48000',...destino])
     return JSON.parse(log.slice(log.lastIndexOf('{'),log.lastIndexOf('}')+1))
