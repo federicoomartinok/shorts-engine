@@ -1,4 +1,5 @@
 import { cpSync,readFileSync } from 'node:fs'
+import { basename,dirname } from 'node:path'
 import { leer } from '../src/leer.mjs'
 import { trabajo } from '../src/trabajo.mjs'
 import { componer } from '../src/componer.mjs'
@@ -20,7 +21,8 @@ export const otraImagen = (master,part,filtro,hilos=4)=>proceso('copia',['-y','-
   '-x264-params','colorprim=bt709:transfer=bt709:colormatrix=bt709','-c:a','copy',part])
 
 export function vigente(destino) {
-  const {corrida}=JSON.parse(readFileSync(destino+'/aprobado.json'))
+  const {salidas}=JSON.parse(readFileSync(dirname(destino)+'/aprobado.json'))
+  const {corrida}=salidas.find(s=>s.id===basename(destino))
   return destino+'/corridas/'+corrida
 }
 

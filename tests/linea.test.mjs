@@ -260,3 +260,14 @@ test('la cantidad de escenas es libre',()=>{
   datos.escenas=[]
   assert.throws(()=>validar(datos,palabras),/fewer than 1/)
 })
+
+test('la frase y la toma coinciden aunque difieran en la forma Unicode',()=>{
+  for (const [enFrase,enToma] of [['NFC','NFD'],['NFD','NFC']]) {
+    const {datos,palabras}=guion()
+    datos.escenas[0].frase='canción'.normalize(enFrase)
+    palabras[datos.escenas[0].toma]=[{palabra:'canción'.normalize(enToma),inicio:0,fin:4800}]
+    validar(datos,palabras)
+    palabras[datos.escenas[0].toma][0].palabra='cancion'
+    assert.throws(()=>validar(datos,palabras),/equivocada/)
+  }
+})
