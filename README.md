@@ -24,6 +24,11 @@ Todas las salidas se verifican antes de reemplazar los indicadores, uno por sali
 
 ![Segunda tarjeta de la demo](tests/oro/win32-x64/330.png)
 
+## Configuración en `escenas.json`
+
+- `fps` admite 24, 25, 30, 50 y 60 cuadros por segundo.
+- `audio.lufs` fija el volumen objetivo del proyecto entre -24 y -12 LUFS, con -14 por defecto.
+
 ## Anclas y subtítulos
 
 En `veredicto.en`, `@cierto` elige la primera aparición y `@cierto$` la última. Para palabras con cifras o signos usá comillas simples. Por ejemplo, `@'C++'#2+0.3` marca 0,3 segundos después de la segunda aparición de C++, `@'C#'$` marca el último C# y `@'-2'` busca el número negativo. Los sufijos se escriben fuera de las comillas.
