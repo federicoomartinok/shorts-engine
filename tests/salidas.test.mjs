@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { existsSync,mkdirSync,mkdtempSync,readFileSync,renameSync,rmSync,statSync,readdirSync,writeFileSync } from 'node:fs'
+import fs,{ existsSync,mkdirSync,mkdtempSync,readFileSync,renameSync,rmSync,statSync,readdirSync,writeFileSync } from 'node:fs'
+import { syncBuiltinESMExports } from 'node:module'
 import { setPriority } from 'node:os'
 import { hash } from '../scripts/reglas.mjs'
 import { leer } from '../src/leer.mjs'
@@ -95,6 +96,80 @@ test('las dos salidas de un mismo guion',async t=>{
     datos.escenas[0].texto='W'.repeat(9)
     await assert.rejects(demo(dir,datos),/vertical pregunta texto/)
     assert.deepEqual(EN_PRUEBA.map(huella),antes)
+  })
+
+  // Un solo indicador para todas las salidas del destino.
+  const indicador=dir+'/aprobado.json'
+  // Los bytes del indicador y los de cada archivo de las corridas que nombra.
+  const aprobadas=()=>{
+    const bytes=readFileSync(indicador)
+    return [hash(bytes),...JSON.parse(bytes).salidas.map(({id,corrida})=>{
+      const c=dir+'/'+id+'/corridas/'+corrida
+      return readdirSync(c).sort().map(n=>n+' '+hash(readFileSync(c+'/'+n)))
+    })]
+  }
+  const falla=async()=>{ throw Error('se cayó') }
+
+  await t.test('un solo indicador nombra cada salida con sus cuatro huellas',()=>{
+    const {salidas}=JSON.parse(readFileSync(indicador))
+    assert.deepEqual(salidas.map(s=>s.id),EN_PRUEBA)
+    for(const {id,corrida,sha256} of salidas) {
+      const c=dir+'/'+id+'/corridas/'+corrida
+      assert.deepEqual(sha256,Object.fromEntries(['firmas.bin','linea.json','mezcla.wav','salida.mp4']
+        .map(n=>[n,hash(readFileSync(c+'/'+n))])))
+      assert.equal(existsSync(dir+'/'+id+'/aprobado.json'),false)
+    }
+  })
+
+  await t.test('si falla la última salida, el indicador y las corridas quedan byte a byte',async()=>{
+    const antes=aprobadas()
+    await assert.rejects(demo(dir,leer(),(l,d)=>l.formato===EN_PRUEBA.at(-1) ? falla() : componer(l,d)),/se cayó/)
+    assert.deepEqual(aprobadas(),antes)
+  })
+
+  await t.test('si falla el cambio del indicador, todo lo anterior queda byte a byte',async t=>{
+    const antes=aprobadas()
+    const real=fs.renameSync
+    let intentos=0
+    const espia=t.mock.method(fs,'renameSync',(origen,destino)=>{
+      if(!String(destino).endsWith('aprobado.json')) return real(origen,destino)
+      intentos++
+      throw Object.assign(Error('disco lleno'),{code:'ENOSPC'})
+    })
+    syncBuiltinESMExports()
+    try { await assert.rejects(demo(dir),{code:'ENOSPC'}) }
+    finally {
+      espia.mock.restore()
+      syncBuiltinESMExports()
+    }
+    // Un solo cambio para todo el lote: no hay nada que restaurar.
+    assert.equal(intentos,1)
+    assert.deepEqual(aprobadas(),antes)
+    assert.deepEqual(readdirSync(dir).sort(),['aprobado.json',...EN_PRUEBA].sort())
+  })
+
+  await t.test('un indicador ilegible no borra ninguna corrida',async()=>{
+    const corridas=()=>EN_PRUEBA.flatMap(f=>readdirSync(dir+'/'+f+'/corridas').map(id=>dir+'/'+f+'/corridas/'+id))
+    const fallar=async()=>{
+      for(const f of EN_PRUEBA) await assert.rejects(demo(dir,solo(f),falla),/se cayó/)
+    }
+    const valido=readFileSync(indicador)
+    try {
+      for(const ilegible of ['{"salidas":[','{}','{"salidas":[{"id":"horizontal"}]}',null]) {
+        if(ilegible===null) rmSync(indicador)
+        else writeFileSync(indicador,ilegible)
+        const antes=corridas()
+        await fallar()
+        for(const c of antes) assert.ok(existsSync(c),ilegible+' borró '+c)
+      }
+    } finally { writeFileSync(indicador,valido) }
+    // Control: con el indicador legible, lo que no nombra sí se borra. Quedan la
+    // aprobada y la rechazada de esta corrida.
+    assert.ok(corridas().length>2*EN_PRUEBA.length)
+    const antes=aprobadas()
+    await fallar()
+    assert.equal(corridas().length,2*EN_PRUEBA.length)
+    assert.deepEqual(aprobadas(),antes)
   })
 })
 
