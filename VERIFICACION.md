@@ -49,6 +49,8 @@ El límite es 0,010 RMS en cada banda. Los tonos de prueba tienen amplitud de pi
 
 En la voz armónica, el menor máximo entre los ocho tonos dio 0,01261. El clic de 16 muestras de amplitud 0,45 dio 0,01880. El ruido añadido de amplitud ±0,04 dio 0,01557, un corte de 200 ms dio 0,09528, bajar a la mitad el nivel dio 0,06073 e invertir el audio dio 0,14225. Son resultados de esos ejemplos. Un clic aislado de una muestra o una bajada de nivel pequeña pueden pasar. Como el límite es absoluto, un sonido cuyo nivel en cada banda no pasa de 0,010 RMS (unos −40 dBFS), por ejemplo una música muy tenue en una pausa, puede faltar entero sin que la verificación lo vea. El control anterior, relativo a la energía de cada ventana, lo detectaba en una pausa.
 
+La medición del desfase por frase admite hasta 1600 muestras. Cada tramo de hasta seis segundos se compara si tiene energía mayor que cero. Solo se excluye de la correlación el silencio digital, que sigue bajo control por bandas. En una frase de siete segundos, el último segundo mudo no debe ocultar un desplazamiento de 3200 muestras. Incluso un impulso de amplitud 2⁻²⁰ (energía 2⁻⁴⁰) permite detectar ese desplazamiento.
+
 ## Almacenamiento
 
 Cada cuadro usa 97.200 bytes sin comprimir más 4 bytes de longitud. Se guarda con DEFLATE y una longitud cero reutiliza la referencia anterior. La escritura y lectura son secuenciales. En la comparación se conservan como máximo siete referencias de imagen, el cuadro decodificado y los búferes de audio de duración acotada. La huella de cada archivo se calcula en flujo. La mezcla WAV mono de 32 bits añade 192.000 bytes por segundo más el encabezado.

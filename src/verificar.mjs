@@ -4,6 +4,7 @@ import { huella } from './huella.mjs'
 import { comparar,lector,TAM } from './firma.mjs'
 import { bandas,VENTANA,frases } from './voz.mjs'
 import { proceso, ffprobe, etapaAudio } from './proceso.mjs'
+import { FORMATOS,MARCAS_DEMO } from './formatos.mjs'
 import { patron } from './audio.mjs'
 
 function exigir(ok,motivo) {
@@ -69,8 +70,6 @@ export function localizar(audio,k,centro) {
     'INCONCLUSA ráfaga '+k)
   return centro+offset
 }
-
-import { FORMATOS,MARCAS_DEMO } from './formatos.mjs'
 
 export function sincronia(audio,luma,marcas=MARCAS_DEMO,cuadros=360) {
   return sincronizar(luma,marcas,cuadros,(k,f)=>localizar(audio,k,f*1600))

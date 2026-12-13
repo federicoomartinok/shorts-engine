@@ -2,6 +2,8 @@
 
 ## Sin publicar
 
+- Una cola de silencio digital ya no genera un falso desfase ni oculta el desfase de la parte audible.
+
 - `escenas.json` declara `version`, `fps` y `salidas` con su formato y sus zonas. Cada salida tiene carpeta, máster y verificación propios, en `build/demo/<id>/`.
 - Cada escena tiene `rotulo` y dura lo que su toma o una `ventana` en muestras; la cantidad de escenas es libre.
 - Cada formato tiene su composición, con tamaño mínimo de texto y zona segura.

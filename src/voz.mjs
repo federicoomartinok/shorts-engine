@@ -77,9 +77,13 @@ export function frases(escenas) {
         audio[usados]=pares[i]
         mezcla[usados++]=pares[i+1]
         if(fin || usados===audio.length) {
-          const {ambiguo,desfase}=correlacion(audio.subarray(0,usados),mezcla,0,usados)
-          if(ambiguo) ambigua=escena.id
-          if(Math.abs(desfase)>1600) corrida=escena.id+' corrido '+desfase+' muestras'
+          // Solo el silencio digital carece de referencia temporal. Revisar
+          // todas las muestras, incluso las que no toma la correlación.
+          if(mezcla.subarray(0,usados).some(x=>x!==0)) {
+            const {ambiguo,desfase}=correlacion(audio.subarray(0,usados),mezcla,0,usados)
+            if(ambiguo) ambigua=escena.id
+            if(Math.abs(desfase)>1600) corrida=escena.id+' corrido '+desfase+' muestras'
+          }
           usados=0
           if(fin) indice++
         }
