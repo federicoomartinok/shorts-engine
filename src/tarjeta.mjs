@@ -1,4 +1,4 @@
-import { formato, INTERLINEADO } from './texto.mjs'
+import { formato } from './texto.mjs'
 
 const fondo = '#082F35', tinta = '#FFF1CB'
 export const colores = Object.freeze({fondo,tinta})
@@ -52,10 +52,9 @@ function vertical({linea,escena:e},zona,rec) {
   const ancho = 2*Math.min(cx-zona.x0,zona.x1-cx), alto = zona.y1-zona.y0
   const alturas = y=>zona.y0+Math.round(alto*y)
   function bloque(campo,texto,medidas,y,desde=e.inicio,hasta=e.fin) {
-    const {size,renglones} = rec.ajustar(texto,{ancho,...medidas})
-    const paso = Math.round(size*INTERLINEADO)
-    const primero = y-Math.round((renglones.length-1)*paso/2)
-    return {campo,desde,hasta,size,renglones:renglones.map((r,i)=>({texto:r,x:cx,y:primero+i*paso}))}
+    const {size,renglones,pasos} = rec.ajustar(texto,{ancho,...medidas})
+    let base = y-Math.round(pasos.reduce((suma,paso)=>suma+paso,0)/2)
+    return {campo,desde,hasta,size,renglones:renglones.map((r,i)=>({texto:r,x:cx,y:base+=pasos[i-1]??0}))}
   }
   const {marcador,sello} = cambios(linea,e)
   const textos = [

@@ -82,18 +82,28 @@ export function recursos(fuente) {
     }
     return partir(palabras,size,b)
   }
+  // Distancia de cada renglón al que sigue: la del interlineado, o más si la
+  // tinta que baja de uno llegara a la que sube del otro.
+  function interlinear(renglones,size) {
+    return renglones.slice(1).map((r,i)=>Math.max(Math.round(size*INTERLINEADO),
+      Math.ceil(medir(renglones[i],size).actualBoundingBoxDescent+medir(r,size).actualBoundingBoxAscent)))
+  }
   // Achica desde nominal hasta piso. Si ni así entra, devuelve la versión del
   // piso y el chequeo la rechaza.
   function ajustar(texto,{ancho,alto=Infinity,nominal,piso,maximo=1}) {
     const palabras = texto.split(/[ \t\r\n]+/).filter(Boolean)
     for (let size=nominal;;size=Math.max(piso,size-2)) {
       const entero = anchoDe(texto,size)<=ancho
-      const renglones = entero || maximo===1 ? [texto] : partir(palabras,size,ancho)
-      const entra = renglones.length<=maximo && renglones.length*size*INTERLINEADO<=alto &&
-        renglones.every(r=>anchoDe(r,size)<=ancho)
-      if (entra || size===piso)
-        return {size,renglones:entero || maximo===1 ? renglones :
-          balancear(palabras,size,ancho,renglones.length)}
+      const partidos = entero || maximo===1 ? [texto] : partir(palabras,size,ancho)
+      const entra = partidos.length<=maximo && partidos.every(r=>anchoDe(r,size)<=ancho)
+      if (!entra && size!==piso) continue
+      const renglones = entero || maximo===1 ? partidos :
+        balancear(palabras,size,ancho,partidos.length)
+      const pasos = interlinear(renglones,size)
+      // El alto cuenta lo que la tinta haya separado de más.
+      const demas = pasos.reduce((suma,paso)=>suma+paso-Math.round(size*INTERLINEADO),0)
+      if (size===piso || renglones.length*size*INTERLINEADO+demas<=alto)
+        return {size,renglones,pasos}
     }
   }
   return {medir,anchoDe,ajustar,glifo:texto=>[...texto].every(glifo)}
