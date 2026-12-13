@@ -7,7 +7,7 @@ import { compilar } from '../src/compilar.mjs'
 import { trabajo } from '../src/trabajo.mjs'
 import { componer } from '../src/componer.mjs'
 import { proceso } from '../src/proceso.mjs'
-import { publicar, sincronia } from '../src/verificar.mjs'
+import { pistas, publicar, sincronia } from '../src/verificar.mjs'
 import { patron } from '../src/audio.mjs'
 import { preparar } from '../src/tarjeta.mjs'
 import { comparar, vecinos, CELDAS, DISTINTO } from '../src/firma.mjs'
@@ -168,6 +168,13 @@ test('una ventana menor que un cuadro se rechaza en cada fps',()=>{
     armar(porCuadro(fps))()
     assert.throws(armar(porCuadro(fps)-1),/ventana/)
   }
+})
+
+test('la verificación rechaza unos fps fuera de la lista',()=>{
+  const revisar=fps=>()=>pistas({streams:[],frames:[]},{formato:'horizontal',cuadros:60,fps})
+  assert.throws(revisar(29),/fps fuera de la lista/)
+  // Con unos fps de la lista se pasa al control siguiente.
+  assert.throws(revisar(30),/dos pistas/)
 })
 
 test('el objetivo de volumen es opcional y tiene rango',()=>{
