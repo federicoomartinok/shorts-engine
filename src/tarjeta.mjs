@@ -9,10 +9,10 @@ export function estado(linea,escena,f) {
     puntos:activos.filter(v=>v.valor!=='?').length}
 }
 
-// Rebote de entrada, en píxeles respecto del lugar de lectura.
-export function preparar(e) {
+// Rebote de entrada, en píxeles respecto del lugar de lectura. Dura un segundo.
+export function preparar(e,fps) {
   return Object.freeze(Array.from({length:e.duracion},(_,f)=>{
-    const t = Math.min(1,f/30)
+    const t = Math.min(1,f/fps)
     return Math.round(100*Math.sin(Math.PI*t)*(1-t)*2)
   }))
 }
@@ -57,7 +57,7 @@ function horizontal({linea,escena:e},zona,rec) {
   const textos = [
     uno('etiqueta',e.rotulo,36,zona.x0+Math.max(184,Math.ceil(rec.anchoDe(e.rotulo,36)/2)),zona.y0+88),
     ...marcador.map((m,i)=>uno('marcador-'+i,m.texto,36,zona.x1-144,zona.y0+88,m.desde,m.hasta)),
-    {...uno('texto',e.texto,174,cx,cy+2),dx:preparar(e)},
+    {...uno('texto',e.texto,174,cx,cy+2),dx:preparar(e,linea.fps)},
     ...e.subtitulos.map((s,i)=>s.renglones
       ? grupo(s,i,{x:cx,y:zona.y1-78,ancho:Math.round((zona.x1-zona.x0)*0.8),nominal:62,piso:44},rec)
       : uno('subtitulo-'+i,s.texto,62,cx,zona.y1-78,s.inicio,s.fin))
@@ -84,7 +84,7 @@ function vertical({linea,escena:e},zona,rec) {
     bloque('etiqueta',e.rotulo,{nominal:56,piso:38},alturas(0.05)),
     ...marcador.map((m,i)=>bloque('marcador-'+i,m.texto,{nominal:60,piso:38},alturas(0.13),m.desde,m.hasta)),
     {...bloque('texto',e.texto,{nominal:176,piso:112,maximo:4,alto:alto*0.42},alturas(0.45)),
-      dy:preparar(e)},
+      dy:preparar(e,linea.fps)},
     // Un grupo crece hacia arriba y usa menos letra: tiene que dejar libre el sello.
     ...e.subtitulos.map((s,i)=>s.renglones
       ? grupo(s,i,{x:cx,y:alturas(0.96),ancho,nominal:76,piso:48},rec)

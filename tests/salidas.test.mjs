@@ -10,8 +10,7 @@ import { componer } from '../src/componer.mjs'
 import { mezclar } from '../src/audio.mjs'
 import { proceso } from '../src/proceso.mjs'
 import { publicar } from '../src/verificar.mjs'
-import { MARCAS_DEMO } from '../src/formatos.mjs'
-import { EN_PRUEBA, salidaDe, solo, demo } from './comun.mjs'
+import { EN_PRUEBA, salidaDe, solo, demo, MARCAS_DEMO } from './comun.mjs'
 
 setPriority(10)
 

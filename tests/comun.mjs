@@ -1,7 +1,9 @@
 import { leer } from '../src/leer.mjs'
 import { trabajo } from '../src/trabajo.mjs'
 import { componer } from '../src/componer.mjs'
-import { FORMATOS, MARCAS_DEMO } from '../src/formatos.mjs'
+import { FORMATOS, marcasDemo } from '../src/formatos.mjs'
+
+export const MARCAS_DEMO = marcasDemo(30)
 
 export const EN_PRUEBA = Object.keys(FORMATOS)
 export const salidaDe = (formato,datos=leer())=>datos.salidas.find(s=>s.formato===formato)

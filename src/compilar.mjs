@@ -1,12 +1,12 @@
 import { comprobar } from './lienzo.mjs'
 import { zonaSegura } from './formatos.mjs'
 import { bloquear, separar } from './subtitulos.mjs'
+import { porCuadro } from './reloj.mjs'
 
-export const cuadro = muestra => Math.round(muestra/1600)
-export function intervalos(largos) {
+export function intervalos(largos,paso) {
   let base = 0, inicio = 0
   return largos.map(n=>{
-    const fin = cuadro(base+n)
+    const fin = Math.round((base+n)/paso)
     const tramo = {base,inicio,fin,duracion:fin-inicio}
     base += n
     inicio = fin
@@ -14,10 +14,18 @@ export function intervalos(largos) {
   })
 }
 
-// Con ventana manda la ventana. Sin ella, la voz más la pausa declarada,
-// completada hasta un cuadro entero para no cortar el final de la toma.
-export const largo = (escena,palabras) =>
-  escena.ventana ?? Math.ceil((palabras.at(-1).fin+(escena.pausa??0))/1600)*1600
+// Con ventana manda la ventana. Sin ella, la voz más la pausa declarada. No
+// dependen de los fps: solo los cortes se redondean a cuadro. La última escena
+// sin ventana se completa hasta un cuadro entero para no cortar el final.
+export function largos(escenas,palabras,paso) {
+  let base = 0
+  return escenas.map((e,i)=>{
+    let n = e.ventana ?? palabras[e.toma].at(-1).fin+(e.pausa??0)
+    if (e.ventana===undefined && i===escenas.length-1) n = Math.ceil((base+n)/paso)*paso-base
+    base += n
+    return n
+  })
+}
 
 function resolver(en, lista, muestras) {
   if (en.startsWith('fin-')) return muestras-Math.round(Number(en.slice(4))*48000)
@@ -30,15 +38,16 @@ function resolver(en, lista, muestras) {
 export function compilar({escenas,total,fps,palabras,salidas,huella,fuente},
   {salida=salidas[0],marcas=[],modulos}={}) {
   const zona = zonaSegura(salida)
-  const largos = escenas.map(e=>largo(e,palabras[e.toma]))
-  const tramos = intervalos(largos)
+  const paso = porCuadro(fps), cuadro = muestra=>Math.round(muestra/paso)
+  const duraciones = largos(escenas,palabras,paso)
+  const tramos = intervalos(duraciones,paso)
   const cuadros = tramos.at(-1).fin
   const linea = {versionMotor:'0.1.0',huella,fuente,fps,salida:salida.id,formato:salida.formato,
     zona,cuadros,escenas:[],eventos:[],marcas:[...marcas]}
   const errores = []
   escenas.forEach((escena,i)=>{
     const {id,anim,rotulo,texto,toma,veredicto,recortarVoz} = escena
-    const tramo = tramos[i], muestras = largos[i]
+    const tramo = tramos[i], muestras = duraciones[i]
     const {base,inicio,fin} = tramo
     const instante = local=>cuadro(base+local)
     function validar(campo,desde,hasta,dentro) {
@@ -46,7 +55,7 @@ export function compilar({escenas,total,fps,palabras,salidas,huella,fuente},
         errores.push(id+' '+campo+' cuadro '+desde+' EVENTO_FUERA_DE_ESCENA ['+inicio+', '+fin+')')
     }
     // El último corte se redondea y puede quedar antes del fin de la ventana.
-    const limite = Math.min(muestras,cuadros*1600-base)
+    const limite = Math.min(muestras,cuadros*paso-base)
     // Los espacios de más de una transcripción no cuentan.
     const lista = palabras[toma].map(p=>({...p,palabra:separar(p.palabra).join(' ')}))
     const dichas = !recortarVoz ? lista : lista.map(p=>({...p,fin:Math.min(p.fin,limite)}))

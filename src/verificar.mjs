@@ -2,7 +2,7 @@ import { readFileSync,renameSync } from 'node:fs'
 import { dirname } from 'node:path'
 import { hash } from '../scripts/reglas.mjs'
 import { comparar,CELDA } from './firma.mjs'
-import { FORMATOS,MARCAS_DEMO } from './formatos.mjs'
+import { FORMATOS,marcasDemo } from './formatos.mjs'
 import { comprobarVoz } from './voz.mjs'
 import { proceso, ffprobe, etapaAudio } from './proceso.mjs'
 import { patron } from './audio.mjs'
@@ -72,7 +72,7 @@ export function localizar(audio,k,centro) {
 }
 
 // Solo para la demo: tres ráfagas conocidas con su marca visual.
-export function sincronia(audio,luma,esperadas=MARCAS_DEMO,cuadros=360) {
+export function sincronia(audio,luma,esperadas=marcasDemo(30),cuadros=360) {
   const marcas=[]
   exigir(luma.length===cuadros,'INCONCLUSA luminancia')
   luma.forEach((y,i)=>{if(y>180) marcas.push(i)})

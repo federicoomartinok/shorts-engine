@@ -8,6 +8,7 @@ import { estado, preparar, tarjeta } from '../src/tarjeta.mjs'
 import { dibujante } from '../src/lienzo.mjs'
 import { recursos } from '../src/texto.mjs'
 import { zonaSegura } from '../src/formatos.mjs'
+import { FPS } from '../src/reloj.mjs'
 import { readFileSync } from 'node:fs'
 import { hash } from '../scripts/reglas.mjs'
 import { EN_PRUEBA, salidaDe } from './comun.mjs'
@@ -74,17 +75,17 @@ test('esquemas, identidad de toma y tiempos',()=>{
 })
 
 test('reloj acumulado sin huecos ni solapes',()=>{
-  fc.assert(fc.property(fc.array(fc.integer({min:1600,max:500000}),{minLength:1}),ns=>{
+  for (const fps of FPS) fc.assert(fc.property(fc.array(fc.integer({min:48000/fps,max:500000}),{minLength:1}),ns=>{
     let suma=0,base=0
-    for (const [i,t] of intervalos(ns).entries()) {
+    for (const [i,t] of intervalos(ns,48000/fps).entries()) {
       assert.equal(t.inicio,suma)
       assert.equal(t.base,base)
       base+=ns[i]
       suma+=t.duracion
-      assert.equal(t.fin,Math.round(base/1600))
+      assert.equal(t.fin,Math.round(base/(48000/fps)))
       assert.equal(t.fin,suma)
     }
-    assert.equal(suma,Math.round(base/1600))
+    assert.equal(suma,Math.round(base/(48000/fps)))
   }),{seed:17})
 })
 
@@ -99,7 +100,7 @@ for (const formato of EN_PRUEBA) test(formato+': sello y punto se mueven juntos'
     for(const s of l.escenas) for(const p of s.subtitulos)
       assert.ok(s.inicio<=p.inicio && p.inicio<p.fin && p.fin<=s.fin)
     assert.deepEqual(compilar(d,{salida}),l)
-    assert.ok(Object.isFrozen(preparar(e)))
+    assert.ok(Object.isFrozen(preparar(e,l.fps)))
   }
   d.escenas[1].veredicto.valor='?'
   assert.throws(()=>compilar(d,{salida}),/Total/)
