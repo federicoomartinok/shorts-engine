@@ -5,7 +5,10 @@ import { marcasDemo } from './formatos.mjs'
 
 try {
   const datos=leer()
-  console.log(await trabajo('build/demo',datos,componer,{marcas:marcasDemo(datos.fps)}))
+  for(const informe of await trabajo('build/demo',datos,componer,{marcas:marcasDemo(datos.fps)})) {
+    console.log(informe)
+    console.log('MP4 aprobado',informe.mp4)
+  }
 }
 catch(e) {
   console.error(e.message)

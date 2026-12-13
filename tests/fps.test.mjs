@@ -10,10 +10,10 @@ import { proceso } from '../src/proceso.mjs'
 import { pistas, publicar, sincronia } from '../src/verificar.mjs'
 import { patron } from '../src/audio.mjs'
 import { preparar } from '../src/tarjeta.mjs'
-import { comparar, vecinos, CELDAS, DISTINTO } from '../src/firma.mjs'
-import { comprobarVoz, desvioMaximo } from '../src/voz.mjs'
+import { comparar, vecinos, TAM, DISTINTO } from '../src/firma.mjs'
+import { frases, desvioMaximo } from '../src/voz.mjs'
 import { FPS, porCuadro } from '../src/reloj.mjs'
-import { salidaDe, solo, otraImagen } from './comun.mjs'
+import { salidaDe, solo, copia, otraImagen } from './comun.mjs'
 
 setPriority(10)
 
@@ -48,11 +48,12 @@ const atrasar=(origen,destino,muestras)=>proceso('copia',['-y','-i',origen,'-c:v
 const CASOS=[...FPS.map(fps=>['horizontal',fps]),['vertical',60]]
 
 for (const [formato,fps] of CASOS) test(formato+' a '+fps+' fps: clip de 2 s',async t=>{
-  const raiz=carpeta(t,'fps'), dir=raiz+'/'+formato
+  const raiz=carpeta(t,'fps')
   const informe=await renderizar(raiz,formato,clip(fps),fps)
   console.log(fps,informe)
   assert.equal(informe.cuadros,2*fps)
   assert.equal(informe.desvios.length,1)
+  const dir=copia(raiz+'/'+formato)
   const master=dir+'/salida.mp4', part=dir+'/salida.part.mp4'
 
   await t.test('con un cuadro de menos se rechaza',async()=>{
@@ -85,6 +86,7 @@ function guion(fps,pausa=4321) {
 const linea=d=>compilar(d,{salida:salidaDe('horizontal',d)})
 const segundos=l=>[l.cuadros,...l.escenas.flatMap(e=>[e.inicio,e.fin,
   ...e.subtitulos.flatMap(s=>[s.inicio,s.fin])]),...l.eventos.map(e=>e.cuadro)].map(f=>f/l.fps)
+const tomas=e=>e.voz??e.subtitulos.flatMap(s=>s.voz??[{muestra:s.muestra,largo:s.largo}])
 function mismos(a,b) {
   const x=segundos(a), y=segundos(b), tope=1/Math.min(a.fps,b.fps)+1e-9
   assert.equal(x.length,y.length)
@@ -98,7 +100,7 @@ test('el mismo guion da los mismos tiempos en segundos a los cinco fps',()=>{
     assert.ok(Number.isInteger(a.cuadros))
     for (const b of lineas) {
       mismos(a,b)
-      assert.deepEqual(a.escenas.map(e=>e.voz),b.escenas.map(e=>e.voz))
+      assert.deepEqual(a.escenas.map(tomas),b.escenas.map(tomas))
     }
     // Una pausa 0,1 s más larga en la primera escena se ve.
     assert.throws(()=>mismos(a,linea(guion(30,4321+4800))),/difiere/)
@@ -130,10 +132,15 @@ test('el desvío de audio es de un cuadro y nunca más de 1600 muestras',()=>{
     audio.set(mezcla,d)
     return audio
   }
-  const frases=[{id:'sola',desde:4800,hasta:24000}]
+  function comprobarVoz(audio,mezcla,escenas,fps) {
+    const prueba=frases(escenas,fps)
+    prueba.medir(Float32Array.from({length:96000},(_,i)=>i%2 ? mezcla[i>>1] : audio[i>>1]))
+    prueba.terminar()
+  }
+  const escenas=[{id:'sola',voz:[{muestra:4800,largo:19200}]}]
   for (const fps of FPS) {
-    comprobarVoz(corrida(desvioMaximo(fps)),mezcla,frases,fps)
-    assert.throws(()=>comprobarVoz(corrida(desvioMaximo(fps)+40),mezcla,frases,fps),/corrido/)
+    comprobarVoz(corrida(desvioMaximo(fps)),mezcla,escenas,fps)
+    assert.throws(()=>comprobarVoz(corrida(desvioMaximo(fps)+40),mezcla,escenas,fps),/corrido/)
     // La ráfaga y la marca de la demo, en el segundo 1 de un clip de 2 s.
     const luma=Buffer.alloc(2*fps)
     luma[fps]=210
@@ -149,13 +156,19 @@ test('el desvío de audio es de un cuadro y nunca más de 1600 muestras',()=>{
 
 test('los cuadros vecinos que se comparan cubren 0,1 s y nunca menos de tres',()=>{
   assert.deepEqual(FPS.map(vecinos),[3,3,3,5,6])
-  const serie=niveles=>Buffer.from(niveles.flatMap(n=>[n,...Array(CELDAS-1).fill(50)]))
+  const serie=niveles=>niveles.map(n=>{const b=Buffer.alloc(TAM,50); b[0]=n; return b})
   const claro=50+DISTINTO+1
   const compuestas=serie([50,50,50,50,50,50,claro])
   // El segundo cuadro muestra lo del séptimo: a 60 fps son 83 ms.
   const vistas=serie([50,claro,50,50,50,50,claro])
-  assert.throws(()=>comparar(compuestas,vistas,7,60),/cuadro 1 se parece al 6/)
-  comparar(compuestas,vistas,7,30)
+  function probar(fps) {
+    let i=0
+    const prueba=comparar({siguiente:()=>compuestas[i++]},7,240,fps)
+    vistas.forEach(prueba.recibir)
+    prueba.terminar()
+  }
+  assert.throws(()=>probar(60),/cuadro 1 se parece al 6/)
+  probar(30)
 })
 
 test('una ventana menor que un cuadro se rechaza en cada fps',()=>{
@@ -190,10 +203,11 @@ test('el objetivo de volumen es opcional y tiene rango',()=>{
 })
 
 test('un proyecto a -17 pasa y el mismo video contra -14 falla',async t=>{
-  const raiz=carpeta(t,'volumen'), dir=raiz+'/horizontal'
+  const raiz=carpeta(t,'volumen')
   const informe=await renderizar(raiz,'horizontal',clip(30,{audio:{lufs:-17}}),30)
   console.log(informe)
   assert.ok(Math.abs(informe.lufs+17)<=1)
+  const dir=copia(raiz+'/horizontal')
   writeFileSync(dir+'/salida.part.mp4',readFileSync(dir+'/salida.mp4'))
   const declarada=JSON.parse(readFileSync(dir+'/linea.json'))
   writeFileSync(dir+'/linea.json',JSON.stringify({...declarada,lufs:-14}))

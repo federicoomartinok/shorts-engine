@@ -2,7 +2,7 @@ import Ajv from 'ajv/dist/2020.js'
 import { readFileSync } from 'node:fs'
 import { hash, recurso } from '../scripts/reglas.mjs'
 import { FORMATOS, zonaSegura } from './formatos.mjs'
-import { separar } from './subtitulos.mjs'
+import { separar, ancla, ayudaAncla } from './subtitulos.mjs'
 import { FPS, porCuadro } from './reloj.mjs'
 import { RANGO_LUFS } from './volumen.mjs'
 
@@ -36,7 +36,7 @@ const escena = objeto({
   subtitulos,
   veredicto:objeto({
     valor:{enum:['CIERTO','FALSO','?']},
-    en:{type:'string',pattern:'^(@[\\p{L}]+(?:#[1-9]\\d*|\\$)?(?:[+-]\\d+(?:\\.\\d+)?)?|fin-\\d+(?:\\.\\d+)?)$'}
+    en:{type:'string',pattern:'(?:'+ancla.source+'|^fin-\\d+(?:\\.\\d+)?$)'}
   })
 },['id','anim','toma','rotulo','texto','frase'])
 const guion = ajv.compile(objeto({
@@ -52,7 +52,10 @@ const tomas = ajv.compile({type:'object',additionalProperties:{
 export function validar(datos, palabras) {
   const errores = []
   for (const [test,entrada] of [[guion,datos],[tomas,palabras]]) {
-    if (!test(entrada)) errores.push(ajv.errorsText(test.errors))
+    if (!test(entrada)) {
+      errores.push(ajv.errorsText(test.errors))
+      if (test.errors.some(e=>e.instancePath.endsWith('/veredicto/en'))) errores.push(ayudaAncla)
+    }
   }
   if (errores.length) throw Error(errores.join('\n'))
   const repetidos = lista=>lista.filter((v,i)=>lista.indexOf(v)!==i)

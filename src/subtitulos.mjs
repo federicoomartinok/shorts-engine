@@ -6,7 +6,13 @@ export const PAUSA = 19200
 export const RENGLONES = 2
 
 export const separar = texto => texto.split(/[ \t\r\n]+/).filter(Boolean)
-const clave = palabra => palabra.toLocaleLowerCase('es').replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu,'')
+// Solo se descarta la puntuación de frase en los bordes.
+export const clave = palabra => palabra.toLocaleLowerCase('es').normalize('NFC')
+  .replace(/^[.,;:!?¿¡…"'“”‘’«»()]+|[.,;:!?¿¡…"'“”‘’«»()]+$/gu,'')
+
+// Las comillas dejan los sufijos de selección y tiempo fuera de la palabra.
+export const ancla = /^@(\p{L}[\p{L}\p{M}]*|'[^'\s]+')(#(?:[1-9]\d*)|\$)?([+-]\d+(?:\.\d+)?)?$/u
+export const ayudaAncla = "Usá @cierto o comillas simples para signos y números, como @'C++'#2+0.3"
 
 // Las palabras de una entrada de la toma, que puede traer varias.
 const partes = p => separar(p.palabra).map(palabra=>({...p,palabra,entrada:p.palabra}))
@@ -34,8 +40,8 @@ export function bloquear(escena,dichas,errores) {
   // Las palabras de cada bloque, cada una con sus tiempos si la toma los tiene.
   let bloques
   if (config.bloques) {
-    const frase = separar(escena.frase)
-    const textos = config.bloques.map(b=>separar(b.texto))
+    const frase = separar(escena.frase.normalize('NFC'))
+    const textos = config.bloques.map(b=>separar(b.texto.normalize('NFC')))
     const puestas = textos.flat()
     const n = frase.findIndex((p,i)=>p!==puestas[i])
     if (n>=0 || puestas.length!==frase.length) {

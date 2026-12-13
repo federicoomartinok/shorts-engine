@@ -63,7 +63,7 @@ const luma = (d,i)=>0.2126*d[i]+0.7152*d[i+1]+0.0722*d[i+2]
 
 // Qué parte de la tinta del texto cambia la imagen compuesta, comparando la
 // escena completa con y sin él dentro de su caja.
-export function visibilidad(lienzo,mascara,escena,t,f,parte) {
+function lectura(mascara,escena,t,f,parte) {
   const mia = (id,i)=>id===t.id && (parte===undefined || i===parte)
   const {width,height} = mascara.canvas
   const cajas = trozos(t,f,escena).map(p=>{
@@ -75,15 +75,14 @@ export function visibilidad(lienzo,mascara,escena,t,f,parte) {
   const y = Math.max(0,Math.floor(Math.min(...cajas.map(c=>c.c))))
   const w = Math.min(width,Math.ceil(Math.max(...cajas.map(c=>c.b))))-x
   const h = Math.min(height,Math.ceil(Math.max(...cajas.map(c=>c.d))))-y
-  if (!(w>0 && h>0)) return 0
+  if (!(w>0 && h>0)) return {id:t.id,leer:()=>[],tinta:[]}
   const leer = ctx=>ctx.getImageData(x,y,w,h).data
-  lienzo.dibujar(f)
-  const con = leer(lienzo.ctx)
-  filtrando((id,i)=>!mia(id,i),()=>lienzo.dibujar(f))
-  const sin = leer(lienzo.ctx)
-  mascara.clearRect(0,0,width,height)
+  mascara.clearRect(x,y,w,h)
   filtrando(mia,()=>escribir(mascara,{...t,rect:undefined,color:'#fff',destacado:'#fff'},f,escena))
-  const tinta = leer(mascara)
+  return {id:t.id,leer,tinta:leer(mascara)}
+}
+
+function visibilidad(tinta,con,sin) {
   let total = 0, cambian = 0
   for (let i=0;i<tinta.length;i+=4) {
     if (tinta[i+3]<250) continue
@@ -95,12 +94,19 @@ export function visibilidad(lienzo,mascara,escena,t,f,parte) {
 
 const medio = (desde,hasta)=>Math.floor((desde+hasta-1)/2)
 
-// Cada texto se lee a mitad de su intervalo, ya quieto; cada palabra con
-// énfasis, además, a mitad del suyo.
-export function lecturas(t,escena) {
-  const lista = [{f:medio(t.desde,t.hasta)}]
+// El punto medio va primero para conservar el diagnóstico de un fallo permanente.
+function muestras(desde,hasta,cambios) {
+  const ultimo = hasta-1
+  return new Set([medio(desde,hasta),Math.min(desde+1,ultimo),
+    Math.floor(desde+(hasta-desde)/4),Math.floor(desde+3*(hasta-desde)/4),
+    ultimo,...cambios.filter(f=>desde<=f && f<hasta)])
+}
+
+export function lecturas(t,escena,cambios=[]) {
+  const lista = Array.from(muestras(t.desde,t.hasta,cambios),f=>({f}))
   t.renglones.flatMap(r=>r.tramos??[r]).forEach((p,parte)=>{
-    if (p.desde!==undefined) lista.push({f:medio(p.desde,p.hasta),parte})
+    if (p.desde!==undefined)
+      for (const f of muestras(p.desde,p.hasta,cambios)) lista.push({f,parte})
   })
   return lista.filter(({f})=>visible(t,f) && f>=escena.inicio && f<escena.fin)
 }
@@ -109,10 +115,35 @@ export function comprobarVisibles(l,lienzo,disposiciones) {
   const {width,height} = lienzo.ctx.canvas
   const mascara = createCanvas(width,height).getContext('2d')
   l.escenas.forEach((e,i)=>{
-    for (const t of disposiciones[i]) for (const {f,parte} of lecturas(t,e)) {
-      const vista = visibilidad(lienzo,mascara,e,t,f,parte)
-      if (!(vista>=PARTE)) throw Error(l.salida+' '+e.id+' '+t.id+' cuadro '+f+
-        ' TEXTO_NO_SE_VE cambia el '+Math.floor(vista*100)+' % de su tinta')
+    const cambios = new Set()
+    for (const t of disposiciones[i]) {
+      cambios.add(t.desde).add(t.hasta)
+      for (const r of t.renglones) for (const p of r.tramos??[])
+        if (p.desde!==undefined) cambios.add(p.desde).add(p.hasta)
+    }
+    const cuadros = new Map()
+    const cortes = [...cambios]
+    // Primero los puntos medios de todos los textos, luego el resto del muestreo.
+    for (const t of disposiciones[i]) cuadros.set(medio(t.desde,t.hasta),[])
+    for (const t of disposiciones[i]) for (const {f,parte} of lecturas(t,e,cortes)) {
+      if (!cuadros.has(f)) cuadros.set(f,[])
+      cuadros.get(f).push({t,parte})
+    }
+    // Las cajas de tinta ya se comprobaron disjuntas. Se pueden quitar todas
+    // las letras a la vez manteniendo los fondos y las demás capas.
+    for (const [f,grupo] of cuadros) {
+      if (!grupo.length) continue
+      lienzo.dibujar(f)
+      const lecturas = grupo.map(({t,parte})=>{
+        const medida = lectura(mascara,e,t,f,parte)
+        return {...medida,con:medida.leer(lienzo.ctx)}
+      })
+      filtrando(()=>false,()=>lienzo.dibujar(f))
+      for (const {id,tinta,con,leer} of lecturas) {
+        const vista = visibilidad(tinta,con,leer(lienzo.ctx))
+        if (!(vista>=PARTE)) throw Error(l.salida+' '+e.id+' '+id+' cuadro '+f+
+          ' TEXTO_NO_SE_VE cambia el '+Math.floor(vista*100)+' % de su tinta')
+      }
     }
   })
 }

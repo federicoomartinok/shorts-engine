@@ -5,7 +5,7 @@ import { setPriority } from 'node:os'
 import { createCanvas } from '@napi-rs/canvas'
 import { leer, validar } from '../src/leer.mjs'
 import { compilar } from '../src/compilar.mjs'
-import { agrupar } from '../src/subtitulos.mjs'
+import { agrupar, clave } from '../src/subtitulos.mjs'
 import { sintetizar } from '../src/audio.mjs'
 import { dibujante } from '../src/lienzo.mjs'
 import { tarjeta, colores } from '../src/tarjeta.mjs'
@@ -349,4 +349,70 @@ for (const formato of EN_PRUEBA) test(formato+': un título de más de 4 renglon
     return assert.throws(()=>linea(formato,conTitulo(5)),/pregunta texto cuadro \d+ TEXTO_DESBORDA/)
   linea(formato,conTitulo(4))
   assert.throws(()=>linea(formato,conTitulo(5)),/pregunta texto cuadro 0 BLOQUE_NO_ENTRA 5 renglones, máximo 4/)
+})
+
+test('costo del chequeo de la demo horizontal completa',()=>{
+  const d=leer()
+  const inicio=performance.now()
+  linea('horizontal',d)
+  console.log('Chequeo horizontal (ms)',Math.round(performance.now()-inicio))
+})
+
+test('C++ y C# se destacan por separado',()=>{
+  const d=agrupada({palabras:2,enfasis:['C++']},{palabras:2})
+  d.palabras.lado=[{palabra:'C++',inicio:48000,fin:72000},{palabra:'C#',inicio:86400,fin:120000}]
+  d.escenas[0].frase='C++ C#'
+  const [bloque]=linea('horizontal',d).escenas[0].subtitulos
+  assert.deepEqual(bloque.enfasis,[{palabra:0,inicio:30,fin:45}])
+})
+
+for (const [en,primera,ultima,f] of [
+  ...['Cierto','cierto.','¿cierto?'].map(p=>['@cierto$','cierto',p,330]),
+  ['@sí$','sí','SI\u0301',330],
+  ["@'C++'#2+0.3",'C++','C++',339],
+  ["@'C#'$",'C++','C#',330],
+  ["@'-2'",'2','-2',330]
+]) test('ancla '+en+' con '+ultima,()=>{
+  const d=leer(), e=d.escenas[1], toma=d.palabras[e.toma]
+  toma[1].palabra=primera
+  toma.at(-1).palabra=ultima
+  e.frase=toma.map(p=>p.palabra).join(' ')
+  e.veredicto.en=en
+  const {palabras,fuente,huella,...datos}=d
+  validar(datos,palabras)
+  assert.equal(linea('horizontal',d).eventos[0].cuadro,f)
+})
+
+for (const modo of ['tapa','transparencia',30,45,330]) test('visibilidad temporal '+modo,()=>{
+  const d=leer()
+  if (typeof modo==='string') {
+    d.escenas[0].ventana=144000
+    d.escenas[0].recortarVoz=true
+  }
+  const modulos=conDibujo((ctx,f,disposicion,e)=>{
+    const ocultar=typeof modo==='string' ? f<90 && f!==44 : f===modo
+    for (const t of disposicion) {
+      ctx.save()
+      if (ocultar && t.id==='texto' && modo==='transparencia') ctx.globalAlpha=0
+      escribir(ctx,t,f,e)
+      ctx.restore()
+    }
+    if (ocultar && modo!=='transparencia') {
+      ctx.fillStyle=colores.fondo
+      ctx.fillRect(0,350,1920,380)
+    }
+  })
+  linea('horizontal',d)
+  assert.throws(()=>linea('horizontal',d,{modulos}),/texto cuadro \d+ TEXTO_NO_SE_VE/)
+})
+
+test('los signos distintivos sobreviven a las comillas y la puntuación',()=>{
+  for (const p of ['c++','c#','20%','$2','a&','@a','-2'])
+    assert.equal(clave('¿(«'+p.toUpperCase()+'»)…?'),p)
+  assert.equal(clave('¡SI\u0301!'),'sí')
+  const {palabras,fuente,huella,...datos}=leer()
+  for (const en of ['@C++',"@'C#","@'2'#0","@'C++'+"]) {
+    datos.escenas[1].veredicto.en=en
+    assert.throws(()=>validar(datos,palabras),/comillas simples/)
+  }
 })
