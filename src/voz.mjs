@@ -2,15 +2,12 @@ export const VENTANA = 4800
 
 // Correlación normalizada de mezcla[a, b) contra el audio corrido hasta cuatro
 // cuadros a cada lado. Se busca cada 4 muestras y se afina alrededor del máximo.
-// Si justo las muestras salteadas de la mezcla valen cero, se miran todas.
-export function correlacion(audio,mezcla,a,b) {
-  const medir=paso=>{
-    let suma=0
-    for (let j=a;j<b;j+=paso) suma+=mezcla[j]**2
-    return suma
-  }
-  let paso=4, energia=medir(paso)
-  if (!energia) energia=medir(paso=1)
+// Si las muestras salteadas de la mezcla valen cero, o la búsqueda no halla un
+// máximo mayor que cero, se repite entera de a una muestra.
+export function correlacion(audio,mezcla,a,b,paso=4) {
+  let energia=0
+  for (let j=a;j<b;j+=paso) energia+=mezcla[j]**2
+  if (!energia && paso>1) return correlacion(audio,mezcla,a,b,1)
   function en(d) {
     let suma=0,potencia=0
     for (let j=a;j<b;j+=paso) {
@@ -27,6 +24,7 @@ export function correlacion(audio,mezcla,a,b) {
     grueso.push([d,v])
     if (v>r) { r=v; desfase=d }
   }
+  if (!(r>0) && paso>1) return correlacion(audio,mezcla,a,b,1)
   const centro=desfase
   for (let d=centro-paso+1;d<centro+paso;d++) {
     const v=en(d)
