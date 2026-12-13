@@ -7,7 +7,7 @@
 - Cada formato tiene su composición, con tamaño mínimo de texto y zona segura.
 - Las ráfagas y marcas de sincronía se comprueban solo en la demo; el resto de la verificación sale de `linea.json`.
 - La verificación compara Y, Cb y Cr en celdas de 8×8 de todos los cuadros y el audio por banda cada 100 ms. Las referencias se procesan en flujo.
-- Solo se publica el candidato de la corrida en curso.
+- Se verifican todas las salidas antes de reemplazar cada `aprobado.json` con el identificador y los SHA-256 del video, línea, firmas y mezcla. La demo imprime las rutas aprobadas.
 - Una palabra que no llega a un cuadro se muestra junto a la vecina, con su voz entera; si no tiene con quién, o si no queda video donde decirla, se rechaza con `PALABRA_SIN_CUADRO`. `recortarVoz` solo quita lo que cae fuera de la ventana.
 - El interlineado vertical se abre cuando la tinta de dos renglones se tocaría, y la composición se rechaza si dos renglones de un mismo texto se pisan.
 - Se rechazan los textos sin caracteres visibles.

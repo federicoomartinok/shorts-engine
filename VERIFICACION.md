@@ -1,14 +1,14 @@
 # Qué verifica la publicación
 
-El motor compara el candidato decodificado con dos referencias de la misma corrida, antes de renombrarlo. Verifica también el identificador de corrida, las huellas SHA-256 de las referencias, formato, PTS, cantidad de cuadros y muestras, volumen integrado, pico y sincronía de las tres marcas. Si falla un control o se agota el espacio al escribir la referencia, no se reemplaza el máster.
+El motor compara el candidato decodificado con dos referencias de la misma corrida, antes de renombrarlo. Verifica también el identificador de corrida, las huellas SHA-256 de las referencias, formato, PTS, cantidad de cuadros y muestras, volumen integrado, pico y sincronía de las tres marcas de la demo. Si falla un control o se agota el espacio al escribir la referencia, no se reemplaza el máster.
 
 La referencia describe lo que produjo el compositor. Un error que ya está en la composición o en la mezcla puede pasar. No se garantiza igualdad bit a bit, legibilidad del texto ni autenticidad frente a quien pueda reescribir a la vez todas las referencias y el candidato.
 
 ## Imagen
 
-En cada cuadro se promedian los valores R, G y B de cada celda de 8×8 píxeles. El motor calcula Y, Cb y Cr con BT.709 de rango limitado, redondeando una vez por canal. La luminancia usa 0,2126 R + 0,7152 G + 0,0722 B. Los códigos de Y van de 16 a 235 y los de croma de 16 a 240. Se contrasta con el plano decodificado reducido por área a 240×135, con las tres componentes a igual resolución.
+En cada cuadro se promedian los valores R, G y B de cada celda de 8×8 píxeles. El motor calcula Y, Cb y Cr con BT.709 de rango limitado, redondeando una vez por canal. La luminancia usa 0,2126 R + 0,7152 G + 0,0722 B. Los códigos de Y van de 16 a 235 y los de croma de 16 a 240. Se contrasta con el plano decodificado reducido por área a 240×135 o 135×240, con las tres componentes a igual resolución.
 
-Se toma la raíz del promedio de los errores al cuadrado (RMS) en cada región de 16×16 celdas (128×128 píxeles). La última fila de regiones se desplaza hacia arriba para incluir el borde inferior sin reducir la superficie evaluada. Basta una región de un canal de un cuadro por encima del límite para bloquear. Se conserva además la comparación temporal de luminancia con los tres vecinos de cada lado cuando difieren más de tres niveles en alguna celda. Un cuadro quieto repetido en lugar de otro idéntico es indistinguible por contenido.
+Se toma la raíz del promedio de los errores al cuadrado (RMS) en cada región de 16×16 celdas (128×128 píxeles). La última región se desplaza hacia adentro para incluir el borde inferior o derecho sin reducir la superficie evaluada. Basta una región de un canal de un cuadro por encima del límite para bloquear. Se conserva además la comparación temporal de luminancia con los tres vecinos de cada lado cuando difieren más de tres niveles en alguna celda. Un cuadro quieto repetido en lugar de otro idéntico es indistinguible por contenido.
 
 Los límites RMS son **1,55 para Y y 3,60 para Cb y Cr**. Al reducir el candidato se indican los centros de croma a media muestra en ambos ejes (`in_h_chr_pos=128:in_v_chr_pos=128`). Sin ese ajuste, incluso con x264 sin pérdida el error máximo en bordes saturados llegaba a 3,50 y 4,02 en Cb y Cr. La codificación de la demo se mantiene intacta.
 

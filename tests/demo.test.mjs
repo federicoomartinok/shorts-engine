@@ -4,7 +4,7 @@ import { mkdirSync,mkdtempSync,rmSync,readFileSync,statSync,existsSync,copyFileS
 import { hash } from '../scripts/reglas.mjs'
 import { trabajo } from '../src/trabajo.mjs'
 import { leer } from '../src/leer.mjs'
-import { EN_PRUEBA, solo, demo } from './comun.mjs'
+import { EN_PRUEBA, solo, demo, copia } from './comun.mjs'
 import { proceso } from '../src/proceso.mjs'
 import { inspeccionar,pistas,nivel,publicar,sincronia } from '../src/verificar.mjs'
 
@@ -27,9 +27,10 @@ test('silencio, marcas ausentes y niveles fuera de margen bloquean',()=>{
 
 for (const formato of EN_PRUEBA) test(formato+': máster, fallos de pistas y candidatos con audio desplazado',async t=>{
   mkdirSync('build',{recursive:true})
-  const raiz=mkdtempSync('build/test-'), dir=raiz+'/'+formato
+  const raiz=mkdtempSync('build/test-')
   t.after(()=>rmSync(raiz,{recursive:true,force:true}))
   const [informe]=await demo(raiz,solo(formato))
+  const dir=copia(raiz+'/'+formato)
   console.log(informe)
   assert.equal(informe.cuadros,360)
   assert.equal(informe.desvios.length,3)

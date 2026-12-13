@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { readFileSync,copyFileSync,existsSync,mkdirSync,mkdtempSync,rmSync } from 'node:fs'
 import { setPriority } from 'node:os'
 import { proceso } from '../src/proceso.mjs'
-import { EN_PRUEBA, solo, demo } from './comun.mjs'
+import { EN_PRUEBA, solo, demo, copia } from './comun.mjs'
 import { publicar } from '../src/verificar.mjs'
 import { comparar,diferencias,CELDAS,TAM,TOLERANCIA,DISTINTO } from '../src/firma.mjs'
 import { frases } from '../src/voz.mjs'
@@ -33,9 +33,10 @@ const TAPADAS={
 for (const formato of EN_PRUEBA)
 test(formato+': la imagen y el audio del candidato se comparan con lo compuesto',async t=>{
   mkdirSync('build',{recursive:true})
-  const raiz=mkdtempSync('build/verificacion-'), dir=raiz+'/'+formato
+  const raiz=mkdtempSync('build/verificacion-')
   t.after(()=>rmSync(raiz,{recursive:true,force:true}))
   console.log(await demo(raiz,solo(formato)))
+  const dir=copia(raiz+'/'+formato)
   const master=dir+'/salida.mp4', part=dir+'/salida.part.mp4'
 
   const base=dir+'/base.mp4'
@@ -133,20 +134,21 @@ const PRODUCIDOS=['salida.part.mp4','linea.json','firmas.bin','mezcla.wav']
 
 for (const formato of EN_PRUEBA) test(formato+': solo se publica lo compuesto en esta corrida',async t=>{
   mkdirSync('build',{recursive:true})
-  const raiz=mkdtempSync('build/viejo-'), dir=raiz+'/'+formato
+  const raiz=mkdtempSync('build/viejo-')
   t.after(()=>rmSync(raiz,{recursive:true,force:true}))
   await demo(raiz,solo(formato))
+  const dir=copia(raiz+'/'+formato)
   // Una corrida anterior, completa y válida, que quedó sin publicar.
   copyFileSync(dir+'/salida.mp4',dir+'/salida.part.mp4')
   for (const nombre of PRODUCIDOS) copyFileSync(dir+'/'+nombre,dir+'/anterior-'+nombre)
 
   await t.test('un render que no escribe nada no publica el candidato anterior',async()=>{
     await assert.rejects(demo(raiz,solo(formato),async()=>{}),/no escribió el candidato/)
-    assert.equal(existsSync(dir+'/salida.part.mp4'),false)
+    assert.equal(existsSync(raiz+'/'+formato+'/salida.part.mp4'),false)
   })
   await t.test('un candidato de otra corrida no se publica aunque reaparezca',async()=>{
-    await assert.rejects(demo(raiz,solo(formato),async()=>{
-      for (const nombre of PRODUCIDOS) copyFileSync(dir+'/anterior-'+nombre,dir+'/'+nombre)
+    await assert.rejects(demo(raiz,solo(formato),async(l,d)=>{
+      for (const nombre of PRODUCIDOS) copyFileSync(dir+'/anterior-'+nombre,d+'/'+nombre)
     }),/otra corrida/)
   })
 })
