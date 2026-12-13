@@ -36,6 +36,11 @@ export async function trabajo(dir,datos=leer(),render=componer,{marcas}={}) {
         lote.push(item)
         Object.assign(item,await preparar(carpeta,l,render,corrida))
       }
+      // Lo verificado antes pudo cambiar mientras se hacían las otras salidas.
+      for(const {id,corrida,sha256} of lote) for(const [nombre,verificada] of Object.entries(sha256)) {
+        const actual=await huella(dir+'/'+id+'/corridas/'+corrida+'/'+nombre).catch(()=>null)
+        if(actual!==verificada) throw Error('PUBLICACION '+id+' '+nombre+' cambió después de verificado')
+      }
       const salidas=lote.map(({id,corrida,sha256})=>({id,corrida,sha256}))
       writeFileSync(temporal,JSON.stringify({salidas},null,2))
       renameSync(temporal,dir+'/aprobado.json')
@@ -49,13 +54,14 @@ export async function trabajo(dir,datos=leer(),render=componer,{marcas}={}) {
 
 // Solo se borran corridas que el indicador vigente no nombra, y nunca la de
 // esta vez: una rechazada queda para revisarla. Sin indicador legible no se
-// puede saber cuál está aprobada y no se borra nada.
+// puede saber cuál está aprobada y no se borra nada; de una salida para la que
+// no nombra una carpeta que exista, tampoco se borra nada.
 function limpiar(dir,lote) {
   let vigentes
   try {
     vigentes=JSON.parse(readFileSync(dir+'/aprobado.json')).salidas.map(({id,corrida})=>{
       if (typeof id!=='string' || typeof corrida!=='string') throw Error('indicador incompleto')
-      return id+'/'+corrida
+      return {id,corrida}
     })
   } catch(e) {
     console.warn('No se limpia: indicador ilegible',dir,e.code??e.message)
@@ -64,8 +70,14 @@ function limpiar(dir,lote) {
   for(const {id,corrida} of lote) {
     try {
       const raiz=dir+'/'+id+'/corridas'
-      for(const otra of readdirSync(raiz)) {
-        if(otra!==corrida && !vigentes.includes(id+'/'+otra)) rmSync(raiz+'/'+otra,{recursive:true,force:true})
+      const nombradas=vigentes.filter(v=>v.id===id).map(v=>v.corrida)
+      const carpetas=readdirSync(raiz,{withFileTypes:true})
+      if(!carpetas.some(c=>c.isDirectory() && nombradas.includes(c.name))) {
+        console.warn('No se limpia: el indicador no nombra una corrida de',dir+'/'+id)
+        continue
+      }
+      for(const {name} of carpetas) {
+        if(name!==corrida && !nombradas.includes(name)) rmSync(raiz+'/'+name,{recursive:true,force:true})
       }
     } catch(e) { console.warn('No se pudo limpiar',dir+'/'+id,e.code) }
   }

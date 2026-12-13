@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import fs,{ existsSync,mkdirSync,mkdtempSync,readFileSync,renameSync,rmSync,statSync,readdirSync,writeFileSync } from 'node:fs'
+import fs,{ appendFileSync,existsSync,mkdirSync,mkdtempSync,readFileSync,renameSync,rmSync,statSync,readdirSync,writeFileSync } from 'node:fs'
 import { syncBuiltinESMExports } from 'node:module'
 import { setPriority } from 'node:os'
 import { hash } from '../scripts/reglas.mjs'
@@ -169,6 +169,43 @@ test('las dos salidas de un mismo guion',async t=>{
     const antes=aprobadas()
     await fallar()
     assert.equal(corridas().length,2*EN_PRUEBA.length)
+    assert.deepEqual(aprobadas(),antes)
+  })
+
+  await t.test('un indicador que no nombra una corrida real de la salida no borra ninguna suya',async()=>{
+    const corridas=f=>readdirSync(dir+'/'+f+'/corridas').map(id=>dir+'/'+f+'/corridas/'+id)
+    const valido=readFileSync(indicador), {salidas}=JSON.parse(valido)
+    const nombrar=corrida=>()=>EN_PRUEBA.map(id=>({id,corrida}))
+    const borradas=[]
+    try {
+      for(const [caso,malo] of [
+        ['sin salidas',()=>[]],
+        ['corrida vacía',nombrar('')],
+        ['carpeta que no existe',nombrar('no-existe')],
+        ['solo la otra salida',f=>salidas.filter(s=>s.id!==f)]
+      ]) for(const f of EN_PRUEBA) {
+        writeFileSync(indicador,JSON.stringify({salidas:malo(f)}))
+        const antes=corridas(f)
+        await assert.rejects(demo(dir,solo(f),falla),/se cayó/)
+        for(const c of antes) if(!existsSync(c)) borradas.push(caso+': '+c)
+      }
+    } finally { writeFileSync(indicador,valido) }
+    assert.deepEqual(borradas,[])
+    // Control: con el indicador bueno, lo que no nombra sí se borra.
+    for(const f of EN_PRUEBA) {
+      await assert.rejects(demo(dir,solo(f),falla),/se cayó/)
+      assert.equal(corridas(f).length,2)
+    }
+  })
+
+  await t.test('si un archivo ya verificado cambia antes del indicador, no se publica',async()=>{
+    const antes=aprobadas()
+    let primera
+    await assert.rejects(demo(dir,leer(),async(l,d)=>{
+      if(l.formato===EN_PRUEBA[0]) primera=d
+      else appendFileSync(primera+'/salida.mp4','x')
+      await componer(l,d)
+    }),/horizontal salida\.mp4/)
     assert.deepEqual(aprobadas(),antes)
   })
 })

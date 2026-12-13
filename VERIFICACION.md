@@ -4,6 +4,8 @@ El motor compara el candidato decodificado con dos referencias de la misma corri
 
 La referencia describe lo que produjo el compositor. Un error que ya está en la composición o en la mezcla puede pasar. No se garantiza igualdad bit a bit, legibilidad del texto ni autenticidad frente a quien pueda reescribir a la vez todas las referencias y el candidato.
 
+El motor detecta cambios accidentales en sus archivos mientras trabaja, pero no protege contra otro programa que escriba a propósito en su carpeta e ignore el candado. Antes de cambiar el indicador vuelve a calcular las huellas de cada salida y no publica si alguna difiere de la tomada al verificarla.
+
 ## Imagen
 
 En cada cuadro se promedian los valores R, G y B de cada celda de 8×8 píxeles. El motor calcula Y, Cb y Cr con BT.709 de rango limitado, redondeando una vez por canal. La luminancia usa 0,2126 R + 0,7152 G + 0,0722 B. Los códigos de Y van de 16 a 235 y los de croma de 16 a 240. Se contrasta con el plano decodificado reducido por área a 240×135 o 135×240, con las tres componentes a igual resolución.

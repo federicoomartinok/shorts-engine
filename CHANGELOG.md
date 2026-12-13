@@ -6,6 +6,9 @@
 - Cada escena puede pedir `subtitulos`: grupos por cantidad de palabras y pausas, o bloques escritos con sus tiempos, con palabras destacadas (`enfasis`). Sin eso siguen palabra por palabra.
 - Una cola de silencio digital ya no genera un falso desfase ni oculta el desfase de la parte audible.
 - Una frase cuya señal cae entre las muestras que saltea la correlación se mide con todas, en lugar de informar un desfase falso.
+- Un desfase que la búsqueda de a cuatro muestras no puede ver se informa con su valor real.
+- No se publica si un archivo ya verificado cambió antes de reemplazar el indicador.
+- Si el indicador no nombra una corrida existente de una salida, no se borra ninguna corrida de esa salida.
 
 - `escenas.json` declara `version`, `fps` y `salidas` con su formato y sus zonas. Cada salida tiene carpeta, máster y verificación propios, en `build/demo/<id>/`.
 - Cada escena tiene `rotulo` y dura lo que su toma o una `ventana` en muestras; la cantidad de escenas es libre.
