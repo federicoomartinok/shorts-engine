@@ -213,3 +213,50 @@ test('un proyecto a -17 pasa y el mismo video contra -14 falla',async t=>{
   writeFileSync(dir+'/linea.json',JSON.stringify({...declarada,lufs:-14}))
   await assert.rejects(publicar(dir),/QA LUFS -1[678](\.\d)? con objetivo -14/)
 })
+
+test('el límite por frase incluye 800 a 60 fps y 1600 a 30 fps',()=>{
+  const mezcla=patron(0,24000)
+  function revisar(fps,d) {
+    const pares=new Float32Array(96000)
+    mezcla.forEach((v,i)=>{
+      pares[2*i+1]=v
+      pares[2*(i+d)]=v
+    })
+    const prueba=frases([{id:'voz',voz:[{muestra:0,largo:48000}]}],fps)
+    prueba.medir(pares)
+    prueba.terminar()
+  }
+  revisar(30,1600)
+  revisar(60,800)
+  assert.throws(()=>revisar(60,801),/frase voz corrido 801 muestras/)
+  assert.throws(()=>revisar(60,1600),/frase voz corrido 1600 muestras/)
+  assert.throws(()=>revisar(30,1601),/frase voz corrido 1601 muestras/)
+})
+
+for(const [fps,inicio,medio,fin] of [[24,24,30,36],[60,60,75,90]]) {
+  test('palabra de 900 muestras, énfasis y ancla a '+fps+' fps',()=>{
+    const d=clip(fps)
+    const e=d.escenas[1]
+    e.frase='un dos'
+    e.recortarVoz=true
+    e.veredicto.en='@dos'
+    d.palabras.despues=[{palabra:'un',inicio:0,fin:900},{palabra:'dos',inicio:12000,fin:24000}]
+    const vista=()=>linea(d).escenas[1].subtitulos.map(s=>[s.texto,s.inicio,s.fin])
+    assert.deepEqual(vista(),fps===24 ? [['un dos',24,36]] : [['un',60,61],['dos',75,90]])
+    e.subtitulos={palabras:2,enfasis:['dos']}
+    assert.deepEqual(vista(),[['un dos',inicio,fin]])
+    const l=linea(d)
+    assert.deepEqual(l.escenas[1].subtitulos[0].enfasis,[{palabra:1,inicio:medio,fin}])
+    assert.equal(l.eventos[0].cuadro,medio)
+    e.veredicto.en='@dos+0.75'
+    assert.throws(()=>linea(d),/EVENTO_FUERA_DE_ESCENA/)
+    e.veredicto.en='@dos'
+    d.palabras.despues[1].fin=12100
+    assert.throws(()=>linea(d),/enfasis .*EVENTO_FUERA_DE_ESCENA/)
+    delete e.subtitulos
+    d.palabras.despues[0].fin=100
+    d.palabras.despues[1].inicio=150
+    d.palabras.despues[1].fin=300
+    assert.throws(()=>linea(d),/PALABRA_SIN_CUADRO/)
+  })
+}
