@@ -2,6 +2,7 @@
 
 ## Sin publicar
 
+- La frase de una escena y su toma se comparan en la misma forma Unicode (NFC).
 - Todo texto se dibuja con una sola función y con su id. Antes de renderizar se comprueba que lo pintado sea lo declarado, con la misma escala en los dos ejes, y que cada texto se vea en la imagen compuesta (`TEXTO_NO_SE_VE`).
 - Cada escena puede pedir `subtitulos`: grupos por cantidad de palabras y pausas, o bloques escritos con sus tiempos, con palabras destacadas (`enfasis`). Sin eso siguen palabra por palabra.
 - Una cola de silencio digital ya no genera un falso desfase ni oculta el desfase de la parte audible.

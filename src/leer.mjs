@@ -66,7 +66,7 @@ export function validar(datos, palabras) {
     }
   }
   for (const id of repetidos(datos.escenas.map(e=>e.id))) errores.push(id+' ID repetido')
-  const dicho = texto=>separar(texto).join(' ')
+  const dicho = texto=>separar(texto.normalize('NFC')).join(' ')
   for (const e of datos.escenas) {
     if (e.ventana!==undefined && e.pausa!==undefined) errores.push(e.id+' pausa con ventana')
     if (e.recortarVoz && e.ventana===undefined) errores.push(e.id+' recortarVoz sin ventana')
