@@ -6,6 +6,7 @@
 - Solo se publica el candidato de la corrida en curso.
 - Se rechazan los textos sin caracteres visibles.
 - Un PID reutilizado ya no bloquea el candado de render.
+- En Windows, dos procesos que recuperan el mismo candado ya no terminan con `EPERM`: el segundo informa que la PC está ocupada.
 
 ## 0.1.0 - 2026-12-12
 

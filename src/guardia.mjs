@@ -69,34 +69,41 @@ export function tomar(dir='build/render.lock') {
   const temporal=mkdtempSync(join(dirname(dir),basename(dir)+'-'))
   propio??=nacimiento(process.pid)
   const nombre=randomUUID()+(propio?'_'+propio.marca:'')+'.pid'
-  let adquirido=false, recuperado=false
+  let adquirido=false, recuperado=false, reintentos=0
   try {
     writeFileSync(join(temporal,nombre),String(process.pid))
     // Publicar el directorio ya poblado impide observar una creación a medias.
     for (;;) {
-      let archivos
-      try { archivos=readdirSync(dir) }
-      catch (e) { if (e.code!=='ENOENT') throw e }
-      if (archivos) {
-        for (const n of archivos) {
-          const pid=vivo(join(dir,n))
-          if (pid) throw Error('PC ocupada: candado '+join(dir,n)+' del PID '+pid)
+      try {
+        let archivos
+        try { archivos=readdirSync(dir) }
+        catch (e) { if (e.code!=='ENOENT') throw e }
+        if (archivos) {
+          for (const n of archivos) {
+            const pid=vivo(join(dir,n))
+            if (pid) throw Error('PC ocupada: candado '+join(dir,n)+' del PID '+pid)
+          }
+          recuperado=true
+          retirar(dir,archivos)
         }
-        retirar(dir,archivos)
-        recuperado=true
-      }
-      try { renameSync(temporal,dir) }
-      catch (e) {
-        if (['EEXIST','ENOTEMPTY'].includes(e.code)) continue
-        if (process.platform==='win32' && e.code==='EPERM') {
-          // Windows también usa EPERM si el destino ya existe.
-          try { readdirSync(dir); continue } catch { throw e }
+        try { renameSync(temporal,dir) }
+        catch (e) {
+          if (['EEXIST','ENOTEMPTY'].includes(e.code)) continue
+          if (process.platform==='win32' && e.code==='EPERM') {
+            // Windows también usa EPERM si el destino ya existe.
+            try { readdirSync(dir); continue } catch { throw e }
+          }
+          throw e
         }
-        throw e
+        adquirido=true
+        if (recuperado) console.warn('Se recuperó el candado de render huérfano')
+        return ()=>retirar(dir,[nombre])
+      } catch (e) {
+        // En Windows, EPERM en cualquier paso puede ser que otro esté cambiando
+        // el candado: se vuelve a mirar quién lo tiene, hasta 50 veces.
+        if (process.platform!=='win32' || e.code!=='EPERM' || ++reintentos>50) throw e
+        Atomics.wait(new Int32Array(new SharedArrayBuffer(4)),0,0,10)
       }
-      adquirido=true
-      if (recuperado) console.warn('Se recuperó el candado de render huérfano')
-      return ()=>retirar(dir,[nombre])
     }
   } finally {
     if (!adquirido) retirar(temporal,[nombre])
