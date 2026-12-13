@@ -1,6 +1,6 @@
 # Qué verifica la publicación
 
-El motor compara el candidato decodificado con dos referencias de la misma corrida, antes de renombrarlo. Verifica también el identificador de corrida, las huellas SHA-256 de las referencias, formato, PTS, cantidad de cuadros y muestras, volumen integrado, pico y sincronía de las tres marcas de la demo. Si falla un control o se agota el espacio al escribir la referencia, no se reemplaza el máster.
+El motor compara el candidato decodificado con dos referencias de la misma corrida, antes de renombrarlo. Verifica también el identificador de corrida en el candidato y en la línea, las huellas SHA-256 de las referencias, que el candidato no cambie mientras se lo verifica, formato, píxel de aspecto 1:1 (o sin declarar), que no haya metadatos de rotación, espejado, recorte o proyección, PTS, cantidad de cuadros y muestras, volumen integrado, pico y sincronía de las tres marcas de la demo. Si falla un control o se agota el espacio al escribir la referencia, no se reemplaza el máster.
 
 La referencia describe lo que produjo el compositor. Un error que ya está en la composición o en la mezcla puede pasar. No se garantiza igualdad bit a bit, legibilidad del texto ni autenticidad frente a quien pueda reescribir a la vez todas las referencias y el candidato.
 
