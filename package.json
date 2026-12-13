@@ -13,7 +13,7 @@
     "demo": "node src/demo.mjs"
   },
   "dependencies": {
-    "@napi-rs/canvas": "1.1.1",
+    "@napi-rs/canvas": "1.2.1",
     "ajv": "8.20.0"
   },
   "devDependencies": {
