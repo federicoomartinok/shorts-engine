@@ -120,7 +120,7 @@ for (const [metodo,destino] of [['readdirSync',d=>d],['unlinkSync',d=>join(d,'pi
       rmSync(dir+'/pid',{force:true})
       writeFileSync(dir+'/ganador',String(process.pid))
     }
-    const falla=fallar(t,metodo,destino(dir),{antes})
+    const falla=fallar(t,metodo,destino(dir),{antes,veces:metodo==='readdirSync'?1:Infinity})
     assert.throws(()=>tomar(dir),/PC ocupada/)
     assert.equal(falla.fallas(),1)
   })
