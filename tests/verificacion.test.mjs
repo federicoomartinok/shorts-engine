@@ -1,11 +1,13 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { readFileSync,copyFileSync,existsSync,mkdirSync,mkdtempSync,rmSync } from 'node:fs'
+import fs,{ readFileSync,copyFileSync,existsSync,mkdirSync,mkdtempSync,rmSync } from 'node:fs'
+import { syncBuiltinESMExports } from 'node:module'
 import { setPriority } from 'node:os'
 import { trabajo } from '../src/trabajo.mjs'
+import { componer } from '../src/componer.mjs'
 import { proceso } from '../src/proceso.mjs'
 import { leer } from '../src/leer.mjs'
-import { publicar } from '../src/verificar.mjs'
+import { publicar,inspeccionar } from '../src/verificar.mjs'
 import { comparar,TAM,TOLERANCIA,DISTINTO } from '../src/firma.mjs'
 import { frases } from '../src/voz.mjs'
 
@@ -83,6 +85,54 @@ test('la imagen y el audio del candidato se comparan con lo compuesto',async t=>
     assert.deepEqual(readFileSync(master),readFileSync(base))
   })
 
+  const copia=(opciones,entrada=[])=>proceso('copia',['-y',...entrada,'-i',base,'-c','copy',...opciones,part])
+  await t.test('una copia sin recodificar pasa',async()=>{
+    await copia([])
+    console.log(await publicar(dir,corrida))
+    copyFileSync(base,master)
+  })
+  // Mismos cuadros y mismo audio: solo cambia cómo se muestran.
+  for (const [nombre,opciones,entrada,declarado,motivo] of [
+    ['píxel de aspecto 2:1',['-bsf:v','h264_metadata=sample_aspect_ratio=2/1'],[],
+      v=>v.sample_aspect_ratio==='2:1',/QA aspecto/],
+    ['rotación de 90° en los metadatos',[],['-display_rotation','90'],
+      v=>v.side_data_list?.some(d=>d.side_data_type==='Display Matrix'),/QA orientación/]
+  ]) await t.test(nombre,async t=>{
+    t.after(()=>copyFileSync(base,master))
+    await copia(opciones,entrada)
+    const v=(await inspeccionar(part)).streams.find(s=>s.codec_type==='video')
+    console.log(v.sample_aspect_ratio,v.side_data_list)
+    assert.ok(declarado(v),'ffprobe no informa la alteración')
+    await assert.rejects(publicar(dir,corrida),motivo)
+    assert.deepEqual(readFileSync(master),readFileSync(base))
+  })
+
+  await t.test('un candidato cambiado durante la verificación no se publica',async t=>{
+    t.after(()=>copyFileSync(base,master))
+    const mudo=dir+'/mudo.mp4'
+    await otroAudio(base,mudo,'volume=0')
+    copyFileSync(base,part)
+    // Las referencias de imagen se abren cuando el audio ya pasó y antes de
+    // decodificar la imagen: en ese punto se cambia el archivo, sin esperas.
+    const abrir=fs.openSync
+    let cambiado=false
+    const espia=t.mock.method(fs,'openSync',(ruta,...resto)=>{
+      if (String(ruta).endsWith('firmas.bin')) {
+        copyFileSync(mudo,part)
+        cambiado=true
+      }
+      return abrir(ruta,...resto)
+    })
+    syncBuiltinESMExports()
+    try { await assert.rejects(publicar(dir,corrida),/QA candidato cambió/) }
+    finally {
+      espia.mock.restore()
+      syncBuiltinESMExports()
+    }
+    assert.ok(cambiado)
+    assert.deepEqual(readFileSync(master),readFileSync(base))
+  })
+
   await t.test('una recodificación fiel pasa',async()=>{
     await otraImagen(master,part,'null')
     console.log(await publicar(dir))
@@ -122,19 +172,32 @@ test('solo se publica lo compuesto en esta corrida',async t=>{
   mkdirSync('build',{recursive:true})
   const dir=mkdtempSync('build/viejo-')
   t.after(()=>rmSync(dir,{recursive:true,force:true}))
-  await trabajo(dir)
-  // Una corrida anterior, completa y válida, que quedó sin publicar.
+  // Una corrida anterior, completa y válida, que quedó sin publicar. Con otro
+  // texto y otros tiempos, para que sus firmas y su mezcla sean distintas.
+  const antes=leer()
+  antes.escenas[0].texto='¿Cuántos lados?'
+  antes.palabras.lado.at(-1).fin-=4800
+  await trabajo(dir,antes)
   copyFileSync(dir+'/salida.mp4',dir+'/salida.part.mp4')
   for (const nombre of PRODUCIDOS) copyFileSync(dir+'/'+nombre,dir+'/anterior-'+nombre)
+  rmSync(dir+'/salida.mp4')
 
   await t.test('un render que no escribe nada no publica el candidato anterior',async()=>{
     await assert.rejects(trabajo(dir,leer(),async()=>{}),/no escribió el candidato/)
     assert.equal(existsSync(dir+'/salida.part.mp4'),false)
   })
-  await t.test('un candidato de otra corrida no se publica aunque reaparezca',async()=>{
-    await assert.rejects(trabajo(dir,leer(),async()=>{
-      for (const nombre of PRODUCIDOS) copyFileSync(dir+'/anterior-'+nombre,dir+'/'+nombre)
-    }),/otra corrida/)
+  // Cada pieza vieja, sola, junto al resto recién compuesto.
+  for (const [nombre,motivo] of [
+    ['salida.part.mp4',/candidato de otra corrida/],
+    ['linea.json',/línea de otra corrida/],
+    ['firmas.bin',/IMAGEN firmas de otra composición/],
+    ['mezcla.wav',/AUDIO mezcla de otra composición/]
+  ]) await t.test('no se publica si '+nombre+' es de otra corrida',async()=>{
+    await assert.rejects(trabajo(dir,leer(),async(l,d)=>{
+      await componer(l,d)
+      copyFileSync(dir+'/anterior-'+nombre,dir+'/'+nombre)
+    }),motivo)
+    assert.equal(existsSync(dir+'/salida.mp4'),false)
   })
 })
 

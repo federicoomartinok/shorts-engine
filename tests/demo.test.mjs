@@ -41,6 +41,9 @@ test('máster, fallos de pistas y candidatos con audio desplazado',async t=>{
     [d=>d.streams[0].width=10,/video/],
     [d=>d.streams[1].sample_rate='44100',/audio/],
     [d=>d.streams[0].color_transfer='unknown',/color/],
+    [d=>d.streams[0].sample_aspect_ratio='2:1',/aspecto/],
+    ...['Display Matrix','Stereo 3D','Spherical Mapping','Frame Cropping'].map(tipo=>
+      [d=>d.streams[0].side_data_list=[{side_data_type:tipo}],/orientación/]),
     [d=>d.streams[1].start_pts++,/inicio/],
     [d=>d.streams[0].duration_ts--,/fin/],
     [d=>d.frames.splice(d.frames.findIndex(f=>!f.stream_index),1),/cuadros/],
@@ -51,6 +54,12 @@ test('máster, fallos de pistas y candidatos con audio desplazado',async t=>{
     const copia=structuredClone(datos)
     cambiar(copia)
     assert.throws(()=>pistas(copia),error)
+  }
+  // Sin declarar se reproduce como 1:1.
+  for (const sar of [undefined,'0:1','1:1']) {
+    const copia=structuredClone(datos)
+    copia.streams[0].sample_aspect_ratio=sar
+    pistas(copia)
   }
   for(const [filtro,error] of [
     ['adelay=3200S:all=1,atrim=end_sample=576000',/SINCRONIA .*desvío 2/],
