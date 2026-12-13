@@ -1,17 +1,17 @@
-import { readFileSync,writeFileSync,renameSync } from 'node:fs'
-import { hash } from '../scripts/reglas.mjs'
+import { writeFileSync,renameSync } from 'node:fs'
+import { huella } from './huella.mjs'
 import { dibujante } from './tarjeta.mjs'
-import { firmar,CELDAS } from './firma.mjs'
+import { firmar,escritor } from './firma.mjs'
 import { mezclar } from './audio.mjs'
 import { proceso } from './proceso.mjs'
 
 export async function componer(l,dir) {
   const mezcla=await mezclar(l,dir)
   const d=dibujante(l)
-  const firmas=Buffer.alloc(l.cuadros*CELDAS)
+  const ruta=dir+'/firmas.bin'
   const dibujar=f=>{
     const rgba=d.dibujar(f).data()
-    firmar(rgba).copy(firmas,f*CELDAS)
+    firmas.guardar(firmar(rgba))
     return rgba
   }
   const args=['-hide_banner','-y','-f','rawvideo','-pix_fmt','rgba','-s','1920x1080',
@@ -20,10 +20,11 @@ export async function componer(l,dir) {
     '-c:v','libx264','-preset','veryfast','-threads:v','4','-crf','16',
     '-x264-params','colorprim=bt709:transfer=bt709:colormatrix=bt709',
     '-c:a','aac','-b:a','192k','-ar','48000','-metadata','comment='+l.corrida,dir+'/salida.part.mp4']
-  await proceso('CODIFICADOR',args,{cuadros:{total:l.cuadros,dibujar}})
-  writeFileSync(dir+'/firmas.bin',firmas)
+  const firmas=escritor(ruta)
+  try { await proceso('CODIFICADOR',args,{cuadros:{total:l.cuadros,dibujar}}) }
+  finally { firmas.cerrar() }
   // La línea se escribe al final: solo describe una composición terminada.
-  const linea={...l,hashAudio:hash(readFileSync(mezcla)),hashFirmas:hash(firmas)}
+  const linea={...l,hashAudio:await huella(mezcla),hashFirmas:await huella(ruta)}
   writeFileSync(dir+'/linea.part.json',JSON.stringify(linea,null,2))
   renameSync(dir+'/linea.part.json',dir+'/linea.json')
 }

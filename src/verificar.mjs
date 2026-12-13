@@ -1,8 +1,8 @@
 import { readFileSync,renameSync } from 'node:fs'
 import { dirname } from 'node:path'
-import { hash } from '../scripts/reglas.mjs'
-import { comparar } from './firma.mjs'
-import { comprobarVoz } from './voz.mjs'
+import { huella } from './huella.mjs'
+import { comparar,lector,TAM } from './firma.mjs'
+import { bandas,VENTANA,frases } from './voz.mjs'
 import { proceso, ffprobe, etapaAudio } from './proceso.mjs'
 import { patron } from './audio.mjs'
 
@@ -67,13 +67,19 @@ export function localizar(audio,k,centro) {
   return centro+offset
 }
 
+const marcasVideo=[30,180,330]
+
 export function sincronia(audio,luma) {
+  return sincronizar(luma,(k,f)=>localizar(audio,k,f*1600))
+}
+
+function sincronizar(luma,posicion) {
   const marcas=[]
   exigir(luma.length===360,'INCONCLUSA luminancia')
   luma.forEach((y,i)=>{if(y>180) marcas.push(i)})
   exigir(marcas.length===3,'INCONCLUSA marcas')
-  return [30,180,330].map((f,k)=>{
-    const muestra=localizar(audio,k,f*1600)
+  return marcasVideo.map((f,k)=>{
+    const muestra=posicion(k,f)
     const desvio=muestra/1600-marcas[k]
     exigir(marcas[k]===f && Math.abs(desvio)<=1,'SINCRONIA '+f+' desvío '+desvio)
     return desvio
@@ -87,20 +93,42 @@ export async function inspeccionar(ruta) {
 }
 
 // Lo que la composición declaró haber producido junto al candidato.
-function compuesto(dir) {
+async function compuesto(dir) {
   const linea=JSON.parse(readFileSync(dir+'/linea.json'))
-  const firmas=readFileSync(dir+'/firmas.bin')
-  exigir(hash(firmas)===linea.hashFirmas,'IMAGEN firmas de otra composición')
+  const firmas=dir+'/firmas.bin'
+  exigir(await huella(firmas)===linea.hashFirmas,'IMAGEN firmas de otra composición')
   const mezcla=dir+'/mezcla.wav'
-  exigir(hash(readFileSync(mezcla))===linea.hashAudio,'AUDIO mezcla de otra composición')
+  exigir(await huella(mezcla)===linea.hashAudio,'AUDIO mezcla de otra composición')
   return {linea,firmas,mezcla}
 }
 
-const flotantes=b=>new Float32Array(b.buffer,b.byteOffset,b.length/4)
-
-// Cada frase va de su primera palabra al final de la última.
-const frases=linea=>linea.escenas.map(e=>({id:e.id,desde:e.subtitulos[0].muestra,
-  hasta:e.subtitulos.at(-1).muestra+e.subtitulos.at(-1).largo}))
+// Solo se guardan los cuatro cuadros de margen y el patrón de cada marca.
+function analizador(escenas) {
+  const voz=frases(escenas)
+  const ventanas=marcasVideo.map(()=>new Float32Array(6400*2+9600))
+  const error=bandas()
+  let muestra=0
+  return {
+    recibir(b) {
+      const pares=new Float32Array(b.buffer,b.byteOffset,b.length/4)
+      error.medir(pares)
+      voz.medir(pares)
+      marcasVideo.forEach((f,k)=>{
+        const base=f*1600-6400
+        const fin=Math.min(muestra+VENTANA,base+ventanas[k].length)
+        for(let j=Math.max(base,muestra);j<fin;j++) ventanas[k][j-base]=pares[2*(j-muestra)]
+      })
+      muestra+=VENTANA
+    },
+    terminar(luma) {
+      exigir(muestra===576000,'AUDIO cantidad de muestras')
+      const desvios=sincronizar(luma,(k,f)=>localizar(ventanas[k],k,6400)+f*1600-6400)
+      const maximos=error.terminar()
+      voz.terminar()
+      return {desvios,bandas:maximos}
+    }
+  }
+}
 
 export async function verificar(ruta,dir=dirname(ruta),corrida) {
   // Tras verificar PTS desde cero y continuidad, cada índice corresponde
@@ -108,21 +136,23 @@ export async function verificar(ruta,dir=dirname(ruta),corrida) {
   const sondeo=await inspeccionar(ruta)
   exigir(!corrida || sondeo.format?.tags?.comment===corrida,'candidato de otra corrida')
   pistas(sondeo)
-  const {linea,firmas,mezcla}=compuesto(dir)
+  const {linea,firmas,mezcla}=await compuesto(dir)
   const entrada=['-hide_banner','-copyts','-i',ruta]
   const {log}=await etapaAudio('volumen',[...entrada,'-vn','-af','ebur128=peak=true','-f','null','-'])
   const niveles=nivel(log)
-  const pcm=await proceso('ráfagas',[...entrada,'-vn','-f','f32le','-'])
+  const audio=analizador(linea.escenas)
+  await proceso('mezcla',[...entrada,'-i',mezcla,'-filter_complex',
+    '[0:a][1:a]amerge=inputs=2','-vn','-f','f32le','-'],{bloque:VENTANA*8,recibir:audio.recibir})
   const y=await proceso('marcas',[...entrada,'-an','-vf','crop=48:48:72:72,extractplanes=y,scale=1:1:flags=area',
     '-fps_mode','passthrough','-f','rawvideo','-'])
-  const audio=flotantes(pcm.datos)
-  const desvios=sincronia(audio,y.datos)
-  const esperado=await proceso('mezcla',['-hide_banner','-i',mezcla,'-f','f32le','-'])
-  const voz=comprobarVoz(audio,flotantes(esperado.datos),frases(linea))
-  const vistas=await proceso('firmas',[...entrada,'-an','-vf','extractplanes=y,scale=32:18:flags=area',
-    '-fps_mode','passthrough','-f','rawvideo','-'])
-  const peorNivel=comparar(firmas,vistas.datos,linea.cuadros)
-  return {cuadros:360,...niveles,desvios,peorNivel,...voz}
+  const sonido=audio.terminar(y.datos)
+  const referencia=lector(firmas)
+  try {
+    const imagen=comparar(referencia,linea.cuadros)
+    await proceso('firmas',[...entrada,'-an','-vf','scale=240:135:flags=area:in_h_chr_pos=128:in_v_chr_pos=128,format=yuv444p',
+      '-fps_mode','passthrough','-f','rawvideo','-'],{bloque:TAM,recibir:imagen.recibir})
+    return {cuadros:360,...niveles,...sonido,imagen:imagen.terminar()}
+  } finally { referencia.cerrar() }
 }
 
 export async function publicar(dir,corrida) {
