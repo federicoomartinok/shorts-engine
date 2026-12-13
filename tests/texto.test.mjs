@@ -5,7 +5,7 @@ import { setPriority } from 'node:os'
 import { createCanvas } from '@napi-rs/canvas'
 import { leer, validar } from '../src/leer.mjs'
 import { compilar } from '../src/compilar.mjs'
-import { agrupar } from '../src/subtitulos.mjs'
+import { agrupar, clave } from '../src/subtitulos.mjs'
 import { sintetizar } from '../src/audio.mjs'
 import { dibujante } from '../src/lienzo.mjs'
 import { tarjeta, colores } from '../src/tarjeta.mjs'
@@ -404,4 +404,15 @@ for (const modo of ['tapa','transparencia',30,45,330]) test('visibilidad tempora
   })
   linea('horizontal',d)
   assert.throws(()=>linea('horizontal',d,{modulos}),/texto cuadro \d+ TEXTO_NO_SE_VE/)
+})
+
+test('los signos distintivos sobreviven a las comillas y la puntuación',()=>{
+  for (const p of ['c++','c#','20%','$2','a&','@a','-2'])
+    assert.equal(clave('¿(«'+p.toUpperCase()+'»)…?'),p)
+  assert.equal(clave('¡SI\u0301!'),'sí')
+  const {palabras,fuente,huella,...datos}=leer()
+  for (const en of ['@C++',"@'C#","@'2'#0","@'C++'+"]) {
+    datos.escenas[1].veredicto.en=en
+    assert.throws(()=>validar(datos,palabras),/comillas simples/)
+  }
 })

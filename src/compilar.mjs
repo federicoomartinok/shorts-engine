@@ -1,6 +1,6 @@
 import { comprobar } from './lienzo.mjs'
 import { zonaSegura } from './formatos.mjs'
-import { bloquear, separar } from './subtitulos.mjs'
+import { bloquear, separar, clave, ancla, ayudaAncla } from './subtitulos.mjs'
 
 export const cuadro = muestra => Math.round(muestra/1600)
 export function intervalos(largos) {
@@ -35,8 +35,11 @@ export function agrupar(palabras,instante) {
 
 function resolver(en, lista, muestras) {
   if (en.startsWith('fin-')) return muestras-Math.round(Number(en.slice(4))*48000)
-  const [,texto,orden,ajuste] = /^@(\p{L}+)(#\d+|\$)?(.*)$/u.exec(en)
-  const opciones = lista.filter(p=>p.palabra===texto)
+  const coincidencia = ancla.exec(en)
+  if (!coincidencia) throw Error(en+' ANCLA_INVALIDA '+ayudaAncla)
+  const [,nombre,orden,ajuste='0'] = coincidencia
+  const texto = clave(nombre.startsWith("'") ? nombre.slice(1,-1) : nombre)
+  const opciones = lista.filter(p=>clave(p.palabra)===texto)
   const p = opciones.at(orden==='$' ? -1 : orden ? Number(orden.slice(1))-1 : 0)
   return p ? p.inicio + Math.round(Number(ajuste)*48000) : NaN
 }
@@ -62,7 +65,7 @@ export function compilar({escenas,total,fps,palabras,salidas,huella,fuente},
     // El último corte se redondea y puede quedar antes del fin de la ventana.
     const limite = Math.min(muestras,cuadros*1600-base)
     // Los espacios de más de una transcripción no cuentan.
-    const lista = palabras[toma].map(p=>({...p,palabra:separar(p.palabra).join(' ')}))
+    const lista = palabras[toma].map(p=>({...p,palabra:separar(p.palabra).join(' ').normalize('NFC')}))
     // Se recorta en muestras y solo lo que cae fuera de la ventana.
     const enVentana = !recortarVoz ? lista : lista.filter(p=>p.inicio<muestras)
     const dichas = !recortarVoz ? lista : enVentana.filter(p=>p.inicio<limite)
@@ -98,7 +101,7 @@ export function compilar({escenas,total,fps,palabras,salidas,huella,fuente},
       const {valor,en} = veredicto
       const muestra = resolver(en,lista,muestras)
       const f = instante(muestra)
-      if (Number.isNaN(f)) errores.push(id+' veredicto '+en+' cuadro '+inicio+' ANCLA_NO_ENCONTRADA')
+      if (Number.isNaN(f)) errores.push(id+' veredicto '+en+' cuadro '+inicio+' ANCLA_NO_ENCONTRADA '+ayudaAncla)
       else {
         // El límite se comprueba en muestras: el redondeo puede meterla adentro.
         validar('veredicto '+en,f,fin,muestra>=0 && muestra<muestras)
