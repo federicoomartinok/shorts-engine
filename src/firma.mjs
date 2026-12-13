@@ -1,59 +1,139 @@
-// Firma de un cuadro: promedios de luminancia BT.709 en rango de TV, en la misma
-// escala que el plano Y del mp4 decodificado. Las celdas son de 60×60: 32×18 en
-// horizontal y 18×32 en vertical.
-export const CELDA = 60
-export const CELDAS = 32*18
+import {deflateRawSync,inflateRawSync} from 'node:zlib'
+import {openSync,closeSync,readSync,writeFileSync} from 'node:fs'
 
-export function firmar(rgba,ancho=1920) {
-  const firma=Buffer.alloc(CELDAS), columnas=ancho/CELDA
-  for (let celda=0;celda<CELDAS;celda++) {
-    const x0=celda%columnas*60, y0=Math.floor(celda/columnas)*60
+export const CELDAS=240*135, TAM=3*CELDAS
+
+// BT.709 de rango limitado. Cada muestra resume 8×8 píxeles.
+export function firmar(a,ancho=1920) {
+  const firma=Buffer.alloc(TAM)
+  const alto=CELDAS*64/ancho
+  let c=0
+  for(let y=0;y<alto;y+=8) for(let x=0;x<ancho;x+=8) {
     let r=0,g=0,b=0
-    for (let y=y0;y<y0+60;y++) {
-      for (let i=(y*ancho+x0)*4, fin=i+240;i<fin;i+=4) {
-        r+=rgba[i]
-        g+=rgba[i+1]
-        b+=rgba[i+2]
+    for(let j=y;j<y+8;j++) {
+      for(let i=(j*ancho+x)*4,end=i+32;i<end;i+=4) {
+        r+=a[i]
+        g+=a[i+1]
+        b+=a[i+2]
       }
     }
-    firma[celda]=Math.round(16+219*(0.2126*r+0.7152*g+0.0722*b)/(255*3600))
+    const luz=.2126*r+.7152*g+.0722*b
+    firma[c]=Math.round(16+219*luz/(255*64))
+    firma[CELDAS+c]=Math.round(128+112*(b-luz)/(255*64*(1-.0722)))
+    firma[2*CELDAS+c]=Math.round(128+112*(r-luz)/(255*64*(1-.2126)))
+    c++
   }
   return firma
 }
 
-// Fijados con controles: el candidato fiel difiere hasta 3 niveles (también a
-// CRF 28) y el negativo más leve, 33. Dos vecinos que difieren hasta 3 niveles
-// no se distinguen de la compresión.
-export const TOLERANCIA = 8
-export const DISTINTO = 3
-const VECINOS = 3
-
-function diferencia(a,b) {
-  let peor=0, suma=0
-  for (let i=0;i<CELDAS;i++) {
-    const d=Math.abs(a[i]-b[i])
-    if (d>peor) peor=d
-    suma+=d*d
+export function escritor(ruta) {
+  const fd=openSync(ruta,'w')
+  let anterior
+  return {
+    guardar(firma) {
+      const datos=anterior?.equals(firma) ? Buffer.alloc(0) : deflateRawSync(firma)
+      const largo=Buffer.alloc(4)
+      largo.writeUInt32LE(datos.length)
+      try {
+        writeFileSync(fd,largo)
+        if(datos.length) writeFileSync(fd,datos)
+      } catch(e) {
+        if(e.code==='ENOSPC') throw Error('PC sin espacio para las firmas de imagen')
+        throw e
+      }
+      anterior=firma
+    },
+    cerrar:()=>closeSync(fd)
   }
-  return {peor,suma}
 }
 
-export function comparar(compuestas,decodificadas,cuadros) {
-  const largo=cuadros*CELDAS
-  if (compuestas.length!==largo || decodificadas.length!==largo)
-    throw Error('QA IMAGEN cantidad de cuadros')
-  const de=(firmas,f)=>firmas.subarray(f*CELDAS,(f+1)*CELDAS)
-  let peorNivel=0
-  for (let f=0;f<cuadros;f++) {
-    const vista=de(decodificadas,f), propia=de(compuestas,f)
-    const {peor,suma}=diferencia(vista,propia)
-    if (peor>TOLERANCIA) throw Error('QA IMAGEN cuadro '+f+' difiere '+peor+' niveles')
-    if (peor>peorNivel) peorNivel=peor
-    for (let v=Math.max(0,f-VECINOS);v<=Math.min(cuadros-1,f+VECINOS);v++) {
-      if (v===f || diferencia(propia,de(compuestas,v)).peor<=DISTINTO) continue
-      if (diferencia(vista,de(compuestas,v)).suma<=suma)
-        throw Error('QA IMAGEN cuadro '+f+' se parece al '+v)
+export function lector(ruta) {
+  const fd=openSync(ruta,'r')
+  let anterior
+  function leer(n) {
+    const b=Buffer.alloc(n)
+    if(readSync(fd,b)!==n) throw Error('QA IMAGEN firma incompleta')
+    return b
+  }
+  return {
+    siguiente() {
+      const n=leer(4).readUInt32LE()
+      if(n>TAM+1024) throw Error("QA IMAGEN largo inválido")
+      if(n) anterior=inflateRawSync(leer(n),{maxOutputLength:TAM})
+      if(anterior?.length!==TAM) throw Error('QA IMAGEN firma inválida')
+      return anterior
+    },
+    cerrar:()=>closeSync(fd)
+  }
+}
+
+
+// RMS local de los errores de las celdas. La última región vuelve hacia
+// adentro para que los bordes se midan con el mismo número de muestras.
+export function diferencias(a,b,columnas=240) {
+  const filas=CELDAS/columnas
+  const max=[]
+  const n=16
+  for(let k=0;k<3;k++) {
+    let peor=0
+    for(let y=0;y<filas;y+=n) for(let x=0;x<columnas;x+=n) {
+      const y0=Math.min(y,filas-n), x0=Math.min(x,columnas-n)
+      let suma=0
+      for(let j=y0;j<y0+n;j++) {
+        for(let i=k*CELDAS+j*columnas+x0,fin=i+n;i<fin;i++) suma+=(a[i]-b[i])**2
+      }
+      peor=Math.max(peor,suma)
+    }
+    max.push(Math.sqrt(peor)/n)
+  }
+  return max
+}
+
+
+// El parecido temporal resuelve reemplazos por un vecino que aún están
+// dentro del margen espacial. Solo se retienen tres referencias a cada lado.
+export const DISTINTO=3
+function distancia(a,b) {
+  let suma=0,peor=0
+  for(let i=0;i<CELDAS;i++) {
+    const d=Math.abs(a[i]-b[i])
+    suma+=d*d
+    peor=Math.max(peor,d)
+  }
+  return {suma,peor}
+}
+
+export const TOLERANCIA=[1.55,3.6,3.6]
+
+export function comparar(referencia,cuadros,columnas=240) {
+  const vecinos=new Map()
+  let f=0
+  const maximos=[0,0,0]
+  return {
+    recibir(vista) {
+      if(f>=cuadros) throw Error('QA IMAGEN cantidad de cuadros')
+      for(let j=f;j<=Math.min(f+3,cuadros-1);j++) {
+        if(!vecinos.has(j)) vecinos.set(j,referencia.siguiente())
+      }
+      const propia=vecinos.get(f)
+      const valores=diferencias(propia,vista,columnas)
+      for(const [k,v] of valores.entries()) {
+        if(!(v<=TOLERANCIA[k]))
+          throw Error('QA IMAGEN detalle cuadro '+f+' canal '+k+' difiere RMS '+v.toFixed(4))
+      }
+      const costo=distancia(propia,vista).suma
+      for(const [j,otra] of vecinos) {
+        if(otra===propia || distancia(propia,otra).peor<=DISTINTO) continue
+        if(distancia(otra,vista).suma<=costo)
+          throw Error('QA IMAGEN cuadro '+f+' se parece al '+j)
+      }
+      vecinos.delete(f-3)
+      valores.forEach((v,k)=>{ maximos[k]=Math.max(maximos[k],v) })
+      f++
+    },
+    terminar() {
+      if(f!==cuadros) throw Error('QA IMAGEN cantidad de cuadros')
+      return maximos
     }
   }
-  return peorNivel
 }

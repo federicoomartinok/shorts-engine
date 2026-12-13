@@ -19,6 +19,20 @@ export function intervalos(largos) {
 export const largo = (escena,palabras) =>
   escena.ventana ?? Math.ceil((palabras.at(-1).fin+(escena.pausa??0))/1600)*1600
 
+// Una palabra que no llega a un cuadro se muestra junto a la que sigue y, si es
+// la última, junto a la anterior. El criterio son sus cuadros, no su duración.
+export function agrupar(palabras,instante) {
+  const grupos = []
+  let espera = []
+  for (const p of palabras) {
+    espera.push(p)
+    if (instante(p.inicio)<instante(p.fin)) { grupos.push(espera); espera = [] }
+  }
+  if (espera.length && grupos.length) grupos.at(-1).push(...espera)
+  else if (espera.length) grupos.push(espera)
+  return grupos
+}
+
 function resolver(en, lista, muestras) {
   if (en.startsWith('fin-')) return muestras-Math.round(Number(en.slice(4))*48000)
   const [,texto,orden,ajuste] = /^@(\p{L}+)(#\d+|\$)?(.*)$/u.exec(en)
@@ -49,25 +63,36 @@ export function compilar({escenas,total,fps,palabras,salidas,huella,fuente},
     const limite = Math.min(muestras,cuadros*1600-base)
     // Los espacios de más de una transcripción no cuentan.
     const lista = palabras[toma].map(p=>({...p,palabra:separar(p.palabra).join(' ')}))
-    const dichas = !recortarVoz ? lista : lista.map(p=>({...p,fin:Math.min(p.fin,limite)}))
-      .filter(p=>p.inicio<p.fin && instante(p.inicio)<instante(p.fin))
+    // Se recorta en muestras y solo lo que cae fuera de la ventana.
+    const enVentana = !recortarVoz ? lista : lista.filter(p=>p.inicio<muestras)
+    const dichas = !recortarVoz ? lista : enVentana.filter(p=>p.inicio<limite)
+      .map(p=>({...p,fin:Math.min(p.fin,limite)}))
+    // Si el último corte redondeó antes, no hay ni video donde decirla.
+    for (const p of enVentana) if (recortarVoz && p.inicio>=limite)
+      errores.push(id+' '+p.palabra+' PALABRA_SIN_CUADRO después del último cuadro')
     if (!dichas.length) errores.push(id+' VOZ_NO_ENTRA en '+muestras+' muestras')
-    // La voz va palabra por palabra; los subtítulos, como pida la escena.
-    const voz = dichas.map(p=>{
+    for (const p of dichas) {
       if (p.fin>limite && p.fin<=muestras) errores.push(id+' '+p.palabra+' VOZ_NO_ENTRA en el último cuadro')
-      validar('voz '+p.palabra,instante(p.inicio),instante(p.fin),p.inicio<muestras && p.fin<=muestras)
-      return {muestra:base+p.inicio,largo:p.fin-p.inicio}
-    })
-    const subtitulos = (dichas.length ? bloquear(escena,dichas,errores) : []).map(b=>{
+      if (p.fin>muestras) errores.push(id+' voz '+p.palabra+' EVENTO_FUERA_DE_ESCENA')
+    }
+    const tomada = p=>({muestra:base+p.inicio,largo:p.fin-p.inicio})
+    const voz = dichas.map(tomada)
+    const bloques = escena.subtitulos ? (dichas.length ? bloquear(escena,dichas,errores) : []) :
+      agrupar(dichas,instante).map(g=>({
+        texto:g.map(p=>p.palabra).join(' '),inicio:g[0].inicio,fin:g.at(-1).fin,
+        ...(g.length>1 && {voz:g.map(tomada)})
+      }))
+    const subtitulos = bloques.map(b=>{
       const desde = instante(b.inicio), hasta = instante(b.fin)
-      validar('subtitulo '+b.texto,desde,hasta,b.inicio<muestras && b.fin<=limite)
+      if (desde===hasta) errores.push(id+' '+b.texto+' PALABRA_SIN_CUADRO cuadro '+desde)
+      else validar('subtitulo '+b.texto,desde,hasta,b.inicio<muestras && b.fin<=limite)
       const enfasis = b.enfasis?.map(v=>{
         const marca = {palabra:v.palabra,inicio:instante(v.inicio),fin:instante(v.fin)}
         validar('enfasis '+b.texto,marca.inicio,marca.fin,true)
         return marca
       })
       return {texto:b.texto,inicio:desde,fin:hasta,muestra:base+b.inicio,largo:b.fin-b.inicio,
-        ...(enfasis && {renglones:b.renglones,enfasis})}
+        ...(b.voz && {voz:b.voz}),...(enfasis && {renglones:b.renglones,enfasis})}
     })
     if (veredicto) {
       const {valor,en} = veredicto
@@ -80,7 +105,7 @@ export function compilar({escenas,total,fps,palabras,salidas,huella,fuente},
         linea.eventos.push({escena:id,valor,cuadro:f})
       }
     }
-    linea.escenas.push({...tramo,muestras,id,anim,version:1,rotulo,texto,toma,voz,subtitulos})
+    linea.escenas.push({...tramo,muestras,id,anim,version:1,rotulo,texto,toma,...(escena.subtitulos && {voz}),subtitulos})
   })
   if (linea.eventos.filter(e=>e.valor!=='?').length!==total) errores.push('Total incorrecto')
   if (errores.length) throw Error(errores.join('\n'))

@@ -1,3 +1,4 @@
+import { cpSync,readFileSync } from 'node:fs'
 import { leer } from '../src/leer.mjs'
 import { trabajo } from '../src/trabajo.mjs'
 import { componer } from '../src/componer.mjs'
@@ -8,3 +9,15 @@ export const salidaDe = (formato,datos=leer())=>datos.salidas.find(s=>s.formato=
 export const solo = (formato,datos=leer())=>({...datos,salidas:[salidaDe(formato,datos)]})
 // La demo, con sus ráfagas y marcas.
 export const demo = (dir,datos=leer(),render=componer)=>trabajo(dir,datos,render,{marcas:MARCAS_DEMO})
+
+export function vigente(destino) {
+  const {corrida}=JSON.parse(readFileSync(destino+'/aprobado.json'))
+  return destino+'/corridas/'+corrida
+}
+
+// Los sabotajes se hacen sobre una copia, nunca dentro de una corrida aprobada.
+export function copia(destino) {
+  const carpeta=destino+'/prueba'
+  cpSync(vigente(destino),carpeta,{recursive:true})
+  return carpeta
+}

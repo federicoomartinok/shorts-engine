@@ -134,6 +134,12 @@ export function recursos(fuente) {
     }
     return partir(palabras,size,b)
   }
+  // Distancia de cada renglón al que sigue: la del interlineado, o más si la
+  // tinta que baja de uno llegara a la que sube del otro.
+  function interlinear(renglones,size) {
+    return renglones.slice(1).map((r,i)=>Math.max(Math.round(size*INTERLINEADO),
+      Math.ceil(medir(renglones[i],size).actualBoundingBoxDescent+medir(r,size).actualBoundingBoxAscent)))
+  }
   // Achica desde nominal hasta piso. Si ni así entra, devuelve la versión del
   // piso y el chequeo la rechaza. Con partirSiempre, un máximo de un renglón
   // también se parte: así se sabe cuántos harían falta.
@@ -142,12 +148,16 @@ export function recursos(fuente) {
     for (let size=nominal;;size=Math.max(piso,size-2)) {
       const entero = anchoDe(texto,size)<=ancho
       const uno = entero || (maximo===1 && !partirSiempre)
-      const renglones = uno ? [texto] : partir(palabras,size,ancho)
-      const entra = renglones.length<=maximo && renglones.length*size*INTERLINEADO<=alto &&
-        renglones.every(r=>anchoDe(r,size)<=ancho)
-      if (entra || size===piso)
-        return {size,renglones:uno ? renglones :
-          balancear(palabras,size,ancho,renglones.length)}
+      const partidos = uno ? [texto] : partir(palabras,size,ancho)
+      const entra = partidos.length<=maximo && partidos.every(r=>anchoDe(r,size)<=ancho)
+      if (!entra && size!==piso) continue
+      const renglones = uno ? partidos :
+        balancear(palabras,size,ancho,partidos.length)
+      const pasos = interlinear(renglones,size)
+      // El alto cuenta lo que la tinta haya separado de más.
+      const demas = pasos.reduce((suma,paso)=>suma+paso-Math.round(size*INTERLINEADO),0)
+      if (size===piso || renglones.length*size*INTERLINEADO+demas<=alto)
+        return {size,renglones,pasos}
     }
   }
   // Parte un renglón centrado en x para que las palabras con énfasis se puedan

@@ -1,4 +1,4 @@
-import { escribir, INTERLINEADO } from './texto.mjs'
+import { escribir } from './texto.mjs'
 
 const fondo = '#082F35', tinta = '#FFF1CB', enfasis = '#FFB454'
 export const colores = Object.freeze({fondo,tinta,enfasis})
@@ -30,9 +30,8 @@ function cambios(linea,e) {
 // Un grupo de subtítulos en los renglones que pide el formato, con el último
 // apoyado en y. Los grupos y sus tiempos vienen de la línea: acá solo se parten.
 function grupo(s,i,{x,y,ancho,nominal,piso},rec) {
-  const {size,renglones} = rec.ajustar(s.texto,{ancho,nominal,piso,maximo:s.renglones,partirSiempre:true})
-  const paso = Math.round(size*INTERLINEADO)
-  const primero = y-(renglones.length-1)*paso
+  const {size,renglones,pasos} = rec.ajustar(s.texto,{ancho,nominal,piso,maximo:s.renglones,partirSiempre:true})
+  let base = y-pasos.reduce((a,b)=>a+b,0)
   let antes = 0
   return {id:'subtitulo-'+i,desde:s.inicio,hasta:s.fin,size,maximo:s.renglones,destacado:enfasis,
     renglones:renglones.map((texto,n)=>{
@@ -41,7 +40,7 @@ function grupo(s,i,{x,y,ancho,nominal,piso},rec) {
       for (const v of s.enfasis) if (v.palabra>=antes && v.palabra<antes+cantidad)
         ventanas[v.palabra-antes] = {desde:v.inicio,hasta:v.fin}
       antes += cantidad
-      const renglon = {texto,x,y:primero+n*paso}
+      const renglon = {texto,x,y:base+=pasos[n-1]??0}
       return ventanas.length ? {...renglon,tramos:rec.tramos(texto,x,size,ventanas)} : renglon
     })}
 }
@@ -74,10 +73,9 @@ function vertical({linea,escena:e},zona,rec) {
   const ancho = 2*Math.min(cx-zona.x0,zona.x1-cx), alto = zona.y1-zona.y0
   const alturas = y=>zona.y0+Math.round(alto*y)
   function bloque(id,texto,medidas,y,desde=e.inicio,hasta=e.fin) {
-    const {size,renglones} = rec.ajustar(texto,{ancho,...medidas})
-    const paso = Math.round(size*INTERLINEADO)
-    const primero = y-Math.round((renglones.length-1)*paso/2)
-    return {id,desde,hasta,size,maximo:medidas.maximo,renglones:renglones.map((r,i)=>({texto:r,x:cx,y:primero+i*paso}))}
+    const {size,renglones,pasos} = rec.ajustar(texto,{ancho,...medidas})
+    let base = y-Math.round(pasos.reduce((suma,paso)=>suma+paso,0)/2)
+    return {id,desde,hasta,size,maximo:medidas.maximo,renglones:renglones.map((r,i)=>({texto:r,x:cx,y:base+=pasos[i-1]??0}))}
   }
   const {marcador,sello} = cambios(linea,e)
   const textos = [

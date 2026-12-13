@@ -30,44 +30,69 @@ export function correlacion(audio,mezcla,a,b) {
   return {r,desfase,ambiguo}
 }
 
-// Energía de la diferencia sobre la energía esperada, ventana por ventana. A
-// diferencia de la correlación, también ve un cambio de nivel.
-export function residuos(audio,mezcla,desfase) {
-  const lista=[]
-  for (let a=0;a<mezcla.length;a+=VENTANA) {
-    const b=Math.min(a+VENTANA,mezcla.length)
-    let error=0, energia=0
-    for (let j=a;j<b;j++) {
-      error+=((audio[j+desfase]||0)-mezcla[j])**2
-      energia+=mezcla[j]**2
+// Dos pasabajos de primer orden separan el error en tres bandas que
+// suman el original. Se conserva el estado entre ventanas de 100 ms.
+export const LIMITE_AUDIO=.010
+export function bandas() {
+  let bajo=0, medio=0
+  const maximos=[0,0,0]
+  return {
+    medir(pares) {
+      const suma=[0,0,0]
+      for(let i=0;i<pares.length;i+=2) {
+        const error=pares[i]-pares[i+1]
+        bajo+=.04*(error-bajo)
+        medio+=.4*(error-medio)
+        suma[0]+=bajo**2
+        suma[1]+=(medio-bajo)**2
+        suma[2]+=(error-medio)**2
+      }
+      suma.forEach((s,k)=>{ maximos[k]=Math.max(maximos[k],Math.sqrt(s/(pares.length/2))) })
+    },
+    maximos,
+    terminar() {
+      for(const [i,rms] of maximos.entries()) {
+        if(!(rms<=LIMITE_AUDIO)) throw Error('QA AUDIO banda '+i+' RMS '+rms.toFixed(6))
+      }
+      return maximos
     }
-    // El piso (-60 dB) evita dividir por un silencio.
-    lista.push(error/Math.max(energia,(b-a)*1e-6))
   }
-  return lista
 }
 
-// Fijados con controles: el candidato fiel, también recodificado a 96k, correla
-// 0,9996 o más y deja un residuo de hasta 0,0094. Una palabra 12 dB más baja
-// correla 0,954 y deja 0,56; un silencio deja 1.
-export const PARECIDO = 0.98
-export const RESIDUO = 0.05
-const DESVIO = 1600
-
-export function comprobarVoz(audio,mezcla,frases) {
-  function ubicar(nombre,a,b) {
-    const c=correlacion(audio,mezcla,a,b)
-    if (c.ambiguo) throw Error('QA AUDIO '+nombre+' ambiguo')
-    if (!(c.r>=PARECIDO)) throw Error('QA AUDIO '+nombre+' no coincide con la mezcla '+c.r.toFixed(3))
-    if (Math.abs(c.desfase)>DESVIO) throw Error('QA AUDIO '+nombre+' corrido '+c.desfase+' muestras')
-    return c
+// Una señal periódica puede coincidir en más de una posición. La igualdad
+// por bandas no resuelve esa ambigüedad temporal.
+// Se busca ambigüedad por frase en tramos de hasta seis segundos.
+// Se difiere el diagnóstico para dar prioridad al de las marcas.
+export function frases(escenas) {
+  const audio=new Float32Array(6*48000)
+  const mezcla=new Float32Array(audio.length)
+  let muestra=0,indice=0,usados=0,ambigua,corrida
+  return {
+    medir(pares) {
+      for(let i=0;i<pares.length;i+=2,muestra++) {
+        const escena=escenas[indice]
+        if(!escena || muestra<(escena.voz??escena.subtitulos)[0].muestra) continue
+        const ultima=(escena.voz??escena.subtitulos).at(-1)
+        const fin=muestra+1===ultima.muestra+ultima.largo
+        audio[usados]=pares[i]
+        mezcla[usados++]=pares[i+1]
+        if(fin || usados===audio.length) {
+          // Solo el silencio digital carece de referencia temporal. Revisar
+          // todas las muestras, incluso las que no toma la correlación.
+          if(mezcla.subarray(0,usados).some(x=>x!==0)) {
+            const {ambiguo,desfase}=correlacion(audio.subarray(0,usados),mezcla,0,usados)
+            if(ambiguo) ambigua=escena.id
+            if(Math.abs(desfase)>1600) corrida=escena.id+' corrido '+desfase+' muestras'
+          }
+          usados=0
+          if(fin) indice++
+        }
+      }
+    },
+    terminar() {
+      if(ambigua!==undefined) throw Error('QA AUDIO frase '+ambigua+' ambiguo')
+      if(corrida) throw Error('QA AUDIO frase '+corrida)
+      if(indice!==escenas.length) throw Error('QA AUDIO frase incompleta')
+    }
   }
-  // Las frases van primero: dicen cuál falló.
-  const porFrase=frases.map(f=>ubicar('frase '+f.id,f.desde,f.hasta))
-  const total=ubicar('total',0,mezcla.length)
-  const lista=residuos(audio,mezcla,total.desfase)
-  const peor=lista.indexOf(Math.max(...lista))
-  if (!(lista[peor]<=RESIDUO))
-    throw Error('QA AUDIO a los '+peor*VENTANA/48000+' s difiere de la mezcla '+lista[peor].toFixed(3))
-  return {parecido:Math.min(total.r,...porFrase.map(c=>c.r)),residuo:lista[peor]}
 }
