@@ -2,6 +2,9 @@
 
 ## Sin publicar
 
+- `fps` admite 24, 25, 30, 50 y 60. Un movimiento dura lo mismo en segundos en los cinco, y el desvío de audio admitido es de un cuadro, con un tope de 1600 muestras.
+- Una escena sin `ventana` dura su voz más la pausa, en muestras; antes se completaba hasta un cuadro. Solo la última se completa.
+- `audio.lufs` fija el objetivo de volumen del proyecto, de -24 a -12 (-14 por defecto). La tolerancia y el pico no cambian.
 - Todo texto se dibuja con una sola función y con su id. Antes de renderizar se comprueba que lo pintado sea lo declarado, con la misma escala en los dos ejes, y que cada texto se vea en la imagen compuesta (`TEXTO_NO_SE_VE`).
 - Cada escena puede pedir `subtitulos`: grupos por cantidad de palabras y pausas, o bloques escritos con sus tiempos, con palabras destacadas (`enfasis`). Sin eso siguen palabra por palabra.
 - `escenas.json` declara `version`, `fps` y `salidas` con su formato y sus zonas. Cada salida tiene carpeta, máster y verificación propios, en `build/demo/<id>/`.
