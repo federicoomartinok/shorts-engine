@@ -34,6 +34,25 @@ test('las dos salidas de un mismo guion',async t=>{
   assert.deepEqual(informes.map(i=>i.salida),['horizontal','vertical'])
   const lineas=EN_PRUEBA.map(f=>JSON.parse(readFileSync(vigente(dir+'/'+f)+'/linea.json')))
 
+  // Medición puntual en CI contra el código de la base, en el mismo runner.
+  if(process.env.GITHUB_ACTIONS) {
+    const {execFileSync}=await import('node:child_process')
+    const base=carpeta(t,'base')
+    const archivo=execFileSync('git',['archive','49d630dcf779501a32d321ce8fa80da5db18f16c','src','scripts'])
+    execFileSync('tar',['-xf','-','-C',base],{input:archivo})
+    const anterior=await import('../'+base+'/src/compilar.mjs')
+    const render=await import('../'+base+'/src/componer.mjs')
+    const datos=(await import('../'+base+'/src/leer.mjs')).leer()
+    for(const l of lineas) {
+      const destino=carpeta(t,'original')
+      const original=anterior.compilar(datos,{salida:salidaDe(l.formato,datos),marcas:[30,180,330]})
+      await render.componer({...original,corrida:'referencia'},destino)
+      const ref=JSON.parse(readFileSync(destino+'/linea.json'))
+      for(const campo of ['hashAudio','hashFirmas'])
+        console.log('Comparación',l.formato,campo,ref[campo],l[campo])
+    }
+  }
+
   await t.test('mismos tiempos, eventos y mezcla',async()=>{
     for(const l of lineas) {
       assert.deepEqual(l.marcas,[30,180,330])
