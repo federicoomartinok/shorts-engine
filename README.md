@@ -2,7 +2,7 @@
 
 Nació para videos largos. Pese al nombre, genera video 16:9 y 9:16 desde un mismo guion.
 
-<img src="assets/diagramas/recorrido.svg" alt="Recorrido del motor. Un solo archivo, escenas.json, junto con los tiempos de cada palabra, declara una salida horizontal 16:9 y una vertical 9:16. Antes de renderizar se chequean las dos; si algo falla, no se renderiza nada. Después, de a una salida por vez: mezcla de audio, dibujo y codificación, y verificación del mp4. Si la verificación pasa, sale el video final; si falla, ese video no se publica y queda el anterior." width="720">
+<img src="assets/diagramas/recorrido.svg" alt="La demo usa escenas.json y los tiempos de palabras.json. Se chequean las dos salidas antes de renderizar. Para cada una, primero horizontal 16:9 y después vertical 9:16, se mezcla el audio al volumen del proyecto, se dibuja, se codifica y se verifica el mp4. Solo si ambas pasan se aprueban las dos. En cada salida, aprobado.json indica la corrida de corridas/{id}/salida.mp4. Si falla una verificación, no se publica ninguna y se conservan las anteriores." width="720">
 
 El diagrama se escribe desde `scripts/diagrama.mjs`: después de cambiarlo, `npm run diagrama` y copiar en `assets.json` el sha256 que imprime.
 

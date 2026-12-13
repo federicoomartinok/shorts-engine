@@ -14,11 +14,11 @@ const azul = '#4f93e6', claro = '#6aaaf5', ambar = '#e0a82e'
 const fondo = '#0b111c', panel = '#121b2a', borde = '#2b4566'
 const texto = '#e6edf6', tenue = '#95a5bb'
 
-const descripcion = 'Recorrido del motor. Un solo archivo, escenas.json, junto con los tiempos de ' +
-  'cada palabra, declara una salida horizontal 16:9 y una vertical 9:16. Antes de renderizar se ' +
-  'chequean las dos; si algo falla, no se renderiza nada. Después, de a una salida por vez: mezcla ' +
-  'de audio, dibujo y codificación, y verificación del mp4. Si la verificación pasa, sale el video ' +
-  'final; si falla, ese video no se publica y queda el anterior.'
+const descripcion = 'La demo usa escenas.json y los tiempos de palabras.json. Se chequean las dos salidas antes de ' +
+  'renderizar. Para cada una, primero horizontal 16:9 y después vertical 9:16, se mezcla el audio ' +
+  'al volumen del proyecto, se dibuja, se codifica y se verifica el mp4. Solo si ambas pasan se ' +
+  'aprueban las dos. En cada salida, aprobado.json indica la corrida de corridas/{id}/salida.mp4. ' +
+  'Si falla una verificación, no se publica ninguna y se conservan las anteriores.'
 
 const redondo = n => +n.toFixed(2)
 const t = (x, y, clase, contenido) => `<text x="${x}" y="${y}" class="${clase}">${contenido}</text>`
@@ -36,8 +36,8 @@ const ICONOS = {
 }
 
 // Cuándo se enciende cada paso, en segundos. El orden es el de src/trabajo.mjs:
-// se chequean todas las salidas y después cada una se hace entera, de a una.
-const PASOS = { proyecto: 0.3, chequeos: 1.6, h: [3, 4.2, 5.4, 6.6], v: [8.4, 9.6, 10.8, 12] }
+// se chequean todas, se prepara cada salida por turno y al final se aprueba el lote.
+const PASOS = { proyecto: 0.3, chequeos: 1.6, h: [3, 4.2, 5.4, 12], v: [8.4, 9.6, 10.8, 12] }
 const APAGADO = CICLO - 0.7
 
 const estilos = []
@@ -102,10 +102,10 @@ nodos.push(paso(150, 184, 420, 92, PASOS.chequeos, true), icono('lista', 170, 20
 
 // Dos salidas. Los carriles se recorren uno después del otro.
 const CARRILES = [
-  { x: 24, turno: PASOS.h, titulo: 'Horizontal · 16:9', carpeta: 'horizontal', marco: [64, 36], orden: 'primero' },
-  { x: 464, turno: PASOS.v, titulo: 'Vertical · 9:16', carpeta: 'vertical', marco: [28, 50], orden: 'después' }
+  { x: 24, turno: PASOS.h, titulo: 'Horizontal · 16:9', marco: [64, 36], orden: 'primero' },
+  { x: 464, turno: PASOS.v, titulo: 'Vertical · 9:16', marco: [28, 50], orden: 'después' }
 ]
-for (const { x, turno, titulo, carpeta, marco: [mw, mh], orden } of CARRILES) {
+for (const { x, turno, titulo, marco: [mw, mh], orden } of CARRILES) {
   const cx = x + 116
   const bajada = [[360, 276], [360, 302], [cx, 302], [cx, 362]]
   linea(bajada)
@@ -113,7 +113,7 @@ for (const { x, turno, titulo, carpeta, marco: [mw, mh], orden } of CARRILES) {
   nodos.push(caja(cx - 90, 314, 180, 30, 'chip', 15), t(cx, 334, 'g', titulo))
 
   nodos.push(paso(x, 362, 232, 96, turno[0]), icono('onda', cx - 12, 374),
-    t(cx, 421, 't', 'Mezcla de audio'), t(cx, 443, 's', 'volumen a −14 LUFS'))
+    t(cx, 421, 't', 'Mezcla de audio'), t(cx, 443, 's', 'volumen del proyecto'))
 
   linea([[cx, 458], [cx, 484]])
   punto([[cx, 458], [cx, 484]], turno[1])
@@ -132,9 +132,9 @@ for (const { x, turno, titulo, carpeta, marco: [mw, mh], orden } of CARRILES) {
   nodos.push(paso(x, 750, 232, 96, turno[3]),
     caja(x + 46 - mw / 2, 798 - mh / 2, mw, mh, 'marco', 3),
     `<path d="M${x + 42} 792l10 6-10 6z" class="a"/>`,
-    t(x + 154, 784, 't', 'Video final'), t(x + 154, 807, 's', carpeta + '/'),
+    t(x + 154, 784, 't', 'Video final'), t(x + 154, 807, 's', 'corridas/{id}/'),
     t(x + 154, 827, 'm', 'salida.mp4'))
-  nodos.push(t(cx + 12, 738, 'n l', 'pasa'))
+  nodos.push(t(cx + 12, 738, 'n l', 'pasan ambas'))
   // Orden real de las salidas, en el hueco del medio.
   nodos.push(t(cx, 294, 'n', orden))
 }
@@ -144,8 +144,8 @@ linea([[256, 662], [280, 662]], { clase: 'f' })
 linea([[464, 662], [440, 662]], { clase: 'f' })
 nodos.push(caja(280, 606, 160, 112, 'falla'),
   `<path d="M352 620l16 16M368 620l-16 16" class="i ia"/>`,
-  t(360, 665, 't ambar', 'Si falla'), t(360, 687, 's', 'no se publica:'),
-  t(360, 705, 's', 'queda el anterior'))
+  t(360, 665, 't ambar', 'Si falla'), t(360, 687, 's', 'no se publica nada'),
+  t(360, 705, 's', 'quedan los anteriores'))
 nodos.push(t(360, 400, 's', 'Una salida'), t(360, 420, 's', 'por vez'))
 
 const css = [
