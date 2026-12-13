@@ -41,7 +41,7 @@ function vivo(archivo) {
   let pid
   try { pid=Number(readFileSync(archivo,'utf8')) }
   catch (e) {
-    if (['ENOENT','EACCES','EPERM'].includes(e.code)) return false
+    if (e.code==='ENOENT') return false
     throw e
   }
   if (!Number.isInteger(pid) || pid<=0 || pid>0x7fffffff) return false
