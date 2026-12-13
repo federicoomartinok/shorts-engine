@@ -18,6 +18,20 @@ export function intervalos(largos) {
 export const largo = (escena,palabras) =>
   escena.ventana ?? Math.ceil((palabras.at(-1).fin+(escena.pausa??0))/1600)*1600
 
+// Una palabra que no llega a un cuadro se muestra junto a la que sigue y, si es
+// la última, junto a la anterior. El criterio son sus cuadros, no su duración.
+export function agrupar(palabras,instante) {
+  const grupos = []
+  let espera = []
+  for (const p of palabras) {
+    espera.push(p)
+    if (instante(p.inicio)<instante(p.fin)) { grupos.push(espera); espera = [] }
+  }
+  if (espera.length && grupos.length) grupos.at(-1).push(...espera)
+  else if (espera.length) grupos.push(espera)
+  return grupos
+}
+
 function resolver(en, lista, muestras) {
   if (en.startsWith('fin-')) return muestras-Math.round(Number(en.slice(4))*48000)
   const [,texto,orden,ajuste] = /^@(\p{L}+)(#\d+|\$)?(.*)$/u.exec(en)
@@ -46,14 +60,26 @@ export function compilar({escenas,total,fps,palabras,salidas,huella,fuente},
     // El último corte se redondea y puede quedar antes del fin de la ventana.
     const limite = Math.min(muestras,cuadros*1600-base)
     const lista = palabras[toma]
-    const dichas = !recortarVoz ? lista : lista.map(p=>({...p,fin:Math.min(p.fin,limite)}))
-      .filter(p=>p.inicio<p.fin && instante(p.inicio)<instante(p.fin))
+    // Se recorta en muestras y solo lo que cae fuera de la ventana.
+    const enVentana = !recortarVoz ? lista : lista.filter(p=>p.inicio<muestras)
+    const dichas = !recortarVoz ? lista : enVentana.filter(p=>p.inicio<limite)
+      .map(p=>({...p,fin:Math.min(p.fin,limite)}))
+    // Si el último corte redondeó antes, no hay ni video donde decirla.
+    for (const p of enVentana) if (recortarVoz && p.inicio>=limite)
+      errores.push(id+' '+p.palabra+' PALABRA_SIN_CUADRO después del último cuadro')
     if (!dichas.length) errores.push(id+' VOZ_NO_ENTRA en '+muestras+' muestras')
-    const subtitulos = dichas.map(p=>{
-      if (p.fin>limite && p.fin<=muestras) errores.push(id+' '+p.palabra+' VOZ_NO_ENTRA en el último cuadro')
-      const desde = instante(p.inicio), hasta = instante(p.fin)
-      validar('subtitulo '+p.palabra,desde,hasta,p.inicio<muestras && p.fin<=muestras)
-      return {texto:p.palabra,inicio:desde,fin:hasta,muestra:base+p.inicio,largo:p.fin-p.inicio}
+    for (const p of dichas) if (p.fin>limite && p.fin<=muestras)
+      errores.push(id+' '+p.palabra+' VOZ_NO_ENTRA en el último cuadro')
+    const tomada = p=>({muestra:base+p.inicio,largo:p.fin-p.inicio})
+    const subtitulos = agrupar(dichas,instante).map(grupo=>{
+      const texto = grupo.map(p=>p.palabra).join(' ')
+      const primera = grupo[0], ultima = grupo.at(-1)
+      const desde = instante(primera.inicio), hasta = instante(ultima.fin)
+      if (desde===hasta) errores.push(id+' '+texto+' PALABRA_SIN_CUADRO cuadro '+desde)
+      else validar('subtitulo '+texto,desde,hasta,primera.inicio<muestras && ultima.fin<=muestras)
+      // Agrupadas, cada palabra conserva su propio tramo de voz.
+      return {texto,inicio:desde,fin:hasta,...tomada({inicio:primera.inicio,fin:ultima.fin}),
+        ...(grupo.length>1 && {voz:grupo.map(tomada)})}
     })
     if (veredicto) {
       const {valor,en} = veredicto

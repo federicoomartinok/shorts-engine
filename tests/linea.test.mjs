@@ -117,7 +117,8 @@ for (const formato of EN_PRUEBA) test(formato+': errores antes de dibujar',()=>{
     // Una muestra antes de la escena redondea a su primer cuadro.
     [d=>d.escenas[1].veredicto.en='@Es-0.00002',/EVENTO_FUERA_DE_ESCENA/],
     [d=>d.escenas[1].veredicto.en='@cierto#3',/ANCLA_NO_ENCONTRADA/],
-    [d=>d.palabras.lado[0].fin=48001,/EVENTO_FUERA_DE_ESCENA/],
+    // Sola en la escena no tiene vecina con la que mostrarse.
+    [d=>d.palabras.lado=[{palabra:'Un',inicio:48000,fin:48001}],/pregunta Un PALABRA_SIN_CUADRO cuadro 30/],
     [d=>d.palabras.lado.at(-1).fin=300000,/EVENTO_FUERA_DE_ESCENA/],
     [d=>d.escenas[0].texto='😀',/GLIFO_FALTA/],
     [d=>d.escenas[0].texto='W'.repeat(ancho[0]),ancho[1]]
