@@ -14,8 +14,8 @@ La demo sintetiza el sonido y verifica el candidato antes de publicar cada salid
 
 ## Dónde queda el video
 
-La demo imprime las dos rutas aprobadas. En `build/demo/horizontal/` y `build/demo/vertical/`, leé `aprobado.json`. Su campo `corrida` identifica la carpeta `corridas/<corrida>/`, que contiene `salida.mp4`, `linea.json`, `firmas.bin` y `mezcla.wav`. El campo `sha256` guarda la huella de cada archivo.
+La demo imprime las dos rutas aprobadas. Leé `build/demo/aprobado.json`: es un único indicador con la lista `salidas`. De cada una, `id` y `corrida` identifican la carpeta `build/demo/<id>/corridas/<corrida>/`, que contiene `salida.mp4`, `linea.json`, `firmas.bin` y `mezcla.wav`; `sha256` guarda la huella de esos cuatro archivos.
 
-Todas las salidas se verifican antes de reemplazar los indicadores, uno por salida. Cada reemplazo es atómico. Una interrupción del sistema entre dos reemplazos puede dejar salidas de distintas corridas. Si falla la composición o la verificación, se conservan las aprobadas. La carpeta rechazada queda disponible hasta que termine la siguiente corrida de esa salida. Para conservar una versión anterior, copiala antes de volver a ejecutar la demo.
+El indicador se cambia con un solo reemplazo, después de verificar todas las salidas: nombra las de la corrida nueva o las de la anterior, nunca una mezcla. Si falla la composición, la verificación o ese reemplazo, sigue nombrando las anteriores. Solo se borran las corridas que no nombra, y ninguna si no se puede leer. La carpeta rechazada queda disponible hasta que termine la siguiente corrida de esa salida. Para conservar una versión anterior, copiala antes de volver a ejecutar la demo.
 
 ![Segunda tarjeta de la demo](tests/oro/win32-x64/330.png)

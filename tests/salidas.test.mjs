@@ -6,7 +6,7 @@ import { setPriority } from 'node:os'
 import { hash } from '../scripts/reglas.mjs'
 import { leer } from '../src/leer.mjs'
 import { compilar } from '../src/compilar.mjs'
-import { trabajo, confirmar } from '../src/trabajo.mjs'
+import { trabajo } from '../src/trabajo.mjs'
 import { componer } from '../src/componer.mjs'
 import { mezclar } from '../src/audio.mjs'
 import { proceso } from '../src/proceso.mjs'
@@ -60,13 +60,13 @@ test('las dos salidas de un mismo guion',async t=>{
 
   const huella=f=>{
     const destino=dir+'/'+f, carpeta=vigente(destino)
-    const aprobado=readFileSync(destino+'/aprobado.json')
+    const aprobado=JSON.parse(readFileSync(dir+'/aprobado.json')).salidas.find(s=>s.id===f)
     const archivos=['firmas.bin','linea.json','mezcla.wav','salida.mp4']
     assert.deepEqual(readdirSync(carpeta).sort(),archivos)
     const hashes=Object.fromEntries(archivos.map(n=>[n,hash(readFileSync(carpeta+'/'+n))]))
-    assert.deepEqual(JSON.parse(aprobado).sha256,hashes)
+    assert.deepEqual(aprobado.sha256,hashes)
     assert.equal(informes.find(i=>i.salida===f).mp4,carpeta+'/salida.mp4')
-    return [hash(aprobado),hashes,statSync(carpeta+'/salida.mp4').mtimeMs]
+    return [aprobado.corrida,hashes,statSync(carpeta+'/salida.mp4').mtimeMs]
   }
   let rechazada
   for (const [nombre,sabotear,error,candidato] of [
@@ -197,18 +197,4 @@ for (const formato of EN_PRUEBA) test(formato+': un clip de 8 s sin marcas',asyn
   assert.deepEqual(JSON.parse(readFileSync(dir+'/linea.json')).marcas,[])
   await atrasar(dir+'/salida.mp4',dir+'/salida.part.mp4',3200,384000)
   await assert.rejects(publicar(dir),/QA AUDIO .*corrido 3\d{3} muestras/)
-})
-
-test('un fallo al reemplazar el segundo indicador restaura el primero',t=>{
-  const lote=EN_PRUEBA.map(f=>{
-    const destino=carpeta(t,f), temporal=destino+'/nuevo.tmp'
-    writeFileSync(destino+'/aprobado.json','anterior')
-    writeFileSync(temporal,'nuevo')
-    return {destino,temporal}
-  })
-  assert.throws(()=>confirmar([lote[0],{...lote[1],temporal:lote[1].temporal+'.ausente'}]),{code:'ENOENT'})
-  for(const {destino} of lote) assert.equal(readFileSync(destino+'/aprobado.json','utf8'),'anterior')
-  writeFileSync(lote[0].temporal,'nuevo')
-  confirmar(lote)
-  for(const {destino} of lote) assert.equal(readFileSync(destino+'/aprobado.json','utf8'),'nuevo')
 })

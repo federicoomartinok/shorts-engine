@@ -10,8 +10,9 @@ import { huella } from './huella.mjs'
 import { publicar } from './verificar.mjs'
 
 // Las salidas se hacen de a una, cada una en su carpeta. Todas se compilan antes
-// del primer render. Si una falla, las ya publicadas y los másters anteriores
-// quedan como estaban.
+// del primer render. Un solo indicador, dir/aprobado.json, nombra la corrida de
+// cada salida y se cambia una vez, cuando todas pasaron: si algo falla, sigue
+// nombrando las anteriores.
 export async function trabajo(dir,datos=leer(),render=componer,{marcas}={}) {
   setPriority(10)
   const lineas=datos.salidas.map(salida=>compilar(datos,{salida,marcas}))
@@ -20,61 +21,52 @@ export async function trabajo(dir,datos=leer(),render=componer,{marcas}={}) {
   const liberar=tomar()
   try {
     await entorno()
-    const lote=[]
+    const lote=[], temporal=dir+'/'+randomUUID()+'.tmp'
     try {
       for(const l of lineas) {
-        const destino=dir+'/'+l.salida
         const corrida=randomUUID()
-        const carpeta=destino+'/corridas/'+corrida
+        const carpeta=dir+'/'+l.salida+'/corridas/'+corrida
         mkdirSync(carpeta,{recursive:true})
-        const item={destino,corrida,temporal:destino+'/'+corrida+'.tmp'}
+        const item={id:l.salida,corrida}
         lote.push(item)
-        item.informe=await preparar(carpeta,l,render,item)
+        Object.assign(item,await preparar(carpeta,l,render,corrida))
       }
-      // Una falla de render o QA en la última salida conserva todo el lote previo.
-      confirmar(lote)
+      const salidas=lote.map(({id,corrida,sha256})=>({id,corrida,sha256}))
+      writeFileSync(temporal,JSON.stringify({salidas},null,2))
+      renameSync(temporal,dir+'/aprobado.json')
       return lote.map(item=>item.informe)
     } finally {
-      for(const item of lote) limpiar(item)
+      rmSync(temporal,{force:true})
+      limpiar(dir,lote)
     }
   } finally { liberar() }
 }
 
-// Si el sistema rechaza un rename posterior, restaurar los indicadores previos
-// antes de limpiar. Las carpetas anteriores siguen intactas hasta ese momento.
-export function confirmar(lote) {
-  const cambios=[]
+// Solo se borran corridas que el indicador vigente no nombra, y nunca la de
+// esta vez: una rechazada queda para revisarla. Sin indicador legible no se
+// puede saber cuál está aprobada y no se borra nada.
+function limpiar(dir,lote) {
+  let vigentes
   try {
-    for(const {destino,temporal} of lote) {
-      const ruta=destino+'/aprobado.json'
-      const anterior=existsSync(ruta) ? readFileSync(ruta) : null
-      renameSync(temporal,ruta)
-      cambios.push({ruta,temporal,anterior})
-    }
-  } catch(error) {
-    for(const {ruta,temporal,anterior} of cambios.reverse()) {
-      if(anterior) {
-        writeFileSync(temporal,anterior)
-        renameSync(temporal,ruta)
-      } else rmSync(ruta)
-    }
-    throw error
+    vigentes=JSON.parse(readFileSync(dir+'/aprobado.json')).salidas.map(({id,corrida})=>{
+      if (typeof id!=='string' || typeof corrida!=='string') throw Error('indicador incompleto')
+      return id+'/'+corrida
+    })
+  } catch(e) {
+    console.warn('No se limpia: indicador ilegible',dir,e.code??e.message)
+    return
+  }
+  for(const {id,corrida} of lote) {
+    try {
+      const raiz=dir+'/'+id+'/corridas'
+      for(const otra of readdirSync(raiz)) {
+        if(otra!==corrida && !vigentes.includes(id+'/'+otra)) rmSync(raiz+'/'+otra,{recursive:true,force:true})
+      }
+    } catch(e) { console.warn('No se pudo limpiar',dir+'/'+id,e.code) }
   }
 }
 
-function limpiar({destino,corrida,temporal}) {
-  try {
-    rmSync(temporal,{force:true})
-    const ruta=destino+'/aprobado.json'
-    const vigente=existsSync(ruta) && JSON.parse(readFileSync(ruta)).corrida
-    const raiz=destino+'/corridas'
-    for(const id of readdirSync(raiz)) {
-      if(id!==vigente && id!==corrida) rmSync(raiz+'/'+id,{recursive:true,force:true})
-    }
-  } catch(e) { console.warn('No se pudo limpiar',destino,e.code) }
-}
-
-async function preparar(dir,l,render,{corrida,temporal}) {
+async function preparar(dir,l,render,corrida) {
   const inicio=performance.now()
   let segundos,resultado
   try {
@@ -91,7 +83,6 @@ async function preparar(dir,l,render,{corrida,temporal}) {
   const sha256={}
   for(const nombre of ['salida.mp4','linea.json','firmas.bin','mezcla.wav'])
     sha256[nombre]=await huella(dir+'/'+nombre)
-  writeFileSync(temporal,JSON.stringify({corrida,sha256},null,2))
-  return {salida:l.salida,formato:l.formato,mp4:dir+'/salida.mp4',...resultado,segundos,
-    segundosTotales:(performance.now()-inicio)/1000,maxKiBNode:process.resourceUsage().maxRSS}
+  return {sha256,informe:{salida:l.salida,formato:l.formato,mp4:dir+'/salida.mp4',...resultado,
+    segundos,segundosTotales:(performance.now()-inicio)/1000,maxKiBNode:process.resourceUsage().maxRSS}}
 }

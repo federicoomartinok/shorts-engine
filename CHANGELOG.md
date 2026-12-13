@@ -9,7 +9,7 @@
 - Cada formato tiene su composición, con tamaño mínimo de texto y zona segura.
 - Las ráfagas y marcas de sincronía se comprueban solo en la demo; el resto de la verificación sale de `linea.json`.
 - La verificación compara Y, Cb y Cr en celdas de 8×8 de todos los cuadros y el audio por banda cada 100 ms. Las referencias se procesan en flujo.
-- Se verifican todas las salidas antes de reemplazar cada `aprobado.json` con el identificador y los SHA-256 del video, línea, firmas y mezcla. La demo imprime las rutas aprobadas.
+- Se publican juntas: un único `build/demo/aprobado.json` nombra la corrida de cada salida y los SHA-256 de su video, línea, firmas y mezcla, y se cambia con un solo reemplazo después de verificarlas todas. Sin un indicador legible no se borra ninguna corrida. La demo imprime las rutas aprobadas.
 - Solo se publica el candidato de la corrida en curso.
 - Se rechaza un píxel de aspecto distinto de 1:1 y los metadatos que rotan, espejan, recortan o proyectan la imagen.
 - No se publica un candidato que cambió mientras se lo verificaba.
