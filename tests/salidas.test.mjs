@@ -29,9 +29,31 @@ function carpeta(t,nombre) {
 const atrasar=(origen,destino,muestras,total)=>proceso('copia',['-y','-i',origen,'-c:v','copy',
   '-af','adelay='+muestras+'S:all=1,atrim=end_sample='+total,'-c:a','aac','-b:a','192k',destino])
 
+// Las salidas cortas usan cajas de tamaño de 32 bits.
+function caja(datos,tipo) {
+  for(let i=0;i+8<=datos.length;) {
+    const n=datos.readUInt32BE(i)
+    assert.ok(n>=8 && i+n<=datos.length)
+    if(datos.toString('ascii',i+4,i+8)===tipo) return datos.subarray(i+8,i+n)
+    i+=n
+  }
+  assert.fail('Falta '+tipo)
+}
+
 test('las dos salidas de un mismo guion',async t=>{
   const dir=carpeta(t,'salidas')
   const informes=await demo(dir)
+  await t.test('escala de película en los MP4 publicados',()=>{
+    for(const {mp4} of informes) {
+      const mvhd=caja(caja(readFileSync(mp4),'moov'),'mvhd')
+      assert.ok([0,1].includes(mvhd[0]))
+      const offset=mvhd[0]===1 ? 20 : 12
+      const comprobar=()=>assert.equal(mvhd.readUInt32BE(offset),48000)
+      comprobar()
+      mvhd.writeUInt32BE(1000,offset)
+      assert.throws(comprobar,assert.AssertionError)
+    }
+  })
   assert.deepEqual(informes.map(i=>i.salida),['horizontal','vertical'])
   const lineas=EN_PRUEBA.map(f=>JSON.parse(readFileSync(vigente(dir+'/'+f)+'/linea.json')))
 

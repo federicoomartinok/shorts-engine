@@ -14,7 +14,17 @@ const linea=formato=>compilar(leer(),{salida:salidaDe(formato),marcas:MARCAS_DEM
 const carpeta={horizontal:'tests/oro/win32-x64/',vertical:'tests/oro/win32-x64/vertical/'}
 function comparar(a,b,exacto=false) {
   assert.equal(a.length,b.length)
-  if (exacto) return assert.equal(hash(a),hash(b))
+  if (exacto) {
+    if(hash(a)===hash(b)) return
+    let pixeles=0, niveles=0
+    for(let i=0;i<a.length;i+=4) {
+      let delta=0
+      for(let j=i;j<i+4;j++) delta=Math.max(delta,Math.abs(a[j]-b[j]))
+      if(delta) pixeles++
+      niveles=Math.max(niveles,delta)
+    }
+    assert.fail(pixeles+' píxeles distintos, máximo '+niveles+' niveles')
+  }
   let malos=0
   for (let i=0;i<a.length;i+=4) {
     let delta=0
