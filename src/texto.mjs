@@ -5,6 +5,9 @@ import { recurso } from '../scripts/reglas.mjs'
 
 setTextRenderer('portable')
 
+// Al menos un carácter visible: no alcanzan espacios, controles ni invisibles.
+export const VISIBLE = '[^\\p{White_Space}\\p{Default_Ignorable_Code_Point}\\p{Cc}]'
+
 // Los dos registros Unicode de Archivo Bold usan cmap formato 4 (BMP).
 function mapa(b) {
   const u = p=>b.readUInt16BE(p)

@@ -1,7 +1,8 @@
-import { escribir } from './texto.mjs'
+import { escribir, VISIBLE } from './texto.mjs'
+import { colores } from './formatos.mjs'
 
-const fondo = '#082F35', tinta = '#FFF1CB', enfasis = '#FFB454'
-export const colores = Object.freeze({fondo,tinta,enfasis})
+const {fondo,enfasis} = colores
+export { colores }
 
 export function estado(linea,escena,f) {
   const activos = linea.eventos.filter(v=>v.cuadro<=f)
@@ -48,15 +49,16 @@ function grupo(s,i,{x,y,ancho,nominal,piso},rec) {
 // La disposición es una lista de textos: con qué id, cuándo se ven, con qué
 // tamaño, en qué renglones, con qué fondo y por dónde se mueven. La usan el
 // chequeo y el dibujo.
-function horizontal({linea,escena:e},zona,rec) {
+function horizontal({parametros,escena:e,fps,linea},zona,rec) {
   const cx = (zona.x0+zona.x1)/2, cy = (zona.y0+zona.y1)/2
   const uno = (id,texto,size,x,y,desde=e.inicio,hasta=e.fin)=>
     ({id,desde,hasta,size,renglones:[{texto,x,y}]})
   const {marcador,sello} = cambios(linea,e)
   const textos = [
-    uno('etiqueta',e.rotulo,36,zona.x0+Math.max(184,Math.ceil(rec.anchoDe(e.rotulo,36)/2)),zona.y0+88),
+    uno('etiqueta',parametros.rotulo,36,
+      zona.x0+Math.max(184,Math.ceil(rec.anchoDe(parametros.rotulo,36)/2)),zona.y0+88),
     ...marcador.map((m,i)=>uno('marcador-'+i,m.texto,36,zona.x1-144,zona.y0+88,m.desde,m.hasta)),
-    {...uno('texto',e.texto,174,cx,cy+2),dx:preparar(e,linea.fps)},
+    {...uno('texto',parametros.texto,174,cx,cy+2),dx:preparar(e,fps)},
     ...e.subtitulos.map((s,i)=>s.renglones
       ? grupo(s,i,{x:cx,y:zona.y1-78,ancho:Math.round((zona.x1-zona.x0)*0.8),nominal:62,piso:44},rec)
       : uno('subtitulo-'+i,s.texto,62,cx,zona.y1-78,s.inicio,s.fin))
@@ -68,7 +70,7 @@ function horizontal({linea,escena:e},zona,rec) {
 
 // Una columna: rótulo y marcador arriba, el texto en varios renglones al centro,
 // el sello debajo y el subtítulo al pie.
-function vertical({linea,escena:e},zona,rec) {
+function vertical({parametros,escena:e,fps,linea},zona,rec) {
   const cx = Math.round((zona.x0+zona.x1)/2)
   const ancho = 2*Math.min(cx-zona.x0,zona.x1-cx), alto = zona.y1-zona.y0
   const alturas = y=>zona.y0+Math.round(alto*y)
@@ -79,10 +81,10 @@ function vertical({linea,escena:e},zona,rec) {
   }
   const {marcador,sello} = cambios(linea,e)
   const textos = [
-    bloque('etiqueta',e.rotulo,{nominal:56,piso:38},alturas(0.05)),
+    bloque('etiqueta',parametros.rotulo,{nominal:56,piso:38},alturas(0.05)),
     ...marcador.map((m,i)=>bloque('marcador-'+i,m.texto,{nominal:60,piso:38},alturas(0.13),m.desde,m.hasta)),
-    {...bloque('texto',e.texto,{nominal:176,piso:112,maximo:4,alto:alto*0.42},alturas(0.45)),
-      dy:preparar(e,linea.fps)},
+    {...bloque('texto',parametros.texto,{nominal:176,piso:112,maximo:4,alto:alto*0.42},alturas(0.45)),
+      dy:preparar(e,fps)},
     // Un grupo crece hacia arriba y usa menos letra: tiene que dejar libre el sello.
     ...e.subtitulos.map((s,i)=>s.renglones
       ? grupo(s,i,{x:cx,y:alturas(0.96),ancho,nominal:76,piso:48},rec)
@@ -96,9 +98,15 @@ function vertical({linea,escena:e},zona,rec) {
   return textos
 }
 
-function dibujar(ctx,f,disposicion,escena) {
+function dibujar(ctx,f,disposicion,{escena}) {
   for (const t of disposicion) escribir(ctx,t,f,escena)
 }
 
-export const tarjeta = Object.freeze({nombre:'tarjeta',version:1,
+// M3 saca las capas de la tarjeta y con ellas dibujaCapas.
+const esquema = {type:'object',additionalProperties:false,required:['rotulo','texto'],properties:{
+  rotulo:{type:'string',pattern:VISIBLE},texto:{type:'string',pattern:VISIBLE}
+}}
+const ejemplo = {rotulo:'Rótulo',texto:'Texto'}
+
+export const tarjeta = Object.freeze({nombre:'tarjeta',version:1,dibujaCapas:true,esquema,ejemplo,
   componer:Object.freeze({horizontal,vertical}),dibujar})

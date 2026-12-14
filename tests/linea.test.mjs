@@ -15,8 +15,8 @@ import { EN_PRUEBA, salidaDe } from './comun.mjs'
 
 for (const formato of EN_PRUEBA) test(formato+': el borde del sello cuenta aunque su texto quede libre',t=>{
   const datos=leer(), salida=salidaDe(formato)
-  const disposicion=tarjeta.componer[formato](
-    {linea:compilar(datos,{salida}),escena:compilar(datos,{salida}).escenas[1]},
+  const linea=compilar(datos,{salida}), escena=linea.escenas[1]
+  const disposicion=tarjeta.componer[formato]({parametros:escena.parametros,escena,fps:linea.fps,linea},
     zonaSegura(salida),recursos(datos.fuente))
   const ultimo=disposicion.find(d=>d.id==='texto').renglones.at(-1)
   const {rect}=disposicion.find(d=>d.id==='sello')
@@ -48,9 +48,9 @@ test('esquemas, identidad de toma y tiempos',()=>{
   for (const [cambiar,error] of [
     [e=>e.id='respuesta',/repetido/],
     [e=>e.voz[0].toma='otra',/desconocida/],
-    [e=>e.anim='libre',/constant/],
+    [e=>e.anim='libre',/anim must be equal to one of the allowed values/],
     [e=>e.extra=1,/additional/],
-    [e=>delete e.rotulo,/rotulo/],
+    [e=>delete e.parametros.rotulo,/rotulo/],
     [(_,p)=>p[1].inicio=50000,/desordenados/],
     [(_,p)=>p.at(-1).fin=288001,/VOZ_NO_ENTRA/],
     [(_,p)=>p[0].palabra='Otro',/equivocada/],
@@ -121,8 +121,8 @@ for (const formato of EN_PRUEBA) test(formato+': errores antes de dibujar',()=>{
     // Sola en la escena no tiene vecina con la que mostrarse.
     [d=>d.palabras.lado=[{palabra:'Un',inicio:48000,fin:48001}],/pregunta Un PALABRA_SIN_CUADRO cuadro 30/],
     [d=>d.palabras.lado.at(-1).fin=300000,/EVENTO_FUERA_DE_ESCENA/],
-    [d=>d.escenas[0].texto='😀',/GLIFO_FALTA/],
-    [d=>d.escenas[0].texto='W'.repeat(ancho[0]),ancho[1]]
+    [d=>d.escenas[0].parametros.texto='😀',/GLIFO_FALTA/],
+    [d=>d.escenas[0].parametros.texto='W'.repeat(ancho[0]),ancho[1]]
   ]) {
     const d=leer()
     cambiar(d)
@@ -141,9 +141,9 @@ test('ningún texto puede quedar en blanco',()=>{
   // Espacios, U+00A0, saltos, ancho cero y relleno invisible.
   const blancos=['   ','  ','\t\n','​','ㅤ']
   for (const [campo,cambiar] of [
-    ['texto',(d,v)=>d.escenas[0].texto=v],
+    ['texto',(d,v)=>d.escenas[0].parametros.texto=v],
     ['frase',(d,v)=>d.escenas[0].voz[0].frase=v],
-    ['rotulo',(d,v)=>d.escenas[0].rotulo=v],
+    ['rotulo',(d,v)=>d.escenas[0].parametros.rotulo=v],
     ['id',(d,v)=>d.escenas[0].id=v],
     ['toma',(d,v)=>d.escenas[0].voz[0].toma=v],
     ['palabra',(d,v)=>d.palabras.lado[0].palabra=v]
@@ -153,7 +153,7 @@ test('ningún texto puede quedar en blanco',()=>{
     assert.throws(()=>validar(datos,palabras),/pattern/,campo+' '+JSON.stringify(blanco))
   }
   const {datos,palabras}=guion()
-  datos.escenas[0].texto=' ¿Cuatro lados?'
+  datos.escenas[0].parametros.texto=' ¿Cuatro lados?'
   validar(datos,palabras)
 })
 
@@ -179,7 +179,7 @@ test('la horizontal achicada no sirve de vertical',()=>{
 
 test('un texto que solo se sale en vertical',()=>{
   const d=leer()
-  d.escenas[0].texto='W'.repeat(9)
+  d.escenas[0].parametros.texto='W'.repeat(9)
   compilar(d,{salida:salidaDe('horizontal',d)})
   assert.throws(()=>vertical(d),/vertical pregunta texto cuadro \d+ TEXTO_DESBORDA/)
 })
@@ -197,7 +197,7 @@ test('la marca vertical va en el eje del texto',()=>{
 test('con dos redes manda el mayor margen de cada lado',()=>{
   const d=leer(), salida=salidaDe('vertical',d)
   assert.deepEqual(zonaSegura(salida),{x0:80,y0:200,x1:940,y1:1440})
-  d.escenas[0].texto='W'.repeat(7)
+  d.escenas[0].parametros.texto='W'.repeat(7)
   const red=(nombre,lado)=>({nombre,arriba:200,derecha:lado,abajo:400,izquierda:lado})
   salida.zonas=[red('ancha',60)]
   vertical(d)
@@ -221,7 +221,7 @@ function corta(segundosDeVoz,cambios) {
   const d=leer()
   d.palabras={voz:[{palabra:'Hola',inicio:0,fin:24000},{palabra:'hola',inicio:48000,fin:segundosDeVoz*48000}]}
   d.total=0
-  d.escenas=[{id:'sola',anim:'tarjeta',rotulo:'R',texto:'T',voz:[{toma:'voz',frase:'Hola hola',pausa:cambios.pausa}],ventana:cambios.ventana,recortarVoz:cambios.recortarVoz}]
+  d.escenas=[{id:'sola',anim:'tarjeta',parametros:{rotulo:'R',texto:'T'},voz:[{toma:'voz',frase:'Hola hola',pausa:cambios.pausa}],ventana:cambios.ventana,recortarVoz:cambios.recortarVoz}]
   return d
 }
 

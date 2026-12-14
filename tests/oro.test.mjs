@@ -47,7 +47,7 @@ for (const formato of EN_PRUEBA) test(formato+': oro y desplazamiento de 1 px',a
   const original=Buffer.from(d.dibujar(330).data())
   const pintar=d.ctx.fillText.bind(d.ctx)
   // En vertical el texto va partido en renglones.
-  const titulo=l.escenas[1].texto, renglones=[titulo,...titulo.split(' ')]
+  const titulo=l.escenas[1].parametros.texto, renglones=[titulo,...titulo.split(' ')]
   d.ctx.fillText=(s,x,y)=>pintar(s,x+Number(renglones.includes(s)),y)
   const movido=d.dibujar(330).data()
   assert.throws(()=>comparar(original,movido),/niveles|píxeles/)

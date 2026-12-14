@@ -6,9 +6,9 @@ import { firmar,escritor } from './firma.mjs'
 import { mezclar } from './audio.mjs'
 import { proceso } from './proceso.mjs'
 
-export async function componer(l,dir) {
+export async function componer(l,dir,{modulos}={}) {
   const mezcla=await mezclar(l,dir)
-  const d=dibujante(l)
+  const d=dibujante(l,modulos)
   const {ancho,alto}=FORMATOS[l.formato]
   const ruta=dir+'/firmas.bin'
   const dibujar=f=>{

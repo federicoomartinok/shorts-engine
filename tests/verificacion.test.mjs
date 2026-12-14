@@ -184,7 +184,7 @@ for (const formato of EN_PRUEBA) test(formato+': solo se publica lo compuesto en
   // Una corrida anterior, completa y válida, que quedó sin publicar. Con otro
   // texto y otros tiempos, para que sus firmas y su mezcla sean distintas.
   const antes=solo(formato)
-  antes.escenas[0].texto='¿Cuántos lados?'
+  antes.escenas[0].parametros.texto='¿Cuántos lados?'
   antes.palabras.lado.at(-1).fin-=4800
   await demo(raiz,antes)
   const dir=copia(raiz+'/'+formato)
