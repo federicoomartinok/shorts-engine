@@ -10,7 +10,8 @@
     "prepare": "node scripts/prepare.mjs",
     "check": "node scripts/control.mjs",
     "test": "node --test --test-concurrency=1",
-    "demo": "node src/demo.mjs"
+    "demo": "node src/demo.mjs",
+    "diagrama": "node scripts/diagrama.mjs"
   },
   "dependencies": {
     "@napi-rs/canvas": "1.2.1",

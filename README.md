@@ -1,6 +1,10 @@
 # shorts-engine
 
-Genera video horizontal (1920×1080) y vertical (1080×1920) con un mismo guion.
+Nació para videos largos. Pese al nombre, genera video 16:9 y 9:16 desde un mismo guion.
+
+<img src="assets/diagramas/recorrido.svg" alt="La demo usa escenas.json y los tiempos de palabras.json. Se chequean las dos salidas antes de renderizar. Para cada una, primero horizontal 16:9 y después vertical 9:16, se mezcla el audio al volumen del proyecto, se dibuja, se codifica y se verifica el mp4. Solo si ambas pasan se aprueban las dos. Un solo aprobado.json nombra, para cada salida, la corrida de corridas/{id}/salida.mp4. Si falla una verificación, no se publica ninguna y se conservan las anteriores." width="720">
+
+El diagrama se escribe desde `scripts/diagrama.mjs`: después de cambiarlo, `npm run diagrama` y copiar en `assets.json` el sha256 que imprime.
 
 Requiere Node ≥22 (CI en 26), FFmpeg con libx264 y FFprobe en PATH o indicados por MOTOR_FFMPEG y MOTOR_FFPROBE. Probado con FFmpeg 9.1 en Windows x64. El motor no distribuye ni instala FFmpeg.
 
@@ -19,6 +23,11 @@ La demo imprime las dos rutas aprobadas. Leé `build/demo/aprobado.json`: es un 
 El indicador se cambia con un solo reemplazo, después de verificar todas las salidas: nombra las de la corrida nueva o las de la anterior, nunca una mezcla. Si falla la composición, la verificación o ese reemplazo, sigue nombrando las anteriores. Solo se borran las corridas que no nombra, y ninguna si no se puede leer. La carpeta rechazada queda disponible hasta que termine la siguiente corrida de esa salida. Para conservar una versión anterior, copiala antes de volver a ejecutar la demo.
 
 ![Segunda tarjeta de la demo](tests/oro/win32-x64/330.png)
+
+## Configuración en `escenas.json`
+
+- `fps` admite 24, 25, 30, 50 y 60 cuadros por segundo.
+- `audio.lufs` fija el volumen objetivo del proyecto entre -24 y -12 LUFS, con -14 por defecto.
 
 ## Anclas y subtítulos
 
