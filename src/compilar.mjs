@@ -48,6 +48,7 @@ function resolver(en, lista, muestras) {
   if (!coincidencia) throw Error(en+' ANCLA_INVALIDA '+ayudaAncla)
   const [,nombre,orden,ajuste='0'] = coincidencia
   const texto = clave(nombre.startsWith("'") ? nombre.slice(1,-1) : nombre)
+  if (!texto) throw Error(en+' ANCLA_INVALIDA solo puntuación')
   const opciones = lista.filter(p=>clave(p.palabra)===texto)
   const p = opciones.at(orden==='$' ? -1 : orden ? Number(orden.slice(1))-1 : 0)
   return p ? p.inicio + Math.round(Number(ajuste)*48000) : NaN

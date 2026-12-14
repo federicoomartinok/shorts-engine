@@ -416,3 +416,14 @@ test('los signos distintivos sobreviven a las comillas y la puntuación',()=>{
     assert.throws(()=>validar(datos,palabras),/comillas simples/)
   }
 })
+
+test('bordes de frase, puntos distintivos y puntuación sola',()=>{
+  assert.equal(clave('« Cierto »'),'cierto')
+  assert.equal(clave('...pero'),'pero')
+  assert.notEqual(clave('.5'),clave('5'))
+  assert.notEqual(clave('.NET'),clave('NET'))
+  const d=leer()
+  d.escenas[1].veredicto.en="@'...'"
+  assert.throws(()=>linea('horizontal',d),/ANCLA_INVALIDA/)
+  assert.throws(()=>linea('horizontal',agrupada({palabras:3,enfasis:['¿?']})),/ENFASIS_INVALIDO/)
+})

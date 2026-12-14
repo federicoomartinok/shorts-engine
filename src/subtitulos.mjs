@@ -8,7 +8,7 @@ export const RENGLONES = 2
 export const separar = texto => texto.split(/[ \t\r\n]+/).filter(Boolean)
 // Solo se descarta la puntuación de frase en los bordes.
 export const clave = palabra => palabra.toLocaleLowerCase('es').normalize('NFC')
-  .replace(/^[.,;:!?¿¡…"'“”‘’«»()]+|[.,;:!?¿¡…"'“”‘’«»()]+$/gu,'')
+  .replace(/^(?:\.{2,}|[\s,;:!?¿¡…"'“”‘’«»()]|\.(?![\p{L}\p{N}]))+|[\s.,;:!?¿¡…"'“”‘’«»()]+$/gu,'')
 
 // Las comillas dejan los sufijos de selección y tiempo fuera de la palabra.
 export const ancla = /^@(\p{L}[\p{L}\p{M}]*|'[^'\s]+')(#(?:[1-9]\d*)|\$)?([+-]\d+(?:\.\d+)?)?$/u
@@ -36,6 +36,7 @@ export function bloquear(escena,dichas,errores) {
   if (!config) return dichas.map(p=>({texto:p.palabra,inicio:p.inicio,fin:p.fin}))
   const {id} = escena
   const marcadas = new Set((config.enfasis??[]).map(v=>clave(separar(v).join(' '))))
+  if (marcadas.has("")) errores.push(id+" ENFASIS_INVALIDO solo puntuación")
   const halladas = new Set()
   // Las palabras de cada bloque, cada una con sus tiempos si la toma los tiene.
   let bloques
