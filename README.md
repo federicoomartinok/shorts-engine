@@ -29,9 +29,24 @@ El indicador se cambia con un solo reemplazo, después de verificar todas las sa
 - `fps` admite 24, 25, 30, 50 y 60 cuadros por segundo.
 - `audio.lufs` fija el volumen objetivo del proyecto entre -24 y -12 LUFS, con -14 por defecto.
 
+## Animaciones y parámetros
+
+Cada escena elige su animación con `anim` y le pasa `parametros`:
+
+```json
+{ "id": "respuesta", "anim": "tarjeta", "voz": [], "ventana": 48000,
+  "parametros": { "rotulo": "02   /   RESPUESTA", "texto": "Cuatro iguales." } }
+```
+
+`src/modulos.mjs` exporta el registro. Un módulo es `{nombre, version, esquema, ejemplo, componer: {horizontal, vertical}, dibujar}`: para sumar uno se crea su archivo y se agrega una línea ahí. El JSON nunca carga código. El `esquema` lleva `additionalProperties: false` en la raíz y un campo que sea un instante se marca con `ancla: true`, solo dentro de `properties` e `items`. El módulo recibe el cuadro absoluto, ya resuelto, y `linea.json` guarda esos parámetros y la `version` del módulo.
+
+Entre los campos marcados de un mismo objeto, `en` es un instante dentro de la escena, `desde` y `hasta` marcan lo que dura una acción y `sale` es el cuadro desde el que ya no se ve (si falta, el final). Terminada la acción en `hasta`, lo dibujado sigue en pantalla hasta `sale`.
+
+Por ahora solo `tarjeta` dibuja subtítulos, marcador y sello. Un módulo sin `dibujaCapas` no admite `veredicto` ni `subtitulos` (`CAPA_SIN_DIBUJO`) y no genera subtítulos automáticos.
+
 ## Anclas y subtítulos
 
-En `veredicto.en`, `@cierto` elige la primera aparición y `@cierto$` la última. Para palabras con cifras o signos usá comillas simples. Por ejemplo, `@'C++'#2+0.3` marca 0,3 segundos después de la segunda aparición de C++, `@'C#'$` marca el último C# y `@'-2'` busca el número negativo. Los sufijos se escriben fuera de las comillas.
+Un ancla es un número (segundos desde el inicio de la escena), una palabra como `@cierto`, `fin` o `fin-0.5`. En `veredicto.en` y en los parámetros, `@cierto` elige la primera aparición y `@cierto$` la última. Para palabras con cifras o signos usá comillas simples. Por ejemplo, `@'C++'#2+0.3` marca 0,3 segundos después de la segunda aparición de C++, `@'C#'$` marca el último C# y `@'-2'` busca el número negativo. Los sufijos se escriben fuera de las comillas.
 
 Cada escena declara `voz`, por ejemplo `"voz": [{"toma":"a","frase":"uno","pausa":8000},{"toma":"b","frase":"dos"}]`. Cada toma empieza al terminar la última palabra anterior más su pausa en muestras. Los nombres admiten letras minúsculas de a a z y números, con guiones entre grupos, sin repetir una toma en la escena. Con `ventana` omití la pausa final. Para una escena muda usá `"voz": []` con `ventana` y sin subtítulos.
 

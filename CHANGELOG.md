@@ -2,6 +2,9 @@
 
 ## Sin publicar
 
+- Cambió el formato de `escenas.json` (versión 1). `rotulo` y `texto` pasan a `parametros`, obligatorio en cada escena y validado por el esquema de la animación que nombra `anim`. En `linea.json` van los parámetros resueltos y la versión del módulo.
+- Las animaciones se registran en `src/modulos.mjs`. Un módulo marca sus instantes con `ancla: true`; `veredicto.en` usa el mismo tipo y admite también segundos y `fin`.
+- Se rechazan las anclas y los énfasis de puntuación sola, como una raya.
 - Cambió el formato de `escenas.json` (versión 1). La lista obligatoria `voz` reemplaza los campos de escena `toma`, `frase` y `pausa`. Admite varias tomas o silencio. En `linea.json` la voz se guarda por toma y los subtítulos solo describen lo visible.
 - Las anclas permiten elegir una toma. Los bloques escritos excluyen palabras recortadas y avisan si quedan lejos de la voz. Se distinguen los puntos iniciales de `.NET` y `.5` y se rechazan anclas y énfasis de puntuación sola.
 
