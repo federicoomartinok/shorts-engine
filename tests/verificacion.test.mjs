@@ -247,7 +247,7 @@ test('firmas: tolerancia de compresión y parecido con los vecinos',()=>{
 test('un parecido ambiguo bloquea',()=>{
   // Un tono puro coincide igual de bien en cada período: no se sabe dónde quedó.
   const tono=Float32Array.from({length:48000},(_,i)=>Math.sin(2*Math.PI*i/48))
-  const prueba=frases([{id:'tono',subtitulos:[{muestra:9600,largo:28800}]}])
+  const prueba=frases([{id:'tono',voz:[{toma:'a',muestra:9600,largo:28800,palabras:[{muestra:9600,largo:28800}]}]}])
   prueba.medir(Float32Array.from({length:tono.length*2},(_,i)=>tono[Math.floor(i/2)]))
   assert.throws(()=>prueba.terminar(),/ambiguo/)
 })

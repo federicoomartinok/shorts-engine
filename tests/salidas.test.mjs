@@ -12,7 +12,7 @@ import { componer } from '../src/componer.mjs'
 import { mezclar } from '../src/audio.mjs'
 import { proceso } from '../src/proceso.mjs'
 import { publicar } from '../src/verificar.mjs'
-import { EN_PRUEBA, salidaDe, solo, demo, MARCAS_DEMO, copia, vigente } from './comun.mjs'
+import { EN_PRUEBA, salidaDe, solo, dosTomas, demo, MARCAS_DEMO, copia, vigente } from './comun.mjs'
 
 setPriority(10)
 
@@ -267,8 +267,8 @@ function clip() {
     ({palabra,inicio:i*paso+4800,fin:i*paso+28800}))
   datos.palabras={corta:toma('uno',2,57600),larga:toma('dos',6,48000)}
   datos.total=0
-  const escena=(id,toma,ventana,extra)=>({id,anim:'tarjeta',toma,rotulo:id.toUpperCase(),
-    texto:'Sin marcas',frase:datos.palabras[toma].map(p=>p.palabra).join(' '),ventana,...extra})
+  const escena=(id,toma,ventana,extra)=>({id,anim:'tarjeta',rotulo:id.toUpperCase(),
+    texto:'Sin marcas',voz:[{toma,frase:datos.palabras[toma].map(p=>p.palabra).join(' ')}],ventana,...extra})
   datos.escenas=[escena('antes','corta',144000),escena('despues','larga',240000,{recortarVoz:true})]
   return datos
 }
@@ -283,4 +283,10 @@ for (const formato of EN_PRUEBA) test(formato+': un clip de 8 s sin marcas',asyn
   assert.deepEqual(JSON.parse(readFileSync(dir+'/linea.json')).marcas,[])
   await atrasar(dir+'/salida.mp4',dir+'/salida.part.mp4',3200,384000)
   await assert.rejects(publicar(dir),/QA AUDIO .*corrido 3\d{3} muestras/)
+})
+
+for (const formato of EN_PRUEBA) test(formato+': dos tomas y una escena muda',async t=>{
+  const [informe]=await trabajo(carpeta(t,'tomas'),solo(formato,dosTomas()))
+  assert.equal(informe.cuadros,70)
+  assert.deepEqual(informe.desvios,[])
 })

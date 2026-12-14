@@ -47,14 +47,14 @@ function guion() {
 test('esquemas, identidad de toma y tiempos',()=>{
   for (const [cambiar,error] of [
     [e=>e.id='respuesta',/repetido/],
-    [e=>e.toma='otra',/desconocida/],
+    [e=>e.voz[0].toma='otra',/desconocida/],
     [e=>e.anim='libre',/constant/],
     [e=>e.extra=1,/additional/],
     [e=>delete e.rotulo,/rotulo/],
     [(_,p)=>p[1].inicio=50000,/desordenados/],
     [(_,p)=>p.at(-1).fin=288001,/VOZ_NO_ENTRA/],
     [(_,p)=>p[0].palabra='Otro',/equivocada/],
-    [e=>e.pausa=0,/pausa con ventana/],
+    [e=>e.voz[0].pausa=0,/pausa con ventana/],
     [e=>{delete e.ventana; e.recortarVoz=true},/recortarVoz sin ventana/],
     [(e,p,d)=>d.version=2,/constant/],
     [(e,p,d)=>d.fps=29,/allowed values/],
@@ -142,10 +142,10 @@ test('ningún texto puede quedar en blanco',()=>{
   const blancos=['   ','  ','\t\n','​','ㅤ']
   for (const [campo,cambiar] of [
     ['texto',(d,v)=>d.escenas[0].texto=v],
-    ['frase',(d,v)=>d.escenas[0].frase=v],
+    ['frase',(d,v)=>d.escenas[0].voz[0].frase=v],
     ['rotulo',(d,v)=>d.escenas[0].rotulo=v],
     ['id',(d,v)=>d.escenas[0].id=v],
-    ['toma',(d,v)=>d.escenas[0].toma=v],
+    ['toma',(d,v)=>d.escenas[0].voz[0].toma=v],
     ['palabra',(d,v)=>d.palabras.lado[0].palabra=v]
   ]) for (const blanco of blancos) {
     const {datos,palabras}=guion()
@@ -221,7 +221,7 @@ function corta(segundosDeVoz,cambios) {
   const d=leer()
   d.palabras={voz:[{palabra:'Hola',inicio:0,fin:24000},{palabra:'hola',inicio:48000,fin:segundosDeVoz*48000}]}
   d.total=0
-  d.escenas=[{id:'sola',anim:'tarjeta',toma:'voz',rotulo:'R',texto:'T',frase:'Hola hola',...cambios}]
+  d.escenas=[{id:'sola',anim:'tarjeta',rotulo:'R',texto:'T',voz:[{toma:'voz',frase:'Hola hola',pausa:cambios.pausa}],ventana:cambios.ventana,recortarVoz:cambios.recortarVoz}]
   return d
 }
 
@@ -264,10 +264,10 @@ test('la cantidad de escenas es libre',()=>{
 test('la frase y la toma coinciden aunque difieran en la forma Unicode',()=>{
   for (const [enFrase,enToma] of [['NFC','NFD'],['NFD','NFC']]) {
     const {datos,palabras}=guion()
-    datos.escenas[0].frase='canción'.normalize(enFrase)
-    palabras[datos.escenas[0].toma]=[{palabra:'canción'.normalize(enToma),inicio:0,fin:4800}]
+    datos.escenas[0].voz[0].frase='canción'.normalize(enFrase)
+    palabras[datos.escenas[0].voz[0].toma]=[{palabra:'canción'.normalize(enToma),inicio:0,fin:4800}]
     validar(datos,palabras)
-    palabras[datos.escenas[0].toma][0].palabra='cancion'
+    palabras[datos.escenas[0].voz[0].toma][0].palabra='cancion'
     assert.throws(()=>validar(datos,palabras),/equivocada/)
   }
 })

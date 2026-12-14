@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { frases } from '../src/voz.mjs'
 
 function comprobar(mezcla,desfase) {
-  const prueba=frases([{id:'larga',subtitulos:[{muestra:0,largo:mezcla.length}]}])
+  const prueba=frases([{id:'larga',voz:[{toma:'a',muestra:0,largo:mezcla.length,palabras:[{muestra:0,largo:mezcla.length}]}]}])
   const pares=new Float32Array(2*mezcla.length)
   for(let i=0;i<mezcla.length;i++) {
     pares[2*i]=mezcla[i-desfase]??0

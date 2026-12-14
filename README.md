@@ -33,11 +33,15 @@ El indicador se cambia con un solo reemplazo, después de verificar todas las sa
 
 En `veredicto.en`, `@cierto` elige la primera aparición y `@cierto$` la última. Para palabras con cifras o signos usá comillas simples. Por ejemplo, `@'C++'#2+0.3` marca 0,3 segundos después de la segunda aparición de C++, `@'C#'$` marca el último C# y `@'-2'` busca el número negativo. Los sufijos se escriben fuera de las comillas.
 
+Cada escena declara `voz`, por ejemplo `"voz": [{"toma":"a","frase":"uno","pausa":8000},{"toma":"b","frase":"dos"}]`. Cada toma empieza al terminar la última palabra anterior más su pausa en muestras. Los nombres admiten letras minúsculas de a a z y números, con guiones entre grupos, sin repetir una toma en la escena. Con `ventana` omití la pausa final. Para una escena muda usá `"voz": []` con `ventana` y sin subtítulos.
+
+`@cierto#2` y `@cierto$` buscan la segunda y la última aparición en toda la escena. Para limitar la búsqueda usá `@voz-32:cierto`. La selección se hace antes de recortar. Si la palabra queda afuera, ningún ajuste la recupera.
+
 Las anclas y el énfasis ignoran mayúsculas, diferencias entre NFC y NFD y puntuación de frase en los bordes. Así, `¿Cierto?` coincide con `cierto`. Se conservan los acentos y los signos distintivos como `+`, `#`, `%`, `$`, `&`, `@` y el menos de un número.
 
 Cada escena puede incluir `"subtitulos": {"palabras": 3, "enfasis": ["cuadrado"]}`. Se agrupan hasta tres entradas de la toma y se corta al llegar a una pausa de 19 200 muestras (0,4 s), ajustable con `pausa`. El énfasis se aplica por palabra mientras se dice. También se puede destacar una entrada completa. Los bloques usan dos renglones por defecto y admiten de uno a cuatro con `renglones`.
 
-Para fijar los tiempos a mano, usá por ejemplo `"subtitulos": {"bloques": [{"texto": "Un cuadrado", "inicio": 40000, "fin": 120000}, {"texto": "tiene cuatro lados", "inicio": 130000, "fin": 260000}]}`. Los tiempos son muestras desde el comienzo de la escena a 48 kHz. Quien escribe el bloque decide cuándo aparece, incluso antes de la voz. Los textos deben reproducir la frase en orden. La toma sigue definiendo el audio.
+Para fijar los tiempos a mano, usá por ejemplo `"subtitulos": {"bloques": [{"texto": "Un cuadrado", "inicio": 40000, "fin": 120000}, {"texto": "tiene cuatro lados", "inicio": 130000, "fin": 260000}]}`. Los tiempos son muestras desde el comienzo de la escena a 48 kHz. Quien escribe el bloque decide cuándo aparece, incluso antes de la voz. Los textos deben reproducir las palabras que se oyen, en orden. Ningún bloque cruza entre tomas. Si se conocen los tiempos por palabra y el bloque no coincide en el tiempo con ninguna de las suyas, aparece `BLOQUE_LEJOS_DE_LA_VOZ` en consola y en `linea.avisos`.
 
 ## Qué se comprueba antes del render
 

@@ -30,22 +30,24 @@ const subtitulos = {anyOf:[
   objeto({palabras:{type:'integer',minimum:1,maximum:20},renglones,pausa:entero,enfasis},['palabras']),
   objeto({bloques:{type:'array',minItems:1,items:bloque},renglones,enfasis},['bloques'])
 ]}
+const nombreToma = {type:'string',pattern:'^[a-z0-9]+(?:-[a-z0-9]+)*$'}
+const voz = {type:'array',items:objeto({toma:nombreToma,frase:texto,pausa:entero},['toma','frase'])}
 const escena = objeto({
-  id:texto, anim:{const:'tarjeta'}, toma:texto, rotulo:texto, texto, frase:texto,
-  ventana:{type:'integer',minimum:porCuadro(Math.max(...FPS)),maximum:MAXIMO}, pausa:entero, recortarVoz:{type:'boolean'},
+  id:texto, anim:{const:'tarjeta'}, voz, rotulo:texto, texto,
+  ventana:{type:'integer',minimum:porCuadro(Math.max(...FPS)),maximum:MAXIMO}, recortarVoz:{type:'boolean'},
   subtitulos,
   veredicto:objeto({
     valor:{enum:['CIERTO','FALSO','?']},
     en:{type:'string',pattern:'(?:'+ancla.source+'|^fin-\\d+(?:\\.\\d+)?$)'}
   })
-},['id','anim','toma','rotulo','texto','frase'])
+},['id','anim','voz','rotulo','texto'])
 const guion = ajv.compile(objeto({
   version:{const:1}, fps:{enum:FPS},
   audio:objeto({lufs:{type:'number',minimum:RANGO_LUFS.minimo,maximum:RANGO_LUFS.maximo}},[]),
   salidas:{type:'array',minItems:1,items:salida},
   total:entero, escenas:{type:'array',minItems:1,items:escena}
 },['version','fps','salidas','total','escenas']))
-const tomas = ajv.compile({type:'object',additionalProperties:{
+const tomas = ajv.compile({type:'object',propertyNames:nombreToma,additionalProperties:{
   type:'array',minItems:1,items:objeto({palabra:texto,inicio:entero,fin:entero})
 }})
 
@@ -72,13 +74,23 @@ export function validar(datos, palabras) {
   const dicho = texto=>separar(texto.normalize('NFC')).join(' ')
   for (const e of datos.escenas) {
     if (e.ventana<porCuadro(datos.fps)) errores.push(e.id+' ventana menor que un cuadro')
-    if (e.ventana!==undefined && e.pausa!==undefined) errores.push(e.id+' pausa con ventana')
+    if (e.ventana!==undefined && e.voz.at(-1)?.pausa!==undefined) errores.push(e.id+' pausa con ventana')
     if (e.recortarVoz && e.ventana===undefined) errores.push(e.id+' recortarVoz sin ventana')
-    if (!Object.hasOwn(palabras,e.toma)) errores.push(e.id+' toma desconocida')
-    else if (dicho(palabras[e.toma].map(p=>p.palabra).join(' ')) !== dicho(e.frase))
-      errores.push(e.id+' frase equivocada')
-    else if (e.ventana<palabras[e.toma].at(-1).fin && !e.recortarVoz)
-      errores.push(e.id+' VOZ_NO_ENTRA '+palabras[e.toma].at(-1).fin+' muestras en una ventana de '+e.ventana)
+    if (!e.voz.length && e.ventana===undefined) errores.push(e.id+' VENTANA_FALTA')
+    if (!e.voz.length && e.subtitulos) errores.push(e.id+' SUBTITULOS_SIN_VOZ')
+    for (const nombre of repetidos(e.voz.map(v=>v.toma))) errores.push(e.id+' TOMA_REPETIDA '+nombre)
+    let largo = 0
+    for (const {toma,frase,pausa=0} of e.voz) {
+      if (!Object.hasOwn(palabras,toma)) {
+        errores.push(e.id+' toma desconocida '+toma)
+        continue
+      }
+      if (dicho(palabras[toma].map(p=>p.palabra).join(' ')) !== dicho(frase))
+        errores.push(e.id+' frase equivocada '+toma)
+      largo += palabras[toma].at(-1).fin+pausa
+    }
+    if (e.ventana<largo && !e.recortarVoz)
+      errores.push(e.id+' VOZ_NO_ENTRA '+largo+' muestras en una ventana de '+e.ventana)
   }
   if (errores.length) throw Error(errores.join('\n'))
   return {...datos,palabras}

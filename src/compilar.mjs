@@ -21,7 +21,7 @@ export function intervalos(largos,paso) {
 export function largos(escenas,palabras,paso) {
   let base = 0
   return escenas.map((e,i)=>{
-    let n = e.ventana ?? palabras[e.toma].at(-1).fin+(e.pausa??0)
+    let n = e.ventana ?? e.voz.reduce((s,v)=>s+palabras[v.toma].at(-1).fin+(v.pausa??0),0)
     if (e.ventana===undefined && i===escenas.length-1) n = Math.ceil((base+n)/paso)*paso-base
     base += n
     return n
@@ -42,14 +42,16 @@ export function agrupar(palabras,instante) {
   return grupos
 }
 
-function resolver(en, lista, muestras) {
+function resolver(en, lista, muestras, limite, id) {
   if (en.startsWith('fin-')) return muestras-Math.round(Number(en.slice(4))*48000)
   const coincidencia = ancla.exec(en)
   if (!coincidencia) throw Error(en+' ANCLA_INVALIDA '+ayudaAncla)
-  const [,nombre,orden,ajuste='0'] = coincidencia
+  const [,toma,nombre,orden,ajuste='0'] = coincidencia
   const texto = clave(nombre.startsWith("'") ? nombre.slice(1,-1) : nombre)
-  const opciones = lista.filter(p=>clave(p.palabra)===texto)
+  if (!texto) throw Error(en+' ANCLA_INVALIDA solo puntuación')
+  const opciones = lista.filter(p=>(!toma || p.toma===toma) && clave(p.palabra)===texto)
   const p = opciones.at(orden==='$' ? -1 : orden ? Number(orden.slice(1))-1 : 0)
+  if (p && p.inicio>=limite) throw Error(id+' '+en+' ANCLA_RECORTADA')
   return p ? p.inicio + Math.round(Number(ajuste)*48000) : NaN
 }
 
@@ -61,10 +63,10 @@ export function compilar({escenas,total,fps,audio,palabras,salidas,huella,fuente
   const tramos = intervalos(duraciones,paso)
   const cuadros = tramos.at(-1).fin
   const linea = {versionMotor:'0.1.0',huella,fuente,fps,lufs:audio?.lufs??LUFS,salida:salida.id,formato:salida.formato,
-    zona,cuadros,escenas:[],eventos:[],marcas:[...marcas]}
+    zona,cuadros,escenas:[],eventos:[],avisos:[],marcas:[...marcas]}
   const errores = []
   escenas.forEach((escena,i)=>{
-    const {id,anim,rotulo,texto,toma,veredicto,recortarVoz} = escena
+    const {id,anim,rotulo,texto,veredicto,recortarVoz} = escena
     const tramo = tramos[i], muestras = duraciones[i]
     const {base,inicio,fin} = tramo
     const instante = local=>cuadro(base+local)
@@ -74,26 +76,37 @@ export function compilar({escenas,total,fps,audio,palabras,salidas,huella,fuente
     }
     // El último corte se redondea y puede quedar antes del fin de la ventana.
     const limite = Math.min(muestras,cuadros*paso-base)
-    // Los espacios de más de una transcripción no cuentan.
-    const lista = palabras[toma].map(p=>({...p,palabra:separar(p.palabra).join(' ').normalize('NFC')}))
-    // Se recorta en muestras y solo lo que cae fuera de la ventana.
-    const enVentana = !recortarVoz ? lista : lista.filter(p=>p.inicio<muestras)
-    const dichas = !recortarVoz ? lista : enVentana.filter(p=>p.inicio<limite)
-      .map(p=>({...p,fin:Math.min(p.fin,limite)}))
-    // Si el último corte redondeó antes, no hay ni video donde decirla.
-    for (const p of enVentana) if (recortarVoz && p.inicio>=limite)
-      errores.push(id+' '+p.palabra+' PALABRA_SIN_CUADRO después del último cuadro')
-    if (!dichas.length) errores.push(id+' VOZ_NO_ENTRA en '+muestras+' muestras')
-    for (const p of dichas) {
-      if (p.fin>limite && p.fin<=muestras) errores.push(id+' '+p.palabra+' VOZ_NO_ENTRA en el último cuadro')
-      if (p.fin>muestras) errores.push(id+' voz '+p.palabra+' EVENTO_FUERA_DE_ESCENA')
+    const lista = [], voz = [], porToma = []
+    let comienzo = 0
+    for (const {toma,pausa=0} of escena.voz) {
+      const completas = palabras[toma].map(p=>({
+        toma,palabra:separar(p.palabra).join(' ').normalize('NFC'),
+        inicio:comienzo+p.inicio,fin:comienzo+p.fin
+      }))
+      const dichas = []
+      for (const p of completas) {
+        lista.push(p)
+        if (recortarVoz && p.inicio>=muestras) continue
+        if (recortarVoz && p.inicio>=limite) {
+          errores.push(id+' '+p.palabra+' PALABRA_SIN_CUADRO después del último cuadro')
+          continue
+        }
+        if (!recortarVoz && p.fin>limite && p.fin<=muestras)
+          errores.push(id+' '+p.palabra+' VOZ_NO_ENTRA en el último cuadro')
+        if (!recortarVoz && p.fin>muestras) errores.push(id+' voz '+p.palabra+' EVENTO_FUERA_DE_ESCENA')
+        dichas.push(recortarVoz ? {...p,fin:Math.min(p.fin,limite)} : p)
+      }
+      if (!dichas.length) errores.push(id+' '+toma+' VOZ_NO_ENTRA en '+muestras+' muestras')
+      else {
+        porToma.push(dichas)
+        voz.push({toma,muestra:base+comienzo,largo:dichas.at(-1).fin-comienzo,
+          palabras:dichas.map(p=>({muestra:base+p.inicio,largo:p.fin-p.inicio}))})
+      }
+      comienzo = completas.at(-1).fin+pausa
     }
-    const tomada = p=>({muestra:base+p.inicio,largo:p.fin-p.inicio})
-    const voz = dichas.map(tomada)
-    const bloques = escena.subtitulos ? (dichas.length ? bloquear(escena,dichas,errores) : []) :
-      agrupar(dichas,instante).map(g=>({
-        texto:g.map(p=>p.palabra).join(' '),inicio:g[0].inicio,fin:g.at(-1).fin,
-        ...(g.length>1 && {voz:g.map(tomada)})
+    const bloques = escena.subtitulos ? bloquear(escena,porToma.flat(),errores,linea.avisos) :
+      porToma.flatMap(grupo=>agrupar(grupo,instante)).map(g=>({
+        texto:g.map(p=>p.palabra).join(' '),inicio:g[0].inicio,fin:g.at(-1).fin
       }))
     const subtitulos = bloques.map(b=>{
       const desde = instante(b.inicio), hasta = instante(b.fin)
@@ -105,11 +118,11 @@ export function compilar({escenas,total,fps,audio,palabras,salidas,huella,fuente
         return marca
       })
       return {texto:b.texto,inicio:desde,fin:hasta,muestra:base+b.inicio,largo:b.fin-b.inicio,
-        ...(b.voz && {voz:b.voz}),...(enfasis && {renglones:b.renglones,enfasis})}
+        ...(enfasis && {renglones:b.renglones,enfasis})}
     })
     if (veredicto) {
       const {valor,en} = veredicto
-      const muestra = resolver(en,lista,muestras)
+      const muestra = resolver(en,lista,muestras,recortarVoz ? limite : Infinity,id)
       const f = instante(muestra)
       if (Number.isNaN(f)) errores.push(id+' veredicto '+en+' cuadro '+inicio+' ANCLA_NO_ENCONTRADA '+ayudaAncla)
       else {
@@ -118,10 +131,11 @@ export function compilar({escenas,total,fps,audio,palabras,salidas,huella,fuente
         linea.eventos.push({escena:id,valor,cuadro:f})
       }
     }
-    linea.escenas.push({...tramo,muestras,id,anim,version:1,rotulo,texto,toma,...(escena.subtitulos && {voz}),subtitulos})
+    linea.escenas.push({...tramo,muestras,id,anim,version:1,rotulo,texto,voz,subtitulos})
   })
   if (linea.eventos.filter(e=>e.valor!=='?').length!==total) errores.push('Total incorrecto')
   if (errores.length) throw Error(errores.join('\n'))
   comprobar(linea,modulos)
+  for (const aviso of linea.avisos) console.warn(aviso)
   return linea
 }

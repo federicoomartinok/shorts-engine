@@ -21,7 +21,7 @@ export function sintetizar(l) {
   for(let i=0;i<audio.length;i++)
     audio[i]=0.04*Math.sin(i*2*Math.PI*150/48000)*(1+0.3*Math.sin(i*2*Math.PI/24000))
   let k=3
-  for(const e of l.escenas) for(const s of e.voz??e.subtitulos) for(const p of s.voz??[s]) {
+  for(const e of l.escenas) for(const s of e.voz) for(const p of s.palabras) {
     const marca=l.marcas.indexOf(p.muestra/paso)
     const onda=patron(marca<0?k++:marca,p.largo)
     for(let i=0;i<onda.length;i++) audio[p.muestra+i]+=onda[i]

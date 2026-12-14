@@ -226,7 +226,7 @@ for (const formato of EN_PRUEBA) test(formato+': bloques escritos con sus tiempo
 
 test('sin tiempos por palabra valen los bloques, no el énfasis',()=>{
   const d=agrupada(...escritos())
-  d.palabras.lado=[{palabra:d.escenas[0].frase,inicio:48000,fin:249600}]
+  d.palabras.lado=[{palabra:d.escenas[0].voz[0].frase,inicio:48000,fin:249600}]
   delete d.escenas[0].subtitulos.enfasis
   assert.equal(linea('vertical',d).escenas[0].subtitulos.length,2)
   d.escenas[0].subtitulos.enfasis=['cuadrado']
@@ -253,7 +253,7 @@ test('esquema de los subtítulos',()=>{
 function largas(renglones) {
   const d=agrupada({palabras:20,renglones,pausa:480000},{palabras:2})
   d.palabras.lado=Array.from({length:12},(_,i)=>({palabra:'extraordinario',inicio:i*19200,fin:i*19200+9600}))
-  d.escenas[0].frase=d.palabras.lado.map(p=>p.palabra).join(' ')
+  d.escenas[0].voz[0].frase=d.palabras.lado.map(p=>p.palabra).join(' ')
   return d
 }
 
@@ -265,7 +265,7 @@ for (const formato of EN_PRUEBA) test(formato+': un bloque que no entra',()=>{
     /pregunta subtitulo-0 cuadro 0 BLOQUE_NO_ENTRA \d+ renglones, máximo 1/)
   assert.throws(()=>linea(formato,largas(2)),/subtitulo-0 cuadro 0 BLOQUE_NO_ENTRA \d+ renglones, máximo 2/)
   const palabra=agrupada({palabras:1})
-  palabra.escenas[0].frase=palabra.escenas[0].frase.replace('cuadrado','W'.repeat(60))
+  palabra.escenas[0].voz[0].frase=palabra.escenas[0].voz[0].frase.replace('cuadrado','W'.repeat(60))
   palabra.palabras.lado[1].palabra='W'.repeat(60)
   assert.throws(()=>linea(formato,palabra),/subtitulo-1 cuadro \d+ TEXTO_DESBORDA/)
 })
@@ -292,7 +292,7 @@ for (const formato of EN_PRUEBA) test(formato+': la palabra destacada cambia de 
 function primeraEntrada(entrada,config) {
   const d=agrupada(config,{palabras:3})
   d.palabras.lado[0].palabra=entrada
-  d.escenas[0].frase=d.palabras.lado.map(p=>p.palabra).join(' ')
+  d.escenas[0].voz[0].frase=d.palabras.lado.map(p=>p.palabra).join(' ')
   return d
 }
 // Las palabras destacadas de la primera escena, tal como las parte la composición.
@@ -328,7 +328,7 @@ for (const formato of EN_PRUEBA) test(formato+': los espacios de más en una ent
     const {fuente,huella,palabras,...datos}=d
     validar(datos,palabras)
     // También sin tocar la frase, y palabra por palabra.
-    datos.escenas[0].frase=leer().escenas[0].frase
+    datos.escenas[0].voz[0].frase=leer().escenas[0].voz[0].frase
     validar(datos,palabras)
     delete d.escenas[0].subtitulos
     assert.equal(linea(formato,d).escenas[0].subtitulos[0].texto,'Un')
@@ -361,7 +361,7 @@ test('costo del chequeo de la demo horizontal completa',()=>{
 test('C++ y C# se destacan por separado',()=>{
   const d=agrupada({palabras:2,enfasis:['C++']},{palabras:2})
   d.palabras.lado=[{palabra:'C++',inicio:48000,fin:72000},{palabra:'C#',inicio:86400,fin:120000}]
-  d.escenas[0].frase='C++ C#'
+  d.escenas[0].voz[0].frase='C++ C#'
   const [bloque]=linea('horizontal',d).escenas[0].subtitulos
   assert.deepEqual(bloque.enfasis,[{palabra:0,inicio:30,fin:45}])
 })
@@ -373,10 +373,10 @@ for (const [en,primera,ultima,f] of [
   ["@'C#'$",'C++','C#',330],
   ["@'-2'",'2','-2',330]
 ]) test('ancla '+en+' con '+ultima,()=>{
-  const d=leer(), e=d.escenas[1], toma=d.palabras[e.toma]
+  const d=leer(), e=d.escenas[1], toma=d.palabras[e.voz[0].toma]
   toma[1].palabra=primera
   toma.at(-1).palabra=ultima
-  e.frase=toma.map(p=>p.palabra).join(' ')
+  e.voz[0].frase=toma.map(p=>p.palabra).join(' ')
   e.veredicto.en=en
   const {palabras,fuente,huella,...datos}=d
   validar(datos,palabras)
@@ -415,4 +415,15 @@ test('los signos distintivos sobreviven a las comillas y la puntuación',()=>{
     datos.escenas[1].veredicto.en=en
     assert.throws(()=>validar(datos,palabras),/comillas simples/)
   }
+})
+
+test('bordes de frase, puntos distintivos y puntuación sola',()=>{
+  assert.equal(clave('« Cierto »'),'cierto')
+  assert.equal(clave('...pero'),'pero')
+  assert.notEqual(clave('.5'),clave('5'))
+  assert.notEqual(clave('.NET'),clave('NET'))
+  const d=leer()
+  d.escenas[1].veredicto.en="@'...'"
+  assert.throws(()=>linea('horizontal',d),/ANCLA_INVALIDA/)
+  assert.throws(()=>linea('horizontal',agrupada({palabras:3,enfasis:['¿?']})),/ENFASIS_INVALIDO/)
 })
