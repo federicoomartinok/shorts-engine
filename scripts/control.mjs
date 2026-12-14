@@ -5,7 +5,7 @@ import { mensaje, privacidad, tamano, licencias, recurso } from './reglas.mjs'
 const git = (...args) => execFileSync('git',args,{windowsHide:true})
 const modo = process.argv[2]
 if (modo === 'mensaje') {
-  mensaje(readFileSync(process.argv[3],'utf8'))
+  mensaje(readFileSync(process.argv[3],'utf8'),true)
 } else {
   const leer = ruta => modo === 'staged' ? git('show',':'+ruta) : readFileSync(ruta)
   const recursos = JSON.parse(leer('assets.json'))
@@ -23,7 +23,7 @@ if (modo === 'mensaje') {
   }
   for (const item of recursos) if (!archivos.includes(item.ruta)) throw Error('Falta recurso')
   if (modo !== 'staged') {
-    mensaje(git('log','--format=%B').toString())
+    mensaje(git('log','--format=%B').toString(),true)
     mensaje(process.env.PR_BODY ?? '')
   }
 }

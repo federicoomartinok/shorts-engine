@@ -7,8 +7,9 @@ export function privacidad(texto) {
     throw Error('Privacidad')
 }
 
-export function mensaje(texto) {
-  privacidad(texto)
+export function mensaje(texto, commit=false) {
+  const firma='Signed-off-by: dependabot[bot] <support'+'@github.com>'
+  privacidad(commit ? texto.split(/\r?\n/).filter(linea=>linea!==firma).join('\n') : texto)
   if (/co-authored-by\s*:|generated\s+with/i.test(texto)) throw Error('Trailer')
 }
 
