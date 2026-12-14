@@ -13,7 +13,7 @@
   },
   {
     "ruta": "assets/diagramas/recorrido.svg",
-    "sha256": "716669abe0a65c9f18d1d9720babfb07128e4041ab995778974b0b4f67df8b23",
+    "sha256": "76e5333ca227cd7d036b8a36b05ed5ae85c4258321d3089e0a25871d50aa2967",
     "spdx": "Apache-2.0",
     "origen": "Generado con scripts/diagrama.mjs"
   },

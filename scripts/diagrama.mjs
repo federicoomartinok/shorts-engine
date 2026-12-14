@@ -17,7 +17,7 @@ const texto = '#e6edf6', tenue = '#95a5bb'
 const descripcion = 'La demo usa escenas.json y los tiempos de palabras.json. Se chequean las dos salidas antes de ' +
   'renderizar. Para cada una, primero horizontal 16:9 y después vertical 9:16, se mezcla el audio ' +
   'al volumen del proyecto, se dibuja, se codifica y se verifica el mp4. Solo si ambas pasan se ' +
-  'aprueban las dos. En cada salida, aprobado.json indica la corrida de corridas/{id}/salida.mp4. ' +
+  'aprueban las dos. Un solo aprobado.json nombra, para cada salida, la corrida de corridas/{id}/salida.mp4. ' +
   'Si falla una verificación, no se publica ninguna y se conservan las anteriores.'
 
 const redondo = n => +n.toFixed(2)
