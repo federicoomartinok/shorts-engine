@@ -43,15 +43,23 @@ jobs:
         shell: bash
         run: |
           shopt -s extglob
+          archivos=(tests/verificacion.test.mjs)
+          filtro=()
           case "${{ matrix.parte }}" in
-            vertical) npm test -- --test-name-pattern '^vertical:' tests/verificacion.test.mjs ;;
-            # Node compara también los ancestros. Si coincide <root>, ejecuta todo.
-            horizontal) npm test -- --test-name-pattern '^(?!vertical:|<root>$).+' tests/verificacion.test.mjs ;;
-            salidas) npm test -- tests/{demo,salidas}.test.mjs ;;
-            resto)
-              npm test -- tests/!(demo|salidas|verificacion).test.mjs
-              ;;
+            vertical) filtro=(--test-name-pattern '^vertical:') ;;
+            # Si coincide el ancestro <root>, Node ejecuta todo.
+            horizontal) filtro=(--test-name-pattern '^(?!vertical:|<root>$).+') ;;
+            salidas) archivos=(tests/{demo,salidas}.test.mjs) ;;
+            resto) archivos=(tests/!(demo|salidas|verificacion).test.mjs) ;;
           esac
+          log="$RUNNER_TEMP/pruebas.log"
+          npm test -- --test-reporter=spec "${filtro[@]}" "${archivos[@]}" | tee "$log"
+          # Node puede contar cada archivo sin coincidencias como un éxito.
+          aprobadas=$(awk '/^ℹ pass / {print $3}' "$log")
+          if ! [ "$aprobadas" -gt "${#archivos[@]}" ]; then
+            echo "::error::Se esperaban más pruebas aprobadas que archivos en el grupo"
+            exit 1
+          fi
       - if: matrix.parte == 'salidas'
         run: npm run demo
 
