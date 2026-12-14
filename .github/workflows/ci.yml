@@ -1,11 +1,23 @@
 name: CI
-on: [push, pull_request]
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 permissions:
   contents: read
 jobs:
-  prueba:
+  grupo:
+    strategy:
+      fail-fast: false
+      matrix:
+        parte: [vertical, horizontal, salidas, resto]
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
@@ -14,16 +26,56 @@ jobs:
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
           node-version: 26
-      - run: |
+      - if: matrix.parte == 'resto'
+        run: |
           curl -fsSL https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz -o "$RUNNER_TEMP/g.tar.gz"
           echo "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb  $RUNNER_TEMP/g.tar.gz" | sha256sum -c -
           tar -C "$RUNNER_TEMP" -xzf "$RUNNER_TEMP/g.tar.gz" gitleaks
           "$RUNNER_TEMP/gitleaks" git --redact .
           "$RUNNER_TEMP/gitleaks" dir --redact .
       - run: npm ci
-      - run: npm run check
+      - if: matrix.parte == 'resto'
+        run: npm run check
         env:
           PR_BODY: ${{ github.event.pull_request.body }}
-      - run: sudo apt-get update && sudo apt-get install -y ffmpeg
-      - run: npm test
-      - run: npm run demo
+      - name: Instalar FFmpeg
+        run: |
+          instalar() {
+            sudo apt-get -o Acquire::Retries=3 update --error-on=any &&
+            sudo apt-get -o Acquire::Retries=3 install -y ffmpeg
+          }
+          instalar || instalar
+      - name: npm test
+        shell: bash
+        run: |
+          archivos=(tests/verificacion.test.mjs)
+          filtro=()
+          case "${{ matrix.parte }}" in
+            vertical) filtro=(--test-name-pattern '^vertical:') ;;
+            # Si coincide el ancestro <root>, Node ejecuta todo.
+            horizontal) filtro=(--test-name-pattern '^(?!vertical:|<root>$).+') ;;
+            salidas) archivos=(tests/{demo,salidas}.test.mjs) ;;
+            resto)
+              # En este runner, dejar que Node descubra todo salvo los tres
+              # archivos que ya se ejecutan en los demás grupos.
+              mv tests/{demo,salidas,verificacion}.test.mjs "$RUNNER_TEMP/"
+              archivos=()
+              ;;
+          esac
+          log="$RUNNER_TEMP/pruebas.log"
+          npm test -- --test-reporter=spec "${filtro[@]}" "${archivos[@]}" | tee "$log"
+          # Node puede contar cada archivo sin coincidencias como un éxito.
+          aprobadas=$(awk '/^ℹ pass / {print $3}' "$log")
+          if ! [ "$aprobadas" -gt "${#archivos[@]}" ]; then
+            echo "::error::Se esperaban más pruebas aprobadas que archivos en el grupo"
+            exit 1
+          fi
+      - if: matrix.parte == 'salidas'
+        run: npm run demo
+
+  prueba:
+    needs: grupo
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - run: test "${{ needs.grupo.result }}" = success
