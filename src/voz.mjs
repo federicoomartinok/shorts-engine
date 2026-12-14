@@ -4,12 +4,15 @@ export const VENTANA = 4800
 
 // Correlación normalizada de mezcla[a, b) contra el audio corrido hasta 6400
 // muestras (133 ms) a cada lado. Se busca cada 4 muestras y se afina alrededor del máximo.
-export function correlacion(audio,mezcla,a,b) {
+// Si las muestras salteadas de la mezcla valen cero, o la búsqueda no halla un
+// máximo mayor que cero, se repite entera de a una muestra.
+export function correlacion(audio,mezcla,a,b,paso=4) {
   let energia=0
-  for (let j=a;j<b;j+=4) energia+=mezcla[j]**2
+  for (let j=a;j<b;j+=paso) energia+=mezcla[j]**2
+  if (!energia && paso>1) return correlacion(audio,mezcla,a,b,1)
   function en(d) {
     let suma=0,potencia=0
-    for (let j=a;j<b;j+=4) {
+    for (let j=a;j<b;j+=paso) {
       const x=audio[j+d]||0
       suma+=x*mezcla[j]
       potencia+=x*x
@@ -18,13 +21,14 @@ export function correlacion(audio,mezcla,a,b) {
   }
   const grueso=[]
   let r=-1, desfase=0
-  for (let d=-6400;d<=6400;d+=4) {
+  for (let d=-6400;d<=6400;d+=paso) {
     const v=en(d)
     grueso.push([d,v])
     if (v>r) { r=v; desfase=d }
   }
+  if (!(r>0) && paso>1) return correlacion(audio,mezcla,a,b,1)
   const centro=desfase
-  for (let d=centro-3;d<=centro+3;d++) {
+  for (let d=centro-paso+1;d<centro+paso;d++) {
     const v=en(d)
     if (v>r) { r=v; desfase=d }
   }

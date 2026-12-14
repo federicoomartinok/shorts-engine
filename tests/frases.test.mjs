@@ -35,3 +35,25 @@ test('un impulso muy tenue todavía permite medir el desfase',()=>{
   comprobar(tenue,0)
   assert.throws(()=>comprobar(tenue,3200),/corrido 3200 muestras/)
 })
+
+// La correlación salteada mira una de cada cuatro muestras: un impulso en
+// cualquiera de las otras tres le deja energía cero.
+for(const fase of [0,1,2,3]) test('un impulso en la fase '+fase+' se mide con todas las muestras',()=>{
+  const impulso=new Float32Array(48000)
+  impulso[8000+fase]=.5
+  comprobar(impulso,0)
+  assert.throws(()=>comprobar(impulso,3200),/corrido 3200 muestras/)
+})
+
+// La búsqueda de a cuatro no ve un pico fuera de su grilla.
+test('un impulso corrido fuera de la grilla informa su desfase real',()=>{
+  const impulso=new Float32Array(48000)
+  impulso[8000]=.5
+  assert.throws(()=>comprobar(impulso,3201),/corrido 3201 muestras/)
+})
+
+for(const desfase of [1,2,3]) test('un impulso corrido '+desfase+' muestras pasa',()=>{
+  const impulso=new Float32Array(48000)
+  impulso[8000]=.5
+  comprobar(impulso,desfase)
+})
