@@ -12,7 +12,7 @@ import { componer } from '../src/componer.mjs'
 import { mezclar } from '../src/audio.mjs'
 import { proceso } from '../src/proceso.mjs'
 import { publicar } from '../src/verificar.mjs'
-import { EN_PRUEBA, salidaDe, solo, demo, MARCAS_DEMO, copia, vigente } from './comun.mjs'
+import { EN_PRUEBA, salidaDe, solo, dosTomas, demo, MARCAS_DEMO, copia, vigente } from './comun.mjs'
 
 setPriority(10)
 
@@ -283,4 +283,10 @@ for (const formato of EN_PRUEBA) test(formato+': un clip de 8 s sin marcas',asyn
   assert.deepEqual(JSON.parse(readFileSync(dir+'/linea.json')).marcas,[])
   await atrasar(dir+'/salida.mp4',dir+'/salida.part.mp4',3200,384000)
   await assert.rejects(publicar(dir),/QA AUDIO .*corrido 3\d{3} muestras/)
+})
+
+for (const formato of EN_PRUEBA) test(formato+': dos tomas y una escena muda',async t=>{
+  const [informe]=await trabajo(carpeta(t,'tomas'),solo(formato,dosTomas()))
+  assert.equal(informe.cuadros,70)
+  assert.deepEqual(informe.desvios,[])
 })
