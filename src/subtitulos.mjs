@@ -6,9 +6,12 @@ export const PAUSA = 19200
 export const RENGLONES = 2
 
 export const separar = texto => texto.split(/[ \t\r\n]+/).filter(Boolean)
-// Solo se descarta la puntuación de frase en los bordes.
+// Solo se descarta la puntuación de frase en los bordes. Lo que queda solo con
+// puntuación, como una raya, no nombra ninguna palabra. #, %, & y @ sí.
+const SOLO_PUNTUACION = /^(?:\s|(?![#%&@])\p{P})+$/u
 export const clave = palabra => palabra.toLocaleLowerCase('es').normalize('NFC')
   .replace(/^(?:\.{2,}|[\s,;:!?¿¡…"'“”‘’«»()]|\.(?![\p{L}\p{N}]))+|[\s.,;:!?¿¡…"'“”‘’«»()]+$/gu,'')
+  .replace(SOLO_PUNTUACION,'')
 
 // Las comillas dejan los sufijos de selección y tiempo fuera de la palabra.
 export const ancla = /^@(?:([a-z0-9]+(?:-[a-z0-9]+)*):)?(\p{L}[\p{L}\p{M}]*|'[^'\s]+')(#(?:[1-9]\d*)|\$)?([+-]\d+(?:\.\d+)?)?$/u

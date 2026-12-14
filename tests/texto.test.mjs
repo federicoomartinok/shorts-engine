@@ -427,3 +427,13 @@ test('bordes de frase, puntos distintivos y puntuación sola',()=>{
   assert.throws(()=>linea('horizontal',d),/ANCLA_INVALIDA/)
   assert.throws(()=>linea('horizontal',agrupada({palabras:3,enfasis:['¿?']})),/ENFASIS_INVALIDO/)
 })
+
+test('una raya sola es puntuación y lo distintivo sigue distinto',()=>{
+  for (const p of ['—','–','-','― —','*','¿—?']) assert.equal(clave(p),'')
+  for (const [a,b] of [['.5','5'],['.NET','NET'],['C++','C#'],['-2','2']]) assert.notEqual(clave(a),clave(b))
+  for (const p of ['#','%','&','@','+','$']) assert.equal(clave(p),p)
+  const d=leer()
+  d.escenas[1].veredicto.en="@'—'"
+  assert.throws(()=>linea('horizontal',d),/ANCLA_INVALIDA/)
+  assert.throws(()=>linea('horizontal',agrupada({palabras:3,enfasis:['—']})),/ENFASIS_INVALIDO/)
+})
