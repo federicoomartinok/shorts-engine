@@ -2,6 +2,7 @@
 
 ## Sin publicar
 
+- El MP4 guarda su duración exacta aunque no sea un número entero de milésimas; con FFmpeg 8 esos videos se rechazaban.
 - `fps` admite 24, 25, 30, 50 y 60. Un movimiento dura lo mismo en segundos en los cinco, y el desvío de audio admitido es de un cuadro, con un tope de 1600 muestras.
 - Una escena sin `ventana` dura su voz más la pausa, en muestras; antes se completaba hasta un cuadro. Solo la última se completa.
 - `audio.lufs` fija el objetivo de volumen del proyecto, de -24 a -12 (-14 por defecto). La tolerancia y el pico no cambian.

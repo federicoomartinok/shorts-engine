@@ -292,7 +292,7 @@ for (const [fps,cuadros,resto] of [[24,25,2000],[60,61,800]]) {
     // Un tono que empieza donde empieza el bloque incompleto.
     await proceso('copia',['-y','-i',dir+'/salida.mp4','-c:v','copy','-af',
       "aeval='val(0)+if(gte(n,"+entero+"),0.1*sin(2*PI*3000*t),0)':c=same,atrim=end_sample="+total,
-      '-c:a','aac','-b:a','192k',dir+'/salida.part.mp4'])
+      '-c:a','aac','-b:a','192k','-movie_timescale','48000',dir+'/salida.part.mp4'])
     await assert.rejects(publicar(dir),/QA AUDIO banda/)
 
     // Se rompe a propósito una copia del verificador: sin medir el bloque
