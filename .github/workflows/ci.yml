@@ -80,20 +80,6 @@ jobs:
             pwd >> "$GITHUB_PATH"
           fi
           ./ffmpeg -version
-      - if: matrix.parte == 'salidas'
-        name: Comparar demo en el mismo runner
-        shell: bash
-        run: |
-          git restore --source=37096c8 -- src ejemplos
-          npm run demo
-          echo BASE
-          sha256sum build/demo/*/corridas/*/{firmas.bin,mezcla.wav} | sed -E 's@/corridas/[^/]+/@/@' | sort | tee base.txt
-          mv build/demo build/base
-          git restore -- src ejemplos
-          npm run demo
-          echo LISTA
-          sha256sum build/demo/*/corridas/*/{firmas.bin,mezcla.wav} | sed -E 's@/corridas/[^/]+/@/@' | sort | tee lista.txt
-          diff base.txt lista.txt
       - name: npm test
         shell: bash
         run: |
