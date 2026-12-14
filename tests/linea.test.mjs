@@ -8,6 +8,7 @@ import { estado, preparar, tarjeta } from '../src/tarjeta.mjs'
 import { dibujante } from '../src/lienzo.mjs'
 import { recursos } from '../src/texto.mjs'
 import { zonaSegura } from '../src/formatos.mjs'
+import { FPS } from '../src/reloj.mjs'
 import { readFileSync } from 'node:fs'
 import { hash } from '../scripts/reglas.mjs'
 import { EN_PRUEBA, salidaDe } from './comun.mjs'
@@ -17,8 +18,8 @@ for (const formato of EN_PRUEBA) test(formato+': el borde del sello cuenta aunqu
   const disposicion=tarjeta.componer[formato](
     {linea:compilar(datos,{salida}),escena:compilar(datos,{salida}).escenas[1]},
     zonaSegura(salida),recursos(datos.fuente))
-  const ultimo=disposicion.find(d=>d.campo==='texto').renglones.at(-1)
-  const {rect}=disposicion.find(d=>d.campo==='sello')
+  const ultimo=disposicion.find(d=>d.id==='texto').renglones.at(-1)
+  const {rect}=disposicion.find(d=>d.id==='sello')
   const prototipo=Object.getPrototypeOf(createCanvas(1,1).getContext('2d'))
   const medir=prototipo.measureText
   let descenso=rect.c-ultimo.y // Justo al borde superior del fondo.
@@ -56,7 +57,7 @@ test('esquemas, identidad de toma y tiempos',()=>{
     [e=>e.pausa=0,/pausa con ventana/],
     [e=>{delete e.ventana; e.recortarVoz=true},/recortarVoz sin ventana/],
     [(e,p,d)=>d.version=2,/constant/],
-    [(e,p,d)=>d.fps=60,/constant/],
+    [(e,p,d)=>d.fps=29,/allowed values/],
     [(e,p,d)=>d.salidas[1].formato='cuadrado',/allowed values/],
     [(e,p,d)=>d.salidas[1].id='horizontal',/ID de salida repetido/],
     [(e,p,d)=>d.salidas[1].id='../fuera',/pattern/],
@@ -74,17 +75,17 @@ test('esquemas, identidad de toma y tiempos',()=>{
 })
 
 test('reloj acumulado sin huecos ni solapes',()=>{
-  fc.assert(fc.property(fc.array(fc.integer({min:1600,max:500000}),{minLength:1}),ns=>{
+  for (const fps of FPS) fc.assert(fc.property(fc.array(fc.integer({min:48000/fps,max:500000}),{minLength:1}),ns=>{
     let suma=0,base=0
-    for (const [i,t] of intervalos(ns).entries()) {
+    for (const [i,t] of intervalos(ns,48000/fps).entries()) {
       assert.equal(t.inicio,suma)
       assert.equal(t.base,base)
       base+=ns[i]
       suma+=t.duracion
-      assert.equal(t.fin,Math.round(base/1600))
+      assert.equal(t.fin,Math.round(base/(48000/fps)))
       assert.equal(t.fin,suma)
     }
-    assert.equal(suma,Math.round(base/1600))
+    assert.equal(suma,Math.round(base/(48000/fps)))
   }),{seed:17})
 })
 
@@ -99,7 +100,7 @@ for (const formato of EN_PRUEBA) test(formato+': sello y punto se mueven juntos'
     for(const s of l.escenas) for(const p of s.subtitulos)
       assert.ok(s.inicio<=p.inicio && p.inicio<p.fin && p.fin<=s.fin)
     assert.deepEqual(compilar(d,{salida}),l)
-    assert.ok(Object.isFrozen(preparar(e)))
+    assert.ok(Object.isFrozen(preparar(e,l.fps)))
   }
   d.escenas[1].veredicto.valor='?'
   assert.throws(()=>compilar(d,{salida}),/Total/)
@@ -131,7 +132,7 @@ for (const formato of EN_PRUEBA) test(formato+': errores antes de dibujar',()=>{
 
 test('dibujo sin reloj ni azar',()=>{
   const impuro=/\bDate\b|performance|Math\.random/
-  for (const nombre of ['tarjeta','lienzo','texto'])
+  for (const nombre of ['tarjeta','lienzo','texto','espia','subtitulos'])
     assert.doesNotMatch(readFileSync('src/'+nombre+'.mjs','utf8'),impuro)
   assert.match('Math.random()',impuro)
 })
@@ -206,7 +207,7 @@ test('con dos redes manda el mayor margen de cada lado',()=>{
 
 test('el chequeo y el dibujo usan la misma disposición',()=>{
   const corrida=dx=>conVertical((p,zona,rec)=>tarjeta.componer.vertical(p,zona,rec)
-    .map(t=>t.campo!=='texto' ? t : {...t,renglones:t.renglones.map(r=>({...r,x:r.x+dx}))}))
+    .map(t=>t.id!=='texto' ? t : {...t,renglones:t.renglones.map(r=>({...r,x:r.x+dx}))}))
   const l=vertical()
   const original=hash(dibujante(l).dibujar(30).data())
   const modulos=corrida(20)
@@ -258,4 +259,15 @@ test('la cantidad de escenas es libre',()=>{
   const {palabras,fuente,huella,...datos}=corta(2,{ventana:96000})
   datos.escenas=[]
   assert.throws(()=>validar(datos,palabras),/fewer than 1/)
+})
+
+test('la frase y la toma coinciden aunque difieran en la forma Unicode',()=>{
+  for (const [enFrase,enToma] of [['NFC','NFD'],['NFD','NFC']]) {
+    const {datos,palabras}=guion()
+    datos.escenas[0].frase='canción'.normalize(enFrase)
+    palabras[datos.escenas[0].toma]=[{palabra:'canción'.normalize(enToma),inicio:0,fin:4800}]
+    validar(datos,palabras)
+    palabras[datos.escenas[0].toma][0].palabra='cancion'
+    assert.throws(()=>validar(datos,palabras),/equivocada/)
+  }
 })

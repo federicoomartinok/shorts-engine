@@ -1,7 +1,9 @@
+import { porCuadro } from './reloj.mjs'
+
 export const VENTANA = 4800
 
-// Correlación normalizada de mezcla[a, b) contra el audio corrido hasta cuatro
-// cuadros a cada lado. Se busca cada 4 muestras y se afina alrededor del máximo.
+// Correlación normalizada de mezcla[a, b) contra el audio corrido hasta 6400
+// muestras (133 ms) a cada lado. Se busca cada 4 muestras y se afina alrededor del máximo.
 // Si las muestras salteadas de la mezcla valen cero, o la búsqueda no halla un
 // máximo mayor que cero, se repite entera de a una muestra.
 export function correlacion(audio,mezcla,a,b,paso=4) {
@@ -63,11 +65,14 @@ export function bandas() {
   }
 }
 
+export const desvioMaximo = fps => Math.min(porCuadro(fps),1600)
+
 // Una señal periódica puede coincidir en más de una posición. La igualdad
 // por bandas no resuelve esa ambigüedad temporal.
 // Se busca ambigüedad por frase en tramos de hasta seis segundos.
 // Se difiere el diagnóstico para dar prioridad al de las marcas.
-export function frases(escenas) {
+export function frases(escenas,fps=30) {
+  const tope=desvioMaximo(fps)
   const audio=new Float32Array(6*48000)
   const mezcla=new Float32Array(audio.length)
   let muestra=0,indice=0,usados=0,ambigua,corrida
@@ -75,8 +80,8 @@ export function frases(escenas) {
     medir(pares) {
       for(let i=0;i<pares.length;i+=2,muestra++) {
         const escena=escenas[indice]
-        if(!escena || muestra<escena.subtitulos[0].muestra) continue
-        const ultima=escena.subtitulos.at(-1)
+        if(!escena || muestra<(escena.voz??escena.subtitulos)[0].muestra) continue
+        const ultima=(escena.voz??escena.subtitulos).at(-1)
         const fin=muestra+1===ultima.muestra+ultima.largo
         audio[usados]=pares[i]
         mezcla[usados++]=pares[i+1]
@@ -86,7 +91,7 @@ export function frases(escenas) {
           if(mezcla.subarray(0,usados).some(x=>x!==0)) {
             const {ambiguo,desfase}=correlacion(audio.subarray(0,usados),mezcla,0,usados)
             if(ambiguo) ambigua=escena.id
-            if(Math.abs(desfase)>1600) corrida=escena.id+' corrido '+desfase+' muestras'
+            if(Math.abs(desfase)>tope) corrida=escena.id+' corrido '+desfase+' muestras'
           }
           usados=0
           if(fin) indice++

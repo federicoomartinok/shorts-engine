@@ -91,7 +91,8 @@ export function diferencias(a,b,columnas=240) {
 
 
 // El parecido temporal resuelve reemplazos por un vecino que aún están
-// dentro del margen espacial. Solo se retienen tres referencias a cada lado.
+// dentro del margen espacial. Se cubre una décima de segundo a cada lado.
+export const vecinos = fps => Math.max(3,Math.round(fps/10))
 export const DISTINTO=3
 function distancia(a,b) {
   let suma=0,peor=0
@@ -105,29 +106,30 @@ function distancia(a,b) {
 
 export const TOLERANCIA=[1.55,3.6,3.6]
 
-export function comparar(referencia,cuadros,columnas=240) {
-  const vecinos=new Map()
+export function comparar(referencia,cuadros,columnas=240,fps=30) {
+  const lado=vecinos(fps)
+  const buffer=new Map()
   let f=0
   const maximos=[0,0,0]
   return {
     recibir(vista) {
       if(f>=cuadros) throw Error('QA IMAGEN cantidad de cuadros')
-      for(let j=f;j<=Math.min(f+3,cuadros-1);j++) {
-        if(!vecinos.has(j)) vecinos.set(j,referencia.siguiente())
+      for(let j=f;j<=Math.min(f+lado,cuadros-1);j++) {
+        if(!buffer.has(j)) buffer.set(j,referencia.siguiente())
       }
-      const propia=vecinos.get(f)
+      const propia=buffer.get(f)
       const valores=diferencias(propia,vista,columnas)
       for(const [k,v] of valores.entries()) {
         if(!(v<=TOLERANCIA[k]))
           throw Error('QA IMAGEN detalle cuadro '+f+' canal '+k+' difiere RMS '+v.toFixed(4))
       }
       const costo=distancia(propia,vista).suma
-      for(const [j,otra] of vecinos) {
+      for(const [j,otra] of buffer) {
         if(otra===propia || distancia(propia,otra).peor<=DISTINTO) continue
         if(distancia(otra,vista).suma<=costo)
           throw Error('QA IMAGEN cuadro '+f+' se parece al '+j)
       }
-      vecinos.delete(f-3)
+      buffer.delete(f-lado)
       valores.forEach((v,k)=>{ maximos[k]=Math.max(maximos[k],v) })
       f++
     },

@@ -2,6 +2,9 @@ import Ajv from 'ajv/dist/2020.js'
 import { readFileSync } from 'node:fs'
 import { hash, recurso } from '../scripts/reglas.mjs'
 import { FORMATOS, zonaSegura } from './formatos.mjs'
+import { separar, ancla, ayudaAncla } from './subtitulos.mjs'
+import { FPS, porCuadro } from './reloj.mjs'
+import { RANGO_LUFS } from './volumen.mjs'
 
 // Una hora: acota lo que se le puede pedir a la memoria y al disco.
 const MAXIMO = 3600*48000
@@ -18,19 +21,30 @@ const salida = objeto({
   formato:{enum:Object.keys(FORMATOS)},
   zonas:{type:'array',items:zona}
 },['id','formato'])
+// Grupos automáticos por cantidad de palabras y pausas, o bloques escritos con
+// sus tiempos en muestras desde el comienzo de la escena.
+const enfasis = {type:'array',items:texto}
+const renglones = {type:'integer',minimum:1,maximum:4}
+const bloque = objeto({texto,inicio:entero,fin:entero})
+const subtitulos = {anyOf:[
+  objeto({palabras:{type:'integer',minimum:1,maximum:20},renglones,pausa:entero,enfasis},['palabras']),
+  objeto({bloques:{type:'array',minItems:1,items:bloque},renglones,enfasis},['bloques'])
+]}
 const escena = objeto({
   id:texto, anim:{const:'tarjeta'}, toma:texto, rotulo:texto, texto, frase:texto,
-  ventana:{type:'integer',minimum:1600,maximum:MAXIMO}, pausa:entero, recortarVoz:{type:'boolean'},
+  ventana:{type:'integer',minimum:porCuadro(Math.max(...FPS)),maximum:MAXIMO}, pausa:entero, recortarVoz:{type:'boolean'},
+  subtitulos,
   veredicto:objeto({
     valor:{enum:['CIERTO','FALSO','?']},
-    en:{type:'string',pattern:'^(@[\\p{L}]+(?:#[1-9]\\d*|\\$)?(?:[+-]\\d+(?:\\.\\d+)?)?|fin-\\d+(?:\\.\\d+)?)$'}
+    en:{type:'string',pattern:'(?:'+ancla.source+'|^fin-\\d+(?:\\.\\d+)?$)'}
   })
 },['id','anim','toma','rotulo','texto','frase'])
 const guion = ajv.compile(objeto({
-  version:{const:1}, fps:{const:30},
+  version:{const:1}, fps:{enum:FPS},
+  audio:objeto({lufs:{type:'number',minimum:RANGO_LUFS.minimo,maximum:RANGO_LUFS.maximo}},[]),
   salidas:{type:'array',minItems:1,items:salida},
   total:entero, escenas:{type:'array',minItems:1,items:escena}
-}))
+},['version','fps','salidas','total','escenas']))
 const tomas = ajv.compile({type:'object',additionalProperties:{
   type:'array',minItems:1,items:objeto({palabra:texto,inicio:entero,fin:entero})
 }})
@@ -38,7 +52,10 @@ const tomas = ajv.compile({type:'object',additionalProperties:{
 export function validar(datos, palabras) {
   const errores = []
   for (const [test,entrada] of [[guion,datos],[tomas,palabras]]) {
-    if (!test(entrada)) errores.push(ajv.errorsText(test.errors))
+    if (!test(entrada)) {
+      errores.push(ajv.errorsText(test.errors))
+      if (test.errors.some(e=>e.instancePath.endsWith('/veredicto/en'))) errores.push(ayudaAncla)
+    }
   }
   if (errores.length) throw Error(errores.join('\n'))
   const repetidos = lista=>lista.filter((v,i)=>lista.indexOf(v)!==i)
@@ -52,11 +69,13 @@ export function validar(datos, palabras) {
     }
   }
   for (const id of repetidos(datos.escenas.map(e=>e.id))) errores.push(id+' ID repetido')
+  const dicho = texto=>separar(texto.normalize('NFC')).join(' ')
   for (const e of datos.escenas) {
+    if (e.ventana<porCuadro(datos.fps)) errores.push(e.id+' ventana menor que un cuadro')
     if (e.ventana!==undefined && e.pausa!==undefined) errores.push(e.id+' pausa con ventana')
     if (e.recortarVoz && e.ventana===undefined) errores.push(e.id+' recortarVoz sin ventana')
     if (!Object.hasOwn(palabras,e.toma)) errores.push(e.id+' toma desconocida')
-    else if (palabras[e.toma].map(p=>p.palabra).join(' ') !== e.frase)
+    else if (dicho(palabras[e.toma].map(p=>p.palabra).join(' ')) !== dicho(e.frase))
       errores.push(e.id+' frase equivocada')
     else if (e.ventana<palabras[e.toma].at(-1).fin && !e.recortarVoz)
       errores.push(e.id+' VOZ_NO_ENTRA '+palabras[e.toma].at(-1).fin+' muestras en una ventana de '+e.ventana)
