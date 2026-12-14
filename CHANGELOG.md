@@ -2,6 +2,9 @@
 
 ## Sin publicar
 
+- Cambió el formato de `escenas.json` (versión 1). La lista obligatoria `voz` reemplaza los campos de escena `toma`, `frase` y `pausa`. Admite varias tomas o silencio. En `linea.json` la voz se guarda por toma y los subtítulos solo describen lo visible.
+- Las anclas permiten elegir una toma. Los bloques escritos excluyen palabras recortadas y avisan si quedan lejos de la voz. Se distinguen los puntos iniciales de `.NET` y `.5` y se rechazan anclas y énfasis de puntuación sola.
+
 - El MP4 guarda su duración exacta aunque no sea un número entero de milésimas; con FFmpeg 8 esos videos se rechazaban.
 - El README muestra el recorrido del motor en un diagrama animado (`npm run diagrama`).
 - `fps` admite 24, 25, 30, 50 y 60. Un movimiento dura lo mismo en segundos en los cinco, y el desvío de audio admitido es de un cuadro, con un tope de 1600 muestras.
