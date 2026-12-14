@@ -12,13 +12,18 @@ permissions:
   contents: read
 jobs:
   grupo:
-    strategy:
+    outputs: &listas
+      vertical: ${{ steps.lista.outputs.vertical }}
+      horizontal: ${{ steps.lista.outputs.horizontal }}
+      salidas: ${{ steps.lista.outputs.salidas }}
+      resto: ${{ steps.lista.outputs.resto }}
+    strategy: &grupos
       fail-fast: false
       matrix:
         parte: [vertical, horizontal, salidas, resto]
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    steps:
+    steps: &pasos
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           fetch-depth: 0
@@ -26,7 +31,7 @@ jobs:
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
           node-version: 26
-      - if: matrix.parte == 'resto'
+      - if: runner.os == 'Linux' && matrix.parte == 'resto'
         run: |
           curl -fsSL https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz -o "$RUNNER_TEMP/g.tar.gz"
           echo "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb  $RUNNER_TEMP/g.tar.gz" | sha256sum -c -
@@ -34,20 +39,51 @@ jobs:
           "$RUNNER_TEMP/gitleaks" git --redact .
           "$RUNNER_TEMP/gitleaks" dir --redact .
       - run: npm ci
-      - if: matrix.parte == 'resto'
+      - if: runner.os == 'Linux' && matrix.parte == 'resto'
         run: npm run check
         env:
           PR_BODY: ${{ github.event.pull_request.body }}
-      - name: Instalar FFmpeg
+      - uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5
+        with:
+          path: ${{ runner.temp }}/ffmpeg-9.1
+          key: ffmpeg-9.1-${{ runner.os }}-v1
+      - name: Instalar FFmpeg 9.1
+        shell: bash
         run: |
-          instalar() {
-            sudo apt-get -o Acquire::Retries=3 update --error-on=any &&
-            sudo apt-get -o Acquire::Retries=3 install -y ffmpeg
-          }
-          instalar || instalar
+          dir="$RUNNER_TEMP/ffmpeg-9.1"
+          mkdir -p "$dir"
+          if [[ "$RUNNER_OS" == Windows ]]; then
+            origen=GyanD/codexffmpeg/releases/download/9.1
+            archivo=ffmpeg-9.1-full_build.7z
+            sha=1a86f2c8b51b4990ae9a0b0f8bd4f345f5c79389d293ac3fda128a58ec507b16
+            bytes=75452955
+          else
+            origen=FFmpeg-Builds/FFmpeg-Builds/releases/download/autobuild-2026-11-30-12-45
+            archivo=ffmpeg-n9.1-7-gb19b76de55-linux64-gpl-9.1.tar.xz
+            sha=1baa4ab43583a6c9882e7c7e61ed3bf16f8f09254c9a4265d616c30fe1fdf173
+            bytes=64532092
+          fi
+          ruta="$dir/$archivo"
+          if [[ ! -f "$ruta" ]]; then
+            curl -fsSL --retry 3 "https://github.com/$origen/$archivo" -o "$ruta"
+          fi
+          node scripts/archivo.mjs "$ruta" "$sha" "$bytes"
+          cd "$RUNNER_TEMP"
+          if [[ "$RUNNER_OS" == Windows ]]; then
+            7z x "$ruta" -oextraido
+            cd extraido/*/bin
+            cygpath -w "$PWD" >> "$GITHUB_PATH"
+          else
+            mkdir extraido
+            tar -xJf "$ruta" -C extraido
+            cd extraido/*/bin
+            pwd >> "$GITHUB_PATH"
+          fi
+          ./ffmpeg -version
       - name: npm test
         shell: bash
         run: |
+          inicio=$SECONDS
           archivos=(tests/verificacion.test.mjs)
           filtro=()
           case "${{ matrix.parte }}" in
@@ -62,16 +98,24 @@ jobs:
               archivos=()
               ;;
           esac
-          log="$RUNNER_TEMP/pruebas.log"
-          npm test -- --test-reporter=spec "${filtro[@]}" "${archivos[@]}" | tee "$log"
-          # Node puede contar cada archivo sin coincidencias como un éxito.
-          aprobadas=$(awk '/^ℹ pass / {print $3}' "$log")
-          if ! [ "$aprobadas" -gt "${#archivos[@]}" ]; then
-            echo "::error::Se esperaban más pruebas aprobadas que archivos en el grupo"
-            exit 1
-          fi
+          npm test -- --test-reporter=spec --test-reporter-destination=stdout \
+            --test-reporter=./scripts/lista.mjs --test-reporter-destination=lista.json \
+            "${filtro[@]}" "${archivos[@]}"
+          echo "$RUNNER_OS ${{ matrix.parte }} tardó $((SECONDS-inicio)) s" >> "$GITHUB_STEP_SUMMARY"
+          node -e "if(require('./lista.json').filter(p=>p.resultado==='pass').length <= ${#archivos[@]}) throw Error('Grupo sin suficientes pruebas')"
+      - id: lista
+        if: always()
+        shell: bash
+        run: echo "${{ matrix.parte }}=$(cat lista.json)" >> "$GITHUB_OUTPUT"
       - if: matrix.parte == 'salidas'
         run: npm run demo
+
+  windows:
+    outputs: *listas
+    strategy: *grupos
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps: *pasos
 
   prueba:
     needs: grupo
@@ -79,3 +123,21 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - run: test "${{ needs.grupo.result }}" = success
+
+  prueba-windows:
+    needs: [grupo, windows]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 26
+      - run: node scripts/comparar.mjs
+        env:
+          LINUX: ${{ toJSON(needs.grupo.outputs) }}
+          WINDOWS: ${{ toJSON(needs.windows.outputs) }}
+      - if: always()
+        run: test "${{ needs.windows.result }}" = success
