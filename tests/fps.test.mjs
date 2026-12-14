@@ -34,8 +34,8 @@ function clip(fps,extra) {
   datos.fps=fps
   datos.total=1
   datos.palabras={antes:toma([4800,28800]),despues:toma([0,24000],[28800,43200])}
-  const escena=(id,cambios)=>({id,anim:'tarjeta',toma:id,rotulo:id.toUpperCase(),texto:'Clip corto',
-    frase:datos.palabras[id].map(p=>p.palabra).join(' '),ventana:48000,...cambios})
+  const escena=(id,cambios)=>({id,anim:'tarjeta',rotulo:id.toUpperCase(),texto:'Clip corto',
+    voz:[{toma:id,frase:datos.palabras[id].map(p=>p.palabra).join(' ')}],ventana:48000,...cambios})
   datos.escenas=[escena('antes'),escena('despues',{veredicto:{valor:'CIERTO',en:'fin-0.3'}})]
   return {...datos,...extra}
 }
@@ -79,8 +79,8 @@ function guion(fps,pausa=4321) {
   datos.fps=fps
   datos.total=12
   datos.palabras={voz:[{palabra:'uno',inicio:1234,fin:20011},{palabra:'dos',inicio:26777,fin:51013}]}
-  datos.escenas=Array.from({length:12},(_,i)=>({id:'e'+i,anim:'tarjeta',toma:'voz',rotulo:'R',
-    texto:'Tiempos',frase:'uno dos',pausa:i ? 4321 : pausa,
+  datos.escenas=Array.from({length:12},(_,i)=>({id:'e'+i,anim:'tarjeta',rotulo:'R',
+    texto:'Tiempos',voz:[{toma:'voz',frase:'uno dos',pausa:i ? 4321 : pausa}],
     veredicto:{valor:'CIERTO',en:i%2 ? '@dos+0.05' : 'fin-0.2'}}))
   return datos
 }
@@ -88,7 +88,7 @@ function guion(fps,pausa=4321) {
 const linea=d=>compilar(d,{salida:salidaDe('horizontal',d)})
 const segundos=l=>[l.cuadros,...l.escenas.flatMap(e=>[e.inicio,e.fin,
   ...e.subtitulos.flatMap(s=>[s.inicio,s.fin])]),...l.eventos.map(e=>e.cuadro)].map(f=>f/l.fps)
-const tomas=e=>e.voz??e.subtitulos.flatMap(s=>s.voz??[{muestra:s.muestra,largo:s.largo}])
+const tomas=e=>e.voz
 function mismos(a,b) {
   const x=segundos(a), y=segundos(b), tope=1/Math.min(a.fps,b.fps)+1e-9
   assert.equal(x.length,y.length)
@@ -139,7 +139,7 @@ test('el desvío de audio es de un cuadro y nunca más de 1600 muestras',()=>{
     prueba.medir(Float32Array.from({length:96000},(_,i)=>i%2 ? mezcla[i>>1] : audio[i>>1]))
     prueba.terminar()
   }
-  const escenas=[{id:'sola',voz:[{muestra:4800,largo:19200}]}]
+  const escenas=[{id:'sola',voz:[{toma:'a',muestra:4800,largo:19200,palabras:[{muestra:4800,largo:19200}]}]}]
   for (const fps of FPS) {
     comprobarVoz(corrida(desvioMaximo(fps)),mezcla,escenas,fps)
     assert.throws(()=>comprobarVoz(corrida(desvioMaximo(fps)+40),mezcla,escenas,fps),/corrido/)
@@ -224,22 +224,22 @@ test('el límite por frase incluye 800 a 60 fps y 1600 a 30 fps',()=>{
       pares[2*i+1]=v
       pares[2*(i+d)]=v
     })
-    const prueba=frases([{id:'voz',voz:[{muestra:0,largo:48000}]}],fps)
+    const prueba=frases([{id:'voz',voz:[{toma:'a',muestra:0,largo:48000,palabras:[{muestra:0,largo:48000}]}]}],fps)
     prueba.medir(pares)
     prueba.terminar()
   }
   revisar(30,1600)
   revisar(60,800)
-  assert.throws(()=>revisar(60,801),/frase voz corrido 801 muestras/)
-  assert.throws(()=>revisar(60,1600),/frase voz corrido 1600 muestras/)
-  assert.throws(()=>revisar(30,1601),/frase voz corrido 1601 muestras/)
+  assert.throws(()=>revisar(60,801),/frase voz toma a corrido 801 muestras/)
+  assert.throws(()=>revisar(60,1600),/frase voz toma a corrido 1600 muestras/)
+  assert.throws(()=>revisar(30,1601),/frase voz toma a corrido 1601 muestras/)
 })
 
 for(const [fps,inicio,medio,fin] of [[24,24,30,36],[60,60,75,90]]) {
   test('palabra de 900 muestras, énfasis y ancla a '+fps+' fps',()=>{
     const d=clip(fps)
     const e=d.escenas[1]
-    e.frase='un dos'
+    e.voz[0].frase='un dos'
     e.recortarVoz=true
     e.veredicto.en='@dos'
     d.palabras.despues=[{palabra:'un',inicio:0,fin:900},{palabra:'dos',inicio:12000,fin:24000}]
@@ -268,7 +268,8 @@ test('el recorte llega hasta el último cuadro disponible en muestras',()=>{
     const d=clip(fps)
     d.escenas.pop()
     d.total=0
-    Object.assign(d.escenas[0],{ventana:48900,recortarVoz:true,frase:'uno dos'})
+    Object.assign(d.escenas[0],{ventana:48900,recortarVoz:true})
+    d.escenas[0].voz[0].frase='uno dos'
     d.palabras.antes.push({palabra:'dos',inicio:48000,fin:50000})
     return linea(d).escenas[0].subtitulos.at(-1)
   }

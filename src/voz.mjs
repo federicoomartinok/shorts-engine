@@ -72,6 +72,9 @@ export const desvioMaximo = fps => Math.min(porCuadro(fps),1600)
 // Se busca ambigüedad por frase en tramos de hasta seis segundos.
 // Se difiere el diagnóstico para dar prioridad al de las marcas.
 export function frases(escenas,fps=30) {
+  const tomas=escenas.flatMap(e=>e.voz.map(v=>({
+    id:e.id+' toma '+v.toma,inicio:v.palabras[0].muestra,fin:v.muestra+v.largo
+  })))
   const tope=desvioMaximo(fps)
   const audio=new Float32Array(6*48000)
   const mezcla=new Float32Array(audio.length)
@@ -79,10 +82,9 @@ export function frases(escenas,fps=30) {
   return {
     medir(pares) {
       for(let i=0;i<pares.length;i+=2,muestra++) {
-        const escena=escenas[indice]
-        if(!escena || muestra<(escena.voz??escena.subtitulos)[0].muestra) continue
-        const ultima=(escena.voz??escena.subtitulos).at(-1)
-        const fin=muestra+1===ultima.muestra+ultima.largo
+        const toma=tomas[indice]
+        if(!toma || muestra<toma.inicio) continue
+        const fin=muestra+1===toma.fin
         audio[usados]=pares[i]
         mezcla[usados++]=pares[i+1]
         if(fin || usados===audio.length) {
@@ -90,8 +92,8 @@ export function frases(escenas,fps=30) {
           // todas las muestras, incluso las que no toma la correlación.
           if(mezcla.subarray(0,usados).some(x=>x!==0)) {
             const {ambiguo,desfase}=correlacion(audio.subarray(0,usados),mezcla,0,usados)
-            if(ambiguo) ambigua=escena.id
-            if(Math.abs(desfase)>tope) corrida=escena.id+' corrido '+desfase+' muestras'
+            if(ambiguo) ambigua=toma.id
+            if(Math.abs(desfase)>tope) corrida=toma.id+' corrido '+desfase+' muestras'
           }
           usados=0
           if(fin) indice++
@@ -101,7 +103,7 @@ export function frases(escenas,fps=30) {
     terminar() {
       if(ambigua!==undefined) throw Error('QA AUDIO frase '+ambigua+' ambiguo')
       if(corrida) throw Error('QA AUDIO frase '+corrida)
-      if(indice!==escenas.length) throw Error('QA AUDIO frase incompleta')
+      if(indice!==tomas.length) throw Error('QA AUDIO frase incompleta '+tomas[indice].id)
     }
   }
 }

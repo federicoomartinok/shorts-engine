@@ -13,14 +13,16 @@
   "total": 1,
   "escenas": [
     {
-      "id": "pregunta", "anim": "tarjeta", "toma": "lado", "ventana": 288000,
+      "id": "pregunta", "anim": "tarjeta", "ventana": 288000,
       "rotulo": "01   /   PREGUNTA",
-      "texto": "¿Cuatro lados?", "frase": "Un cuadrado tiene cuatro lados"
+      "texto": "¿Cuatro lados?",
+      "voz": [{"toma": "lado", "frase": "Un cuadrado tiene cuatro lados"}]
     },
     {
-      "id": "respuesta", "anim": "tarjeta", "toma": "forma", "pausa": 19200,
+      "id": "respuesta", "anim": "tarjeta",
       "rotulo": "02   /   RESPUESTA",
-      "texto": "Cuatro iguales.", "frase": "Es cierto los cuatro son iguales cierto",
+      "texto": "Cuatro iguales.",
+      "voz": [{"toma": "forma", "frase": "Es cierto los cuatro son iguales cierto", "pausa": 19200}],
       "veredicto": {"valor": "CIERTO", "en": "@cierto$"}
     }
   ]

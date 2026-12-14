@@ -31,14 +31,12 @@ for (const formato of EN_PRUEBA) for (const recortarVoz of [false,true])
     const e=pregunta(d,formato)
     assert.deepEqual(vista(e),
       [['Un cuadrado',30,75],['tiene',84,99],['cuatro',108,129],['lados',138,156]])
-    assert.deepEqual(e.subtitulos[0].voz,[{muestra:48000,largo:700},{muestra:86400,largo:33600}])
+    assert.deepEqual(e.voz[0].palabras.slice(0,2),[{muestra:48000,largo:700},{muestra:86400,largo:33600}])
     const linea=compilar(d,{salida:salidaDe(formato,d)})
     assert.ok(suena(linea,48000,48700))
     // El hueco hasta «cuadrado» sigue mudo, y sin la palabra no suena.
     assert.equal(suena(linea,48700,86400),false)
-    delete linea.escenas[0].subtitulos[0].voz
-    linea.escenas[0].subtitulos[0].muestra=86400
-    linea.escenas[0].subtitulos[0].largo=33600
+    linea.escenas[0].voz[0].palabras.shift()
     assert.equal(suena(linea,48000,48700),false)
   })
 
@@ -49,7 +47,7 @@ for (const formato of EN_PRUEBA) test(formato+': recortar no borra una palabra s
   d.escenas.pop()
   const linea=compilar(d,{salida:salidaDe(formato,d)})
   assert.deepEqual(vista(linea.escenas[0]),[['Un',30,45],['cuadrado',54,75],['tiene cuatro',84,120]])
-  assert.deepEqual(linea.escenas[0].subtitulos[2].voz,
+  assert.deepEqual(linea.escenas[0].voz[0].palabras.slice(2),
     [{muestra:133601,largo:1598},{muestra:172800,largo:19200}])
   assert.ok(suena(linea,133601,135199))
 })
