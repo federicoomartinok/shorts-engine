@@ -5,18 +5,13 @@ import { syncBuiltinESMExports } from 'node:module'
 import { setPriority } from 'node:os'
 import { componer } from '../src/componer.mjs'
 import { proceso } from '../src/proceso.mjs'
-import { EN_PRUEBA, solo, demo, copia, vigente } from './comun.mjs'
+import { EN_PRUEBA, solo, demo, otraImagen, copia, vigente } from './comun.mjs'
 import { publicar,inspeccionar } from '../src/verificar.mjs'
 import { comparar,diferencias,CELDAS,TAM,TOLERANCIA,DISTINTO } from '../src/firma.mjs'
 import { frases } from '../src/voz.mjs'
 
 setPriority(10)
 
-// Recodifica el máster con otra imagen y deja el audio intacto.
-export const otraImagen = (master,part,filtro,hilos=4)=>proceso('copia',['-y','-i',master,'-vf',filtro,
-  '-fps_mode','passthrough','-c:v','libx264','-preset','veryfast','-threads:v',String(hilos),'-crf','16',
-  '-colorspace','bt709','-color_primaries','bt709','-color_trc','bt709','-color_range','tv',
-  '-x264-params','colorprim=bt709:transfer=bt709:colormatrix=bt709','-c:a','copy',part])
 
 // Atrasa el tramo [a, b) de muestras sobre el silencio que le sigue.
 const corrido=(a,b,d=4800)=>'asplit=3[x][y][z];[x]atrim=end_sample='+a+'[p];'+

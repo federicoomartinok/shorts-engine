@@ -6,8 +6,8 @@ import { hash } from '../scripts/reglas.mjs'
 import { leer } from '../src/leer.mjs'
 import { compilar } from '../src/compilar.mjs'
 import { dibujante } from '../src/lienzo.mjs'
-import { FORMATOS, MARCAS_DEMO } from '../src/formatos.mjs'
-import { EN_PRUEBA, salidaDe } from './comun.mjs'
+import { FORMATOS } from '../src/formatos.mjs'
+import { EN_PRUEBA, salidaDe, MARCAS_DEMO } from './comun.mjs'
 
 setPriority(10)
 const linea=formato=>compilar(leer(),{salida:salidaDe(formato),marcas:MARCAS_DEMO})

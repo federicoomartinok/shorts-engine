@@ -2,9 +2,11 @@ import { readFileSync,renameSync } from 'node:fs'
 import { dirname } from 'node:path'
 import { huella } from './huella.mjs'
 import { comparar,lector,TAM } from './firma.mjs'
-import { bandas,VENTANA,frases } from './voz.mjs'
+import { bandas,VENTANA,frases,desvioMaximo } from './voz.mjs'
 import { proceso, ffprobe, etapaAudio } from './proceso.mjs'
-import { FORMATOS,MARCAS_DEMO } from './formatos.mjs'
+import { FPS,porCuadro } from './reloj.mjs'
+import { LUFS,TOLERANCIA_LUFS,PICO } from './volumen.mjs'
+import { FORMATOS,marcasDemo } from './formatos.mjs'
 import { patron } from './audio.mjs'
 
 function exigir(ok,motivo) {
@@ -17,7 +19,8 @@ const PRESENTACION=['Display Matrix','Stereo 3D','Spherical Mapping','Frame Crop
 // Lo esperado sale de la línea compuesta: tamaño, fps y cantidad de cuadros.
 export function pistas({streams,frames},linea) {
   const {ancho,alto}=FORMATOS[linea.formato], {cuadros,fps}=linea
-  const total=cuadros*1600
+  exigir(FPS.includes(fps),'fps fuera de la lista '+fps)
+  const paso=porCuadro(fps), total=cuadros*paso
   const v=streams.find(s=>s.codec_type==='video')
   const a=streams.find(s=>s.codec_type==='audio')
   exigir(streams.length===2 && a && v,'dos pistas')
@@ -37,31 +40,31 @@ export function pistas({streams,frames},linea) {
     let muestra=0
     for(const f of lista) {
       exigir(f.pts*num*48000===muestra*den,'PTS '+s.codec_type)
-      muestra+=s===v?1600:f.nb_samples
+      muestra+=s===v?paso:f.nb_samples
     }
     // AAC puede entregar relleno en el último bloque de 1024 muestras.
     exigir(muestra>=total && muestra-total<(s===a?1024:1),'fin decodificado')
   }
 }
 
-export function nivel(log) {
+export function nivel(log,objetivo=LUFS) {
   const resumen=log.slice(log.lastIndexOf('Summary:'))
   const lufs=Number(resumen.match(/I:\s*([-\d.]+) LUFS/)?.[1])
   const pico=Number(resumen.match(/Peak:\s*([-\d.]+) dB/)?.[1])
-  exigir(Math.abs(lufs+14)<=1,'LUFS '+lufs)
-  exigir(pico<=-1.5,'pico '+pico)
+  exigir(Math.abs(lufs-objetivo)<=TOLERANCIA_LUFS,'LUFS '+lufs+' con objetivo '+objetivo)
+  exigir(pico<=PICO,'pico '+pico)
   return {lufs,pico}
 }
 
 // Correlación normalizada del comienzo del chirrido. Se explora cada muestra
 // en cuatro cuadros a cada lado y se descartan máximos ambiguos.
-export function localizar(audio,k,centro) {
+export function localizar(audio,k,centro,margen=4*porCuadro(30)) {
   const ref=patron(k,9600)
   let energia=0
   for(let j=0;j<ref.length;j+=8) energia+=ref[j]**2
   const valores=[]
   let mejor=-1, offset=0
-  for(let i=-6400;i<=6400;i++) {
+  for(let i=-margen;i<=margen;i++) {
     let suma=0,potencia=0
     for(let j=0;j<ref.length;j+=8) {
       const x=audio[centro+i+j]
@@ -72,24 +75,26 @@ export function localizar(audio,k,centro) {
     valores.push(r)
     if (r>mejor) {mejor=r; offset=i}
   }
-  exigir(mejor>0.75 && !valores.some((v,i)=>Math.abs(i-6400-offset)>800 && v>mejor*0.85),
+  exigir(mejor>0.75 && !valores.some((v,i)=>Math.abs(i-margen-offset)>800 && v>mejor*0.85),
     'INCONCLUSA ráfaga '+k)
   return centro+offset
 }
 
-export function sincronia(audio,luma,marcas=MARCAS_DEMO,cuadros=360) {
-  return sincronizar(luma,marcas,cuadros,(k,f)=>localizar(audio,k,f*1600))
+export function sincronia(audio,luma,marcas,cuadros,fps=30) {
+  const paso=porCuadro(fps)
+  return sincronizar(luma,marcas??marcasDemo(fps),cuadros??12*fps,fps,(k,f)=>localizar(audio,k,f*paso,4*paso))
 }
 
-function sincronizar(luma,marcasVideo,cuadros,posicion) {
+function sincronizar(luma,marcasVideo,cuadros,fps,posicion) {
+  const paso=porCuadro(fps)
   const marcas=[]
   exigir(luma.length===cuadros,'INCONCLUSA luminancia')
   luma.forEach((y,i)=>{if(y>180) marcas.push(i)})
   exigir(marcas.length===marcasVideo.length,'INCONCLUSA marcas')
   return marcasVideo.map((f,k)=>{
     const muestra=posicion(k,f)
-    const desvio=muestra/1600-marcas[k]
-    exigir(marcas[k]===f && Math.abs(desvio)<=1,'SINCRONIA '+f+' desvío '+desvio)
+    const desvio=muestra/paso-marcas[k]
+    exigir(marcas[k]===f && Math.abs(muestra-marcas[k]*paso)<=desvioMaximo(fps),'SINCRONIA '+f+' desvío '+desvio)
     return desvio
   })
 }
@@ -112,9 +117,10 @@ async function compuesto(dir,corrida) {
 }
 
 // Solo se guardan los cuatro cuadros de margen y el patrón de cada marca.
-function analizador({escenas,marcas:marcasVideo,cuadros}) {
-  const voz=frases(escenas)
-  const ventanas=marcasVideo.map(()=>new Float32Array(6400*2+9600))
+function analizador({escenas,marcas:marcasVideo,cuadros,fps}) {
+  const paso=porCuadro(fps), margen=4*paso
+  const voz=frases(escenas,fps)
+  const ventanas=marcasVideo.map(()=>new Float32Array(margen*2+9600))
   const error=bandas()
   let muestra=0
   return {
@@ -123,15 +129,15 @@ function analizador({escenas,marcas:marcasVideo,cuadros}) {
       error.medir(pares)
       voz.medir(pares)
       marcasVideo.forEach((f,k)=>{
-        const base=f*1600-6400
+        const base=f*paso-margen
         const fin=Math.min(muestra+pares.length/2,base+ventanas[k].length)
         for(let j=Math.max(base,muestra);j<fin;j++) ventanas[k][j-base]=pares[2*(j-muestra)]
       })
       muestra+=pares.length/2
     },
     terminar(luma) {
-      exigir(muestra===cuadros*1600,'AUDIO cantidad de muestras')
-      const desvios=!marcasVideo.length ? [] : sincronizar(luma,marcasVideo,cuadros,(k,f)=>localizar(ventanas[k],k,6400)+f*1600-6400)
+      exigir(muestra===cuadros*paso,'AUDIO cantidad de muestras')
+      const desvios=!marcasVideo.length ? [] : sincronizar(luma,marcasVideo,cuadros,fps,(k,f)=>localizar(ventanas[k],k,margen,margen)+f*paso-margen)
       if(!marcasVideo.length) voz.terminar()
       const maximos=error.terminar()
       if(marcasVideo.length) voz.terminar()
@@ -151,16 +157,16 @@ export async function verificar(ruta,dir=dirname(ruta),corrida) {
   const {x,y}=marca(linea.zona)
   const entrada=['-hide_banner','-copyts','-i',ruta]
   const {log}=await etapaAudio('volumen',[...entrada,'-vn','-af','ebur128=peak=true','-f','null','-'])
-  const niveles=nivel(log)
+  const niveles=nivel(log,linea.lufs)
   const audio=analizador(linea)
   await proceso('mezcla',[...entrada,'-i',mezcla,'-filter_complex',
-    '[0:a][1:a]amerge=inputs=2','-vn','-f','f32le','-'],{bloque:VENTANA*8,cola:(linea.cuadros*1600%VENTANA)*8,recibir:audio.recibir})
+    '[0:a][1:a]amerge=inputs=2','-vn','-f','f32le','-'],{bloque:VENTANA*8,cola:(linea.cuadros*porCuadro(linea.fps)%VENTANA)*8,recibir:audio.recibir})
   const marcas=linea.marcas.length && await proceso('marcas',[...entrada,'-an','-vf','crop=48:48:'+(x+8)+':'+(y+8)+',extractplanes=y,scale=1:1:flags=area',
     '-fps_mode','passthrough','-f','rawvideo','-'])
   const sonido=audio.terminar(marcas.datos)
   const referencia=lector(firmas)
   try {
-    const imagen=comparar(referencia,linea.cuadros,ancho/8)
+    const imagen=comparar(referencia,linea.cuadros,ancho/8,linea.fps)
     await proceso('firmas',[...entrada,'-an','-vf','scale='+ancho/8+':'+alto/8+':flags=area:in_h_chr_pos=128:in_v_chr_pos=128,format=yuv444p',
       '-fps_mode','passthrough','-f','rawvideo','-'],{bloque:TAM,recibir:imagen.recibir})
     return {cuadros:linea.cuadros,...niveles,...sonido,imagen:imagen.terminar()}

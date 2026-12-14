@@ -15,7 +15,12 @@ import { publicar } from './verificar.mjs'
 // nombrando las anteriores.
 export async function trabajo(dir,datos=leer(),render=componer,{marcas}={}) {
   setPriority(10)
-  const lineas=datos.salidas.map(salida=>compilar(datos,{salida,marcas}))
+  const lineas=[]
+  for (const salida of datos.salidas) {
+    lineas.push(compilar(datos,{salida,marcas}))
+    // La memoria nativa del chequeo se libera recién al ceder el turno.
+    await new Promise(setImmediate)
+  }
   if (freemem()<1024**3) throw Error('PC sin memoria libre')
   mkdirSync(dir,{recursive:true})
   const liberar=tomar()

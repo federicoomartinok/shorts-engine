@@ -1,10 +1,11 @@
 import { trabajo } from './trabajo.mjs'
 import { leer } from './leer.mjs'
 import { componer } from './componer.mjs'
-import { MARCAS_DEMO } from './formatos.mjs'
+import { marcasDemo } from './formatos.mjs'
 
 try {
-  for(const informe of await trabajo('build/demo',leer(),componer,{marcas:MARCAS_DEMO})) {
+  const datos=leer()
+  for(const informe of await trabajo('build/demo',datos,componer,{marcas:marcasDemo(datos.fps)})) {
     console.log(informe)
     console.log('MP4 aprobado',informe.mp4)
   }
