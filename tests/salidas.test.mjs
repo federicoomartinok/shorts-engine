@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import fs,{ appendFileSync,existsSync,mkdirSync,mkdtempSync,readFileSync,renameSync,rmSync,statSync,readdirSync,writeFileSync } from 'node:fs'
 import { syncBuiltinESMExports } from 'node:module'
+import procesos from 'node:child_process'
 import { setPriority } from 'node:os'
 import { hash } from '../scripts/reglas.mjs'
 import { leer } from '../src/leer.mjs'
@@ -29,9 +30,58 @@ function carpeta(t,nombre) {
 const atrasar=(origen,destino,muestras,total)=>proceso('copia',['-y','-i',origen,'-c:v','copy',
   '-af','adelay='+muestras+'S:all=1,atrim=end_sample='+total,'-c:a','aac','-b:a','192k',destino])
 
+// Las salidas cortas usan cajas de tamaño de 32 bits.
+function caja(datos,tipo) {
+  for(let i=0;i+8<=datos.length;) {
+    const n=datos.readUInt32BE(i)
+    assert.ok(n>=8 && i+n<=datos.length)
+    if(datos.toString('ascii',i+4,i+8)===tipo) return datos.subarray(i+8,i+n)
+    i+=n
+  }
+  assert.fail('Falta '+tipo)
+}
+
 test('las dos salidas de un mismo guion',async t=>{
   const dir=carpeta(t,'salidas')
-  const informes=await demo(dir)
+  // FFmpeg 9.1 puede elegir 48000 por defecto. Observar también la orden real.
+  const ordenes=[]
+  const spawn=procesos.spawn
+  const espia=t.mock.method(procesos,'spawn',(bin,args,opciones)=>{
+    if(args.at(-1).endsWith('/salida.part.mp4') && args.includes('rawvideo'))
+      ordenes.push([...args])
+    return spawn(bin,args,opciones)
+  })
+  syncBuiltinESMExports()
+  let informes
+  try { informes=await demo(dir) }
+  finally {
+    espia.mock.restore()
+    syncBuiltinESMExports()
+  }
+  await t.test('el codificador recibe la escala explícita en ambas salidas',()=>{
+    assert.equal(ordenes.length,2)
+    function comprobar(args) {
+      const i=args.lastIndexOf('-movie_timescale')
+      assert.ok(i>=0,'Falta -movie_timescale')
+      assert.equal(args[i+1],'48000')
+    }
+    for(const args of ordenes) {
+      comprobar(args)
+      const i=args.lastIndexOf('-movie_timescale')
+      assert.throws(()=>comprobar(args.toSpliced(i,2)),/Falta -movie_timescale/)
+    }
+  })
+  await t.test('escala de película en los MP4 publicados',()=>{
+    for(const {mp4} of informes) {
+      const mvhd=caja(caja(readFileSync(mp4),'moov'),'mvhd')
+      assert.ok([0,1].includes(mvhd[0]))
+      const offset=mvhd[0]===1 ? 20 : 12
+      const comprobar=()=>assert.equal(mvhd.readUInt32BE(offset),48000)
+      comprobar()
+      mvhd.writeUInt32BE(1000,offset)
+      assert.throws(comprobar,assert.AssertionError)
+    }
+  })
   assert.deepEqual(informes.map(i=>i.salida),['horizontal','vertical'])
   const lineas=EN_PRUEBA.map(f=>JSON.parse(readFileSync(vigente(dir+'/'+f)+'/linea.json')))
 

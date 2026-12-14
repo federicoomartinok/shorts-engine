@@ -16,6 +16,11 @@ test('licencia y recurso alterado',()=>{
   assert.throws(()=>recurso({origen:'test',spdx:'Apache-2.0',sha256:'x'},'a'))
 })
 test('firmas automáticas',()=>{
+  const firma='Signed-off-by: dependabot[bot] <support'+'@github.com>'
+  mensaje('Actualización\r\n\r\n'+firma+'\r\n',true)
+  assert.throws(()=>mensaje(firma),/Privacidad/)
+  for(const texto of [firma.replace('support','otro'),'x'+firma,firma+'x',firma+'\na'+'@b.org'])
+    assert.throws(()=>mensaje(texto,true),/Privacidad/)
   for(const pie of ['Co-Authored-'+'By: bot','Generated '+'with bot'])
     assert.throws(()=>mensaje(pie),/Trailer/)
 })
