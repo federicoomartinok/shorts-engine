@@ -48,7 +48,6 @@ jobs:
       - name: npm test
         shell: bash
         run: |
-          shopt -s extglob
           archivos=(tests/verificacion.test.mjs)
           filtro=()
           case "${{ matrix.parte }}" in
@@ -56,7 +55,12 @@ jobs:
             # Si coincide el ancestro <root>, Node ejecuta todo.
             horizontal) filtro=(--test-name-pattern '^(?!vertical:|<root>$).+') ;;
             salidas) archivos=(tests/{demo,salidas}.test.mjs) ;;
-            resto) archivos=(tests/!(demo|salidas|verificacion).test.mjs) ;;
+            resto)
+              # En este runner, dejar que Node descubra todo salvo los tres
+              # archivos que ya se ejecutan en los demás grupos.
+              mv tests/{demo,salidas,verificacion}.test.mjs "$RUNNER_TEMP/"
+              archivos=()
+              ;;
           esac
           log="$RUNNER_TEMP/pruebas.log"
           npm test -- --test-reporter=spec "${filtro[@]}" "${archivos[@]}" | tee "$log"
