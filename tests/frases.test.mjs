@@ -57,3 +57,13 @@ for(const desfase of [1,2,3]) test('un impulso corrido '+desfase+' muestras pasa
   impulso[8000]=.5
   comprobar(impulso,desfase)
 })
+
+// Dos impulsos iguales pueden dar una coincidencia falsa en cero a la grilla
+// de cuatro muestras: uno cae fuera de la grilla y el otro, corrido, cae dentro.
+test('dos impulsos iguales corridos 3201 muestras informan su desfase real',()=>{
+  const impulso=new Float32Array(48000)
+  impulso[4799]=.5
+  impulso[8000]=.5
+  comprobar(impulso,0)
+  assert.throws(()=>comprobar(impulso,3201),/corrido 3201 muestras/)
+})
