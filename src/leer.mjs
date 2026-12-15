@@ -1,6 +1,7 @@
 import Ajv from 'ajv/dist/2020.js'
 import { readFileSync } from 'node:fs'
 import { hash, recurso } from '../scripts/reglas.mjs'
+import { glifoDe } from './texto.mjs'
 import { FORMATOS, zonaSegura } from './formatos.mjs'
 import { separar, ancla, ayudaAncla } from './subtitulos.mjs'
 import { FPS, porCuadro } from './reloj.mjs'
@@ -51,35 +52,12 @@ const tomas = ajv.compile({type:'object',propertyNames:nombreToma,additionalProp
   type:'array',minItems:1,items:objeto({palabra:texto,inicio:entero,fin:entero})
 }})
 
-// Los dos registros Unicode de Archivo Bold usan cmap formato 4 (BMP).
-function mapa(b) {
-  const u = p=>b.readUInt16BE(p)
-  const tabla = b.readUInt32BE(b.indexOf('cmap')+8)
-  const p = tabla+b.readUInt32BE(tabla+8)
-  if (u(p)!==4) throw Error('ENTORNO cmap incompatible')
-  const n = u(p+6)
-  return letra=>{
-    const c = letra.codePointAt(0)
-    for (let i=p+14;i<p+14+n;i+=2) {
-      if (c>u(i)) continue
-      const primero = u(i+n+2)
-      if (c<primero) return false
-      const delta = u(i+2*n+2), r = i+3*n+2
-      const g = u(r) ? u(r+u(r)+2*(c-primero)) : c
-      return g!==0 && ((g+delta)&65535)!==0
-    }
-    return false
-  }
-}
-
 let glifo
 function glifoDeArchivo() {
   if (!glifo) {
     const fuente = JSON.parse(readFileSync('assets.json')).find(a=>a.ruta.endsWith('.ttf'))
     if (!fuente) throw Error('ENTORNO falta fuente')
-    const b = readFileSync(fuente.ruta)
-    recurso(fuente,b)
-    glifo = mapa(b)
+    glifo = glifoDe(fuente)
   }
   return glifo
 }
@@ -112,6 +90,7 @@ export function validar(datos, palabras) {
     revisar(e.id+' rotulo',e.rotulo)
     revisar(e.id+' texto',e.texto)
     for (const b of e.subtitulos?.bloques ?? []) revisar(e.id+' bloque',b.texto)
+    for (const v of e.subtitulos?.enfasis ?? []) revisar(e.id+' enfasis',v)
     for (const {toma} of e.voz) if (Object.hasOwn(palabras,toma))
       for (const p of palabras[toma]) revisar(e.id+' '+toma,p.palabra)
     if (e.ventana<porCuadro(datos.fps)) errores.push(e.id+' ventana menor que un cuadro')
