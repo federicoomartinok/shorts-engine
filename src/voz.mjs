@@ -3,38 +3,49 @@ import { porCuadro } from './reloj.mjs'
 export const VENTANA = 4800
 
 // Correlación normalizada de mezcla[a, b) contra el audio corrido hasta 6400
-// muestras (133 ms) a cada lado. El desfase se prueba cada 4 muestras, pero la
-// correlación usa todas: saltear muestras de la mezcla puede convertir un pico
-// fuera de la grilla en una coincidencia falsa en cero. Se afina alrededor del
-// máximo de a una muestra. Si la mezcla es toda cero, o la mejor correlación
-// de la grilla no explica la señal, se repite entera de a una muestra.
+// muestras (133 ms) a cada lado. El desfase se prueba cada 4 muestras sobre
+// una de cada cuatro muestras de la mezcla, y el candidato se recalcula con
+// todas: una coincidencia salteada puede no sostenerse entera. Si la mejor
+// correlación no explica la señal, se repite entera de a una muestra.
+
+// Un falso parecido de dos impulsos iguales, uno fuera de la grilla, da 0.707
+// con todas las muestras; con impulsos desparejos llega a 0.89. Por debajo de
+// 0.9 la mejor correlación no explica la señal y la búsqueda se repite entera.
+const UMBRAL=.9
+
 export function correlacion(audio,mezcla,a,b,paso=4) {
-  let energia=0
-  for (let j=a;j<b;j++) energia+=mezcla[j]**2
-  if (!energia && paso>1) return correlacion(audio,mezcla,a,b,1)
-  function en(d) {
+  let energiaGruesa=0
+  for (let j=a;j<b;j+=paso) energiaGruesa+=mezcla[j]**2
+  if (!energiaGruesa && paso>1) return correlacion(audio,mezcla,a,b,1)
+  let energia=energiaGruesa
+  if (paso>1) {
+    energia=0
+    for (let j=a;j<b;j++) energia+=mezcla[j]**2
+  }
+  function en(d,salto,base) {
     let suma=0,potencia=0
-    for (let j=a;j<b;j++) {
+    for (let j=a;j<b;j+=salto) {
       const x=audio[j+d]||0
       suma+=x*mezcla[j]
       potencia+=x*x
     }
-    return suma/Math.sqrt(energia*potencia||1)
+    return suma/Math.sqrt(base*potencia||1)
   }
   const grueso=[]
   let r=-1, desfase=0
   for (let d=-6400;d<=6400;d+=paso) {
-    const v=en(d)
+    const v=en(d,paso,energiaGruesa)
     grueso.push([d,v])
     if (v>r) { r=v; desfase=d }
   }
-  if (!(r>0.9) && paso>1) return correlacion(audio,mezcla,a,b,1)
   const centro=desfase
+  r=-1
   for (let d=centro-paso+1;d<centro+paso;d++) {
-    const v=en(d)
+    const v=en(d,1,energia)
     if (v>r) { r=v; desfase=d }
   }
-  const ambiguo=grueso.some(([d,v])=>Math.abs(d-desfase)>800 && v>r*0.85)
+  if (!(r>UMBRAL) && paso>1) return correlacion(audio,mezcla,a,b,1)
+  const ambiguo=grueso.some(([d,v])=>Math.abs(d-desfase)>800 && v>r*0.85 && en(d,1,energia)>r*0.85)
   return {r,desfase,ambiguo}
 }
 

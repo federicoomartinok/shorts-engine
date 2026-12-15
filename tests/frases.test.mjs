@@ -1,6 +1,6 @@
 ﻿import test from 'node:test'
 import assert from 'node:assert/strict'
-import { frases } from '../src/voz.mjs'
+import { frases, correlacion } from '../src/voz.mjs'
 
 function comprobar(mezcla,desfase) {
   const prueba=frases([{id:'larga',voz:[{toma:'a',muestra:0,largo:mezcla.length,palabras:[{muestra:0,largo:mezcla.length}]}]}])
@@ -66,4 +66,20 @@ test('dos impulsos iguales corridos 3201 muestras informan su desfase real',()=>
   impulso[8000]=.5
   comprobar(impulso,0)
   assert.throws(()=>comprobar(impulso,3201),/corrido 3201 muestras/)
+})
+
+// El umbral descarta un falso parecido bastante bueno: con impulsos
+// desparejos, uno fuera de la grilla, la coincidencia en cero da 0.89 con
+// todas las muestras. Si el umbral bajara de ahí, la búsqueda entera no se
+// repetiría y el desfase real volvería a informarse cero.
+test('un falso parecido de 0.89 no tapa el desfase real',()=>{
+  const mezcla=new Float32Array(48000)
+  mezcla[4799]=.4
+  mezcla[8000]=.78
+  const audio=new Float32Array(48000)
+  audio[8000]=.4
+  audio[11201]=.78
+  const {r,desfase}=correlacion(audio,mezcla,0,48000)
+  assert.ok(r>.99,'la búsqueda entera encuentra el desfase real')
+  assert.equal(desfase,3201)
 })
