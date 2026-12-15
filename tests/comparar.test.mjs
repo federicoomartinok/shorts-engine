@@ -15,6 +15,14 @@ test('listas iguales con nombres repetidos',()=>comparar(base,base))
 test('falta una prueba',()=>assert.throws(()=>comparar(doble,base),/Linux 5 Windows 4/))
 test('sobra una prueba',()=>assert.throws(()=>comparar(base,doble),/Linux 4 Windows 5/))
 test('grupo sin lista',()=>assert.throws(()=>comparar(base,{...base,resto:''}),/sin lista/))
+test('entrada sin archivo ni nombre',()=>{
+  const resto=JSON.stringify([{resultado:'pass'}])
+  assert.throws(()=>comparar({...base,resto},{...base,resto}),/sin archivo o nombre/)
+})
+test('entrada sin nombre',()=>{
+  const resto=JSON.stringify([{archivo:'a',resultado:'pass'}])
+  assert.throws(()=>comparar({...base,resto},{...base,resto}),/sin archivo o nombre/)
+})
 for(const resultado of ['skip','todo','cancelada']) test('sin declarar '+resultado,()=>{
   const resto=JSON.stringify([{...caso,resultado}])
   assert.throws(()=>comparar(base,{...base,resto}),new RegExp(resultado))
