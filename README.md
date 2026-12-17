@@ -6,11 +6,11 @@ A programmatic video render engine for Shorts and long videos: one script, rende
 [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue)](LICENSE)
 
 - **What it does:** reads a script (`escenas.json`) and the timing of each spoken word (`palabras.json`), and renders one MP4 per output, for example horizontal 1920×1080 and vertical 1080×1920. It was built for long videos, so it is not only for Shorts.
-- **Who it is for:** programs and people that need a repeatable video render. [ShortForge](https://github.com/federicoomartinok/shortforge) uses it as a dependency.
+- **Who it is for:** programs and people that need a repeatable video render. It is meant to be used by [ShortForge](https://github.com/federicoomartinok/shortforge) later on; ShortForge does not depend on it yet.
 - **Checked, not trusted:** each candidate video is decoded and compared with what the engine composed. Nothing is published unless every output passes.
-- **Runs anywhere:** Windows and Linux, with or without a graphics card. Encoding is done in software (`libx264`).
+- **Tested on:** Windows x64 and Linux x64. No graphics card is needed. Encoding is done in software (`libx264`).
 
-> **Early:** the sound is synthesized from the word timings, and the bundled demo is the only ready-made entry point. To render your own project, call `leer(dir)` and `trabajo(dir, datos)` from `src/` in your own code.
+> **Early:** the sound is synthesized from the word timings, and the bundled demo is the only ready-made entry point. To render your own project, see [Your own project](#your-own-project).
 
 <img src="assets/diagramas/recorrido.svg" alt="The demo uses escenas.json and the word timings of palabras.json. Both outputs are checked before rendering. For each one, horizontal 16:9 first and then vertical 9:16, the audio is mixed at the project's volume, the frames are drawn, encoded, and the mp4 is verified. Only if both pass are both approved. A single aprobado.json names, for each output, the run in corridas/{id}/salida.mp4. If a check fails, nothing is published and the previous runs are kept." width="720">
 
@@ -54,7 +54,7 @@ Each process has an inactivity timeout of 30 s; change it in milliseconds with `
 
 ## Configuration (`escenas.json`)
 
-The script lists `salidas` (outputs) and `escenas` (scenes). See [`ejemplos/demo/escenas.json`](ejemplos/demo/escenas.json) for a working one.
+The script requires `version` (always `1`), `fps`, `salidas` (outputs), `total` and `escenas` (scenes); `audio` is optional. `total` is the number of `CIERTO` or `FALSO` verdicts in the script (`?` does not count). See [`ejemplos/demo/escenas.json`](ejemplos/demo/escenas.json) for a working one.
 
 - `fps`: 24, 25, 30, 50 or 60.
 - `audio.lufs`: target loudness, from -24 to -12 LUFS (default -14).
@@ -65,6 +65,32 @@ The script lists `salidas` (outputs) and `escenas` (scenes). See [`ejemplos/demo
 **Anchors.** `veredicto.en` says when the verdict appears. `@cierto` is the first time that word is said, `@cierto$` the last, `@cierto#2` the second. `@cierto#2+0.3` adds 0.3 s. Words with digits or signs go in single quotes: `@'C++'#2+0.3`, `@'C#'$`, `@'-2'`. To search one take: `@voz-32:cierto`. Matching ignores case, NFC/NFD form and punctuation at the edges, so `¿Cierto?` matches `cierto`.
 
 **Subtitles.** `"subtitulos": {"palabras": 3, "enfasis": ["cuadrado"]}` groups up to three words and breaks at a pause (`pausa`, default 19 200 samples = 0.4 s). `renglones` sets one to four lines (default two). For hand-set timing use `"subtitulos": {"bloques": [{"texto": "Un cuadrado", "inicio": 40000, "fin": 120000}]}`, with times in samples from the start of the scene. The text must match the spoken words, in order. A block far from its voice shows `BLOQUE_LEJOS_DE_LA_VOZ` in the console and in `linea.avisos`.
+
+### Your own project
+
+Put `escenas.json` and `palabras.json` in one folder. `palabras.json` maps each take name used in `voz` to its words, in order and without overlap:
+
+```json
+{
+  "lado": [
+    {"palabra": "Un", "inicio": 48000, "fin": 72000},
+    {"palabra": "cuadrado", "inicio": 86400, "fin": 120000}
+  ]
+}
+```
+
+`inicio` and `fin` are whole numbers of samples at 48 kHz, counted from the start of the take, and the words joined must match the `frase` of that take.
+
+There is no command for this yet. Write a small module at the repository root, for example `render.mjs`:
+
+```js
+import { leer } from './src/leer.mjs'
+import { trabajo } from './src/trabajo.mjs'
+
+await trabajo('build/my-project', leer('my-project'))
+```
+
+Run it **from the repository root** (`node render.mjs`): `assets.json` and the font are read relative to the current directory. The result is in `build/my-project/aprobado.json`.
 
 ## What is checked before a render
 
