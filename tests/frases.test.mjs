@@ -1,6 +1,6 @@
 ﻿import test from 'node:test'
 import assert from 'node:assert/strict'
-import { frases } from '../src/voz.mjs'
+import { frases, correlacion } from '../src/voz.mjs'
 
 function comprobar(mezcla,desfase) {
   const prueba=frases([{id:'larga',voz:[{toma:'a',muestra:0,largo:mezcla.length,palabras:[{muestra:0,largo:mezcla.length}]}]}])
@@ -56,4 +56,47 @@ for(const desfase of [1,2,3]) test('un impulso corrido '+desfase+' muestras pasa
   const impulso=new Float32Array(48000)
   impulso[8000]=.5
   comprobar(impulso,desfase)
+})
+
+// Dos impulsos iguales pueden dar una coincidencia falsa en cero a la grilla
+// de cuatro muestras: uno cae fuera de la grilla y el otro, corrido, cae dentro.
+test('dos impulsos iguales corridos 3201 muestras informan su desfase real',()=>{
+  const impulso=new Float32Array(48000)
+  impulso[4799]=.5
+  impulso[8000]=.5
+  comprobar(impulso,0)
+  assert.throws(()=>comprobar(impulso,3201),/corrido 3201 muestras/)
+})
+
+// Una cadena de nueve impulsos iguales separados 3201 muestras deja a la
+// búsqueda de a cuatro un falso parecido en cero: con todas las muestras vale
+// 8/9 (0.8888888888888888). Si el umbral bajara por debajo de ese valor, la
+// búsqueda entera no se repetiría y el desfase real volvería a informarse cero.
+test('un falso parecido de 8/9 no tapa el desfase real',()=>{
+  const mezcla=new Float32Array(48000)
+  const audio=new Float32Array(48000)
+  for(let i=0;i<9;i++) {
+    mezcla[4000+i*3201]=1
+    audio[4000+i*3201+3201]=1
+  }
+  const {r,desfase}=correlacion(audio,mezcla,0,48000)
+  assert.ok(r>.99,'la búsqueda entera encuentra el desfase real')
+  assert.equal(desfase,3201)
+})
+
+// La grilla de cuatro muestras ve una coincidencia lejana en 1600 con
+// correlación 0.8, pero con todas las muestras baja a 0.7302967433402214.
+// No es ambigua.
+test('una coincidencia lejana de la grilla que no se sostiene no marca ambigüedad',()=>{
+  const mezcla=new Float32Array(48000)
+  const audio=new Float32Array(48000)
+  for(let i=0;i<5;i++) {
+    mezcla[4000+i*1600]=1
+    audio[4000+i*1600]=1
+  }
+  mezcla[4001]=1
+  const {r,desfase,ambiguo}=correlacion(audio,mezcla,0,48000)
+  assert.equal(r,Math.sqrt(5/6))
+  assert.equal(desfase,0)
+  assert.equal(ambiguo,false)
 })
