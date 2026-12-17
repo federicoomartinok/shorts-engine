@@ -13,3 +13,32 @@ for (const [nombre,codigo] of [['U+2800','\u2800'],['U+0600','\u0600'],['U+FFF9'
     datos.escenas[0].texto=codigo
     assert.throws(()=>validar(datos,palabras),/pregunta texto GLIFO_FALTA/)
   })
+
+test('validar revisa el glifo en rótulo, bloques y palabras de la toma',()=>{
+  for (const [campo,cambiar] of [
+    ['rotulo',(datos,palabras)=>{datos.escenas[0].rotulo='\u2800'}],
+    ['bloque',(datos,palabras)=>{datos.escenas[0].subtitulos={bloques:[{texto:'\u2800',inicio:0,fin:24000}]}}],
+    ['lado',(datos,palabras)=>{
+      palabras.lado[0].palabra='\u2800'
+      datos.escenas[0].voz[0].frase=palabras.lado.map(p=>p.palabra).join(' ')
+    }]
+  ]) {
+    const {datos,palabras}=guion()
+    cambiar(datos,palabras)
+    assert.throws(()=>validar(datos,palabras),new RegExp('pregunta '+campo+' GLIFO_FALTA'))
+  }
+})
+
+test('validar revisa el glifo en los énfasis',()=>{
+  const {datos,palabras}=guion()
+  datos.escenas[0].subtitulos={palabras:3,enfasis:['\u2800']}
+  assert.throws(()=>validar(datos,palabras),/pregunta enfasis GLIFO_FALTA/)
+})
+
+test('validar acepta texto con acentos',()=>{
+  const {datos,palabras}=guion()
+  datos.escenas[0].texto='Árbol, canción y pingüino.'
+  datos.escenas[0].rotulo='Lección'
+  datos.escenas[0].subtitulos={bloques:[{texto:'canción',inicio:0,fin:24000}],enfasis:['canción']}
+  assert.doesNotThrow(()=>validar(datos,palabras))
+})
