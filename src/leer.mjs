@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs'
 import { hash, recurso } from '../scripts/reglas.mjs'
 import { MODULOS } from './modulos.mjs'
 import { conAnclas, revisarParametros, capasSinDibujo } from './registro.mjs'
-import { VISIBLE } from './texto.mjs'
+import { VISIBLE, glifoDe } from './texto.mjs'
 import { FORMATOS, zonaSegura } from './formatos.mjs'
 import { separar, ayudaAncla } from './subtitulos.mjs'
 import { FPS, porCuadro } from './reloj.mjs'
@@ -55,6 +55,23 @@ const tomas = ajv.compile({type:'object',propertyNames:nombreToma,additionalProp
   type:'array',minItems:1,items:objeto({palabra:texto,inicio:entero,fin:entero})
 }})
 
+let glifo
+function glifoDeArchivo() {
+  if (!glifo) {
+    const fuente = JSON.parse(readFileSync('assets.json')).find(a=>a.ruta.endsWith('.ttf'))
+    if (!fuente) throw Error('ENTORNO falta fuente')
+    glifo = glifoDe(fuente)
+  }
+  return glifo
+}
+
+// Los textos de los parámetros, cada uno con su ruta.
+function textos(valor,ruta) {
+  if (typeof valor==='string') return [[ruta,valor]]
+  if (!valor || typeof valor!=='object') return []
+  return Object.entries(valor).flatMap(([k,v])=>textos(v,ruta+'/'+k))
+}
+
 export function validar(datos, palabras, modulos=MODULOS) {
   const errores = []
   for (const [test,entrada] of [[guionDe(modulos),datos],[tomas,palabras]]) {
@@ -76,9 +93,17 @@ export function validar(datos, palabras, modulos=MODULOS) {
   }
   for (const id of repetidos(datos.escenas.map(e=>e.id))) errores.push(id+' ID repetido')
   const dicho = texto=>separar(texto.normalize('NFC')).join(' ')
+  const tiene = glifoDeArchivo()
+  const sinGlifo = texto=>[...texto].some(c=>!/\s/.test(c) && !tiene(c))
+  const revisar = (campo,texto)=>{ if (sinGlifo(texto)) errores.push(campo+' GLIFO_FALTA') }
   for (const e of datos.escenas) {
     const modulo = modulos[e.anim]
     errores.push(...revisarParametros(e.id,modulo,e.parametros),...capasSinDibujo(e,modulo))
+    for (const [ruta,texto] of textos(e.parametros,'parametros')) revisar(e.id+' '+ruta,texto)
+    for (const b of e.subtitulos?.bloques ?? []) revisar(e.id+' bloque',b.texto)
+    for (const v of e.subtitulos?.enfasis ?? []) revisar(e.id+' enfasis',v)
+    for (const {toma} of e.voz) if (Object.hasOwn(palabras,toma))
+      for (const p of palabras[toma]) revisar(e.id+' '+toma,p.palabra)
     if (e.ventana<porCuadro(datos.fps)) errores.push(e.id+' ventana menor que un cuadro')
     if (e.ventana!==undefined && e.voz.at(-1)?.pausa!==undefined) errores.push(e.id+' pausa con ventana')
     if (e.recortarVoz && e.ventana===undefined) errores.push(e.id+' recortarVoz sin ventana')

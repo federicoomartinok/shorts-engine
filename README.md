@@ -1,65 +1,135 @@
 # shorts-engine
 
-Nació para videos largos. Pese al nombre, genera video 16:9 y 9:16 desde un mismo guion.
+A programmatic video render engine for Shorts and long videos: one script, rendered as 16:9 and 9:16, checked before anything is published.
 
-<img src="assets/diagramas/recorrido.svg" alt="La demo usa escenas.json y los tiempos de palabras.json. Se chequean las dos salidas antes de renderizar. Para cada una, primero horizontal 16:9 y después vertical 9:16, se mezcla el audio al volumen del proyecto, se dibuja, se codifica y se verifica el mp4. Solo si ambas pasan se aprueban las dos. Un solo aprobado.json nombra, para cada salida, la corrida de corridas/{id}/salida.mp4. Si falla una verificación, no se publica ninguna y se conservan las anteriores." width="720">
+[![CI](../../actions/workflows/ci.yml/badge.svg?branch=main)](../../actions/workflows/ci.yml?query=branch%3Amain)
+[![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue)](LICENSE)
 
-El diagrama se escribe desde `scripts/diagrama.mjs`: después de cambiarlo, `npm run diagrama` y copiar en `assets.json` el sha256 que imprime.
+- **What it does:** reads a script (`escenas.json`) and the timing of each spoken word (`palabras.json`), and renders one MP4 per output, for example horizontal 1920×1080 and vertical 1080×1920. It was built for long videos, so it is not only for Shorts.
+- **Who it is for:** programs and people that need a repeatable video render. It is meant to be used by [ShortForge](https://github.com/federicoomartinok/shortforge) later on; ShortForge does not depend on it yet.
+- **Checked, not trusted:** each candidate video is decoded and compared with what the engine composed. Nothing is published unless every output passes.
+- **Tested on:** Windows x64 and Linux x64. No graphics card is needed. Encoding is done in software (`libx264`).
 
-Requiere Node ≥22 (CI en 26), FFmpeg con libx264 y FFprobe en PATH o indicados por MOTOR_FFMPEG y MOTOR_FFPROBE. Probado con FFmpeg 9.1 en Windows x64. El motor no distribuye ni instala FFmpeg.
+> **Early:** the sound is synthesized from the word timings, and the bundled demo is the only ready-made entry point. To render your own project, see [Your own project](#your-own-project).
+
+<img src="assets/diagramas/recorrido.svg" alt="The demo uses escenas.json and the word timings of palabras.json. Both outputs are checked before rendering. For each one, horizontal 16:9 first and then vertical 9:16, the audio is mixed at the project's volume, the frames are drawn, encoded, and the mp4 is verified. Only if both pass are both approved. A single aprobado.json names, for each output, the run in corridas/{id}/salida.mp4. If a check fails, nothing is published and the previous runs are kept." width="720">
+
+Words in the picture: **escenas.json** is the script, **palabras.json** holds the word timings, and **aprobado.json** is the single file that says which render is the approved one. The labels inside the diagram are in Spanish.
+
+## See it in action
+
+The bundled demo is two cards (`ejemplos/demo/`) rendered in both formats: 12 s, 1080p, 30 fps.
+
+![Second card of the demo](tests/oro/win32-x64/330.png)
+
+## Quick start
+
+Needs [Node.js](https://nodejs.org) 22+, plus FFmpeg and FFprobe with `libx264`, on your `PATH` or named in `MOTOR_FFMPEG` and `MOTOR_FFPROBE`. It is tested with FFmpeg 9.1 on Windows x64 and Linux x64 (CI runs both). The engine does not ship or install FFmpeg.
 
 ```sh
+git clone https://github.com/federicoomartinok/shorts-engine
+cd shorts-engine
 npm ci
 npm test
 npm run demo
 ```
 
-La demo sintetiza el sonido y verifica cada candidato antes de publicar las salidas (12 s, 1080p30). Además de pistas, volumen y marcas, compara los tres canales de cada cuadro con la composición y el audio con la mezcla por bandas en ventanas de 100 ms. Consultá los [límites medidos de la verificación](VERIFICACION.md). El plazo sin avance de cada proceso se ajusta en milisegundos con MOTOR_PLAZO_MS.
+| Script | What it does |
+|---|---|
+| `npm run demo` | renders and verifies the demo, then prints the approved MP4 paths |
+| `npm test` | runs the whole test suite (one file at a time) |
+| `npm run check` | repository rules: privacy, file sizes, licenses, asset hashes, commit messages |
+| `npm run diagrama` | rebuilds the diagram above from `scripts/diagrama.mjs` |
 
-## Dónde queda el video
+Each process has an inactivity timeout of 30 s; change it in milliseconds with `MOTOR_PLAZO_MS`. The render runs at low priority and needs about 1 GB of free memory. If the demo stops, the exit code says why: `2` for a missing FFmpeg or encoder (`ENTORNO`, `CODIFICADOR`), `3` for a PC problem such as low memory, `1` for anything else.
 
-La demo imprime las dos rutas aprobadas. Leé `build/demo/aprobado.json`: es un único indicador con la lista `salidas`. De cada una, `id` y `corrida` identifican la carpeta `build/demo/<id>/corridas/<corrida>/`, que contiene `salida.mp4`, `linea.json`, `firmas.bin` y `mezcla.wav`; `sha256` guarda la huella de esos cuatro archivos.
+## How a render works
 
-El indicador se cambia con un solo reemplazo, después de verificar todas las salidas: nombra las de la corrida nueva o las de la anterior, nunca una mezcla. Si falla la composición, la verificación o ese reemplazo, sigue nombrando las anteriores. Solo se borran las corridas que no nombra, y ninguna si no se puede leer. La carpeta rechazada queda disponible hasta que termine la siguiente corrida de esa salida. Para conservar una versión anterior, copiala antes de volver a ejecutar la demo.
+1. The script and timings are validated, and every output is compiled to a timeline before any frame is drawn.
+2. Outputs are rendered one at a time, each in its own folder. Audio is mixed to the project's volume.
+3. Each candidate MP4 is decoded and verified against references from the same run: frames, audio, sync marks, format and loudness. Details and measured limits are in [VERIFICACION.md](VERIFICACION.md).
+4. Only when all outputs pass, `aprobado.json` is replaced in one step. If anything fails, it keeps naming the previous runs.
 
-![Segunda tarjeta de la demo](tests/oro/win32-x64/330.png)
+**Where the video ends up.** After `npm run demo`, read `build/demo/aprobado.json`. Its list `salidas` has, for each output, an `id` and a `corrida` (run). The video is `build/demo/<id>/corridas/<corrida>/salida.mp4`, next to `linea.json` (the timeline), `firmas.bin` (reference signatures) and `mezcla.wav` (the audio mix). `sha256` is the fingerprint of those four files. Only runs not named by `aprobado.json` are deleted, and none if it cannot be read. To keep an older version, copy it before rendering again.
 
-## Configuración en `escenas.json`
+## Configuration (`escenas.json`)
 
-- `fps` admite 24, 25, 30, 50 y 60 cuadros por segundo.
-- `audio.lufs` fija el volumen objetivo del proyecto entre -24 y -12 LUFS, con -14 por defecto.
+The script requires `version` (always `1`), `fps`, `salidas` (outputs), `total` and `escenas` (scenes); `audio` is optional. `total` is the number of `CIERTO` or `FALSO` verdicts in the script (`?` does not count). See [`ejemplos/demo/escenas.json`](ejemplos/demo/escenas.json) for a working one.
 
-## Animaciones y parámetros
+- `fps`: 24, 25, 30, 50 or 60.
+- `audio.lufs`: target loudness, from -24 to -12 LUFS (default -14).
+- `salidas[]`: `id`, `formato` (`horizontal` or `vertical`) and `zonas`, the margins in pixels (`arriba`, `derecha`, `abajo`, `izquierda`) that the app's buttons cover. The text stays inside the safe area; without `zonas` you get `ZONA_FALTA`.
+- `escenas[]`: `id`, `anim` (`tarjeta`), `parametros` (for `tarjeta`: `rotulo`, the label, and `texto`), `voz`, and optionally `ventana` (fixed length in samples), `recortarVoz`, `subtitulos` and `veredicto`.
+- `voz`: the takes of the scene, such as `"voz": [{"toma":"a","frase":"uno","pausa":8000},{"toma":"b","frase":"dos"}]`. Each take starts after the last word before it plus its `pausa`, in samples at 48 kHz. Take names use lowercase `a`–`z`, digits and hyphens. A silent scene is `"voz": []` with `ventana` and no subtitles.
 
-Cada escena elige su animación con `anim` y le pasa `parametros`:
+**Animations and parameters.** Each scene picks its animation with `anim` and passes it `parametros`:
 
 ```json
 { "id": "respuesta", "anim": "tarjeta", "voz": [], "ventana": 48000,
   "parametros": { "rotulo": "02   /   RESPUESTA", "texto": "Cuatro iguales." } }
 ```
 
-`src/modulos.mjs` exporta el registro. Un módulo es `{nombre, version, esquema, ejemplo, componer: {horizontal, vertical}, dibujar}`: para sumar uno se crea su archivo y se agrega una línea ahí. El JSON nunca carga código. El `esquema` lleva `additionalProperties: false` en la raíz y un campo que sea un instante se marca con `ancla: true`, solo dentro de `properties` e `items`. El módulo recibe el cuadro absoluto, ya resuelto, y `linea.json` guarda esos parámetros y la `version` del módulo.
+`src/modulos.mjs` exports the registry. A module is `{nombre, version, esquema, ejemplo, componer: {horizontal, vertical}, dibujar}`: to add one, create its file and add one line there. The JSON never loads code. The `esquema` (JSON Schema) needs `additionalProperties: false` at the root, and a field that is a point in time is marked with `ancla: true`, only inside `properties` and `items`. The module receives the absolute frame, already resolved; `linea.json` keeps those parameters and the module `version`.
 
-Entre los campos marcados de un mismo objeto, `en` es un instante dentro de la escena, `desde` y `hasta` marcan lo que dura una acción y `sale` es el cuadro desde el que ya no se ve (si falta, el final). Terminada la acción en `hasta`, lo dibujado sigue en pantalla hasta `sale`.
+Among the marked fields of one object, `en` is an instant inside the scene, `desde` and `hasta` bound an action, and `sale` is the frame from which it is no longer shown (the end of the scene if missing). After the action ends at `hasta`, what was drawn stays on screen until `sale`. Times out of order give `TIEMPOS_DESORDENADOS`.
 
-Por ahora solo `tarjeta` dibuja subtítulos, marcador y sello. Un módulo sin `dibujaCapas` no admite `veredicto` ni `subtitulos` (`CAPA_SIN_DIBUJO`) y no genera subtítulos automáticos.
+For now only `tarjeta` draws subtitles, score and stamp. A module without `dibujaCapas` rejects `veredicto` and `subtitulos` (`CAPA_SIN_DIBUJO`) and gets no automatic subtitles.
 
-## Anclas y subtítulos
+**Anchors.** An anchor is a number (seconds from the start of the scene), a word such as `@cierto`, `fin` or `fin-0.5`. `veredicto.en`, which says when the verdict appears, and the marked parameters take one. `@cierto` is the first time that word is said, `@cierto$` the last, `@cierto#2` the second. `@cierto#2+0.3` adds 0.3 s. Words with digits or signs go in single quotes: `@'C++'#2+0.3`, `@'C#'$`, `@'-2'`. To search one take: `@voz-32:cierto`. Matching ignores case, NFC/NFD form and punctuation at the edges, so `¿Cierto?` matches `cierto`.
 
-Un ancla es un número (segundos desde el inicio de la escena), una palabra como `@cierto`, `fin` o `fin-0.5`. En `veredicto.en` y en los parámetros, `@cierto` elige la primera aparición y `@cierto$` la última. Para palabras con cifras o signos usá comillas simples. Por ejemplo, `@'C++'#2+0.3` marca 0,3 segundos después de la segunda aparición de C++, `@'C#'$` marca el último C# y `@'-2'` busca el número negativo. Los sufijos se escriben fuera de las comillas.
+**Subtitles.** `"subtitulos": {"palabras": 3, "enfasis": ["cuadrado"]}` groups up to three words and breaks at a pause (`pausa`, default 19 200 samples = 0.4 s). `renglones` sets one to four lines (default two). For hand-set timing use `"subtitulos": {"bloques": [{"texto": "Un cuadrado", "inicio": 40000, "fin": 120000}]}`, with times in samples from the start of the scene. The text must match the spoken words, in order. A block far from its voice shows `BLOQUE_LEJOS_DE_LA_VOZ` in the console and in `linea.avisos`.
 
-Cada escena declara `voz`, por ejemplo `"voz": [{"toma":"a","frase":"uno","pausa":8000},{"toma":"b","frase":"dos"}]`. Cada toma empieza al terminar la última palabra anterior más su pausa en muestras. Los nombres admiten letras minúsculas de a a z y números, con guiones entre grupos, sin repetir una toma en la escena. Con `ventana` omití la pausa final. Para una escena muda usá `"voz": []` con `ventana` y sin subtítulos.
+### Your own project
 
-`@cierto#2` y `@cierto$` buscan la segunda y la última aparición en toda la escena. Para limitar la búsqueda usá `@voz-32:cierto`. La selección se hace antes de recortar. Si la palabra queda afuera, ningún ajuste la recupera.
+Put `escenas.json` and `palabras.json` in one folder. `palabras.json` maps each take name used in `voz` to its words, in order and without overlap:
 
-Las anclas y el énfasis ignoran mayúsculas, diferencias entre NFC y NFD y puntuación de frase en los bordes. Así, `¿Cierto?` coincide con `cierto`. Se conservan los acentos y los signos distintivos como `+`, `#`, `%`, `$`, `&`, `@` y el menos de un número.
+```json
+{
+  "lado": [
+    {"palabra": "Un", "inicio": 48000, "fin": 72000},
+    {"palabra": "cuadrado", "inicio": 86400, "fin": 120000}
+  ]
+}
+```
 
-Cada escena puede incluir `"subtitulos": {"palabras": 3, "enfasis": ["cuadrado"]}`. Se agrupan hasta tres entradas de la toma y se corta al llegar a una pausa de 19 200 muestras (0,4 s), ajustable con `pausa`. El énfasis se aplica por palabra mientras se dice. También se puede destacar una entrada completa. Los bloques usan dos renglones por defecto y admiten de uno a cuatro con `renglones`.
+`inicio` and `fin` are whole numbers of samples at 48 kHz, counted from the start of the take, and the words joined must match the `frase` of that take.
 
-Para fijar los tiempos a mano, usá por ejemplo `"subtitulos": {"bloques": [{"texto": "Un cuadrado", "inicio": 40000, "fin": 120000}, {"texto": "tiene cuatro lados", "inicio": 130000, "fin": 260000}]}`. Los tiempos son muestras desde el comienzo de la escena a 48 kHz. Quien escribe el bloque decide cuándo aparece, incluso antes de la voz. Los textos deben reproducir las palabras que se oyen, en orden. Ningún bloque cruza entre tomas. Si se conocen los tiempos por palabra y el bloque no coincide en el tiempo con ninguna de las suyas, aparece `BLOQUE_LEJOS_DE_LA_VOZ` en consola y en `linea.avisos`.
+There is no command for this yet. Write a small module at the repository root, for example `render.mjs`:
 
-## Qué se comprueba antes del render
+```js
+import { leer } from './src/leer.mjs'
+import { trabajo } from './src/trabajo.mjs'
 
-El motor controla las cajas y el dibujo de cada cuadro. Para medir la visibilidad compara la composición con tinta y sin ella tras la entrada, al 25 %, 50 % y 75 %, en el último cuadro visible y cuando cambian otras capas declaradas, incluidos sello, marcador y subtítulos. También comprueba las palabras destacadas. Un cambio entre muestras puede pasar inadvertido.
+await trabajo('build/my-project', leer('my-project'))
+```
 
-Los módulos son código de confianza. El control intercepta las llamadas de texto durante la composición y el dibujo, incluso sobre otro lienzo. Si un módulo pega como imagen texto ya dibujado en otro lienzo fuera de ese control, el motor no lo detecta.
+Run it **from the repository root** (`node render.mjs`): `assets.json` and the font are read relative to the current directory. The result is in `build/my-project/aprobado.json`.
+
+## What is checked before a render
+
+- **The script:** schema, repeated ids, words that do not match their `frase`, a voice that does not fit the scene (`VOZ_NO_ENTRA`), a scene without voice and without `ventana` (`VENTANA_FALTA`), and a repeated take (`TOMA_REPETIDA`).
+- **The font:** every character of every text must exist in the bundled font, or you get `GLIFO_FALTA`.
+- **The drawing:** all text goes through one function. The engine checks that what is drawn is what the script declares, at the same scale on both axes, and that each text is visible in the composed image (`TEXTO_NO_SE_VE`). It samples visibility after entry, at 25 %, 50 % and 75 %, on the last visible frame and when other layers change. A change between samples can go unnoticed.
+- **Modules are trusted code.** The check intercepts text calls, even on another canvas. If a module pastes already-drawn text as an image from a canvas outside that control, the engine does not detect it.
+
+## Compatibility
+
+| System | Status |
+|---|---|
+| Windows x64 | tested in CI, FFmpeg 9.1 |
+| Linux x64 | tested in CI, FFmpeg 9.1 |
+| Graphics card | not needed: software encoding with `libx264` |
+
+Node 22 or newer; CI uses 26. Other FFmpeg versions are not tried.
+
+## How changes are made
+
+A change is prepared on a **branch** and proposed as a **pull request**. **CI** runs the tests on Linux and Windows, compares the two results, and runs `npm run check`. After review, it is merged into `main`. Run `npm run check`, `npm test` and `npm run demo` before sending a change, and explain any update to the visual references in `tests/oro/`. See [CONTRIBUTING.md](CONTRIBUTING.md). If you change the diagram, run `npm run diagrama` and copy the `sha256` it prints into `assets.json`.
+
+## Learn more
+
+- [VERIFICACION.md](VERIFICACION.md): what is compared before publishing, and the measured limits.
+- [CONTRIBUTING.md](CONTRIBUTING.md): how to contribute.
+- [CHANGELOG.md](CHANGELOG.md): what changed.
+- [SECURITY.md](SECURITY.md): reporting a problem.
+- [License](LICENSE), [third-party notices](THIRD_PARTY_NOTICES.md).

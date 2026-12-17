@@ -150,10 +150,10 @@ test('las dos salidas de un mismo guion',async t=>{
   // Un solo indicador para todas las salidas del destino.
   const indicador=dir+'/aprobado.json'
   // Los bytes del indicador y los de cada archivo de las corridas que nombra.
-  const aprobadas=()=>{
-    const bytes=readFileSync(indicador)
+  const aprobadas=(destino=dir)=>{
+    const bytes=readFileSync(destino+'/aprobado.json')
     return [hash(bytes),...JSON.parse(bytes).salidas.map(({id,corrida})=>{
-      const c=dir+'/'+id+'/corridas/'+corrida
+      const c=destino+'/'+id+'/corridas/'+corrida
       return readdirSync(c).sort().map(n=>n+' '+hash(readFileSync(c+'/'+n)))
     })]
   }
@@ -248,14 +248,17 @@ test('las dos salidas de un mismo guion',async t=>{
   })
 
   await t.test('si un archivo ya verificado cambia antes del indicador, no se publica',async()=>{
-    const antes=aprobadas()
+    // Arma su propio estado aprobado para no depender de las pruebas anteriores.
+    const dir=carpeta(t,'huellas')
+    await demo(dir)
+    const antes=aprobadas(dir)
     let primera
     await assert.rejects(demo(dir,leer(),async(l,d)=>{
       if(l.formato===EN_PRUEBA[0]) primera=d
       else appendFileSync(primera+'/salida.mp4','x')
       await componer(l,d)
     }),/horizontal salida\.mp4/)
-    assert.deepEqual(aprobadas(),antes)
+    assert.deepEqual(aprobadas(dir),antes)
   })
 })
 

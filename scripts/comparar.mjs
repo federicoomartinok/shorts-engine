@@ -15,7 +15,11 @@ export function comparar(linux,windows,resumir=()=>{}) {
         errores.push(sistema+' sin lista de '+grupo)
         continue
       }
-      for(const p of lista) {
+      for(const [i,p] of lista.entries()) {
+        if(typeof p?.archivo!=='string' || !p.archivo.trim() ||
+          !Array.isArray(p.nombre) || !p.nombre.length ||
+          !p.nombre.every(n=>typeof n==='string' && n.trim()))
+          { errores.push(sistema+' entrada '+i+' sin archivo o nombre en '+grupo+': '+JSON.stringify(p)); continue }
         const id=clave(p)
         cantidades.set(id,(cantidades.get(id)??0)+1)
         if(['pass','fail'].includes(p.resultado)) ejecutadas++

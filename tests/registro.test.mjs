@@ -298,3 +298,11 @@ for (const formato of EN_PRUEBA) test(formato+': el video sale del registro que 
   assert.ok(barras[0]>23000,String(barras[0]))
   assert.equal(barras[1],0)
 })
+
+test('el glifo se revisa en los textos anidados de los parámetros',()=>{
+  const d=conSegunda({filas:[{texto:'x'},{texto:'\u2800'}]})
+  d.escenas=[{...d.escenas[1],anim:'listas'}]
+  assert.throws(()=>revisar(d,{listas}),/segunda parametros\/filas\/1\/texto GLIFO_FALTA/)
+  d.escenas[0].parametros.filas[1].texto='y'
+  revisar(d,{listas})
+})
