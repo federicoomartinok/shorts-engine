@@ -59,10 +59,23 @@ The script requires `version` (always `1`), `fps`, `salidas` (outputs), `total` 
 - `fps`: 24, 25, 30, 50 or 60.
 - `audio.lufs`: target loudness, from -24 to -12 LUFS (default -14).
 - `salidas[]`: `id`, `formato` (`horizontal` or `vertical`) and `zonas`, the margins in pixels (`arriba`, `derecha`, `abajo`, `izquierda`) that the app's buttons cover. The text stays inside the safe area; without `zonas` you get `ZONA_FALTA`.
-- `escenas[]`: `id`, `anim` (`tarjeta`), `rotulo` (label), `texto`, `voz`, and optionally `ventana` (fixed length in samples), `recortarVoz`, `subtitulos` and `veredicto`.
+- `escenas[]`: `id`, `anim` (`tarjeta`), `parametros` (for `tarjeta`: `rotulo`, the label, and `texto`), `voz`, and optionally `ventana` (fixed length in samples), `recortarVoz`, `subtitulos` and `veredicto`.
 - `voz`: the takes of the scene, such as `"voz": [{"toma":"a","frase":"uno","pausa":8000},{"toma":"b","frase":"dos"}]`. Each take starts after the last word before it plus its `pausa`, in samples at 48 kHz. Take names use lowercase `a`–`z`, digits and hyphens. A silent scene is `"voz": []` with `ventana` and no subtitles.
 
-**Anchors.** `veredicto.en` says when the verdict appears. `@cierto` is the first time that word is said, `@cierto$` the last, `@cierto#2` the second. `@cierto#2+0.3` adds 0.3 s. Words with digits or signs go in single quotes: `@'C++'#2+0.3`, `@'C#'$`, `@'-2'`. To search one take: `@voz-32:cierto`. Matching ignores case, NFC/NFD form and punctuation at the edges, so `¿Cierto?` matches `cierto`.
+**Animations and parameters.** Each scene picks its animation with `anim` and passes it `parametros`:
+
+```json
+{ "id": "respuesta", "anim": "tarjeta", "voz": [], "ventana": 48000,
+  "parametros": { "rotulo": "02   /   RESPUESTA", "texto": "Cuatro iguales." } }
+```
+
+`src/modulos.mjs` exports the registry. A module is `{nombre, version, esquema, ejemplo, componer: {horizontal, vertical}, dibujar}`: to add one, create its file and add one line there. The JSON never loads code. The `esquema` (JSON Schema) needs `additionalProperties: false` at the root, and a field that is a point in time is marked with `ancla: true`, only inside `properties` and `items`. The module receives the absolute frame, already resolved; `linea.json` keeps those parameters and the module `version`.
+
+Among the marked fields of one object, `en` is an instant inside the scene, `desde` and `hasta` bound an action, and `sale` is the frame from which it is no longer shown (the end of the scene if missing). After the action ends at `hasta`, what was drawn stays on screen until `sale`. Times out of order give `TIEMPOS_DESORDENADOS`.
+
+For now only `tarjeta` draws subtitles, score and stamp. A module without `dibujaCapas` rejects `veredicto` and `subtitulos` (`CAPA_SIN_DIBUJO`) and gets no automatic subtitles.
+
+**Anchors.** An anchor is a number (seconds from the start of the scene), a word such as `@cierto`, `fin` or `fin-0.5`. `veredicto.en`, which says when the verdict appears, and the marked parameters take one. `@cierto` is the first time that word is said, `@cierto$` the last, `@cierto#2` the second. `@cierto#2+0.3` adds 0.3 s. Words with digits or signs go in single quotes: `@'C++'#2+0.3`, `@'C#'$`, `@'-2'`. To search one take: `@voz-32:cierto`. Matching ignores case, NFC/NFD form and punctuation at the edges, so `¿Cierto?` matches `cierto`.
 
 **Subtitles.** `"subtitulos": {"palabras": 3, "enfasis": ["cuadrado"]}` groups up to three words and breaks at a pause (`pausa`, default 19 200 samples = 0.4 s). `renglones` sets one to four lines (default two). For hand-set timing use `"subtitulos": {"bloques": [{"texto": "Un cuadrado", "inicio": 40000, "fin": 120000}]}`, with times in samples from the start of the scene. The text must match the spoken words, in order. A block far from its voice shows `BLOQUE_LEJOS_DE_LA_VOZ` in the console and in `linea.avisos`.
 

@@ -142,7 +142,7 @@ test('las dos salidas de un mismo guion',async t=>{
 
   await t.test('un error de composición en la segunda impide tocar la primera',async()=>{
     const antes=EN_PRUEBA.map(huella), datos=leer()
-    datos.escenas[0].texto='W'.repeat(9)
+    datos.escenas[0].parametros.texto='W'.repeat(9)
     await assert.rejects(demo(dir,datos),/vertical pregunta texto/)
     assert.deepEqual(EN_PRUEBA.map(huella),antes)
   })
@@ -270,8 +270,8 @@ function clip() {
     ({palabra,inicio:i*paso+4800,fin:i*paso+28800}))
   datos.palabras={corta:toma('uno',2,57600),larga:toma('dos',6,48000)}
   datos.total=0
-  const escena=(id,toma,ventana,extra)=>({id,anim:'tarjeta',rotulo:id.toUpperCase(),
-    texto:'Sin marcas',voz:[{toma,frase:datos.palabras[toma].map(p=>p.palabra).join(' ')}],ventana,...extra})
+  const escena=(id,toma,ventana,extra)=>({id,anim:'tarjeta',
+    parametros:{rotulo:id.toUpperCase(),texto:'Sin marcas'},voz:[{toma,frase:datos.palabras[toma].map(p=>p.palabra).join(' ')}],ventana,...extra})
   datos.escenas=[escena('antes','corta',144000),escena('despues','larga',240000,{recortarVoz:true})]
   return datos
 }

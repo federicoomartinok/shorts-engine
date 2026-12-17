@@ -37,7 +37,7 @@ export function dosTomas() {
   const d=leer()
   d.total=0
   d.palabras={a:[{palabra:'uno',inicio:0,fin:24000}],b:[{palabra:'dos',inicio:16000,fin:32000}]}
-  const tarjeta={anim:'tarjeta',rotulo:'R',texto:'T'}
+  const tarjeta={anim:'tarjeta',parametros:{rotulo:'R',texto:'T'}}
   d.escenas=[
     {...tarjeta,id:'primera',voz:[{toma:'a',frase:'uno',pausa:8000},{toma:'b',frase:'dos'}]},
     {...tarjeta,id:'segunda',voz:[],ventana:48000}

@@ -34,7 +34,7 @@ function clip(fps,extra) {
   datos.fps=fps
   datos.total=1
   datos.palabras={antes:toma([4800,28800]),despues:toma([0,24000],[28800,43200])}
-  const escena=(id,cambios)=>({id,anim:'tarjeta',rotulo:id.toUpperCase(),texto:'Clip corto',
+  const escena=(id,cambios)=>({id,anim:'tarjeta',parametros:{rotulo:id.toUpperCase(),texto:'Clip corto'},
     voz:[{toma:id,frase:datos.palabras[id].map(p=>p.palabra).join(' ')}],ventana:48000,...cambios})
   datos.escenas=[escena('antes'),escena('despues',{veredicto:{valor:'CIERTO',en:'fin-0.3'}})]
   return {...datos,...extra}
@@ -79,8 +79,8 @@ function guion(fps,pausa=4321) {
   datos.fps=fps
   datos.total=12
   datos.palabras={voz:[{palabra:'uno',inicio:1234,fin:20011},{palabra:'dos',inicio:26777,fin:51013}]}
-  datos.escenas=Array.from({length:12},(_,i)=>({id:'e'+i,anim:'tarjeta',rotulo:'R',
-    texto:'Tiempos',voz:[{toma:'voz',frase:'uno dos',pausa:i ? 4321 : pausa}],
+  datos.escenas=Array.from({length:12},(_,i)=>({id:'e'+i,anim:'tarjeta',
+    parametros:{rotulo:'R',texto:'Tiempos'},voz:[{toma:'voz',frase:'uno dos',pausa:i ? 4321 : pausa}],
     veredicto:{valor:'CIERTO',en:i%2 ? '@dos+0.05' : 'fin-0.2'}}))
   return datos
 }

@@ -14,14 +14,12 @@
   "escenas": [
     {
       "id": "pregunta", "anim": "tarjeta", "ventana": 288000,
-      "rotulo": "01   /   PREGUNTA",
-      "texto": "¿Cuatro lados?",
+      "parametros": { "rotulo": "01   /   PREGUNTA", "texto": "¿Cuatro lados?" },
       "voz": [{"toma": "lado", "frase": "Un cuadrado tiene cuatro lados"}]
     },
     {
       "id": "respuesta", "anim": "tarjeta",
-      "rotulo": "02   /   RESPUESTA",
-      "texto": "Cuatro iguales.",
+      "parametros": { "rotulo": "02   /   RESPUESTA", "texto": "Cuatro iguales." },
       "voz": [{"toma": "forma", "frase": "Es cierto los cuatro son iguales cierto", "pausa": 19200}],
       "veredicto": {"valor": "CIERTO", "en": "@cierto$"}
     }

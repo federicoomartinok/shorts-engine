@@ -1,17 +1,18 @@
 import Ajv from 'ajv/dist/2020.js'
 import { readFileSync } from 'node:fs'
 import { hash, recurso } from '../scripts/reglas.mjs'
-import { glifoDe } from './texto.mjs'
+import { MODULOS } from './modulos.mjs'
+import { conAnclas, revisarParametros, capasSinDibujo } from './registro.mjs'
+import { VISIBLE, glifoDe } from './texto.mjs'
 import { FORMATOS, zonaSegura } from './formatos.mjs'
-import { separar, ancla, ayudaAncla } from './subtitulos.mjs'
+import { separar, ayudaAncla } from './subtitulos.mjs'
 import { FPS, porCuadro } from './reloj.mjs'
 import { RANGO_LUFS } from './volumen.mjs'
 
 // Una hora: acota lo que se le puede pedir a la memoria y al disco.
 const MAXIMO = 3600*48000
-const ajv = new Ajv({allErrors:true,strict:true})
-// Al menos un carácter visible: no alcanzan espacios, controles ni invisibles.
-const texto = {type:'string',pattern:'[^\\p{White_Space}\\p{Default_Ignorable_Code_Point}\\p{Cc}]'}
+const ajv = conAnclas(new Ajv({allErrors:true,strict:true}))
+const texto = {type:'string',pattern:VISIBLE}
 const entero = {type:'integer',minimum:0,maximum:MAXIMO}
 const objeto = (properties,required=Object.keys(properties)) =>
   ({type:'object',properties,required,additionalProperties:false})
@@ -33,21 +34,23 @@ const subtitulos = {anyOf:[
 ]}
 const nombreToma = {type:'string',pattern:'^[a-z0-9]+(?:-[a-z0-9]+)*$'}
 const voz = {type:'array',items:objeto({toma:nombreToma,frase:texto,pausa:entero},['toma','frase'])}
-const escena = objeto({
-  id:texto, anim:{const:'tarjeta'}, voz, rotulo:texto, texto,
+const escena = anims => objeto({
+  id:texto, anim:{enum:anims}, voz, parametros:{type:'object'},
   ventana:{type:'integer',minimum:porCuadro(Math.max(...FPS)),maximum:MAXIMO}, recortarVoz:{type:'boolean'},
   subtitulos,
-  veredicto:objeto({
-    valor:{enum:['CIERTO','FALSO','?']},
-    en:{type:'string',pattern:'(?:'+ancla.source+'|^fin-\\d+(?:\\.\\d+)?$)'}
-  })
-},['id','anim','voz','rotulo','texto'])
-const guion = ajv.compile(objeto({
-  version:{const:1}, fps:{enum:FPS},
-  audio:objeto({lufs:{type:'number',minimum:RANGO_LUFS.minimo,maximum:RANGO_LUFS.maximo}},[]),
-  salidas:{type:'array',minItems:1,items:salida},
-  total:entero, escenas:{type:'array',minItems:1,items:escena}
-},['version','fps','salidas','total','escenas']))
+  veredicto:objeto({valor:{enum:['CIERTO','FALSO','?']},en:{ancla:true}})
+},['id','anim','voz','parametros'])
+// El guion admite en anim los nombres del registro con el que se lo lee.
+const guiones = new WeakMap()
+function guionDe(modulos) {
+  if (!guiones.has(modulos)) guiones.set(modulos,ajv.compile(objeto({
+    version:{const:1}, fps:{enum:FPS},
+    audio:objeto({lufs:{type:'number',minimum:RANGO_LUFS.minimo,maximum:RANGO_LUFS.maximo}},[]),
+    salidas:{type:'array',minItems:1,items:salida},
+    total:entero, escenas:{type:'array',minItems:1,items:escena(Object.keys(modulos))}
+  },['version','fps','salidas','total','escenas'])))
+  return guiones.get(modulos)
+}
 const tomas = ajv.compile({type:'object',propertyNames:nombreToma,additionalProperties:{
   type:'array',minItems:1,items:objeto({palabra:texto,inicio:entero,fin:entero})
 }})
@@ -62,9 +65,16 @@ function glifoDeArchivo() {
   return glifo
 }
 
-export function validar(datos, palabras) {
+// Los textos de los parámetros, cada uno con su ruta.
+function textos(valor,ruta) {
+  if (typeof valor==='string') return [[ruta,valor]]
+  if (!valor || typeof valor!=='object') return []
+  return Object.entries(valor).flatMap(([k,v])=>textos(v,ruta+'/'+k))
+}
+
+export function validar(datos, palabras, modulos=MODULOS) {
   const errores = []
-  for (const [test,entrada] of [[guion,datos],[tomas,palabras]]) {
+  for (const [test,entrada] of [[guionDe(modulos),datos],[tomas,palabras]]) {
     if (!test(entrada)) {
       errores.push(ajv.errorsText(test.errors))
       if (test.errors.some(e=>e.instancePath.endsWith('/veredicto/en'))) errores.push(ayudaAncla)
@@ -87,8 +97,9 @@ export function validar(datos, palabras) {
   const sinGlifo = texto=>[...texto].some(c=>!/\s/.test(c) && !tiene(c))
   const revisar = (campo,texto)=>{ if (sinGlifo(texto)) errores.push(campo+' GLIFO_FALTA') }
   for (const e of datos.escenas) {
-    revisar(e.id+' rotulo',e.rotulo)
-    revisar(e.id+' texto',e.texto)
+    const modulo = modulos[e.anim]
+    errores.push(...revisarParametros(e.id,modulo,e.parametros),...capasSinDibujo(e,modulo))
+    for (const [ruta,texto] of textos(e.parametros,'parametros')) revisar(e.id+' '+ruta,texto)
     for (const b of e.subtitulos?.bloques ?? []) revisar(e.id+' bloque',b.texto)
     for (const v of e.subtitulos?.enfasis ?? []) revisar(e.id+' enfasis',v)
     for (const {toma} of e.voz) if (Object.hasOwn(palabras,toma))

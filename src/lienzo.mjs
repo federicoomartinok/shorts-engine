@@ -1,15 +1,13 @@
 import { createCanvas } from '@napi-rs/canvas'
-import { FORMATOS, MARCA } from './formatos.mjs'
+import { FORMATOS, MARCA, colores } from './formatos.mjs'
 import { recursos, caja, trozos, visible } from './texto.mjs'
 import { espiar, comparar, comprobarVisibles } from './espia.mjs'
-import { tarjeta, colores } from './tarjeta.mjs'
-
-export const MODULOS = Object.freeze({tarjeta})
+import { MODULOS } from './modulos.mjs'
 
 function disponer(l,e,rec,modulos) {
   const componer = modulos[e.anim]?.componer[l.formato]
   if (!componer) throw Error(l.salida+' '+e.id+' COMPOSICION_FALTA '+e.anim+' '+l.formato)
-  return componer({linea:l,escena:e},l.zona,rec)
+  return componer({parametros:e.parametros,escena:e,fps:l.fps,linea:l},l.zona,rec)
 }
 
 const pisa = (p,q)=>p.a<q.b && p.b>q.a && p.c<q.d && p.d>q.c
@@ -86,7 +84,7 @@ export function dibujante(l,modulos=MODULOS) {
     ctx.fillRect(0,0,ancho,alto)
     ctx.fillStyle = colores.tinta
     if (l.marcas.includes(f)) ctx.fillRect(marca.x,marca.y,MARCA,MARCA)
-    modulos[e.anim].dibujar(ctx,f,disposicion,e)
+    modulos[e.anim].dibujar(ctx,f,disposicion,{escena:e,rec})
     if (profundidad) throw Error('save sin restore')
     if (f===e.fin-1) disposicion = actual = undefined
     return canvas

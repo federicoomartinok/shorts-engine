@@ -14,7 +14,7 @@ function guion() {
   const d=leer()
   d.total=0
   d.escenas.pop()
-  d.escenas[0].texto='pppppp '+'Ắ'.repeat(6)
+  d.escenas[0].parametros.texto='pppppp '+'Ắ'.repeat(6)
   return d
 }
 const compilado=(d,modulos)=>compilar(d,{salida:salidaDe('vertical',d),modulos})
@@ -34,8 +34,9 @@ function compartidos({size,renglones}) {
 
 test('dos renglones de un título no comparten tinta',()=>{
   const d=guion(), l=compilado(d)
-  const titulo=tarjeta.componer.vertical({linea:l,escena:l.escenas[0]},l.zona,recursos(d.fuente))
-    .find(t=>t.id==='texto')
+  const [escena]=l.escenas
+  const titulo=tarjeta.componer.vertical({parametros:escena.parametros,escena,fps:l.fps,linea:l},
+    l.zona,recursos(d.fuente)).find(t=>t.id==='texto')
   assert.equal(titulo.size,176)
   assert.deepEqual(titulo.renglones.map(r=>r.texto),['pppppp','ẮẮẮẮẮẮ'])
   assert.equal(compartidos(titulo),0)

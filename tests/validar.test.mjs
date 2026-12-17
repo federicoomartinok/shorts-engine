@@ -10,13 +10,13 @@ function guion() {
 for (const [nombre,codigo] of [['U+2800','\u2800'],['U+0600','\u0600'],['U+FFF9','\uFFF9']])
   test('validar rechaza un texto solo de '+nombre+' con GLIFO_FALTA',()=>{
     const {datos,palabras}=guion()
-    datos.escenas[0].texto=codigo
-    assert.throws(()=>validar(datos,palabras),/pregunta texto GLIFO_FALTA/)
+    datos.escenas[0].parametros.texto=codigo
+    assert.throws(()=>validar(datos,palabras),/pregunta parametros\/texto GLIFO_FALTA/)
   })
 
 test('validar revisa el glifo en rótulo, bloques y palabras de la toma',()=>{
   for (const [campo,cambiar] of [
-    ['rotulo',(datos,palabras)=>{datos.escenas[0].rotulo='\u2800'}],
+    ['parametros/rotulo',(datos,palabras)=>{datos.escenas[0].parametros.rotulo='\u2800'}],
     ['bloque',(datos,palabras)=>{datos.escenas[0].subtitulos={bloques:[{texto:'\u2800',inicio:0,fin:24000}]}}],
     ['lado',(datos,palabras)=>{
       palabras.lado[0].palabra='\u2800'
@@ -37,8 +37,7 @@ test('validar revisa el glifo en los énfasis',()=>{
 
 test('validar acepta texto con acentos',()=>{
   const {datos,palabras}=guion()
-  datos.escenas[0].texto='Árbol, canción y pingüino.'
-  datos.escenas[0].rotulo='Lección'
+  datos.escenas[0].parametros={texto:'Árbol, canción y pingüino.',rotulo:'Lección'}
   datos.escenas[0].subtitulos={bloques:[{texto:'canción',inicio:0,fin:24000}],enfasis:['canción']}
   assert.doesNotThrow(()=>validar(datos,palabras))
 })

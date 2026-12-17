@@ -1,4 +1,5 @@
 export const MARCA = 64
+export const colores = Object.freeze({fondo:'#082F35',tinta:'#FFF1CB',enfasis:'#FFB454'})
 // Lista cerrada: cada formato tiene que estar probado. minimo es el texto más
 // chico admitido; marca, la esquina de la marca de sincronía de la demo. En
 // vertical va centrada en el eje del texto, que es el de la zona (en un píxel

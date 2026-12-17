@@ -3,6 +3,8 @@ import { zonaSegura } from './formatos.mjs'
 import { bloquear, separar, clave, ancla, ayudaAncla } from './subtitulos.mjs'
 import { porCuadro } from './reloj.mjs'
 import { LUFS } from './volumen.mjs'
+import { MODULOS } from './modulos.mjs'
+import { convertir, revisarParametros, capasSinDibujo } from './registro.mjs'
 
 export function intervalos(largos,paso) {
   let base = 0, inicio = 0
@@ -28,6 +30,47 @@ export function largos(escenas,palabras,paso) {
   })
 }
 
+// Los pares de tiempos de un objeto que tienen que estar en orden, y si pueden
+// coincidir.
+const ORDEN = [['desde','hasta',false],['hasta','sale',true],['en','sale',false],['desde','sale',false]]
+
+// Los parámetros con cada ancla convertida en su cuadro. El guion no se toca.
+function resolverParametros(parametros,esquema,{id,lista,muestras,limite,inicio,fin,instante,errores}) {
+  const enMuestras = new Map()
+  function marcado(en,ruta) {
+    const donde = id+' '+ruta
+    const muestra = resolver(en,lista,muestras,limite,donde)
+    const f = instante(muestra)
+    if (Number.isNaN(f)) {
+      errores.push(donde+' '+en+' ANCLA_NO_ENCONTRADA '+ayudaAncla)
+      return f
+    }
+    enMuestras.set(ruta,{muestra,f})
+    // hasta y sale pueden ser el final; lo demás es un instante de la escena.
+    // El límite se comprueba en muestras y en cuadros.
+    const final = /\/(?:hasta|sale)$/.test(ruta)
+    const dentro = final ? muestra<=muestras && f<=fin : muestra<muestras && f<fin
+    if (!(muestra>=0 && f>=inicio && dentro)) errores.push(donde+' cuadro '+f+
+      ' EVENTO_FUERA_DE_ESCENA ['+inicio+', '+fin+(final ? ']' : ')'))
+    return f
+  }
+  function ordenar(objeto,marcados,ruta) {
+    // Sin sale, se va al terminar la escena.
+    if (marcados.includes('sale') && objeto.sale===undefined) {
+      objeto.sale = fin
+      enMuestras.set(ruta+'/sale',{muestra:muestras,f:fin})
+    }
+    for (const [antes,despues,juntos] of ORDEN) {
+      const a = enMuestras.get(ruta+'/'+antes), b = enMuestras.get(ruta+'/'+despues)
+      if (!a || !b) continue
+      const bien = juntos ? a.muestra<=b.muestra && a.f<=b.f : a.muestra<b.muestra && a.f<b.f
+      if (!bien) errores.push(id+' '+ruta+'/'+antes+' cuadro '+a.f+' y '+ruta+'/'+despues+
+        ' cuadro '+b.f+' TIEMPOS_DESORDENADOS')
+    }
+  }
+  return convertir(esquema,parametros,'parametros',marcado,ordenar)
+}
+
 // Una palabra que no llega a un cuadro se muestra junto a la que sigue y, si es
 // la última, junto a la anterior. El criterio son sus cuadros, no su duración.
 export function agrupar(palabras,instante) {
@@ -42,21 +85,24 @@ export function agrupar(palabras,instante) {
   return grupos
 }
 
-function resolver(en, lista, muestras, limite, id) {
-  if (en.startsWith('fin-')) return muestras-Math.round(Number(en.slice(4))*48000)
+// La muestra de un ancla, desde el comienzo de la escena. donde encabeza los
+// errores.
+function resolver(en, lista, muestras, limite, donde) {
+  if (typeof en==='number') return Math.round(en*48000)
+  if (en==='fin' || en.startsWith('fin-')) return muestras-Math.round(Number(en.slice(4))*48000)
   const coincidencia = ancla.exec(en)
-  if (!coincidencia) throw Error(en+' ANCLA_INVALIDA '+ayudaAncla)
+  if (!coincidencia) throw Error(donde+' '+en+' ANCLA_INVALIDA '+ayudaAncla)
   const [,toma,nombre,orden,ajuste='0'] = coincidencia
   const texto = clave(nombre.startsWith("'") ? nombre.slice(1,-1) : nombre)
-  if (!texto) throw Error(en+' ANCLA_INVALIDA solo puntuación')
+  if (!texto) throw Error(donde+' '+en+' ANCLA_INVALIDA solo puntuación')
   const opciones = lista.filter(p=>(!toma || p.toma===toma) && clave(p.palabra)===texto)
   const p = opciones.at(orden==='$' ? -1 : orden ? Number(orden.slice(1))-1 : 0)
-  if (p && p.inicio>=limite) throw Error(id+' '+en+' ANCLA_RECORTADA')
+  if (p && p.inicio>=limite) throw Error(donde+' '+en+' ANCLA_RECORTADA')
   return p ? p.inicio + Math.round(Number(ajuste)*48000) : NaN
 }
 
 export function compilar({escenas,total,fps,audio,palabras,salidas,huella,fuente},
-  {salida=salidas[0],marcas=[],modulos}={}) {
+  {salida=salidas[0],marcas=[],modulos=MODULOS}={}) {
   const zona = zonaSegura(salida)
   const paso = porCuadro(fps), cuadro = muestra=>Math.round(muestra/paso)
   const duraciones = largos(escenas,palabras,paso)
@@ -66,7 +112,12 @@ export function compilar({escenas,total,fps,audio,palabras,salidas,huella,fuente
     zona,cuadros,escenas:[],eventos:[],avisos:[],marcas:[...marcas]}
   const errores = []
   escenas.forEach((escena,i)=>{
-    const {id,anim,rotulo,texto,veredicto,recortarVoz} = escena
+    const {id,anim,veredicto,recortarVoz} = escena
+    const modulo = Object.hasOwn(modulos,anim) ? modulos[anim] : undefined
+    if (!modulo) throw Error(salida.id+' '+id+' COMPOSICION_FALTA '+anim+' '+salida.formato)
+    // Otra vez acá: el registro puede no ser el que validó el guion.
+    const mal = [...revisarParametros(id,modulo,escena.parametros),...capasSinDibujo(escena,modulo)]
+    if (mal.length) throw Error(mal.join('\n'))
     const tramo = tramos[i], muestras = duraciones[i]
     const {base,inicio,fin} = tramo
     const instante = local=>cuadro(base+local)
@@ -104,7 +155,9 @@ export function compilar({escenas,total,fps,audio,palabras,salidas,huella,fuente
       }
       comienzo = completas.at(-1).fin+pausa
     }
-    const bloques = escena.subtitulos ? bloquear(escena,porToma.flat(),errores,linea.avisos) :
+    // Sin quien los dibuje no hay subtítulos automáticos; la voz queda igual.
+    const bloques = !modulo.dibujaCapas ? [] :
+      escena.subtitulos ? bloquear(escena,porToma.flat(),errores,linea.avisos) :
       porToma.flatMap(grupo=>agrupar(grupo,instante)).map(g=>({
         texto:g.map(p=>p.palabra).join(' '),inicio:g[0].inicio,fin:g.at(-1).fin
       }))
@@ -131,7 +184,9 @@ export function compilar({escenas,total,fps,audio,palabras,salidas,huella,fuente
         linea.eventos.push({escena:id,valor,cuadro:f})
       }
     }
-    linea.escenas.push({...tramo,muestras,id,anim,version:1,rotulo,texto,voz,subtitulos})
+    const parametros = resolverParametros(escena.parametros,modulo.esquema,{id,lista,muestras,
+      limite:recortarVoz ? limite : Infinity,inicio,fin,instante,errores})
+    linea.escenas.push({...tramo,muestras,id,anim,version:modulo.version,parametros,voz,subtitulos})
   })
   if (linea.eventos.filter(e=>e.valor!=='?').length!==total) errores.push('Total incorrecto')
   if (errores.length) throw Error(errores.join('\n'))

@@ -13,11 +13,11 @@ import { publicar } from './verificar.mjs'
 // del primer render. Un solo indicador, dir/aprobado.json, nombra la corrida de
 // cada salida y se cambia una vez, cuando todas pasaron: si algo falla, sigue
 // nombrando las anteriores.
-export async function trabajo(dir,datos=leer(),render=componer,{marcas}={}) {
+export async function trabajo(dir,datos=leer(),render=componer,{marcas,modulos}={}) {
   setPriority(10)
   const lineas=[]
   for (const salida of datos.salidas) {
-    lineas.push(compilar(datos,{salida,marcas}))
+    lineas.push(compilar(datos,{salida,marcas,modulos}))
     // La memoria nativa del chequeo se libera recién al ceder el turno.
     await new Promise(setImmediate)
   }
@@ -34,7 +34,7 @@ export async function trabajo(dir,datos=leer(),render=componer,{marcas}={}) {
         mkdirSync(carpeta,{recursive:true})
         const item={id:l.salida,corrida}
         lote.push(item)
-        Object.assign(item,await preparar(carpeta,l,render,corrida))
+        Object.assign(item,await preparar(carpeta,l,render,corrida,modulos))
       }
       // Lo verificado antes pudo cambiar mientras se hacían las otras salidas.
       for(const {id,corrida,sha256} of lote) for(const [nombre,verificada] of Object.entries(sha256)) {
@@ -83,11 +83,11 @@ function limpiar(dir,lote) {
   }
 }
 
-async function preparar(dir,l,render,corrida) {
+async function preparar(dir,l,render,corrida,modulos) {
   const inicio=performance.now()
   let segundos,resultado
   try {
-    await render({...l,corrida},dir)
+    await render({...l,corrida},dir,{modulos})
     segundos=(performance.now()-inicio)/1000
     if (!existsSync(dir+'/salida.part.mp4')) throw Error('CODIFICADOR no escribió el candidato')
     resultado=await publicar(dir,corrida)

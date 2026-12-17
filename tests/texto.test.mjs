@@ -18,14 +18,15 @@ setPriority(10)
 const linea=(formato,d=leer(),opciones)=>compilar(d,{salida:salidaDe(formato,d),...opciones})
 
 // El módulo de tarjetas con otro dibujo, o con su disposición retocada.
-const conDibujo=dibujar=>({tarjeta:{...tarjeta,dibujar}})
+const conDibujo=dibujar=>({tarjeta:{...tarjeta,
+  dibujar:(ctx,f,disposicion,{escena})=>dibujar(ctx,f,disposicion,escena)}})
 function conDisposicion(cambiar) {
   const componer=Object.fromEntries(Object.entries(tarjeta.componer).map(([formato,f])=>
     [formato,(...a)=>f(...a).map(cambiar)]))
   return {tarjeta:{...tarjeta,componer}}
 }
 const despues=extra=>conDibujo((ctx,f,disposicion,e)=>{
-  tarjeta.dibujar(ctx,f,disposicion,e)
+  tarjeta.dibujar(ctx,f,disposicion,{escena:e})
   extra(ctx,f,disposicion,e)
 })
 // Envuelve el dibujo del título con un estado propio del contexto.
@@ -90,7 +91,7 @@ for (const formato of EN_PRUEBA) test(formato+': la caja dibujada es la declarad
   // Mover el texto desde dibujar tampoco cambia lo que se midió.
   falla(formato,conDibujo((ctx,f,d,e)=>{
     if (f===e.inicio) for (const r of tituloDe(d).renglones) r.x+=5
-    tarjeta.dibujar(ctx,f,d,e)
+    tarjeta.dibujar(ctx,f,d,{escena:e})
   }),/texto cuadro 0 CAJA_DISTINTA/)
 })
 
@@ -341,7 +342,7 @@ for (const formato of EN_PRUEBA) test(formato+': los espacios de más en una ent
 for (const formato of EN_PRUEBA) test(formato+': un título de más de 4 renglones no compila',()=>{
   const conTitulo=n=>{
     const d=leer()
-    d.escenas[0].texto=Array(n).fill('Cuadrilátero').join(' ')
+    d.escenas[0].parametros.texto=Array(n).fill('Cuadrilátero').join(' ')
     return d
   }
   // En horizontal el título no se parte: ya se salía de la zona.
@@ -426,4 +427,14 @@ test('bordes de frase, puntos distintivos y puntuación sola',()=>{
   d.escenas[1].veredicto.en="@'...'"
   assert.throws(()=>linea('horizontal',d),/ANCLA_INVALIDA/)
   assert.throws(()=>linea('horizontal',agrupada({palabras:3,enfasis:['¿?']})),/ENFASIS_INVALIDO/)
+})
+
+test('una raya sola es puntuación y lo distintivo sigue distinto',()=>{
+  for (const p of ['—','–','-','― —','*','¿—?']) assert.equal(clave(p),'')
+  for (const [a,b] of [['.5','5'],['.NET','NET'],['C++','C#'],['-2','2']]) assert.notEqual(clave(a),clave(b))
+  for (const p of ['#','%','&','@','+','$']) assert.equal(clave(p),p)
+  const d=leer()
+  d.escenas[1].veredicto.en="@'—'"
+  assert.throws(()=>linea('horizontal',d),/ANCLA_INVALIDA/)
+  assert.throws(()=>linea('horizontal',agrupada({palabras:3,enfasis:['—']})),/ENFASIS_INVALIDO/)
 })
