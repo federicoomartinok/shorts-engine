@@ -23,6 +23,23 @@ test('entrada sin nombre',()=>{
   const resto=JSON.stringify([{archivo:'a',resultado:'pass'}])
   assert.throws(()=>comparar({...base,resto},{...base,resto}),/sin archivo o nombre/)
 })
+for(const [detalle,entrada] of [
+  ['archivo en blanco',{archivo:'   ',nombre:['hijo'],resultado:'pass'}],
+  ['archivo que no es texto',{archivo:123,nombre:['hijo'],resultado:'pass'}],
+  ['nombre vacío',{archivo:'a',nombre:'hijo',resultado:'pass'}],
+  ['nombre sin elementos',{archivo:'a',nombre:[],resultado:'pass'}],
+  ['elemento de nombre en blanco',{archivo:'a',nombre:['padre','  '],resultado:'pass'}],
+  ['elemento de nombre que no es texto',{archivo:'a',nombre:['padre',3],resultado:'pass'}]
+]) test('entrada con '+detalle,()=>{
+  const resto=JSON.stringify([entrada])
+  assert.throws(()=>comparar({...base,resto},{...base,resto}),/sin archivo o nombre/)
+})
+test('el error de entrada inválida indica cuál falla',()=>{
+  const mala={archivo:'a',nombre:[],resultado:'pass'}
+  const resto=JSON.stringify([caso,mala])
+  assert.throws(()=>comparar({...base,resto},{...base,resto}),
+    /Linux entrada 1 sin archivo o nombre en resto: \{"archivo":"a","nombre":\[\],"resultado":"pass"\}/)
+})
 for(const resultado of ['skip','todo','cancelada']) test('sin declarar '+resultado,()=>{
   const resto=JSON.stringify([{...caso,resultado}])
   assert.throws(()=>comparar(base,{...base,resto}),new RegExp(resultado))

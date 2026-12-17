@@ -26,10 +26,19 @@ function mapa(b) {
   }
 }
 
-let glifo
-function registrar(fuente) {
+function cargar(fuente) {
   const b = readFileSync(fuente.ruta)
   recurso(fuente,b)
+  return b
+}
+
+export function glifoDe(fuente) {
+  return mapa(cargar(fuente))
+}
+
+let glifo
+function registrar(fuente) {
+  const b = cargar(fuente)
   if (!glifo) {
     if (!GlobalFonts.registerFromPath(resolve(fuente.ruta),'MotorBold')) throw Error('ENTORNO fuente')
     glifo = mapa(b)
