@@ -8,9 +8,10 @@ export const VENTANA = 4800
 // todas: una coincidencia salteada puede no sostenerse entera. Si la mejor
 // correlación no explica la señal, se repite entera de a una muestra.
 
-// Un falso parecido de dos impulsos iguales, uno fuera de la grilla, da 0.707
-// con todas las muestras; con impulsos desparejos llega a 0.89. Por debajo de
-// 0.9 la mejor correlación no explica la señal y la búsqueda se repite entera.
+// Una cadena de nueve impulsos iguales separados 3201 muestras da un falso
+// parecido de 8/9 (0.888...) en el desfase cero con todas las muestras. Por
+// debajo de 0.9 la mejor correlación no explica la señal y la búsqueda se
+// repite entera.
 const UMBRAL=.9
 
 export function correlacion(audio,mezcla,a,b,paso=4) {
@@ -45,7 +46,15 @@ export function correlacion(audio,mezcla,a,b,paso=4) {
     if (v>r) { r=v; desfase=d }
   }
   if (!(r>UMBRAL) && paso>1) return correlacion(audio,mezcla,a,b,1)
-  const ambiguo=grueso.some(([d,v])=>Math.abs(d-desfase)>800 && v>r*0.85 && en(d,1,energia)>r*0.85)
+  function afinado(d) {
+    let tope=-1
+    for (let k=d-paso+1;k<d+paso;k++) {
+      const v=en(k,1,energia)
+      if (v>tope) tope=v
+    }
+    return tope
+  }
+  const ambiguo=grueso.some(([d,v])=>Math.abs(d-desfase)>800 && v>r*0.85 && afinado(d)>r*0.85)
   return {r,desfase,ambiguo}
 }
 

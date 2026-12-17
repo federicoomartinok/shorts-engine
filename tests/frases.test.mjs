@@ -68,18 +68,35 @@ test('dos impulsos iguales corridos 3201 muestras informan su desfase real',()=>
   assert.throws(()=>comprobar(impulso,3201),/corrido 3201 muestras/)
 })
 
-// El umbral descarta un falso parecido bastante bueno: con impulsos
-// desparejos, uno fuera de la grilla, la coincidencia en cero da 0.89 con
-// todas las muestras. Si el umbral bajara de ahí, la búsqueda entera no se
-// repetiría y el desfase real volvería a informarse cero.
-test('un falso parecido de 0.89 no tapa el desfase real',()=>{
+// Una cadena de nueve impulsos iguales separados 3201 muestras deja a la
+// búsqueda de a cuatro un falso parecido en cero: con todas las muestras vale
+// 8/9 (0.8888888888888888). Si el umbral bajara por debajo de ese valor, la
+// búsqueda entera no se repetiría y el desfase real volvería a informarse cero.
+test('un falso parecido de 8/9 no tapa el desfase real',()=>{
   const mezcla=new Float32Array(48000)
-  mezcla[4799]=.4
-  mezcla[8000]=.78
   const audio=new Float32Array(48000)
-  audio[8000]=.4
-  audio[11201]=.78
+  for(let i=0;i<9;i++) {
+    mezcla[4000+i*3201]=1
+    audio[4000+i*3201+3201]=1
+  }
   const {r,desfase}=correlacion(audio,mezcla,0,48000)
   assert.ok(r>.99,'la búsqueda entera encuentra el desfase real')
   assert.equal(desfase,3201)
+})
+
+// La grilla de cuatro muestras ve una coincidencia lejana en 1600 con
+// correlación 0.8, pero con todas las muestras baja a 0.7302967433402214.
+// No es ambigua.
+test('una coincidencia lejana de la grilla que no se sostiene no marca ambigüedad',()=>{
+  const mezcla=new Float32Array(48000)
+  const audio=new Float32Array(48000)
+  for(let i=0;i<5;i++) {
+    mezcla[4000+i*1600]=1
+    audio[4000+i*1600]=1
+  }
+  mezcla[4001]=1
+  const {r,desfase,ambiguo}=correlacion(audio,mezcla,0,48000)
+  assert.equal(r,Math.sqrt(5/6))
+  assert.equal(desfase,0)
+  assert.equal(ambiguo,false)
 })
