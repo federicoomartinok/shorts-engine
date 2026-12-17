@@ -2,6 +2,7 @@
 
 - Archivo SemiCondensed Bold, Copyright 2020 The Archivo Project Authors, OFL-1.1. Original de https://github.com/Omnibus-Type/Archivo con licencia en assets/archivo/OFL.txt.
 - npm (orígenes y versiones en package-lock.json). @napi-rs/canvas y sus paquetes nativos, ajv, fast-deep-equal, json-schema-traverse, require-from-string, fast-check y pure-rand usan MIT. fast-uri usa BSD-3-Clause.
+- Skia, la biblioteca gráfica principal del binario `skia.win32-x64-msvc.node`, usa BSD-3-Clause. Su aviso de copyright, según el archivo LICENSE oficial en https://github.com/google/skia/blob/main/LICENSE, es «Copyright (c) 2011 Google Inc. All rights reserved.». El texto completo de la licencia BSD-3-Clause está en ese mismo enlace.
 - @napi-rs/canvas 1.2.1: el paquete nativo `@napi-rs/canvas-win32-x64-msvc` 1.2.1 (el que instala Windows x64) incluye un SBOM CycloneDX 1.6 en `sbom.cdx.json`, publicado en https://unpkg.com/@napi-rs/canvas-win32-x64-msvc@1.2.1/sbom.cdx.json. Según ese SBOM:
   - El binario `skia.win32-x64-msvc.node` compila bibliotecas con licencias MIT, Apache-2.0, BSD-2-Clause, BSD-3-Clause, ISC (libloading 0.9.0), Zlib (zlib y foldhash 0.2.0), libpng-2.0 (libpng), ICU (icu), FTL (freetype, versión 264b5fbf5b912b39f98d038bf75d39be0a73f21b) y MPL-2.0 (cssparser 0.38.0, cssparser-macros 0.7.1, dtoa-short 0.3.5, selectors 0.43.0).
   - También declara combinaciones: MIT OR Apache-2.0; Zlib OR Apache-2.0 OR MIT (bytemuck 1.25.2, bytemuck_derive 1.12.1); Apache-2.0 OR MIT; Apache-2.0 / MIT (fnv 1.0.7); BSD-3-Clause AND IJG AND Zlib (libjpeg-turbo); (MIT OR Apache-2.0) AND Unicode-3.0 (unicode-ident 1.0.27); Unicode-3.0 (yoke 0.8.4, yoke-derive 0.8.4, zerofrom 0.1.8, zerofrom-derive 0.1.8); Apache-2.0 (codespan-reporting 0.13.1, highway, wuffs); Unlicense OR MIT (memchr 2.8.3, termcolor 1.4.1, winapi-util 0.1.11).
@@ -11,9 +12,11 @@
 
 ## Obligaciones de FTL
 
-`freetype` se distribuye bajo FTL (FreeType License). El texto completo está en https://freetype.org/FTL.TXT. Crédito sugerido y términos legales 1 a 3:
+Este proyecto incluye `freetype` (fijado en el SBOM como el commit `264b5fbf5b912b39f98d038bf75d39be0a73f21b`, que corresponde a FreeType 2.14.2), distribuido bajo FTL (FreeType License). El texto completo está en https://freetype.org/license.html y en https://gitlab.freedesktop.org/freetype/freetype/-/blob/master/docs/FTL.TXT.
 
-> Portions of this software are copyright © <year> The FreeType Project (https://freetype.org). All rights reserved.
+Porciones de este software son copyright © 2026 The FreeType Project (https://freetype.org). Todos los derechos reservados.
+
+El aviso de FTL.TXT pide reemplazar `<year>` por el año de la versión de FreeType usada; el código fuente de la versión fijada en el SBOM declara `Copyright (C) 1996-2026 by David Turner, Robert Wilhelm, and Werner Lemberg`, por lo que el año afirmado es 2026. Términos legales 1 a 3:
 
 > 1. No Warranty
 >
@@ -38,7 +41,14 @@
 
 ## Obligaciones de MPL-2.0
 
-`cssparser`, `cssparser-macros`, `dtoa-short` y `selectors` se distribuyen bajo MPL-2.0. El texto completo está en https://mozilla.org/MPL/2.0/. Responsabilidades y aviso de la licencia:
+`cssparser`, `cssparser-macros`, `dtoa-short` y `selectors` se distribuyen bajo MPL-2.0. El texto completo está en https://mozilla.org/MPL/2.0/. El código fuente de las cuatro bibliotecas, en las versiones compiladas en el binario, se obtiene de:
+
+- `cssparser` 0.38.0: https://github.com/servo/rust-cssparser y https://docs.rs/crate/cssparser/0.38.0/source/
+- `cssparser-macros` 0.7.1: https://github.com/servo/rust-cssparser y https://docs.rs/crate/cssparser-macros/0.7.1/source/
+- `dtoa-short` 0.3.5: https://github.com/upsuper/dtoa-short y https://docs.rs/crate/dtoa-short/0.3.5/source/
+- `selectors` 0.43.0: https://github.com/servo/stylo y https://docs.rs/crate/selectors/0.43.0/source/
+
+Responsabilidades y aviso de la licencia:
 
 > 3. Responsibilities
 >
