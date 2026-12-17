@@ -1,3 +1,3 @@
-# Seguridad
+# Security
 
-Usá exclusivamente el canal privado de GitHub en Security → Report a vulnerability.
+Use only GitHub's private channel: Security → Report a vulnerability.
