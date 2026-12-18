@@ -26,7 +26,7 @@
 - Each format has its own composition, with a minimum text size and safe area.
 - Sync bursts and marks are checked only in the demo; the rest of the verification comes from `linea.json`.
 - The verification compares Y, Cb and Cr in 8×8 cells of every frame and the audio per band every 100 ms. The references are processed as a stream.
-- They are published together: a single `build/demo/aprobado.json` names the run of each output and the SHA-256 of its video, line, signatures and mix, and it is changed in one replacement after all of them are verified. Without a readable indicator, no run is deleted. The demo prints the approved paths.
+- They are published together: a single `build/demo/aprobado.json` names the run of each output and the SHA-256 of its video, timeline, signatures and mix, and it is changed in one replacement after all of them are verified. Without a readable indicator, no run is deleted. The demo prints the approved paths.
 - Only the candidate of the current run is published.
 - A pixel with an aspect ratio other than 1:1 is rejected, as are metadata that rotate, mirror, crop or project the image.
 - A candidate that changed while it was being verified is not published.

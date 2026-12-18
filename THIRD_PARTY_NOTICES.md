@@ -4,7 +4,7 @@
 - npm (sources and versions in package-lock.json). @napi-rs/canvas and its native packages, ajv, fast-deep-equal, json-schema-traverse, require-from-string, fast-check and pure-rand use MIT. fast-uri uses BSD-3-Clause.
 - Skia, the main graphics library of the `skia.win32-x64-msvc.node` binary, uses BSD-3-Clause. Its copyright notice, according to the official LICENSE file at https://github.com/google/skia/blob/main/LICENSE, is “Copyright (c) 2011 Google Inc. All rights reserved.”. The full text of the BSD-3-Clause license is at that same link.
 - @napi-rs/canvas 1.2.1: the native package `@napi-rs/canvas-win32-x64-msvc` 1.2.1 (the one that Windows x64 installs) includes a CycloneDX 1.6 SBOM in `sbom.cdx.json`, published at https://unpkg.com/@napi-rs/canvas-win32-x64-msvc@1.2.1/sbom.cdx.json. According to that SBOM:
-  - The `skia.win32-x64-msvc.node` binary builds libraries under MIT, Apache-2.0, BSD-2-Clause, BSD-3-Clause, ISC (libloading 0.9.0), Zlib (zlib and foldhash 0.2.0), libpng-2.0 (libpng), ICU (icu), FTL (freetype, version 264b5fbf5b912b39f98d038bf75d39be0a73f21b) and MPL-2.0 (cssparser 0.38.0, cssparser-macros 0.7.1, dtoa-short 0.3.5, selectors 0.43.0).
+  - The `skia.win32-x64-msvc.node` binary includes libraries under MIT, Apache-2.0, BSD-2-Clause, BSD-3-Clause, ISC (libloading 0.9.0), Zlib (zlib and foldhash 0.2.0), libpng-2.0 (libpng), ICU (icu), FTL (freetype, version 264b5fbf5b912b39f98d038bf75d39be0a73f21b) and MPL-2.0 (cssparser 0.38.0, cssparser-macros 0.7.1, dtoa-short 0.3.5, selectors 0.43.0).
   - It also declares combinations: MIT OR Apache-2.0; Zlib OR Apache-2.0 OR MIT (bytemuck 1.25.2, bytemuck_derive 1.12.1); Apache-2.0 OR MIT; Apache-2.0 / MIT (fnv 1.0.7); BSD-3-Clause AND IJG AND Zlib (libjpeg-turbo); (MIT OR Apache-2.0) AND Unicode-3.0 (unicode-ident 1.0.27); Unicode-3.0 (yoke 0.8.4, yoke-derive 0.8.4, zerofrom 0.1.8, zerofrom-derive 0.1.8); Apache-2.0 (codespan-reporting 0.13.1, highway, wuffs); Unlicense OR MIT (memchr 2.8.3, termcolor 1.4.1, winapi-util 0.1.11).
   - The SBOM does not declare a license for anstyle 1.0.14, canvas 0.1.0, clap 4.6.7, clap_builder 4.6.7, clap_lex 1.1.1, cxxbridge-cmd 1.0.205, skia-fontations 0.0.0 or strsim 0.11.1, and it does not name Skia.
 - FFmpeg and FFprobe are external programs from https://ffmpeg.org/. The build with libx264 uses GPL. They are not redistributed.
@@ -12,7 +12,7 @@
 
 ## FTL obligations
 
-This project includes `freetype` (pinned in the SBOM as commit `264b5fbf5b912b39f98d038bf75d39be0a73f21b`), distributed under the FTL (FreeType License). That commit is later than the `VER-2-14-2` tag (its `freetype.h` still declares 2.14.2) and was included in 2.14.3. The full text is in the official FTL.TXT at https://gitlab.freedesktop.org/freetype/freetype/-/blob/master/docs/FTL.TXT; the page https://freetype.org/license.html only links to FTL.TXT.
+This project includes `freetype` (pinned in the SBOM as commit `264b5fbf5b912b39f98d038bf75d39be0a73f21b`), distributed under the FTL (FreeType License). That commit is later than the `VER-2-14-2` tag (its `freetype.h` still declares 2.14.2) and was included in 2.14.3. The full text is in the official FTL.TXT at https://gitlab.freedesktop.org/freetype/freetype/-/blob/master/docs/FTL.TXT; the page https://freetype.org/license.html does not contain the text; it links to FTL.TXT.
 
 Portions of this software are copyright © 2026 The FreeType Project (https://freetype.org). All rights reserved.
 
