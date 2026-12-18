@@ -21,3 +21,15 @@ To confirm that a change works, follow the `verify` skill (`.claude/skills/verif
 - The images in `tests/oro/` are the references for what the engine draws. Change them only when the new picture is intended, and explain it in the pull request. Why: a reference regenerated to make a test pass hides a change in the video.
 - A pull request that touches `tests/` needs a "Test changes" section in its description. Why: a weakened test looks like a green run; `npm run check` fails in CI without the section.
 - No AI co-author or "generated with" lines in commits or pull request descriptions. Why: authorship stays with the people who answer for the change; `npm run check` rejects them.
+
+## Blocked commands
+
+`.claude/settings.json` denies some calls. Do not work around a denial; ask the person you work for.
+
+- Reading `.env` files. Why: they hold credentials, and nothing here needs them.
+- `git reset --hard`, `git clean`, `git checkout --`, `git restore`, `git stash drop`. Why: they discard work that may exist nowhere else, and the stash is shared between worktrees.
+- Force push. Why: it rewrites commits others may already have reviewed or built on.
+- `gh pr merge`. Why: merging comes after review and is not done by the author of the change.
+- Committing with the hooks skipped. Why: the hooks stop private data and AI trailers before they reach history.
+
+The rules match the text of a command, so another spelling gets through: they catch mistakes and are not a security boundary.
