@@ -111,7 +111,7 @@ export function lecturas(t,escena,cambios=[]) {
   return lista.filter(({f})=>visible(t,f) && f>=escena.inicio && f<escena.fin)
 }
 
-export async function comprobarVisibles(l,lienzo,disposiciones) {
+export async function comprobarVisibles(l,lienzo,disposiciones,signal) {
   const {width,height} = lienzo.ctx.canvas
   const mascara = createCanvas(width,height).getContext('2d')
   for (const [i,e] of l.escenas.entries()) {
@@ -146,6 +146,7 @@ export async function comprobarVisibles(l,lienzo,disposiciones) {
       }
       // El canvas libera la memoria nativa de getImageData al ceder el turno.
       await new Promise(setImmediate)
+      signal?.throwIfAborted()
     }
   }
 }

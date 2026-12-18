@@ -29,14 +29,14 @@ export function sintetizar(l) {
   return Buffer.from(audio.buffer)
 }
 
-export async function mezclar(l,dir) {
+export async function mezclar(l,dir,config={}) {
   const raw=dir+'/senal.f32', mezcla=dir+'/mezcla.wav'
   writeFileSync(raw,sintetizar(l))
   const entrada=['-hide_banner','-y','-f','f32le','-ar','48000','-ac','1','-i',raw,'-af']
   const previo='aresample=192000,alimiter=limit=0.7:level=0:latency=1,'
   const filtro=previo+'loudnorm=I='+l.lufs+':TP=-2.5:print_format=json:LRA='
   const medir=async (etapa,opciones,destino)=>{
-    const {log}=await etapaAudio(etapa,[...entrada,filtro+opciones+',aresample=48000',...destino])
+    const {log}=await etapaAudio(etapa,[...entrada,filtro+opciones+',aresample=48000',...destino],config)
     return JSON.parse(log.slice(log.lastIndexOf('{'),log.lastIndexOf('}')+1))
   }
   const a=await medir('medición','11',['-f','null','-'])
@@ -44,6 +44,6 @@ export async function mezclar(l,dir) {
     'measured_TP='+a.input_tp,'measured_LRA='+a.input_lra,'measured_thresh='+a.input_thresh,
     'offset='+a.target_offset,'linear=true'].join(':')
   const b=await medir('normalización',opciones,['-c:a','pcm_f32le',mezcla])
-  console.log('loudnorm',b.normalization_type,'TP',b.output_tp)
+  await config.alAvanzar?.({etapa:'loudnorm',tipo:b.normalization_type,tp:b.output_tp})
   return mezcla
 }

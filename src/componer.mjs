@@ -6,9 +6,9 @@ import { firmar,escritor } from './firma.mjs'
 import { mezclar } from './audio.mjs'
 import { proceso } from './proceso.mjs'
 
-export async function componer(l,dir,{modulos}={}) {
-  const mezcla=await mezclar(l,dir)
-  const d=dibujante(l,modulos)
+export async function componer(l,dir,config={}) {
+  const mezcla=await mezclar(l,dir,config)
+  const d=dibujante(l,config.modulos)
   const {ancho,alto}=FORMATOS[l.formato]
   const ruta=dir+'/firmas.bin'
   const dibujar=f=>{
@@ -26,7 +26,7 @@ export async function componer(l,dir,{modulos}={}) {
     '-c:a','aac','-b:a','192k','-ar','48000','-metadata','comment='+l.corrida,
     '-movie_timescale','48000',dir+'/salida.part.mp4']
   const firmas=escritor(ruta)
-  try { await proceso('CODIFICADOR',args,{cuadros:{total:l.cuadros,dibujar}}) }
+  try { await proceso('CODIFICADOR',args,{...config,cuadros:{total:l.cuadros,dibujar}}) }
   finally { firmas.cerrar() }
   // La línea se escribe al final: solo describe una composición terminada.
   const linea={...l,hashAudio:await huella(mezcla),hashFirmas:await huella(ruta)}

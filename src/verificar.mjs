@@ -3,7 +3,7 @@ import { dirname } from 'node:path'
 import { huella } from './huella.mjs'
 import { comparar,lector,TAM } from './firma.mjs'
 import { bandas,VENTANA,frases,desvioMaximo } from './voz.mjs'
-import { proceso, ffprobe, etapaAudio } from './proceso.mjs'
+import { proceso, etapaAudio } from './proceso.mjs'
 import { FPS,porCuadro } from './reloj.mjs'
 import { LUFS,TOLERANCIA_LUFS,PICO } from './volumen.mjs'
 import { FORMATOS,marcasDemo } from './formatos.mjs'
@@ -99,9 +99,9 @@ function sincronizar(luma,marcasVideo,cuadros,fps,posicion) {
   })
 }
 
-export async function inspeccionar(ruta) {
+export async function inspeccionar(ruta,config={}) {
   const {datos}=await proceso('sondeo',['-v','error','-show_streams','-show_frames',
-    '-show_entries','frame=stream_index,pts,nb_samples:stream:format_tags=comment','-of','json',ruta],{bin:ffprobe()})
+    '-show_entries','frame=stream_index,pts,nb_samples:stream:format_tags=comment','-of','json',ruta],{...config,bin:config.ffprobe??'ffprobe'})
   return JSON.parse(datos)
 }
 
@@ -146,38 +146,38 @@ function analizador({escenas,marcas:marcasVideo,cuadros,fps}) {
   }
 }
 
-export async function verificar(ruta,dir=dirname(ruta),corrida) {
+export async function verificar(ruta,dir=dirname(ruta),corrida,config={}) {
   // Tras verificar PTS desde cero y continuidad, cada índice corresponde
   // a su instante de presentación. No se duplican ni eliminan cuadros.
-  const sondeo=await inspeccionar(ruta)
+  const sondeo=await inspeccionar(ruta,config)
   exigir(!corrida || sondeo.format?.tags?.comment===corrida,'candidato de otra corrida')
   const {linea,firmas,mezcla}=await compuesto(dir,corrida)
   pistas(sondeo,linea)
   const {ancho,alto,marca}=FORMATOS[linea.formato]
   const {x,y}=marca(linea.zona)
   const entrada=['-hide_banner','-copyts','-i',ruta]
-  const {log}=await etapaAudio('volumen',[...entrada,'-vn','-af','ebur128=peak=true','-f','null','-'])
+  const {log}=await etapaAudio('volumen',[...entrada,'-vn','-af','ebur128=peak=true','-f','null','-'],config)
   const niveles=nivel(log,linea.lufs)
   const audio=analizador(linea)
   await proceso('mezcla',[...entrada,'-i',mezcla,'-filter_complex',
-    '[0:a][1:a]amerge=inputs=2','-vn','-f','f32le','-'],{bloque:VENTANA*8,cola:(linea.cuadros*porCuadro(linea.fps)%VENTANA)*8,recibir:audio.recibir})
+    '[0:a][1:a]amerge=inputs=2','-vn','-f','f32le','-'],{...config,bloque:VENTANA*8,cola:(linea.cuadros*porCuadro(linea.fps)%VENTANA)*8,recibir:audio.recibir})
   const marcas=linea.marcas.length && await proceso('marcas',[...entrada,'-an','-vf','crop=48:48:'+(x+8)+':'+(y+8)+',extractplanes=y,scale=1:1:flags=area',
-    '-fps_mode','passthrough','-f','rawvideo','-'])
+    '-fps_mode','passthrough','-f','rawvideo','-'],config)
   const sonido=audio.terminar(marcas.datos)
   const referencia=lector(firmas)
   try {
     const imagen=comparar(referencia,linea.cuadros,ancho/8,linea.fps)
     await proceso('firmas',[...entrada,'-an','-vf','scale='+ancho/8+':'+alto/8+':flags=area:in_h_chr_pos=128:in_v_chr_pos=128,format=yuv444p',
-      '-fps_mode','passthrough','-f','rawvideo','-'],{bloque:TAM,recibir:imagen.recibir})
+      '-fps_mode','passthrough','-f','rawvideo','-'],{...config,bloque:TAM,recibir:imagen.recibir})
     return {cuadros:linea.cuadros,...niveles,...sonido,imagen:imagen.terminar()}
   } finally { referencia.cerrar() }
 }
 
-export async function publicar(dir,corrida) {
+export async function publicar(dir,corrida,config) {
   const candidato=dir+'/salida.part.mp4'
   // La verificación abre el candidato varias veces por su ruta.
   const antes=await huella(candidato)
-  const informe=await verificar(candidato,dir,corrida)
+  const informe=await verificar(candidato,dir,corrida,config)
   exigir(await huella(candidato)===antes,'candidato cambió durante la verificación')
   try { renameSync(candidato,dir+'/salida.mp4') }
   catch (e) { throw Error('No se pudo reemplazar el máster. Se conserva '+candidato+' '+e.code) }

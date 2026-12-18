@@ -1,7 +1,7 @@
 import { existsSync,mkdirSync,rmSync,readdirSync,readFileSync,renameSync,writeFileSync } from 'node:fs'
 import { randomUUID } from 'node:crypto'
 import { tomar } from './guardia.mjs'
-import { setPriority,freemem } from 'node:os'
+import { freemem } from 'node:os'
 import { leer } from './leer.mjs'
 import { compilar } from './compilar.mjs'
 import { entorno } from './proceso.mjs'
@@ -9,32 +9,46 @@ import { componer } from './componer.mjs'
 import { huella } from './huella.mjs'
 import { publicar } from './verificar.mjs'
 
-// Las salidas se hacen de a una, cada una en su carpeta. Todas se compilan antes
-// del primer render. Un solo indicador, dir/aprobado.json, nombra la corrida de
-// cada salida y se cambia una vez, cuando todas pasaron: si algo falla, sigue
-// nombrando las anteriores.
-export async function trabajo(dir,datos=leer(),render=componer,{marcas,modulos}={}) {
-  setPriority(10)
+export async function revisar(datos,{marcas,modulos,signal,alAvisar,alAvanzar}={}) {
   const lineas=[]
   for (const salida of datos.salidas) {
-    lineas.push(await compilar(datos,{salida,marcas,modulos}))
+    await alAvanzar?.({etapa:'chequeo',id:salida.id})
+    signal?.throwIfAborted()
+    const linea=await compilar(datos,{salida,marcas,modulos,signal})
+    lineas.push(linea)
+    for(const aviso of linea.avisos) await alAvisar?.(aviso)
     // La memoria nativa del chequeo se libera recién al ceder el turno.
     await new Promise(setImmediate)
   }
   if (freemem()<1024**3) throw Error('PC sin memoria libre')
+  signal?.throwIfAborted()
+  return lineas
+}
+
+// Las salidas se hacen de a una, cada una en su carpeta. Todas se compilan antes
+// del primer render. Un solo indicador, dir/aprobado.json, nombra la corrida de
+// cada salida y se cambia una vez, cuando todas pasaron: si algo falla, sigue
+// nombrando las anteriores.
+export async function trabajo(dir,datos=leer(),render=componer,config={}) {
+  const {signal,alAvisar,alAvanzar,candado}=config
+  const lineas=await revisar(datos,config)
   mkdirSync(dir,{recursive:true})
-  const liberar=tomar()
+  let aviso
+  const liberar=tomar(candado,m=>{ aviso=m })
   try {
-    await entorno()
+    if(aviso) await alAvisar?.(aviso)
+    await entorno(config)
     const lote=[], temporal=dir+'/'+randomUUID()+'.tmp'
     try {
       for(const l of lineas) {
+        await alAvanzar?.({etapa:'salida',id:l.salida})
+        signal?.throwIfAborted()
         const corrida=randomUUID()
         const carpeta=dir+'/'+l.salida+'/corridas/'+corrida
         mkdirSync(carpeta,{recursive:true})
         const item={id:l.salida,corrida}
         lote.push(item)
-        Object.assign(item,await preparar(carpeta,l,render,corrida,modulos))
+        Object.assign(item,await preparar(carpeta,l,render,corrida,config))
       }
       // Lo verificado antes pudo cambiar mientras se hacían las otras salidas.
       for(const {id,corrida,sha256} of lote) for(const [nombre,verificada] of Object.entries(sha256)) {
@@ -42,12 +56,13 @@ export async function trabajo(dir,datos=leer(),render=componer,{marcas,modulos}=
         if(actual!==verificada) throw Error('PUBLICACION '+id+' '+nombre+' cambió después de verificado')
       }
       const salidas=lote.map(({id,corrida,sha256})=>({id,corrida,sha256}))
+      signal?.throwIfAborted()
       writeFileSync(temporal,JSON.stringify({salidas},null,2))
       renameSync(temporal,dir+'/aprobado.json')
-      return lote.map(item=>item.informe)
+      return config.devolverLote ? lote : lote.map(item=>item.informe)
     } finally {
       rmSync(temporal,{force:true})
-      limpiar(dir,lote)
+      for(const args of limpiar(dir,lote)) await alAvisar?.(...args)
     }
   } finally { liberar() }
 }
@@ -56,7 +71,7 @@ export async function trabajo(dir,datos=leer(),render=componer,{marcas,modulos}=
 // esta vez: una rechazada queda para revisarla. Sin indicador legible no se
 // puede saber cuál está aprobada y no se borra nada; de una salida para la que
 // no nombra una carpeta que exista, tampoco se borra nada.
-function limpiar(dir,lote) {
+function* limpiar(dir,lote) {
   let vigentes
   try {
     vigentes=JSON.parse(readFileSync(dir+'/aprobado.json')).salidas.map(({id,corrida})=>{
@@ -64,7 +79,7 @@ function limpiar(dir,lote) {
       return {id,corrida}
     })
   } catch(e) {
-    console.warn('No se limpia: indicador ilegible',dir,e.code??e.message)
+    yield ['No se limpia: indicador ilegible',dir,e.code??e.message]
     return
   }
   for(const {id,corrida} of lote) {
@@ -73,24 +88,24 @@ function limpiar(dir,lote) {
       const nombradas=vigentes.filter(v=>v.id===id).map(v=>v.corrida)
       const carpetas=readdirSync(raiz,{withFileTypes:true})
       if(!carpetas.some(c=>c.isDirectory() && nombradas.includes(c.name))) {
-        console.warn('No se limpia: el indicador no nombra una corrida de',dir+'/'+id)
+        yield ['No se limpia: el indicador no nombra una corrida de',dir+'/'+id]
         continue
       }
       for(const {name} of carpetas) {
         if(name!==corrida && !nombradas.includes(name)) rmSync(raiz+'/'+name,{recursive:true,force:true})
       }
-    } catch(e) { console.warn('No se pudo limpiar',dir+'/'+id,e.code) }
+    } catch(e) { yield ['No se pudo limpiar',dir+'/'+id,e.code] }
   }
 }
 
-async function preparar(dir,l,render,corrida,modulos) {
+async function preparar(dir,l,render,corrida,config) {
   const inicio=performance.now()
   let segundos,resultado
   try {
-    await render({...l,corrida},dir,{modulos})
+    await render({...l,corrida},dir,config)
     segundos=(performance.now()-inicio)/1000
     if (!existsSync(dir+'/salida.part.mp4')) throw Error('CODIFICADOR no escribió el candidato')
-    resultado=await publicar(dir,corrida)
+    resultado=await publicar(dir,corrida,config)
   } finally {
     for(const nombre of readdirSync(dir)) {
       if(!['salida.part.mp4','salida.mp4','linea.json','firmas.bin','mezcla.wav'].includes(nombre))
