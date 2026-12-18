@@ -36,7 +36,7 @@ function comparar(a,b,exacto=false) {
 }
 
 for (const formato of EN_PRUEBA) test(formato+': oro y desplazamiento de 1 px',async()=>{
-  const l=linea(formato), {ancho,alto}=FORMATOS[formato]
+  const l=await linea(formato), {ancho,alto}=FORMATOS[formato]
   assert.equal(getTextRenderer(),'portable')
   const d=dibujante(l)
   for(const f of [30,180,329,330,331]) {
@@ -57,8 +57,8 @@ for (const formato of EN_PRUEBA) test(formato+': oro y desplazamiento de 1 px',a
   assert.throws(()=>comparar(original,cambio),/píxeles/)
 })
 
-for (const formato of EN_PRUEBA) test(formato+': estado sucio y orden arbitrario',()=>{
-  const l=linea(formato)
+for (const formato of EN_PRUEBA) test(formato+': estado sucio y orden arbitrario',async ()=>{
+  const l=await linea(formato)
   const frio=hash(dibujante(l).dibujar(330).data())
   const {dibujar,ctx}=dibujante(l)
   for(let i=0;i<50;i++) {

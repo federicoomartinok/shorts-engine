@@ -13,9 +13,9 @@ import { readFileSync } from 'node:fs'
 import { hash } from '../scripts/reglas.mjs'
 import { EN_PRUEBA, salidaDe } from './comun.mjs'
 
-for (const formato of EN_PRUEBA) test(formato+': el borde del sello cuenta aunque su texto quede libre',t=>{
+for (const formato of EN_PRUEBA) test(formato+': el borde del sello cuenta aunque su texto quede libre',async t=>{
   const datos=leer(), salida=salidaDe(formato)
-  const linea=compilar(datos,{salida}), escena=linea.escenas[1]
+  const linea=await compilar(datos,{salida}), escena=linea.escenas[1]
   const disposicion=tarjeta.componer[formato]({parametros:escena.parametros,escena,fps:linea.fps,linea},
     zonaSegura(salida),recursos(datos.fuente))
   const ultimo=disposicion.find(d=>d.id==='texto').renglones.at(-1)
@@ -33,9 +33,9 @@ for (const formato of EN_PRUEBA) test(formato+': el borde del sello cuenta aunqu
       actualBoundingBoxDescent:descenso
     }
   })
-  compilar(datos,{salida})
+  await compilar(datos,{salida})
   descenso++
-  assert.throws(()=>compilar(datos,{salida}),/respuesta sello cuadro 330 SOLAPE/)
+  await assert.rejects(()=>compilar(datos,{salida}),/respuesta sello cuadro 330 SOLAPE/)
 })
 
 // Lo que lee el esquema, sin lo que agrega leer().
@@ -89,27 +89,27 @@ test('reloj acumulado sin huecos ni solapes',()=>{
   }),{seed:17})
 })
 
-for (const formato of EN_PRUEBA) test(formato+': sello y punto se mueven juntos',()=>{
+for (const formato of EN_PRUEBA) test(formato+': sello y punto se mueven juntos',async ()=>{
   const d=leer(), salida=salidaDe(formato)
   for (const [en,f] of [['@cierto#1',201],['@cierto$',330],['@cierto+0.1',204]]) {
     d.escenas[1].veredicto.en=en
-    const l=compilar(d,{salida}), e=l.escenas[1]
+    const l=await compilar(d,{salida}), e=l.escenas[1]
     assert.deepEqual(l.eventos,[{escena:e.id,valor:'CIERTO',cuadro:f}])
     for(const i of [f-1,f,f+1])
       assert.deepEqual(estado(l,e,i),{sello:i<f?undefined:'CIERTO',puntos:Number(i>=f)})
     for(const s of l.escenas) for(const p of s.subtitulos)
       assert.ok(s.inicio<=p.inicio && p.inicio<p.fin && p.fin<=s.fin)
-    assert.deepEqual(compilar(d,{salida}),l)
+    assert.deepEqual(await compilar(d,{salida}),l)
     assert.ok(Object.isFrozen(preparar(e,l.fps)))
   }
   d.escenas[1].veredicto.valor='?'
-  assert.throws(()=>compilar(d,{salida}),/Total/)
+  await assert.rejects(()=>compilar(d,{salida}),/Total/)
   d.total=0
-  const l=compilar(d,{salida})
+  const l=await compilar(d,{salida})
   assert.deepEqual(estado(l,l.escenas[1],330),{sello:'?',puntos:0})
 })
 
-for (const formato of EN_PRUEBA) test(formato+': errores antes de dibujar',()=>{
+for (const formato of EN_PRUEBA) test(formato+': errores antes de dibujar',async ()=>{
   // En horizontal once W solo se salen mientras el texto rebota.
   const ancho=formato==='horizontal' ? [11,/texto cuadro [1-9]\d* TEXTO_DESBORDA/] : [12,/texto cuadro \d+ TEXTO_DESBORDA/]
   for(const [cambiar,error] of [
@@ -126,7 +126,7 @@ for (const formato of EN_PRUEBA) test(formato+': errores antes de dibujar',()=>{
   ]) {
     const d=leer()
     cambiar(d)
-    assert.throws(()=>compilar(d,{salida:salidaDe(formato,d)}),error)
+    await assert.rejects(()=>compilar(d,{salida:salidaDe(formato,d)}),error)
   }
 })
 
@@ -161,31 +161,31 @@ test('ningún texto puede quedar en blanco',()=>{
 const conVertical=vertical=>({tarjeta:{...tarjeta,componer:{...tarjeta.componer,vertical}}})
 const vertical=(d=leer(),opciones)=>compilar(d,{salida:salidaDe('vertical',d),...opciones})
 
-test('un módulo sin composición del formato pedido no compila',()=>{
+test('un módulo sin composición del formato pedido no compila',async ()=>{
   const modulos=conVertical(undefined)
-  compilar(leer(),{modulos})
-  assert.throws(()=>vertical(leer(),{modulos}),/COMPOSICION_FALTA tarjeta vertical/)
+  await compilar(leer(),{modulos})
+  await assert.rejects(()=>vertical(leer(),{modulos}),/COMPOSICION_FALTA tarjeta vertical/)
 })
 
-test('la horizontal achicada no sirve de vertical',()=>{
+test('la horizontal achicada no sirve de vertical',async ()=>{
   const escala=1080/1920
   const achicada=(p,zona,rec)=>tarjeta.componer.horizontal(p,{x0:96,y0:54,x1:1824,y1:1026},rec)
     .map(t=>({...t,size:t.size*escala,dx:undefined,
       rect:t.rect && {a:t.rect.a*escala,b:t.rect.b*escala,c:t.rect.c*escala+600,d:t.rect.d*escala+600},
       renglones:t.renglones.map(r=>({texto:r.texto,x:r.x*escala,y:r.y*escala+600}))}))
-  vertical()
-  assert.throws(()=>vertical(leer(),{modulos:conVertical(achicada)}),/TEXTO_CHICO/)
+  await vertical()
+  await assert.rejects(()=>vertical(leer(),{modulos:conVertical(achicada)}),/TEXTO_CHICO/)
 })
 
-test('un texto que solo se sale en vertical',()=>{
+test('un texto que solo se sale en vertical',async ()=>{
   const d=leer()
   d.escenas[0].parametros.texto='W'.repeat(9)
-  compilar(d,{salida:salidaDe('horizontal',d)})
-  assert.throws(()=>vertical(d),/vertical pregunta texto cuadro \d+ TEXTO_DESBORDA/)
+  await compilar(d,{salida:salidaDe('horizontal',d)})
+  await assert.rejects(()=>vertical(d),/vertical pregunta texto cuadro \d+ TEXTO_DESBORDA/)
 })
 
-test('la marca vertical va en el eje del texto',()=>{
-  const l=vertical(leer(),{marcas:[30]})
+test('la marca vertical va en el eje del texto',async ()=>{
+  const l=await vertical(leer(),{marcas:[30]})
   const c=dibujante(l).dibujar(30), pixel=x=>c.getContext('2d').getImageData(x,96,1,1).data[0]
   const eje=(l.zona.x0+l.zona.x1)/2
   assert.equal(eje,510)
@@ -194,26 +194,26 @@ test('la marca vertical va en el eje del texto',()=>{
   assert.ok(pixel(eje-33)<100 && pixel(eje+32)<100)
 })
 
-test('con dos redes manda el mayor margen de cada lado',()=>{
+test('con dos redes manda el mayor margen de cada lado',async ()=>{
   const d=leer(), salida=salidaDe('vertical',d)
   assert.deepEqual(zonaSegura(salida),{x0:80,y0:200,x1:940,y1:1440})
   d.escenas[0].parametros.texto='W'.repeat(7)
   const red=(nombre,lado)=>({nombre,arriba:200,derecha:lado,abajo:400,izquierda:lado})
   salida.zonas=[red('ancha',60)]
-  vertical(d)
+  await vertical(d)
   salida.zonas.push(red('angosta',220))
-  assert.throws(()=>vertical(d),/pregunta texto cuadro \d+ TEXTO_DESBORDA/)
+  await assert.rejects(()=>vertical(d),/pregunta texto cuadro \d+ TEXTO_DESBORDA/)
 })
 
-test('el chequeo y el dibujo usan la misma disposición',()=>{
+test('el chequeo y el dibujo usan la misma disposición',async ()=>{
   const corrida=dx=>conVertical((p,zona,rec)=>tarjeta.componer.vertical(p,zona,rec)
     .map(t=>t.id!=='texto' ? t : {...t,renglones:t.renglones.map(r=>({...r,x:r.x+dx}))}))
-  const l=vertical()
+  const l=await vertical()
   const original=hash(dibujante(l).dibujar(30).data())
   const modulos=corrida(20)
-  vertical(leer(),{modulos})
+  await vertical(leer(),{modulos})
   assert.notEqual(hash(dibujante(l,modulos).dibujar(30).data()),original)
-  assert.throws(()=>vertical(leer(),{modulos:corrida(600)}),/TEXTO_DESBORDA/)
+  await assert.rejects(()=>vertical(leer(),{modulos:corrida(600)}),/TEXTO_DESBORDA/)
 })
 
 // Una sola escena con la toma del ejemplo recortada a los segundos pedidos.
@@ -225,36 +225,36 @@ function corta(segundosDeVoz,cambios) {
   return d
 }
 
-for (const formato of EN_PRUEBA) test(formato+': la duración sale de la ventana o de la toma',()=>{
+for (const formato of EN_PRUEBA) test(formato+': la duración sale de la ventana o de la toma',async ()=>{
   const linea=d=>compilar(d,{salida:salidaDe(formato,d)})
-  const rellena=linea(corta(2,{ventana:144000}))
+  const rellena=await linea(corta(2,{ventana:144000}))
   assert.equal(rellena.cuadros,90)
   assert.equal(rellena.escenas[0].muestras,144000)
-  assert.throws(()=>linea(corta(4,{ventana:144000})),/EVENTO_FUERA_DE_ESCENA/)
+  await assert.rejects(()=>linea(corta(4,{ventana:144000})),/EVENTO_FUERA_DE_ESCENA/)
   const {palabras,fuente,huella,...datos}=corta(4,{ventana:144000})
   assert.throws(()=>validar(datos,palabras),/sola VOZ_NO_ENTRA/)
   const recortada=corta(4,{ventana:144000,recortarVoz:true})
-  assert.equal(linea(recortada).cuadros,90)
-  assert.deepEqual(linea(recortada).escenas[0].subtitulos.map(s=>[s.inicio,s.fin]),[[0,15],[30,90]])
+  assert.equal((await linea(recortada)).cuadros,90)
+  assert.deepEqual((await linea(recortada)).escenas[0].subtitulos.map(s=>[s.inicio,s.fin]),[[0,15],[30,90]])
   // Si el recorte no deja ni una palabra, no hay frase que decir.
   const muda=corta(4,{ventana:1600,recortarVoz:true})
   muda.palabras.voz[0].inicio=4800
-  assert.throws(()=>linea(muda),/VOZ_NO_ENTRA/)
+  await assert.rejects(()=>linea(muda),/VOZ_NO_ENTRA/)
   // El último corte redondea hacia abajo: la voz que queda afuera se avisa.
   const justa=corta(2,{ventana:96700})
   justa.palabras.voz[1].fin=96600
-  assert.throws(()=>linea(justa),/VOZ_NO_ENTRA en el último cuadro/)
+  await assert.rejects(()=>linea(justa),/VOZ_NO_ENTRA en el último cuadro/)
   // Sin ventana: la voz más la pausa, completada hasta un cuadro entero.
-  assert.equal(linea(corta(2,{})).cuadros,60)
-  assert.equal(linea(corta(2,{pausa:1})).cuadros,61)
+  assert.equal((await linea(corta(2,{}))).cuadros,60)
+  assert.equal((await linea(corta(2,{pausa:1}))).cuadros,61)
 })
 
-test('la cantidad de escenas es libre',()=>{
+test('la cantidad de escenas es libre',async ()=>{
   for (const n of [1,5]) {
     const d=corta(2,{ventana:96000})
     d.escenas=Array.from({length:n},(_,i)=>({...d.escenas[0],id:'e'+i}))
     for (const formato of EN_PRUEBA)
-      assert.equal(compilar(d,{salida:salidaDe(formato,d)}).cuadros,60*n)
+      assert.equal((await compilar(d,{salida:salidaDe(formato,d)})).cuadros,60*n)
   }
   const {palabras,fuente,huella,...datos}=corta(2,{ventana:96000})
   datos.escenas=[]
