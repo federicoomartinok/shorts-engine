@@ -100,3 +100,24 @@ test('una coincidencia lejana de la grilla que no se sostiene no marca ambigüed
   assert.equal(desfase,0)
   assert.equal(ambiguo,false)
 })
+
+// Una señal de periodo 1600 con el audio corrido dos muestras. Con la grilla
+// de a cuatro, el punto 1600 da 0.983; con todas las muestras ese punto da
+// cero porque la mezcla alterna cada cuatro. El pico real de esa repetición
+// cae en 1602, dos muestras más allá del punto de la grilla y dentro del
+// afinado. Si el afinado mirara solo el punto de la grilla, la repetición de
+// 1600 pasaría inadvertida.
+test('el afinado alrededor de la grilla ve un pico a dos muestras del punto',()=>{
+  const N=48000, periodo=1600
+  const base=new Float32Array(periodo)
+  for(let j=0;j<periodo;j++) if(j%4===0) base[j]=(j/4)%2===0?1:-1
+  for(let j=0;j<periodo;j++) if(j%4===2) base[j]=base[(j+2)%periodo]
+  const mezcla=new Float32Array(N)
+  const audio=new Float32Array(N)
+  for(let j=0;j<N;j++) mezcla[j]=base[j%periodo]
+  for(let j=2;j<N;j++) audio[j]=mezcla[j-2]
+  const {r,desfase,ambiguo}=correlacion(audio,mezcla,0,N)
+  assert.ok(r>.9,'la correlación principal explica la señal')
+  assert.equal(desfase,2)
+  assert.equal(ambiguo,true)
+})
