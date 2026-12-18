@@ -1,0 +1,102 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { execFileSync,spawnSync } from 'node:child_process'
+import { existsSync,mkdirSync,mkdtempSync,readFileSync,readdirSync,rmSync,writeFileSync } from 'node:fs'
+import { tmpdir,setPriority,getPriority } from 'node:os'
+import { join,dirname } from 'node:path'
+import { hash } from '../scripts/reglas.mjs'
+import * as motor from '../src/index.mjs'
+
+setPriority(10)
+const salida={id:'uno',formato:'horizontal',zonas:[
+  {nombre:'general',arriba:54,derecha:96,abajo:54,izquierda:96}
+]}
+const escenas={version:1,fps:30,total:0,salidas:[salida],escenas:[
+  {id:'inicio',anim:'tarjeta',ventana:96000,parametros:{rotulo:'01',texto:'Una nube'},
+    voz:[{toma:'cielo',frase:'Nube'}]}
+]}
+const palabras={cielo:[{palabra:'Nube',inicio:16000,fin:48000}]}
+function temporal(t) {
+  const dir=mkdtempSync(join(tmpdir(),'motor á '))
+  t.after(()=>rmSync(dir,{recursive:true,force:true}))
+  return dir
+}
+
+test('paquete instalado desde otra carpeta',t=>{
+  const cwd=temporal(t)
+  const npm=process.env.npm_execpath??join(dirname(process.execPath),'node_modules/npm/bin/npm-cli.js')
+  const run=(args,dir=cwd)=>execFileSync(process.execPath,args,{cwd:dir,windowsHide:true,encoding:'utf8'})
+  const [pack]=JSON.parse(run([npm,'pack','--ignore-scripts','--json','--pack-destination',cwd],'.'))
+  const archivos=['package.json','README.md','LICENSE','THIRD_PARTY_NOTICES.md','assets.json',
+    'assets/archivo/ArchivoSemiCondensed-Bold.ttf','assets/archivo/OFL.txt','scripts/reglas.mjs',
+    ...readdirSync('src').filter(n=>n.endsWith('.mjs') && n!=='demo.mjs').map(n=>'src/'+n)]
+  assert.deepEqual(pack.files.map(f=>f.path).sort(),archivos.sort())
+  run([npm,'install','--ignore-scripts','--no-audit','--no-fund','--prefer-offline','./'+pack.filename])
+  writeFileSync(join(cwd,'uso.mjs'),`
+    import * as motor from 'shorts-engine'
+    if(Object.keys(motor).join()!=='VERSION,chequear,entorno,renderizar') throw Error('exports')
+    await import('shorts-engine/src/leer.mjs').then(()=>{throw Error('interno')},e=>{
+      if(e.code!=='ERR_PACKAGE_PATH_NOT_EXPORTED') throw e
+    })
+    const resultado=await motor.renderizar(${JSON.stringify(escenas)},
+      {trabajo:'vídeo final',palabras:${JSON.stringify(palabras)}})
+    const [s]=resultado.salidas
+    if(resultado.version!==motor.VERSION || s.id!=='uno' || s.informe.cuadros!==60 ||
+      s.mp4!==s.informe.mp4 || !s.mp4.endsWith('/salida.mp4')) throw Error('resultado')
+    if(!/^[a-f0-9]{64}$/.test(s.sha256)) throw Error('sha256')
+  `)
+  const {status,stdout,stderr}=spawnSync(process.execPath,['uso.mjs'],{cwd,windowsHide:true,
+    encoding:'utf8',env:{...process.env,MOTOR_FFMPEG:'inexistente',MOTOR_PLAZO_MS:'0'}})
+  assert.equal(status,0,stderr)
+  assert.equal(stdout,'')
+  assert.equal(stderr,'')
+  const dir=join(cwd,'vídeo final')
+  const [item]=JSON.parse(readFileSync(join(dir,'aprobado.json'))).salidas
+  const ruta=join(dir,item.id,'corridas',item.corrida)
+  assert.equal(hash(readFileSync(join(ruta,'salida.mp4'))),item.sha256['salida.mp4'])
+  const linea=JSON.parse(readFileSync(join(ruta,'linea.json')))
+  assert.equal(linea.versionMotor,motor.VERSION)
+  assert.equal(linea.fuente.ruta,'assets/archivo/ArchivoSemiCondensed-Bold.ttf')
+  assert.ok(!JSON.stringify(linea).includes(JSON.stringify(cwd).slice(1,-1)))
+})
+
+test('chequeo en memoria, cancelación y limpieza',async t=>{
+  const trabajo=temporal(t), config={trabajo,palabras}
+  const estado=()=>[getPriority(),process.exitCode,...['SIGINT','SIGTERM'].map(s=>process.listenerCount(s))]
+  const antes=estado()
+  await assert.rejects(motor.renderizar(escenas,{palabras}),/trabajo/)
+  const c=new AbortController()
+  setImmediate(()=>c.abort())
+  await assert.rejects(motor.chequear(escenas,{...config,signal:c.signal}),{name:'AbortError'})
+  const [l]=await motor.chequear(escenas,{...config,ffmpeg:'inexistente'})
+  assert.equal(l.cuadros,60)
+  assert.deepEqual(readdirSync(trabajo),[])
+  const indicador=join(trabajo,'aprobado.json'), lock=join(trabajo,'render.lock')
+  writeFileSync(indicador,'anterior')
+  mkdirSync(lock)
+  await assert.rejects(motor.renderizar(escenas,{...config,alAvisar(){throw Error('aviso')}}),/aviso/)
+  assert.ok(!existsSync(lock))
+  for(const modo of ['cancelar','fallar','segunda']) {
+    const control=new AbortController()
+    let hijo
+    const guion=modo==='segunda'?{...escenas,salidas:[salida,{...salida,id:'dos'}]}:escenas
+    await assert.rejects(motor.renderizar(guion,{...config,signal:control.signal,
+      async alAvanzar({etapa,pid,id}) {
+        assert.deepEqual(estado(),antes)
+        if(modo==='segunda') {
+          if(etapa==='salida' && id==='dos') control.abort()
+        } else if(etapa==='CODIFICADOR') {
+          hijo=pid
+          if(modo==='fallar') throw Error('avance')
+          control.abort()
+        }
+      }
+    }),modo==='fallar'?/avance/:modo==='segunda'?{name:'AbortError'}:/cancelado/)
+    if(modo!=='segunda') {
+      assert.ok(hijo)
+      assert.throws(()=>process.kill(hijo,0),{code:'ESRCH'})
+    }
+    assert.ok(!existsSync(lock))
+    assert.equal(readFileSync(indicador,'utf8'),'anterior')
+  }
+})
