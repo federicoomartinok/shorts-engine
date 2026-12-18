@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { execFileSync } from 'node:child_process'
-import { mensaje, privacidad, tamano, licencias, recurso } from './reglas.mjs'
+import { mensaje, privacidad, tamano, licencias, recurso, cambiosEnTests } from './reglas.mjs'
 
 const git = (...args) => execFileSync('git',args,{windowsHide:true})
 const modo = process.argv[2]
@@ -25,5 +25,8 @@ if (modo === 'mensaje') {
   if (modo !== 'staged') {
     mensaje(git('log','--format=%B').toString(),true)
     mensaje(process.env.PR_BODY ?? '')
+    // Solo en el CI de un PR, que dice contra qué commit comparar.
+    const base=process.env.PR_BASE
+    if (base) cambiosEnTests(git('diff','--name-only','--no-renames','-z',base+'...HEAD').toString().split('\0'),process.env.PR_BODY ?? '')
   }
 }

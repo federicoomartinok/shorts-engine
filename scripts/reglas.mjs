@@ -29,3 +29,12 @@ export function recurso(item, datos) {
   if (!item?.origen?.trim() || !['Apache-2.0','OFL-1.1'].includes(item.spdx)
       || item.sha256 !== hash(datos)) throw Error('Recurso ausente o alterado')
 }
+
+// Tocar tests o referencias pide explicarlo en la descripción del PR.
+export function cambiosEnTests(archivos, cuerpo) {
+  if (!archivos.some(ruta=>ruta.startsWith('tests/'))) return
+  const seccion = cuerpo.replace(/<!--[\s\S]*?-->/g,'')
+    .split(/^##[ \t]+(?:Test changes|Cambios en tests)[ \t]*$/im)[1]?.split(/^##?[ \t]/m)[0].trim()
+  if (!seccion || /^(tbd|todo|n\/?a|none|-)\.?$/i.test(seccion))
+    throw Error('Tocaste tests/: completá la sección "Test changes" de la descripción del PR y volvé a subir')
+}
