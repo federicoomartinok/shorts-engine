@@ -1,43 +1,43 @@
-# Cambios
+# Changelog
 
-## Sin publicar
+## Unreleased
 
-- Cambió el formato de `escenas.json` (versión 1). `rotulo` y `texto` pasan a `parametros`, obligatorio en cada escena y validado por el esquema de la animación que nombra `anim`. En `linea.json` van los parámetros resueltos y la versión del módulo.
-- Las animaciones se registran en `src/modulos.mjs`. Un módulo marca sus instantes con `ancla: true`; `veredicto.en` usa el mismo tipo y admite también segundos y `fin`.
-- Se rechazan las anclas y los énfasis de puntuación sola, como una raya.
-- Cambió el formato de `escenas.json` (versión 1). La lista obligatoria `voz` reemplaza los campos de escena `toma`, `frase` y `pausa`. Admite varias tomas o silencio. En `linea.json` la voz se guarda por toma y los subtítulos solo describen lo visible.
-- Las anclas permiten elegir una toma. Los bloques escritos excluyen palabras recortadas y avisan si quedan lejos de la voz. Se distinguen los puntos iniciales de `.NET` y `.5` y se rechazan anclas y énfasis de puntuación sola.
+- The format of `escenas.json` changed (version 1). `rotulo` and `texto` move to `parametros`, required in every scene and validated by the schema of the animation named by `anim`. `linea.json` holds the resolved parameters and the module version.
+- Animations are registered in `src/modulos.mjs`. A module marks its instants with `ancla: true`; `veredicto.en` uses the same type and also accepts seconds and `fin`.
+- Anchors and emphasis of lone punctuation, such as a dash, are rejected.
+- The format of `escenas.json` changed (version 1). The required `voz` list replaces the scene fields `toma`, `frase` and `pausa`. It accepts several takes or silence. In `linea.json` the voice is stored per take and the subtitles only describe what is visible.
+- Anchors can select a take. Hand-written blocks exclude trimmed words and warn if they fall far from the voice. Leading dots in `.NET` and `.5` are told apart, and anchors and emphasis of lone punctuation are rejected.
 
-- El MP4 guarda su duración exacta aunque no sea un número entero de milésimas; con FFmpeg 8 esos videos se rechazaban.
-- El README muestra el recorrido del motor en un diagrama animado (`npm run diagrama`).
-- `fps` admite 24, 25, 30, 50 y 60. Un movimiento dura lo mismo en segundos en los cinco, y el desvío de audio admitido es de un cuadro, con un tope de 1600 muestras.
-- Una escena sin `ventana` dura su voz más la pausa, en muestras; antes se completaba hasta un cuadro. Solo la última se completa.
-- `audio.lufs` fija el objetivo de volumen del proyecto, de -24 a -12 (-14 por defecto). La tolerancia y el pico no cambian.
-- La frase de una escena y su toma se comparan en la misma forma Unicode (NFC).
-- Todo texto se dibuja con una sola función y con su id. Antes de renderizar se comprueba que lo pintado sea lo declarado, con la misma escala en los dos ejes, y que cada texto se vea en la imagen compuesta (`TEXTO_NO_SE_VE`).
-- Cada escena puede pedir `subtitulos`: grupos por cantidad de palabras y pausas, o bloques escritos con sus tiempos, con palabras destacadas (`enfasis`). Sin eso siguen palabra por palabra.
-- Una cola de silencio digital ya no genera un falso desfase ni oculta el desfase de la parte audible.
-- Un desfase que la búsqueda de a cuatro muestras no puede ver se informa con su valor real: el candidato salteado se recalcula con todas las muestras y, si no explica la señal, la frase se mide entera de a una. Dos impulsos iguales no dan una coincidencia falsa en cero que oculte el desfase real.
-- No se publica si un archivo ya verificado cambió antes de reemplazar el indicador.
-- Si el indicador no nombra una corrida existente de una salida, no se borra ninguna corrida de esa salida.
+- The MP4 stores its exact duration even when it is not a whole number of milliseconds; with FFmpeg 8 those videos were rejected.
+- The README shows the engine's flow in an animated diagram (`npm run diagrama`).
+- `fps` accepts 24, 25, 30, 50 and 60. A motion lasts the same in seconds at all five, and the allowed audio drift is one frame, capped at 1600 samples.
+- A scene without `ventana` lasts its voice plus its pause, in samples; before, it was padded up to a frame. Only the last one is padded.
+- `audio.lufs` sets the project's loudness target, from -24 to -12 (-14 by default). The tolerance and the peak do not change.
+- A scene's phrase and its take are compared in the same Unicode form (NFC).
+- All text is drawn with a single function and with its id. Before rendering, the engine checks that what is painted is what is declared, at the same scale on both axes, and that each text is visible in the composed image (`TEXTO_NO_SE_VE`).
+- Each scene can request `subtitulos`: groups by number of words and pauses, or hand-written blocks with their times, with highlighted words (`enfasis`). Without that, they stay word by word.
+- A trailing stretch of digital silence no longer produces a false offset or hides the offset of the audible part.
+- An offset that the four-sample search cannot see is reported with its real value: the skipped candidate is recomputed with every sample and, if it does not explain the signal, the whole phrase is measured one sample at a time. Two equal impulses do not give a false match at zero that hides the real offset.
+- Nothing is published if an already-verified file changed before the indicator is replaced.
+- If the indicator does not name an existing run of an output, no run of that output is deleted.
 
-- `escenas.json` declara `version`, `fps` y `salidas` con su formato y sus zonas. Cada salida tiene carpeta, máster y verificación propios, en `build/demo/<id>/`.
-- Cada escena tiene `rotulo` y dura lo que su toma o una `ventana` en muestras; la cantidad de escenas es libre.
-- Cada formato tiene su composición, con tamaño mínimo de texto y zona segura.
-- Las ráfagas y marcas de sincronía se comprueban solo en la demo; el resto de la verificación sale de `linea.json`.
-- La verificación compara Y, Cb y Cr en celdas de 8×8 de todos los cuadros y el audio por banda cada 100 ms. Las referencias se procesan en flujo.
-- Se publican juntas: un único `build/demo/aprobado.json` nombra la corrida de cada salida y los SHA-256 de su video, línea, firmas y mezcla, y se cambia con un solo reemplazo después de verificarlas todas. Sin un indicador legible no se borra ninguna corrida. La demo imprime las rutas aprobadas.
-- Solo se publica el candidato de la corrida en curso.
-- Se rechaza un píxel de aspecto distinto de 1:1 y los metadatos que rotan, espejan, recortan o proyectan la imagen.
-- No se publica un candidato que cambió mientras se lo verificaba.
-- Una palabra que no llega a un cuadro se muestra junto a la vecina, con su voz entera; si no tiene con quién, o si no queda video donde decirla, se rechaza con `PALABRA_SIN_CUADRO`. `recortarVoz` solo quita lo que cae fuera de la ventana.
-- El interlineado vertical se abre cuando la tinta de dos renglones se tocaría, y la composición se rechaza si dos renglones de un mismo texto se pisan.
-- Se rechazan los textos sin caracteres visibles.
-- Un PID reutilizado ya no bloquea el candado de render. Si Windows no deja consultar cuándo nació el proceso, el candado se respeta y se informa ocupado mientras ese proceso viva.
-- `@napi-rs/canvas` pasa de 1.1.1 a 1.2.1 (Skia m158), sin cambios en los cuadros de la demo.
-- Si se deniega el acceso al leer el candado, se conserva el archivo del dueño.
-- En Windows, dos procesos que recuperan el mismo candado ya no terminan con `EPERM`: el segundo informa que la PC está ocupada.
+- `escenas.json` declares `version`, `fps` and `salidas` with their format and their zones. Each output has its own folder, master and verification, in `build/demo/<id>/`.
+- Each scene has `rotulo` and lasts as long as its take or a `ventana` in samples; the number of scenes is free.
+- Each format has its own composition, with a minimum text size and safe area.
+- Sync bursts and marks are checked only in the demo; the rest of the verification comes from `linea.json`.
+- The verification compares Y, Cb and Cr in 8×8 cells of every frame and the audio per band every 100 ms. The references are processed as a stream.
+- They are published together: a single `build/demo/aprobado.json` names the run of each output and the SHA-256 of its video, timeline, signatures and mix, and it is changed in one replacement after all of them are verified. Without a readable indicator, no run is deleted. The demo prints the approved paths.
+- Only the candidate of the current run is published.
+- A pixel with an aspect ratio other than 1:1 is rejected, as are metadata that rotate, mirror, crop or project the image.
+- A candidate that changed while it was being verified is not published.
+- A word that does not make it into a frame is shown next to its neighbor, with its whole voice; if it has no neighbor, or if there is no video left where to say it, it is rejected with `PALABRA_SIN_CUADRO`. `recortarVoz` only removes what falls outside the window.
+- The vertical line spacing opens when the ink of two lines would touch, and the composition is rejected if two lines of the same text overlap.
+- Texts without visible characters are rejected.
+- A reused PID no longer blocks the render lock. If Windows does not allow querying when the process was born, the lock is respected and reported busy while that process lives.
+- `@napi-rs/canvas` goes from 1.1.1 to 1.2.1 (Skia m158), with no changes in the demo frames.
+- If access is denied while reading the lock, the owner's file is kept.
+- On Windows, two processes reclaiming the same lock no longer end with `EPERM`: the second reports that the PC is busy.
 
 ## 0.1.0 - 2026-12-12
 
-- Primera demo sintética con controles audiovisuales.
+- First synthetic demo with audiovisual checks.
