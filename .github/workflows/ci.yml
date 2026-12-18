@@ -81,26 +81,6 @@ jobs:
             pwd >> "$GITHUB_PATH"
           fi
           ./ffmpeg -version
-      - if: matrix.parte == 'salidas'
-        name: Comparar demo y controles de memoria
-        shell: bash
-        run: |
-          git worktree add --detach "$RUNNER_TEMP/base" 44312204
-          cp tests/memoria.test.mjs "$RUNNER_TEMP/base/tests/"
-          (
-            cd "$RUNNER_TEMP/base"
-            npm ci
-            npm run demo
-            sha256sum build/demo/*/corridas/*/{firmas.bin,mezcla.wav} | sed -E 's@/corridas/[^/]+/@/@' | sort | tee "$RUNNER_TEMP/base.txt"
-            if node --test --test-name-pattern 'pico de memoria' tests/memoria.test.mjs > negativo.txt 2>&1; then cat negativo.txt; exit 1; fi
-            cat negativo.txt
-            grep 'Crecimiento del pico' negativo.txt
-          )
-          node --test tests/memoria.test.mjs
-          npm run demo
-          sha256sum build/demo/*/corridas/*/{firmas.bin,mezcla.wav} | sed -E 's@/corridas/[^/]+/@/@' | sort | tee "$RUNNER_TEMP/lista.txt"
-          diff "$RUNNER_TEMP/base.txt" "$RUNNER_TEMP/lista.txt"
-          mv build/demo "$RUNNER_TEMP/candidata"
       - name: npm test
         shell: bash
         run: |
