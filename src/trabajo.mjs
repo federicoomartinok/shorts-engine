@@ -14,9 +14,8 @@ export async function revisar(datos,{marcas,modulos,signal,alAvisar,alAvanzar}={
   for (const salida of datos.salidas) {
     await alAvanzar?.({etapa:'chequeo',id:salida.id})
     signal?.throwIfAborted()
-    const linea=await compilar(datos,{salida,marcas,modulos,signal})
+    const linea=await compilar(datos,{salida,marcas,modulos,signal,alAvisar})
     lineas.push(linea)
-    for(const aviso of linea.avisos) await alAvisar?.(aviso)
     // La memoria nativa del chequeo se libera recién al ceder el turno.
     await new Promise(setImmediate)
   }

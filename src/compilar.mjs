@@ -105,7 +105,7 @@ function resolver(en, lista, muestras, limite, donde) {
 export const VERSION=JSON.parse(readFileSync(new URL('../package.json',import.meta.url))).version
 
 export async function compilar({escenas,total,fps,audio,palabras,salidas,huella,fuente},
-  {salida=salidas[0],marcas=[],modulos=MODULOS,signal}={}) {
+  {salida=salidas[0],marcas=[],modulos=MODULOS,signal,alAvisar}={}) {
   const zona = zonaSegura(salida)
   const paso = porCuadro(fps), cuadro = muestra=>Math.round(muestra/paso)
   const duraciones = largos(escenas,palabras,paso)
@@ -194,5 +194,6 @@ export async function compilar({escenas,total,fps,audio,palabras,salidas,huella,
   if (linea.eventos.filter(e=>e.valor!=='?').length!==total) errores.push('Total incorrecto')
   if (errores.length) throw Error(errores.join('\n'))
   await comprobar(linea,modulos,signal)
+  for(const aviso of linea.avisos) await alAvisar?.(aviso)
   return linea
 }
