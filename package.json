@@ -6,7 +6,7 @@
   "exports": { ".": "./src/index.mjs" },
   "files": [
     "src/*.mjs", "!src/demo.mjs", "scripts/reglas.mjs",
-    "assets.json", "assets/archivo", "LICENSE", "THIRD_PARTY_NOTICES.md"
+    "assets/archivo", "LICENSE", "THIRD_PARTY_NOTICES.md"
   ],
   "engines": {
     "node": ">=22"
