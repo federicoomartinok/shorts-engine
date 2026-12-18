@@ -15,7 +15,7 @@ const pisa = (p,q)=>p.a<q.b && p.b>q.a && p.c<q.d && p.d>q.c
 // Cada texto, con su fondo, tiene que quedar en la zona segura en todos los
 // cuadros en que se ve, sin pisar a otro ni a sus propios renglones y sin bajar
 // del tamaño mínimo.
-export function comprobar(l,modulos=MODULOS) {
+export async function comprobar(l,modulos=MODULOS) {
   const rec = recursos(l.fuente)
   const {minimo} = FORMATOS[l.formato], {x0,y0,x1,y1} = l.zona
   const lienzo = dibujante(l,modulos)
@@ -58,7 +58,7 @@ export function comprobar(l,modulos=MODULOS) {
     }
   })
   comparar(l,lienzo,declarados)
-  comprobarVisibles(l,lienzo,disposiciones)
+  await comprobarVisibles(l,lienzo,disposiciones)
 }
 
 export function dibujante(l,modulos=MODULOS) {

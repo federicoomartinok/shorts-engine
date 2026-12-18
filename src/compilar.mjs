@@ -101,7 +101,7 @@ function resolver(en, lista, muestras, limite, donde) {
   return p ? p.inicio + Math.round(Number(ajuste)*48000) : NaN
 }
 
-export function compilar({escenas,total,fps,audio,palabras,salidas,huella,fuente},
+export async function compilar({escenas,total,fps,audio,palabras,salidas,huella,fuente},
   {salida=salidas[0],marcas=[],modulos=MODULOS}={}) {
   const zona = zonaSegura(salida)
   const paso = porCuadro(fps), cuadro = muestra=>Math.round(muestra/paso)
@@ -190,7 +190,7 @@ export function compilar({escenas,total,fps,audio,palabras,salidas,huella,fuente
   })
   if (linea.eventos.filter(e=>e.valor!=='?').length!==total) errores.push('Total incorrecto')
   if (errores.length) throw Error(errores.join('\n'))
-  comprobar(linea,modulos)
+  await comprobar(linea,modulos)
   for (const aviso of linea.avisos) console.warn(aviso)
   return linea
 }

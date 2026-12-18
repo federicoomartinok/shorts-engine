@@ -17,7 +17,7 @@ export async function trabajo(dir,datos=leer(),render=componer,{marcas,modulos}=
   setPriority(10)
   const lineas=[]
   for (const salida of datos.salidas) {
-    lineas.push(compilar(datos,{salida,marcas,modulos}))
+    lineas.push(await compilar(datos,{salida,marcas,modulos}))
     // La memoria nativa del chequeo se libera recién al ceder el turno.
     await new Promise(setImmediate)
   }
