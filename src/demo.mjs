@@ -22,9 +22,6 @@ try {
     console.log(informe)
     console.log('MP4 aprobado',informe.mp4)
   }
-  const {readFileSync}=await import('node:fs')
-  for(const {id,sha256} of JSON.parse(readFileSync('build/demo/aprobado.json')).salidas)
-    console.log('Control',id,sha256['firmas.bin'],sha256['mezcla.wav'])
 }
 catch(e) {
   console.error(e.message)
