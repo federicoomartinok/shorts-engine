@@ -30,7 +30,7 @@ cat build/demo/aprobado.json    # names the approved run of both outputs
 A check that never fails proves nothing. In the clone only, change the text color and run the comparison again:
 
 ```sh
-node -e "const f='src/formatos.mjs',fs=require('fs');fs.writeFileSync(f,fs.readFileSync(f,'utf8').replace('#FFF1CB','#FF0000'))"
+node -e "const f='src/formatos.mjs',fs=require('fs');fs.writeFileSync(f,fs.readFileSync(f,'utf8').replace('#FFF1CB','#FFE0CB'))"
 git diff --stat                 # must list src/formatos.mjs
 node --test tests/oro.test.mjs  # must FAIL with differing pixels
 ```
