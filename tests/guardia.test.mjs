@@ -33,8 +33,8 @@ test('candado vivo se respeta',t=>{
 for (const caso of ['vacío','ilegible','muerto']) test('recuperación de candado '+caso,t=>{
   const dir=preparar(t)
   if (caso!=='vacío') writeFileSync(dir+'/pid',caso==='muerto'?muerto():'???')
-  const aviso=t.mock.method(console,'warn',()=>{})
-  const liberar=tomar(dir)
+  const aviso=t.mock.fn()
+  const liberar=tomar(dir,aviso)
   assert.match(aviso.mock.calls[0].arguments[0],/recuperó/)
   assert.throws(()=>tomar(dir),/PC ocupada/)
   liberar()
