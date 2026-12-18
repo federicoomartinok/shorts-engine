@@ -36,3 +36,14 @@ test('cambios en tests explicados',()=>{
   // La plantilla sin completar no alcanza.
   assert.throws(()=>cambiosEnTests(toca,readFileSync('.github/pull_request_template.md','utf8')),/Test changes/)
 })
+test('cambios en tests sin contenido real',()=>{
+  const toca=['tests/a.mjs'], titulo='## Test changes\n'
+  for(const relleno of ['### Added','### Added\n\n### Removed\n','- N/A','* n/a.','- **None**','- [ ]','- [x]','1. TBD','-\n-','---',
+    '<!--','<!--\nAdded one case.','### Added\n- [ ]\n- N/A'])
+    assert.throws(()=>cambiosEnTests(toca,titulo+relleno),/Test changes/,relleno)
+  assert.throws(()=>cambiosEnTests(toca,'<!--\n'+titulo+'Added one case.'),/Test changes/)
+  for(const texto of ['### Added\n- One case.','- [x] Added one case','- N/A for the references; added one case.',
+    'Added one case.\n<!--','`tests/a.mjs`'])
+    cambiosEnTests(toca,titulo+texto)
+  cambiosEnTests(toca,'Mentions `<!--` here.\n'+titulo+'Added one case.')
+})

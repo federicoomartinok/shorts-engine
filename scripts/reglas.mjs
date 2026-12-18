@@ -33,8 +33,13 @@ export function recurso(item, datos) {
 // Tocar tests o referencias pide explicarlo en la descripción del PR.
 export function cambiosEnTests(archivos, cuerpo) {
   if (!archivos.some(ruta=>ruta.startsWith('tests/'))) return
-  const seccion = cuerpo.replace(/<!--[\s\S]*?-->/g,'')
-    .split(/^##[ \t]+(?:Test changes|Cambios en tests)[ \t]*$/im)[1]?.split(/^##?[ \t]/m)[0].trim()
-  if (!seccion || /^(tbd|todo|n\/?a|none|-)\.?$/i.test(seccion))
-    throw Error('Tocaste tests/: completá la sección "Test changes" de la descripción del PR y volvé a subir')
+  // El código en línea se reemplaza antes: puede nombrar un comentario sin abrirlo.
+  // Un comentario sin cerrar oculta todo lo que sigue.
+  const visible = cuerpo.replace(/`[^`\r\n]*`/g,'código').replace(/<!--[\s\S]*?(?:-->|$)/g,'')
+  const seccion = visible.split(/^##[ \t]+(?:Test changes|Cambios en tests)[ \t]*$/im)[1]?.split(/^##?[ \t]/m)[0] ?? ''
+  // Subtítulos, viñetas, casillas y rellenos no explican nada.
+  const explica = seccion.split(/\r?\n/)
+    .map(linea=>linea.replace(/^\s*#{1,6}(?:\s.*)?$/,'').replace(/^\s*(?:(?:[-*+>]|\d+[.)])\s+)*(?:\[[ xX]?\])?/,''))
+    .some(linea=>/[\p{L}\p{N}]/u.test(linea) && !/^[\W_]*(?:tbd|todo|n\/?a|none|ninguno|nada)[\W_]*$/i.test(linea))
+  if (!explica) throw Error('Tocaste tests/: completá la sección "Test changes" de la descripción del PR y volvé a subir')
 }
