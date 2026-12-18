@@ -32,8 +32,8 @@ function compartidos({size,renglones}) {
   return n
 }
 
-test('dos renglones de un título no comparten tinta',()=>{
-  const d=guion(), l=compilado(d)
+test('dos renglones de un título no comparten tinta',async ()=>{
+  const d=guion(), l=await compilado(d)
   const [escena]=l.escenas
   const titulo=tarjeta.componer.vertical({parametros:escena.parametros,escena,fps:l.fps,linea:l},
     l.zona,recursos(d.fuente)).find(t=>t.id==='texto')
@@ -45,11 +45,11 @@ test('dos renglones de un título no comparten tinta',()=>{
   assert.ok(compartidos({...titulo,renglones:[a,{...b,y:a.y+197}]})>0)
 })
 
-test('renglones pisados de un mismo texto no compilan',()=>{
+test('renglones pisados de un mismo texto no compilan',async ()=>{
   const fijo=(p,zona,rec)=>tarjeta.componer.vertical(p,zona,rec).map(t=>t.id!=='texto' ? t :
     {...t,renglones:t.renglones.map((r,i)=>({...r,y:t.renglones[0].y+i*197}))})
   const modulos={tarjeta:{...tarjeta,componer:{...tarjeta.componer,vertical:fijo}}}
-  assert.throws(()=>compilado(guion(),modulos),/vertical pregunta texto cuadro \d+ SOLAPE/)
+  await assert.rejects(()=>compilado(guion(),modulos),/vertical pregunta texto cuadro \d+ SOLAPE/)
 })
 
 test('donde la tinta entra, el interlineado es el de siempre',()=>{

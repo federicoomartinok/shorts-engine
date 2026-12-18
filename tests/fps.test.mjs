@@ -96,8 +96,9 @@ function mismos(a,b) {
     'a '+a.fps+' y '+b.fps+' fps el tiempo '+i+' difiere '+(s-y[i]).toFixed(3)+' s'))
 }
 
-test('el mismo guion da los mismos tiempos en segundos a los cinco fps',()=>{
-  const lineas=FPS.map(fps=>linea(guion(fps)))
+test('el mismo guion da los mismos tiempos en segundos a los cinco fps',async ()=>{
+  const lineas=[]
+  for (const fps of FPS) lineas.push(await linea(guion(fps)))
   for (const a of lineas) {
     assert.ok(Number.isInteger(a.cuadros))
     for (const b of lineas) {
@@ -105,7 +106,7 @@ test('el mismo guion da los mismos tiempos en segundos a los cinco fps',()=>{
       assert.deepEqual(a.escenas.map(tomas),b.escenas.map(tomas))
     }
     // Una pausa 0,1 s más larga en la primera escena se ve.
-    assert.throws(()=>mismos(a,linea(guion(30,4321+4800))),/difiere/)
+    await assert.rejects(async ()=>mismos(a,await linea(guion(30,4321+4800))),/difiere/)
   }
 })
 
@@ -192,7 +193,7 @@ test('la verificación rechaza unos fps fuera de la lista',()=>{
   assert.throws(revisar(30),/dos pistas/)
 })
 
-test('el objetivo de volumen es opcional y tiene rango',()=>{
+test('el objetivo de volumen es opcional y tiene rango',async ()=>{
   const armar=audio=>{
     const {palabras,fuente,huella,...datos}=clip(30,audio && {audio})
     return ()=>validar(datos,palabras)
@@ -200,8 +201,8 @@ test('el objetivo de volumen es opcional y tiene rango',()=>{
   for (const audio of [undefined,{},{lufs:-24},{lufs:-17},{lufs:-12}]) armar(audio)()
   for (const lufs of [-24.1,-11.9,'-14']) assert.throws(armar({lufs}),/audio\/lufs/)
   assert.throws(armar({pico:-1}),/additional/)
-  assert.equal(linea(clip(30)).lufs,-14)
-  assert.equal(linea(clip(30,{audio:{lufs:-17}})).lufs,-17)
+  assert.equal((await linea(clip(30))).lufs,-14)
+  assert.equal((await linea(clip(30,{audio:{lufs:-17}}))).lufs,-17)
 })
 
 test('un proyecto a -17 pasa y el mismo video contra -14 falla',async t=>{
@@ -236,46 +237,46 @@ test('el límite por frase incluye 800 a 60 fps y 1600 a 30 fps',()=>{
 })
 
 for(const [fps,inicio,medio,fin] of [[24,24,30,36],[60,60,75,90]]) {
-  test('palabra de 900 muestras, énfasis y ancla a '+fps+' fps',()=>{
+  test('palabra de 900 muestras, énfasis y ancla a '+fps+' fps',async ()=>{
     const d=clip(fps)
     const e=d.escenas[1]
     e.voz[0].frase='un dos'
     e.recortarVoz=true
     e.veredicto.en='@dos'
     d.palabras.despues=[{palabra:'un',inicio:0,fin:900},{palabra:'dos',inicio:12000,fin:24000}]
-    const vista=()=>linea(d).escenas[1].subtitulos.map(s=>[s.texto,s.inicio,s.fin])
-    assert.deepEqual(vista(),fps===24 ? [['un dos',24,36]] : [['un',60,61],['dos',75,90]])
+    const vista=async ()=>(await linea(d)).escenas[1].subtitulos.map(s=>[s.texto,s.inicio,s.fin])
+    assert.deepEqual(await vista(),fps===24 ? [['un dos',24,36]] : [['un',60,61],['dos',75,90]])
     e.subtitulos={palabras:2,enfasis:['dos']}
-    assert.deepEqual(vista(),[['un dos',inicio,fin]])
-    const l=linea(d)
+    assert.deepEqual(await vista(),[['un dos',inicio,fin]])
+    const l=await linea(d)
     assert.deepEqual(l.escenas[1].subtitulos[0].enfasis,[{palabra:1,inicio:medio,fin}])
     assert.equal(l.eventos[0].cuadro,medio)
     e.veredicto.en='@dos+0.75'
-    assert.throws(()=>linea(d),/EVENTO_FUERA_DE_ESCENA/)
+    await assert.rejects(()=>linea(d),/EVENTO_FUERA_DE_ESCENA/)
     e.veredicto.en='@dos'
     d.palabras.despues[1].fin=12100
-    assert.throws(()=>linea(d),/enfasis .*EVENTO_FUERA_DE_ESCENA/)
+    await assert.rejects(()=>linea(d),/enfasis .*EVENTO_FUERA_DE_ESCENA/)
     delete e.subtitulos
     d.palabras.despues[0].fin=100
     d.palabras.despues[1].inicio=150
     d.palabras.despues[1].fin=300
-    assert.throws(()=>linea(d),/PALABRA_SIN_CUADRO/)
+    await assert.rejects(()=>linea(d),/PALABRA_SIN_CUADRO/)
   })
 }
 
-test('el recorte llega hasta el último cuadro disponible en muestras',()=>{
-  const recorte=fps=>{
+test('el recorte llega hasta el último cuadro disponible en muestras',async ()=>{
+  const recorte=async fps=>{
     const d=clip(fps)
     d.escenas.pop()
     d.total=0
     Object.assign(d.escenas[0],{ventana:48900,recortarVoz:true})
     d.escenas[0].voz[0].frase='uno dos'
     d.palabras.antes.push({palabra:'dos',inicio:48000,fin:50000})
-    return linea(d).escenas[0].subtitulos.at(-1)
+    return (await linea(d)).escenas[0].subtitulos.at(-1)
   }
   // A 24 fps el video se acaba en 48000. A 60 llega a 48800.
-  assert.throws(()=>recorte(24),/dos PALABRA_SIN_CUADRO/)
-  assert.deepEqual(recorte(60),{texto:'dos',inicio:60,fin:61,muestra:48000,largo:800})
+  await assert.rejects(()=>recorte(24),/dos PALABRA_SIN_CUADRO/)
+  assert.deepEqual(await recorte(60),{texto:'dos',inicio:60,fin:61,muestra:48000,largo:800})
 })
 
 // Los demás clips terminan en múltiplos de 4800 muestras: el último bloque de la

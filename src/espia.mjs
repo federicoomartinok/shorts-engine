@@ -111,10 +111,10 @@ export function lecturas(t,escena,cambios=[]) {
   return lista.filter(({f})=>visible(t,f) && f>=escena.inicio && f<escena.fin)
 }
 
-export function comprobarVisibles(l,lienzo,disposiciones) {
+export async function comprobarVisibles(l,lienzo,disposiciones) {
   const {width,height} = lienzo.ctx.canvas
   const mascara = createCanvas(width,height).getContext('2d')
-  l.escenas.forEach((e,i)=>{
+  for (const [i,e] of l.escenas.entries()) {
     const cambios = new Set()
     for (const t of disposiciones[i]) {
       cambios.add(t.desde).add(t.hasta)
@@ -144,6 +144,8 @@ export function comprobarVisibles(l,lienzo,disposiciones) {
         if (!(vista>=PARTE)) throw Error(l.salida+' '+e.id+' '+id+' cuadro '+f+
           ' TEXTO_NO_SE_VE cambia el '+Math.floor(vista*100)+' % de su tinta')
       }
+      // El canvas libera la memoria nativa de getImageData al ceder el turno.
+      await new Promise(setImmediate)
     }
-  })
+  }
 }

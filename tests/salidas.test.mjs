@@ -101,7 +101,7 @@ test('las dos salidas de un mismo guion',async t=>{
     const movido=leer()
     movido.escenas[1].veredicto.en='@cierto+0.1'
     movido.palabras.forma[0].fin+=4800
-    const otra=compilar(movido,{salida:salidaDe('vertical',movido),marcas:MARCAS_DEMO})
+    const otra=await compilar(movido,{salida:salidaDe('vertical',movido),marcas:MARCAS_DEMO})
     assert.throws(()=>assert.deepEqual(tiempos(otra),tiempos(lineas[0])))
     const aparte=carpeta(t,'mezcla')
     assert.notEqual(hash(readFileSync(await mezclar(otra,aparte))),lineas[0].hashAudio)
