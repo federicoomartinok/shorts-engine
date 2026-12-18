@@ -89,7 +89,7 @@ test('los grupos y las palabras breves respetan el cambio de toma',async ()=>{
   const textos=async ()=>(await compilar(revisar(d))).escenas[0].subtitulos.map(s=>s.texto)
   assert.deepEqual(await textos(),['uno tres','dos'])
   e.subtitulos={bloques:[{texto:'uno tres dos',inicio:0,fin:64000}]}
-  assert.throws(textos,/BLOQUE_CRUZA_TOMAS/)
+  await assert.rejects(textos,/BLOQUE_CRUZA_TOMAS/)
   delete e.subtitulos
   d.palabras.a[1].fin=24700
   assert.deepEqual(await textos(),['uno tres','dos'])
