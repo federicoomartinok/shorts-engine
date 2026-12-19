@@ -6,6 +6,10 @@ import { firmar,escritor } from './firma.mjs'
 import { mezclar } from './audio.mjs'
 import { proceso } from './proceso.mjs'
 
+// En FFmpeg 9.1, nmr puede colgarse al salir de un silencio en mono a 192k.
+// Correcciones posteriores a 9.1: 72844226eb y 1003be3c6d.
+export const audioAAC=Object.freeze(['-c:a','aac','-aac_coder','twoloop','-b:a','192k','-ar','48000'])
+
 export async function componer(l,dir,config={}) {
   const mezcla=await mezclar(l,dir,config)
   const d=dibujante(l,config.modulos)
@@ -23,7 +27,7 @@ export async function componer(l,dir,config={}) {
     '-colorspace','bt709','-color_primaries','bt709','-color_trc','bt709','-color_range','tv',
     '-c:v','libx264','-preset','veryfast','-threads:v','4','-crf','16',
     '-x264-params','colorprim=bt709:transfer=bt709:colormatrix=bt709',
-    '-c:a','aac','-b:a','192k','-ar','48000','-metadata','comment='+l.corrida,
+    ...audioAAC,'-metadata','comment='+l.corrida,
     '-movie_timescale','48000',dir+'/salida.part.mp4']
   const firmas=escritor(ruta)
   try { await proceso('CODIFICADOR',args,{...config,cuadros:{total:l.cuadros,dibujar}}) }
