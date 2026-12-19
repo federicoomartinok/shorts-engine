@@ -26,6 +26,8 @@ function muerto() {
 test('candado vivo se respeta',t=>{
   const dir=preparar(t)
   writeFileSync(dir+'/pid',String(process.pid))
+  assert.throws(()=>tomar(dir),{codigo:'CANDADO_OCUPADO',
+    ingles:'Folder '+join(dir,'pid')+' — Process '+process.pid+' is using this render lock. Wait for it to finish before retrying.'})
   assert.throws(()=>tomar(dir),/PC ocupada/)
   assert.equal(readFileSync(dir+'/pid','utf8'),String(process.pid))
 })

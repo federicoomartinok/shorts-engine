@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { mkdtempSync,readFileSync,writeFileSync,rmSync,mkdirSync } from 'node:fs'
 import { hash } from '../scripts/reglas.mjs'
-import { proceso, entorno, exigirX264, etapaAudio } from '../src/proceso.mjs'
+import { proceso, entorno, exigirVersion, exigirX264, etapaAudio } from '../src/proceso.mjs'
 import { EN_PRUEBA, solo, demo } from './comun.mjs'
 import { existsSync } from 'node:fs'
 import { setPriority } from 'node:os'
@@ -94,4 +94,25 @@ test('stdout por bloques conserva límites y rechaza una cola truncada',async()=
   await assert.rejects(leer(4,undefined,1),/bloque incompleto/)
   await assert.rejects(leer(0),/ENTORNO bloque/)
   await assert.rejects(leer(2,()=>{ throw Error('QA flujo') }),/QA flujo/)
+})
+
+test('versiones de herramientas',()=>{
+  exigirVersion('ffmpeg','ffmpeg version n9.1-7')
+  exigirVersion('ffprobe','ffprobe version 9.1-full_build')
+  for(const bin of ['ffmpeg','ffprobe']) for(const v of ['9.10','8.0'])
+    assert.throws(()=>exigirVersion(bin,bin+' version '+v),{codigo:'VERSION_INCOMPATIBLE',
+      ingles:'Found '+bin+' version '+v+'. Install version 9.1 and check its path.'})
+})
+
+test('diagnósticos de herramientas',async()=>{
+  await assert.rejects(entorno({ffmpeg:'missing-tool'}),{codigo:'PROGRAMA_AUSENTE',
+    ingles:'Could not find missing-tool. Install version 9.1 or check its path.'})
+  await assert.rejects(proceso('sondeo',['-e','setInterval(()=>{},1000)'],{bin:process.execPath,plazo:200}),
+    {codigo:'PLAZO_VENCIDO',ingles:process.execPath+' made no progress for 200 ms during file inspection. Close other applications or increase the timeout.'})
+  await assert.rejects(proceso('CODIFICADOR',['-invalid-option-test']),e=>{
+    assert.equal(e.codigo,'PROCESO_FALLIDO')
+    assert.match(e.detalle,/invalid-option-test/)
+    assert.equal(e.ingles,'ffmpeg failed during video encoding. Check the installation and available disk space, then retry.')
+    return true
+  })
 })
