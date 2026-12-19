@@ -9,6 +9,13 @@ The first entry sets the error code. Multiple errors also show a count in Englis
 
 `CARPETA_FALTA`, `ARCHIVO_FALTA`, `JSON_INVALIDO`, `DESTINO_ES_ARCHIVO`
 
+## Voice recordings
+
+`GRABACION_FALTA`, `GRABACION_REPETIDA` (command only), `GRABACION_ILEGIBLE`, `GRABACION_MUDA`, `GRABACION_LARGA`, `GRABACION_MODIFICADA`
+
+Two of these are warnings: `GRABACION_SIN_USO` (a recording no take uses) and
+`RITMO_DUDOSO` (letters per second of speech outside 4 to 28).
+
 ## Inputs, fonts and safe areas
 
 `ENTRADA_NO_COPIABLE`, `TRABAJO_FALTA`, `FUENTE_FALTA`, `FUENTE_INVALIDA`, `FUENTE_INCOMPATIBLE`, `FUENTE_REGISTRO`, `ZONA_FALTA`, `ZONA_VACIA`

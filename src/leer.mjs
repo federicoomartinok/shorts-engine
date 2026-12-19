@@ -73,10 +73,14 @@ function textos(valor,ruta) {
   return Object.entries(valor).flatMap(([k,v])=>textos(v,ruta+'/'+k))
 }
 
-export function validar(datos, palabras, modulos=MODULOS) {
+const rutas = ajv.compile({type:'object',additionalProperties:{type:'string',minLength:1}})
+
+export function validarEsquemas(datos, palabras, modulos=MODULOS, voces) {
   const errores = []
   const mensajes=[]
-  for (const [test,entrada,campo] of [[guionDe(modulos),datos,'escenas'],[tomas,palabras,'palabras']]) {
+  const partes=[[guionDe(modulos),datos,'escenas'],[tomas,palabras,'palabras']]
+  if (voces!==undefined) partes.push([rutas,voces,'voces'])
+  for (const [test,entrada,campo] of partes) {
     if (!test(entrada)) {
       mensajes.push(ajv.errorsText(test.errors))
       for (const e of test.errors) {
@@ -89,6 +93,11 @@ export function validar(datos, palabras, modulos=MODULOS) {
     }
   }
   if (errores.length) throw conjunto(errores,mensajes.join('\n'))
+}
+
+export function validar(datos, palabras, modulos=MODULOS) {
+  validarEsquemas(datos,palabras,modulos)
+  const errores = []
   const repetidos = lista=>lista.filter((v,i)=>lista.indexOf(v)!==i)
   for (const id of repetidos(datos.salidas.map(s=>s.id))) errores.push(diagnostico('SALIDA_REPETIDA',{salida:id}))
   for (const s of datos.salidas) zonaSegura(s)
@@ -145,10 +154,11 @@ export function leer(dir='ejemplos/demo') {
   return cargar(json(dir+'/escenas.json'),json(dir+'/palabras.json'))
 }
 
-export function cargar(escenas,palabras,modulos) {
+// voces: la huella de cada grabación, que entra en la de la corrida.
+export function cargar(escenas,palabras,modulos,voces) {
   const datos = validar(escenas,palabras,modulos)
   const fuente = JSON.parse(readFileSync(rutaPaquete('assets.json'))).find(a=>a.ruta.endsWith('.ttf'))
   if (!fuente) throw error('FUENTE_FALTA')
   recurso(fuente,readFileSync(rutaPaquete(fuente.ruta)),m=>error('FUENTE_INVALIDA',{},m))
-  return {...datos,fuente,huella:hash(JSON.stringify(datos))}
+  return {...datos,fuente,huella:hash(JSON.stringify(voces ? {...datos,voces} : datos))}
 }

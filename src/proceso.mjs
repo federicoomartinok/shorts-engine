@@ -2,7 +2,7 @@ import { falloHijo, aviso, error, comprobar, cancelado, inesperado } from './err
 import { spawn } from 'node:child_process'
 import { setPriority } from 'node:os'
 
-const pasos={'ENTORNO ffmpeg':'FFmpeg setup','ENTORNO ffprobe':'FFprobe setup',
+const pasos={decodificación:'recording decoding','ENTORNO ffmpeg':'FFmpeg setup','ENTORNO ffprobe':'FFprobe setup',
   'medir mezcla':'mix loudness measurement',corrección:'loudness correction',
   medición:'audio analysis',normalización:'audio normalization',CODIFICADOR:'video encoding',
   sondeo:'file inspection',volumen:'loudness checks',mezcla:'audio checks',
@@ -94,9 +94,10 @@ export function proceso(etapa,args,{
       signal?.removeEventListener('abort',abortar)
       if (falloAviso) return reject(falloAviso)
       if (fallo instanceof Error) return reject(fallo)
-      if (!fallo && usados && usados===cola) {
+      // cola null: el largo no se sabe de antemano.
+      if (!fallo && usados && (usados===cola || cola===null)) {
         try { recibir(buffer.subarray(0,usados)) } catch(e) { return reject(e) }
-      } else if (usados!==cola) fallo ??= "bloque incompleto"
+      } else if (usados!==cola && cola!==null) fallo ??= "bloque incompleto"
       if (fallo || codigo!==0 || !terminado) {
         const detalle=diagnostico.trim().split('\n').slice(-20).join('\n')
         if(fallo && typeof fallo==='object' && 'cause' in fallo)

@@ -1,4 +1,12 @@
 export const catalogo = Object.freeze({
+  GRABACION_FALTA:'No recording for these takes: {faltan}. Add one .wav, .m4a or .mp3 file per take, named after the take.',
+  GRABACION_REPETIDA:'More than one file records this take: {archivos}. Keep only one.',
+  GRABACION_ILEGIBLE:'Could not read audio from this recording. Export it again as WAV, M4A or MP3 and check that it has sound.',
+  GRABACION_MUDA:'This recording is silent. Check the microphone and record the take again.',
+  GRABACION_LARGA:'This recording is longer than one hour. Cut it to the words of the take.',
+  GRABACION_MODIFICADA:'This recording changed after the check. Stop other programs editing it and render again.',
+  GRABACION_SIN_USO:'No take uses this recording. Name it after a take in escenas.json or remove it.',
+  RITMO_DUDOSO:'The frase has {ritmo} letters per second of speech, outside {minimo} to {maximo}. Check that the recording says this frase.',
   CARPETA_FALTA:'This folder does not exist. Check the path.',
   ARCHIVO_FALTA:'The file {archivo} is missing. Add it to this folder.',
   JSON_INVALIDO:'The file {archivo} is not valid JSON{posicion}. Check commas, quotes and brackets.',
@@ -123,6 +131,14 @@ export const ayudaAncla = "Usá @cierto o comillas simples para signos y número
 const camposEvento={subtitulos:'subtitulo','subtitulos/enfasis':'enfasis','veredicto/en':'veredicto'}
 const evento=d=>d.valor===undefined?d.campo:camposEvento[d.campo]+' '+d.valor
 const mensajes={
+  GRABACION_FALTA:d=>'Faltan grabaciones: '+d.faltan.join(', '),
+  GRABACION_REPETIDA:d=>d.toma+' GRABACION_REPETIDA '+d.archivos,
+  GRABACION_ILEGIBLE:d=>d.toma+' GRABACION_ILEGIBLE',
+  GRABACION_MUDA:d=>d.toma+' grabación muda',
+  GRABACION_LARGA:()=>'Grabación de más de una hora',
+  GRABACION_MODIFICADA:d=>d.toma+' la grabación cambió después del chequeo',
+  GRABACION_SIN_USO:d=>d.toma+' grabación que ninguna toma usa',
+  RITMO_DUDOSO:d=>d.toma+' '+d.ritmo+' letras por segundo, fuera de '+d.minimo+' a '+d.maximo,
   DESTINO_ES_ARCHIVO:d=>'La salida es un archivo '+d.destino,
   CARPETA_FALTA:d=>'No existe la carpeta '+d.ruta,
   ARCHIVO_FALTA:d=>'Falta '+d.archivo+' en '+d.ruta,
@@ -336,6 +352,7 @@ export function salidaDemo(e) {
     'PLAZO_INVALIDO','BLOQUE_INVALIDO']
   const etapa=e.errores?.[0].etapa
   if(e.codigo==='CANCELADO') return 130
+  if(e.codigo==='PROGRAMA_AUSENTE' && etapa==='decodificación') return 2
   if(['ENTORNO ffmpeg','ENTORNO ffprobe','CODIFICADOR'].includes(etapa)) return 2
   if(pc.includes(e.codigo) || (!etapa && e.cause?.code==='ENOSPC')) return 3
   return entorno.includes(e.codigo)?2:1
