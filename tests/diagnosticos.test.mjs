@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { nivel, pistas, sincronia } from '../src/verificar.mjs'
 import { comparar, TAM } from '../src/firma.mjs'
 import { frases } from '../src/voz.mjs'
-import { enSalida } from '../src/errores.mjs'
+import { enSalida, salidaDemo } from '../src/errores.mjs'
 
 test('la verificación muestra la salida, la medida y el límite',()=>{
   const leer=(lufs,pico)=>nivel('Summary: I: '+lufs+' LUFS Peak: '+pico+' dB')
@@ -55,4 +55,23 @@ test('cada cambio de pista identifica la propiedad que falló',()=>{
     assert.doesNotMatch(e.ingles,/undefined|NaN|\{\w+\}/)
     return true
   })
+})
+
+test('códigos de salida de la demo',()=>{
+  for(const [esperado,codigos] of [
+    [1,['FUENTE_INVALIDA','INESPERADO','PROCESO_FALLIDO']],
+    [2,['FUENTE_FALTA','FUENTE_INCOMPATIBLE','FUENTE_REGISTRO','PLAZO_INVALIDO',
+      'BLOQUE_INVALIDO','ENCODER_AUSENTE','CANDIDATO_AUSENTE']],
+    [3,['CANDADO_OCUPADO','MEMORIA_INSUFICIENTE']],[130,['CANCELADO']]
+  ]) for(const codigo of codigos) assert.equal(salidaDemo({codigo}),esperado,codigo)
+  for(const etapa of ['ENTORNO ffmpeg','ENTORNO ffprobe','CODIFICADOR','mezcla'])
+    for(const codigo of ['PROGRAMA_AUSENTE','PROCESO_FALLIDO','PLAZO_VENCIDO','INESPERADO'])
+      assert.equal(salidaDemo({codigo,errores:[{etapa}]}),etapa==='mezcla'?1:2)
+})
+
+test('volumen o pico sin medir',()=>{
+  assert.throws(()=>nivel(''),{codigo:'VOLUMEN_INVALIDO',message:'QA LUFS NaN con objetivo -14',
+    ingles:'Could not measure loudness. Check the audio track and render again.'})
+  assert.throws(()=>nivel('Summary: I: -14 LUFS'),{codigo:'PICO_ALTO',message:'QA pico NaN',
+    ingles:'Could not measure the audio peak. Check the audio track and render again.'})
 })

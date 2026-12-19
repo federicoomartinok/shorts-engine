@@ -2,6 +2,9 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { mkdtempSync,readFileSync,writeFileSync,rmSync,mkdirSync } from 'node:fs'
 import { hash } from '../scripts/reglas.mjs'
+import os from 'node:os'
+import { EventEmitter } from 'node:events'
+import { error, salidaDemo } from '../src/errores.mjs'
 import cp from 'node:child_process'
 import { syncBuiltinESMExports } from 'node:module'
 import { entorno } from '../src/index.mjs'
@@ -104,7 +107,7 @@ test('versiones de herramientas',async t=>{
   let versiones
   const espia=t.mock.method(cp,'spawn',bin=>{
     const texto=JSON.stringify(versiones[bin])
-    const script=bin==='ffmpeg'?'console.error('+texto+'); console.log("libx264")':'console.log('+texto+')'
+    const script=versiones.sinEncoder?'console.error('+texto+')':bin==='ffmpeg'?'console.error('+texto+'); console.log("libx264")':'console.log('+texto+')'
     return spawn(process.execPath,['-e',script],{windowsHide:true})
   })
   syncBuiltinESMExports()
@@ -125,6 +128,10 @@ test('versiones de herramientas',async t=>{
     }
     const causa=Error('aviso')
     await assert.rejects(entorno({async alAvisar(){throw causa}}),e=>e===causa)
+    versiones={ffmpeg:'ffmpeg version 8.0',sinEncoder:true}
+    const c=new AbortController()
+    await assert.rejects(entorno({signal:c.signal,alAvisar(){c.abort(causa)}}),
+      e=>e.codigo==='CANCELADO' && e.name==='AbortError' && e.cause===causa)
   } finally {
     espia.mock.restore()
     syncBuiltinESMExports()
@@ -142,4 +149,39 @@ test('diagnósticos de herramientas',async()=>{
     assert.equal(e.ingles,'ffmpeg failed during video encoding. Check the installation and available disk space, then retry.')
     return true
   })
+})
+
+for(const origen of ['dibujar','catálogo','EACCES','EMFILE','stdin','prioridad'])
+test('contexto de proceso '+origen,async t=>{
+  const causa=origen==='catálogo'?error('FUENTE_FALTA'):Object.assign(Error('falló'),{code:origen})
+  const lanzar=()=>{throw causa}
+  const inicio=['EACCES','EMFILE'].includes(origen)
+  const hijo=Object.assign(new EventEmitter(),{pid:inicio?undefined:42,exitCode:null,kill(){},
+    stdin:Object.assign(new EventEmitter(),{end(){},write(){return true}}),
+    stdout:new EventEmitter(),stderr:new EventEmitter()})
+  const spawn=t.mock.method(cp,'spawn',()=>hijo)
+  const prioridad=t.mock.method(os,'setPriority',origen==='prioridad'?lanzar:()=>{})
+  syncBuiltinESMExports()
+  try {
+    const cuadros=!inicio && {total:2,dibujar:i=>i && origen!=='stdin'?lanzar():Buffer.alloc(1)}
+    const tarea=proceso('CODIFICADOR',[],{cuadros})
+    hijo.stderr.emit('data','informe')
+    if(inicio) hijo.emit('error',causa)
+    if(origen==='stdin') hijo.stdin.emit('error',causa)
+    hijo.emit('close',1)
+    await assert.rejects(tarea,e=>{
+      assert.equal(e.codigo,origen==='catálogo'?'FUENTE_FALTA':'INESPERADO')
+      if(origen!=='catálogo') assert.equal(e.cause,causa)
+      const f=inicio || origen==='prioridad'?-1:origen==='stdin'?1:0
+      assert.equal(e.message,'CODIFICADOR PID '+hijo.pid+' último cuadro '+f+' '+causa.message+'\ninforme')
+      assert.equal(e.detalle,'informe')
+      assert.equal(e.errores[0].etapa,'CODIFICADOR')
+      assert.equal(salidaDemo(e),2)
+      return true
+    })
+  } finally {
+    spawn.mock.restore()
+    prioridad.mock.restore()
+    syncBuiltinESMExports()
+  }
 })
