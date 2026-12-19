@@ -6,6 +6,7 @@ import { syncBuiltinESMExports } from 'node:module'
 import { cargar } from '../src/leer.mjs'
 import { trabajo } from '../src/trabajo.mjs'
 import { existsSync,mkdirSync,mkdtempSync,readFileSync,readdirSync,rmSync,writeFileSync } from 'node:fs'
+import os from 'node:os'
 import { tmpdir,setPriority,getPriority } from 'node:os'
 import { join,dirname } from 'node:path'
 import { hash } from '../scripts/reglas.mjs'
@@ -20,6 +21,42 @@ const escenas={version:1,fps:30,total:0,salidas:[salida],escenas:[
     voz:[{toma:'cielo',frase:'Nube'}]}
 ]}
 const palabras={cielo:[{palabra:'Nube',inicio:16000,fin:48000}]}
+function iniciar(metodo,opciones) {
+  const guion=structuredClone({...escenas,salidas:[salida,{...salida,id:'dos'}]})
+  const tiempos=structuredClone(palabras)
+  const huella=hash(JSON.stringify({...guion,palabras:tiempos}))
+  const promesa=metodo(guion,{...opciones,palabras:tiempos})
+  guion.escenas[0].parametros.texto='Cambio'
+  tiempos.cielo[0].inicio=8000
+  return {promesa,huella}
+}
+
+function comprobar(lineas,huella) {
+  assert.deepEqual(lineas.map(l=>l.salida),['uno','dos'])
+  for(const l of lineas) {
+    assert.equal(l.escenas[0].parametros.texto,'Una nube')
+    assert.equal(l.escenas[0].voz[0].palabras[0].muestra,16000)
+    assert.equal(l.huella,huella)
+  }
+}
+
+test('el chequeo copia los datos antes de devolver la promesa',async()=>{
+  const {promesa,huella}=iniciar(motor.chequear)
+  comprobar(await promesa,huella)
+})
+
+test('datos no copiables antes de validar',async()=>{
+  for(const metodo of [motor.chequear,motor.renderizar]) {
+    for(const campo of ['escenas','palabras']) {
+      const datos={escenas,palabras,[campo]:{valor(){}}}
+      await assert.rejects(metodo(datos.escenas,{trabajo:'build',palabras:datos.palabras}),{
+        codigo:'ENTRADA_NO_COPIABLE',message:'No se pudo copiar '+campo,
+        ingles:'Could not copy '+campo+'. Use plain JSON data without functions.'
+      })
+    }
+  }
+})
+
 function temporal(t) {
   const dir=mkdtempSync(join(tmpdir(),'motor á '))
   t.after(()=>rmSync(dir,{recursive:true,force:true}))
@@ -66,8 +103,21 @@ test('paquete instalado desde otra carpeta',t=>{
 
 test('chequeo en memoria, cancelación y limpieza',async t=>{
   const trabajo=temporal(t), config={trabajo,palabras}
+  // El proceso ya tiene prioridad baja. Detectar incluso otro ajuste al mismo valor.
+  const prioridad=t.mock.method(os,'setPriority')
+  syncBuiltinESMExports()
+  t.after(()=>{
+    prioridad.mock.restore()
+    syncBuiltinESMExports()
+  })
   const estado=()=>[getPriority(),process.exitCode,...['SIGINT','SIGTERM'].map(s=>process.listenerCount(s))]
   const antes=estado()
+  t.after(()=>{
+    for(const llamada of prioridad.mock.calls) {
+      assert.equal(llamada.arguments.length,2,'setPriority sin PID')
+      assert.ok(llamada.arguments[0]>0 && llamada.arguments[0]!==process.pid)
+    }
+  })
   await assert.rejects(motor.renderizar(escenas,{palabras}),/trabajo/)
   const c=new AbortController()
   setImmediate(()=>c.abort())
@@ -128,15 +178,17 @@ test('la limpieza termina antes del aviso y conserva el resultado publicado',asy
   syncBuiltinESMExports()
   const avisos=[]
   try {
-    const guion={...escenas,salidas:[salida,{...salida,id:'dos'}]}
-    const {salidas}=await motor.renderizar(guion,{trabajo:dir,palabras,async alAvisar(m,ruta,codigo) {
+    const {promesa,huella}=iniciar(motor.renderizar,{trabajo:dir,async alAvisar(m,ruta,codigo) {
       avisos.push([codigo,existsSync(vieja('dos'))])
       throw Error('aviso fallido')
     }})
+    const {salidas}=await promesa
     assert.deepEqual(avisos,[['EBUSY',false]])
     const aprobadas=JSON.parse(readFileSync(join(dir,'aprobado.json'))).salidas
     assert.deepEqual(salidas.map(s=>s.sha256),aprobadas.map(s=>s.sha256['salida.mp4']))
     assert.equal(salidas.length,2)
+    comprobar(aprobadas.map(({id,corrida})=>
+      JSON.parse(readFileSync(join(dir,id,'corridas',corrida,'linea.json')))),huella)
     assert.ok(!existsSync(join(dir,'render.lock')))
   } finally {
     espia.mock.restore()
