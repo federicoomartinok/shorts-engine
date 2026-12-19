@@ -4,6 +4,7 @@ import { existsSync,mkdirSync,mkdtempSync,readFileSync,readdirSync,rmSync,writeF
 import { setPriority } from 'node:os'
 import { mezclar } from '../src/audio.mjs'
 import { componer } from '../src/componer.mjs'
+import { etapaAudio } from '../src/proceso.mjs'
 import { trabajo } from '../src/trabajo.mjs'
 import { solo } from './comun.mjs'
 
@@ -56,6 +57,12 @@ function desfase(a,b) {
   return delta
 }
 
+async function medir(ruta) {
+  const {log}=await etapaAudio('volumen',['-hide_banner','-i',ruta,'-af','ebur128=peak=true','-f','null','-'])
+  const resumen=log.slice(log.lastIndexOf('Summary:'))
+  return Number(resumen.match(/I:\s*([-\d.]+) LUFS/)[1])
+}
+
 for(const objetivo of [-14,-17,-12]) test('voz con picos a '+objetivo+' LUFS',async t=>{
   const dir=carpeta(t)
   let original, vueltas=0
@@ -70,12 +77,18 @@ for(const objetivo of [-14,-17,-12]) test('voz con picos a '+objetivo+' LUFS',as
   const ruta=dir+'/horizontal/corridas/'+readdirSync(dir+'/horizontal/corridas')[0]
   assert.deepEqual(readdirSync(ruta).sort(),['firmas.bin','linea.json','mezcla.wav','salida.mp4'])
   const final=readFileSync(ruta+'/mezcla.wav')
+  const previo=carpeta(t)+'/original.wav'
+  writeFileSync(previo,original)
+  const antes=await medir(previo), despues=await medir(ruta+'/mezcla.wav')
+  console.log('WAV objetivo, antes, después',objetivo,antes,despues)
+  assert.equal(vueltas>0,Math.abs(Math.round(antes*10)-objetivo*10)>3)
+  assert.ok(Math.abs(despues-objetivo)<=1)
   if(!vueltas) assert.deepEqual(final,original)
   if(objetivo!==-14) return
   assert.ok(vueltas>=1 && vueltas<=3)
   const a=muestras(original), b=muestras(final)
   assert.equal(desfase(a,b),0)
-  assert.equal(desfase(a,b.subarray(1)), -1)
+  assert.equal(desfase(a,b.subarray(1)),-1)
 
   // Reponer el WAV previo justo antes de codificar. El motor firma esa
   // mezcla y verifica el MP4 con las mismas opciones que en el caso positivo.
