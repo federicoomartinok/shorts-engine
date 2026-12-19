@@ -110,8 +110,6 @@ jobs:
         run: echo "${{ matrix.parte }}=$(cat lista.json)" >> "$GITHUB_OUTPUT"
       - if: matrix.parte == 'salidas'
         run: npm run demo
-      - if: matrix.parte == 'salidas'
-        run: node -e "for(const s of require('./build/demo/aprobado.json').salidas) console.log('HASH',s.id,s.sha256['firmas.bin'],s.sha256['mezcla.wav'])"
 
   windows:
     outputs: *listas
