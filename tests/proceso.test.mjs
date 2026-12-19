@@ -151,28 +151,39 @@ test('diagnósticos de herramientas',async()=>{
   })
 })
 
-for(const origen of ['dibujar','catálogo','EACCES','EMFILE','stdin','prioridad'])
-test('contexto de proceso '+origen,async t=>{
-  const causa=origen==='catálogo'?error('FUENTE_FALTA'):Object.assign(Error('falló'),{code:origen})
+const cortes=['EPIPE','ECONNRESET','EOF','ERR_STREAM_DESTROYED']
+for(const origen of ['dibujar','catálogo','EACCES','EMFILE','stdin','prioridad','write','abortar','plazo'])
+for(const code of ['stdin','write'].includes(origen)?['EIO',...cortes]:[origen])
+test('contexto de proceso '+origen+' '+code,async t=>{
+  const causa=origen==='catálogo'?error('FUENTE_FALTA'):Object.assign(Error('falló'),{code})
   const lanzar=()=>{throw causa}
   const inicio=['EACCES','EMFILE'].includes(origen)
   const hijo=Object.assign(new EventEmitter(),{pid:inicio?undefined:42,exitCode:null,kill(){},
-    stdin:Object.assign(new EventEmitter(),{end(){},write(){return true}}),
+    stdin:Object.assign(new EventEmitter(),{end(){},write(){if(origen==='write') lanzar(); return true}}),
     stdout:new EventEmitter(),stderr:new EventEmitter()})
   const spawn=t.mock.method(cp,'spawn',()=>hijo)
   const prioridad=t.mock.method(os,'setPriority',origen==='prioridad'?lanzar:()=>{})
   syncBuiltinESMExports()
   try {
-    const cuadros=!inicio && {total:2,dibujar:i=>i && origen!=='stdin'?lanzar():Buffer.alloc(1)}
-    const tarea=proceso('CODIFICADOR',[],{cuadros})
+    const control=new AbortController()
+    const cuadros=!inicio && {total:2,dibujar:i=>i && ['dibujar','catálogo'].includes(origen)?lanzar():Buffer.alloc(1)}
+    const tarea=proceso('CODIFICADOR',[],{cuadros,signal:control.signal,plazo:origen==='plazo'?1:30000})
     hijo.stderr.emit('data','informe')
     if(inicio) hijo.emit('error',causa)
+    if(origen==='abortar') {
+      hijo.stdin.emit('error',Object.assign(Error('pipe'),{code:'EPIPE'}))
+      control.abort()
+    }
+    if(origen==='plazo') await new Promise(r=>setTimeout(r,20))
+    if(['abortar','plazo'].includes(origen)) hijo.stdin.emit('error',Object.assign(Error('pipe'),{code:'EPIPE'}))
     if(origen==='stdin') hijo.stdin.emit('error',causa)
     hijo.emit('close',1)
     await assert.rejects(tarea,e=>{
-      assert.equal(e.codigo,origen==='catálogo'?'FUENTE_FALTA':'INESPERADO')
-      if(origen!=='catálogo') assert.equal(e.cause,causa)
-      const f=inicio || origen==='prioridad'?-1:origen==='stdin'?1:0
+      if(origen==='abortar') return e.codigo==='CANCELADO' && e.cause===control.signal.reason
+      if(origen==='plazo') return e.codigo==='PLAZO_VENCIDO'
+      assert.equal(e.codigo,cortes.includes(code)?'PROCESO_FALLIDO':origen==='catálogo'?'FUENTE_FALTA':'INESPERADO')
+      if(e.codigo==='INESPERADO') assert.equal(e.cause,causa)
+      const f=inicio || ['prioridad','write'].includes(origen)?-1:origen==='stdin'?1:0
       assert.equal(e.message,'CODIFICADOR PID '+hijo.pid+' último cuadro '+f+' '+causa.message+'\ninforme')
       assert.equal(e.detalle,'informe')
       assert.equal(e.errores[0].etapa,'CODIFICADOR')
@@ -184,4 +195,12 @@ test('contexto de proceso '+origen,async t=>{
     prioridad.mock.restore()
     syncBuiltinESMExports()
   }
+})
+
+test('el hijo termina mientras se escribe en stdin',async()=>{
+  const buffer=Buffer.alloc(1024*1024)
+  const script="process.stderr.write('informe',()=>{process.stdin.destroy();process.exit(1)})"
+  for(let i=0;i<3;i++) await assert.rejects(proceso('CODIFICADOR',['-e',script],
+    {bin:process.execPath,cuadros:{total:32,dibujar:()=>buffer}}),
+    {codigo:'PROCESO_FALLIDO',detalle:'informe'})
 })
