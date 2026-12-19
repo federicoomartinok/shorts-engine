@@ -1,6 +1,10 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { execFileSync,spawnSync } from 'node:child_process'
+import fs from 'node:fs'
+import { syncBuiltinESMExports } from 'node:module'
+import { cargar } from '../src/leer.mjs'
+import { trabajo } from '../src/trabajo.mjs'
 import { existsSync,mkdirSync,mkdtempSync,readFileSync,readdirSync,rmSync,writeFileSync } from 'node:fs'
 import { tmpdir,setPriority,getPriority } from 'node:os'
 import { join,dirname } from 'node:path'
@@ -27,7 +31,7 @@ test('paquete instalado desde otra carpeta',t=>{
   const npm=process.env.npm_execpath??join(dirname(process.execPath),'node_modules/npm/bin/npm-cli.js')
   const run=(args,dir=cwd)=>execFileSync(process.execPath,args,{cwd:dir,windowsHide:true,encoding:'utf8'})
   const [pack]=JSON.parse(run([npm,'pack','--ignore-scripts','--json','--pack-destination',cwd],'.'))
-  const archivos=['package.json','README.md','LICENSE','THIRD_PARTY_NOTICES.md','assets.json',
+  const archivos=['package.json','README.md','LICENSE','NOTICE','THIRD_PARTY_NOTICES.md','assets.json',
     'assets/archivo/ArchivoSemiCondensed-Bold.ttf','assets/archivo/OFL.txt','scripts/reglas.mjs',
     ...readdirSync('src').filter(n=>n.endsWith('.mjs') && n!=='demo.mjs').map(n=>'src/'+n)]
   assert.deepEqual(pack.files.map(f=>f.path).sort(),archivos.sort())
@@ -98,5 +102,44 @@ test('chequeo en memoria, cancelación y limpieza',async t=>{
     }
     assert.ok(!existsSync(lock))
     assert.equal(readFileSync(indicador,'utf8'),'anterior')
+  }
+})
+
+test('un aviso de limpieza no oculta el error del render',async t=>{
+  const dir=temporal(t), candado=join(dir,'render.lock')
+  const error=Error('render fallido')
+  const alAvisar=t.mock.fn(()=>{ throw Error('aviso fallido') })
+  await assert.rejects(trabajo(dir,cargar(escenas,palabras),()=>{ throw error },
+    {candado,alAvisar}),e=>e===error)
+  assert.equal(alAvisar.mock.callCount(),1)
+  assert.ok(!existsSync(candado))
+  assert.ok(!existsSync(join(dir,'aprobado.json')))
+})
+
+test('la limpieza termina antes del aviso y conserva el resultado publicado',async t=>{
+  const dir=temporal(t)
+  const vieja=id=>dir+'/'+id+'/corridas/anterior'
+  for(const id of ['uno','dos']) mkdirSync(vieja(id),{recursive:true})
+  const real=fs.rmSync
+  const espia=t.mock.method(fs,'rmSync',(ruta,opciones)=>{
+    if(ruta===vieja('uno')) throw Object.assign(Error('ocupada'),{code:'EBUSY'})
+    return real(ruta,opciones)
+  })
+  syncBuiltinESMExports()
+  const avisos=[]
+  try {
+    const guion={...escenas,salidas:[salida,{...salida,id:'dos'}]}
+    const {salidas}=await motor.renderizar(guion,{trabajo:dir,palabras,async alAvisar(m,ruta,codigo) {
+      avisos.push([codigo,existsSync(vieja('dos'))])
+      throw Error('aviso fallido')
+    }})
+    assert.deepEqual(avisos,[['EBUSY',false]])
+    const aprobadas=JSON.parse(readFileSync(join(dir,'aprobado.json'))).salidas
+    assert.deepEqual(salidas.map(s=>s.sha256),aprobadas.map(s=>s.sha256['salida.mp4']))
+    assert.equal(salidas.length,2)
+    assert.ok(!existsSync(join(dir,'render.lock')))
+  } finally {
+    espia.mock.restore()
+    syncBuiltinESMExports()
   }
 })
