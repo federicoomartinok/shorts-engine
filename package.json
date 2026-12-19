@@ -4,6 +4,7 @@
   "license": "Apache-2.0",
   "private": true,
   "exports": { ".": "./src/index.mjs" },
+  "bin": { "shorts-engine": "src/comando.mjs" },
   "files": [
     "src/*.mjs", "!src/demo.mjs", "scripts/reglas.mjs",
     "ERRORS.md", "assets.json", "assets/archivo", "LICENSE", "NOTICE", "THIRD_PARTY_NOTICES.md"

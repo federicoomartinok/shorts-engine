@@ -1,0 +1,137 @@
+#!/usr/bin/env node
+// El comando shorts-engine. El motor se usa por su API pública; de errores.mjs
+// salen el catálogo y los códigos de salida, los mismos de la demo.
+import { readFileSync,statSync } from 'node:fs'
+import { join,resolve } from 'node:path'
+import { setPriority } from 'node:os'
+import { parseArgs } from 'node:util'
+import { chequear,renderizar,VERSION } from './index.mjs'
+import { diagnostico,conjunto,error,inesperado,salidaDemo } from './errores.mjs'
+
+const USO=`Usage:
+  shorts-engine check <folder>                  Check escenas.json and palabras.json
+  shorts-engine render <folder> [--out <dir>]   Check and render into <folder>/build or <dir>
+  shorts-engine --help | --version
+`
+const TONOS='Note: the sound is still test tones made from the word timings. Your voice is not used yet.'
+const ETAPAS={
+  chequeo:'checking','ENTORNO ffmpeg':'checking FFmpeg',salida:'preparing audio',
+  CODIFICADOR:'encoding video',sondeo:'verifying video'
+}
+
+function argumentos() {
+  try {
+    const {values,positionals}=parseArgs({args:process.argv.slice(2),allowPositionals:true,
+      options:{help:{type:'boolean'},version:{type:'boolean'},out:{type:'string'}}})
+    const [orden,carpeta]=positionals, opciones=Object.keys(values).length
+    if((values.help || values.version) && opciones===1 && !positionals.length) return values
+    if(values.help || values.version || positionals.length!==2 || !carpeta) return null
+    if(orden==='check' && !opciones) return {orden,carpeta:resolve(carpeta)}
+    if(orden==='render' && values.out!=='') return {orden,carpeta:resolve(carpeta),out:resolve(values.out??join(carpeta,'build'))}
+    return null
+  } catch(e) {
+    if(!e.code?.startsWith('ERR_PARSE_ARGS')) throw e
+    return null
+  }
+}
+
+// La línea y la columna que informa Node, o las que salen de la posición.
+function lugar(mensaje,texto) {
+  const dicho=/line (\d+) column (\d+)/.exec(mensaje)
+  if(dicho) return {linea:Number(dicho[1]),columna:Number(dicho[2])}
+  const posicion=mensaje==='Unexpected end of JSON input'?texto.length:/at position (\d+)/.exec(mensaje)?.[1]
+  if(posicion===undefined) return {}
+  const antes=texto.slice(0,Number(posicion)).split('\n')
+  return {linea:antes.length,columna:antes.at(-1).length+1}
+}
+
+// Lee los dos archivos y junta las fallas de ambos.
+function leerProyecto(ruta) {
+  if(!statSync(ruta,{throwIfNoEntry:false})?.isDirectory()) throw error('CARPETA_FALTA',{ruta})
+  const errores=[]
+  const [escenas,palabras]=['escenas.json','palabras.json'].map(archivo=>{
+    let texto
+    try { texto=readFileSync(join(ruta,archivo),'utf8') }
+    catch(e) {
+      if(e.code!=='ENOENT') throw e
+      errores.push(diagnostico('ARCHIVO_FALTA',{ruta,archivo}))
+      return
+    }
+    // El Bloc de notas agrega BOM.
+    texto=texto.replace(/^\uFEFF/,'')
+    try { return JSON.parse(texto) }
+    catch(e) { errores.push(diagnostico('JSON_INVALIDO',{ruta,archivo,...lugar(e.message,texto)})) }
+  })
+  if(errores.length) throw conjunto(errores)
+  return {escenas,palabras}
+}
+
+const linea=texto=>process.stderr.write(texto+'\n')
+
+function avance() {
+  let id, anterior
+  return evento=>{
+    if(evento.id) id=evento.id
+    if(!Object.hasOwn(ETAPAS,evento.etapa)) return
+    const actual=(evento.etapa.startsWith('ENTORNO')?'':id+': ')+ETAPAS[evento.etapa]
+    if(actual!==anterior) linea(anterior=actual)
+  }
+}
+
+// Lo que se muestra no lleva datos internos: PID, candado ni RMS.
+function guia({codigo,ingles}) {
+  if(codigo==='CANDADO_OCUPADO')
+    return 'Another render is using this output folder. Wait for it to finish before retrying.'
+  return ingles.replace(/ by [\d.]+ RMS, above [\d.]+/,' more than allowed').replace(/\s*\n\s*/g,' ')
+}
+
+function mostrar(e) {
+  for(const d of e.errores) linea(d.codigo+': '+guia(d))
+  if(e.codigo==='INESPERADO') linea('Original message: '+String(e.cause?.message??e.message).split('\n')[0])
+  else if(e.codigo!=='CANCELADO' && e.detalle)
+    linea('Technical details:\n'+e.detalle.split('\n').slice(-5).map(l=>'  '+l.trimEnd()).join('\n'))
+}
+
+async function ejecutar({orden,carpeta,out},signal) {
+  const opciones={signal,alAvanzar:avance(),alAvisar:aviso=>linea('Warning '+aviso.codigo+': '+guia(aviso))}
+  if(orden==='render') linea(TONOS)
+  const {escenas,palabras}=leerProyecto(carpeta)
+  if(out && statSync(out,{throwIfNoEntry:false})?.isDirectory()===false)
+    throw error('DESTINO_ES_ARCHIVO',{destino:out})
+  if(orden==='check') {
+    await chequear(escenas,{...opciones,palabras})
+    console.log('Check passed.')
+    return
+  }
+  const {salidas}=await renderizar(escenas,{...opciones,palabras,trabajo:out,
+    ffmpeg:process.env.MOTOR_FFMPEG || 'ffmpeg',ffprobe:process.env.MOTOR_FFPROBE || 'ffprobe',
+    plazo:Number(process.env.MOTOR_PLAZO_MS??30000)})
+  for(const {id,mp4} of salidas) console.log(id+' '+resolve(mp4))
+}
+
+const pedido=argumentos()
+if(!pedido) {
+  process.stderr.write(USO)
+  process.exitCode=1
+} else if(pedido.help) process.stdout.write(USO)
+else if(pedido.version) console.log(VERSION)
+else {
+  const control=new AbortController()
+  const abortar=()=>control.abort('cancelado')
+  process.on('SIGINT',abortar)
+  process.on('SIGTERM',abortar)
+  try {
+    // Bajar la prioridad ayuda, no es un requisito.
+    try { setPriority(10) }
+    catch(e) { if(!['EACCES','EPERM'].includes(e.info?.code)) throw e }
+    await ejecutar(pedido,control.signal)
+  } catch(e) {
+    const propio=e.errores?e:inesperado(e)
+    mostrar(propio)
+    process.exitCode=salidaDemo(propio)
+  } finally {
+    if(control.signal.aborted) process.exitCode=130
+    process.off('SIGINT',abortar)
+    process.off('SIGTERM',abortar)
+  }
+}

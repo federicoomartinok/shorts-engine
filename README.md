@@ -10,7 +10,7 @@ A programmatic video render engine for Shorts and long videos: one script, rende
 - **Checked, not trusted:** each candidate video is decoded and compared with what the engine composed. Nothing is published unless every output passes.
 - **Tested on:** Windows x64 and Linux x64. No graphics card is needed. Encoding is done in software (`libx264`).
 
-> **Early:** the sound is synthesized from the word timings, and the bundled demo is the only ready-made entry point. To render your own project, see [Your own project](#your-own-project).
+> **Early:** the sound is still test tones made from the word timings; a recorded voice is not used yet. To render your own project with one command, see [Your own project](#your-own-project).
 
 <img src="assets/diagramas/recorrido.svg" alt="The demo uses escenas.json and the word timings of palabras.json. Both outputs are checked before rendering. For each one, horizontal 16:9 first and then vertical 9:16, the audio is mixed at the project's volume, the frames are drawn, encoded, and the mp4 is verified. Only if both pass are both approved. A single aprobado.json names, for each output, the run in corridas/{id}/salida.mp4. If a check fails, nothing is published and the previous runs are kept." width="720">
 
@@ -43,7 +43,7 @@ npm run demo
 
 During the initial checks, Ctrl+C stops the demo immediately, before it holds a lock. After the checks, the demo cancels work, releases its lock and exits with code 130. CI sends SIGINT on Linux. On Windows, Node cannot send a console Ctrl+C with `process.kill`, so the test emits the SIGINT event in the demo process.
 
-Each process has an inactivity timeout of 30 s; change it in milliseconds with `MOTOR_PLAZO_MS`. The render runs at low priority and needs about 1 GB of free memory. If the demo stops, the exit code says why: `2` for a missing FFmpeg or encoder (`ENTORNO`, `CODIFICADOR`), `3` for a PC problem such as low memory, `130` for cancellation, `1` for anything else.
+Each process has an inactivity timeout of 30 s; change it in milliseconds with `MOTOR_PLAZO_MS`. The render runs at low priority and needs about 1 GB of free memory. If the demo or the `shorts-engine` command stops, the exit code says why: `2` for a missing FFmpeg or encoder (`ENTORNO`, `CODIFICADOR`), `3` for a PC problem such as low memory, `130` for cancellation, `1` for anything else.
 
 ## How a render works
 
@@ -83,20 +83,60 @@ For now only `tarjeta` draws subtitles, score and stamp. A module without `dibuj
 
 ### Your own project
 
-Put `escenas.json` and `palabras.json` in one folder. `palabras.json` maps each take name used in `voz` to its words, in order and without overlap:
+A project is one folder with two files. You do not need to write any code.
+
+The package is private and has not been published. Run `npm pack --ignore-scripts` in the repository, then install the resulting tarball in your own folder with `npm install --ignore-scripts /path/to/shorts-engine-0.1.0.tgz`. That installs the `shorts-engine` command.
+
+`my-video/escenas.json`:
 
 ```json
 {
-  "lado": [
-    {"palabra": "Un", "inicio": 48000, "fin": 72000},
-    {"palabra": "cuadrado", "inicio": 86400, "fin": 120000}
+  "version": 1,
+  "fps": 30,
+  "total": 0,
+  "salidas": [
+    {"id": "horizontal", "formato": "horizontal", "zonas": [
+      {"nombre": "general", "arriba": 54, "derecha": 96, "abajo": 54, "izquierda": 96}
+    ]},
+    {"id": "vertical", "formato": "vertical", "zonas": [
+      {"nombre": "general", "arriba": 200, "derecha": 140, "abajo": 400, "izquierda": 60}
+    ]}
+  ],
+  "escenas": [
+    {"id": "intro", "anim": "tarjeta", "ventana": 96000,
+      "parametros": {"rotulo": "01", "texto": "A square"},
+      "voz": [{"toma": "shape", "frase": "A square"}]}
   ]
 }
 ```
 
-`inicio` and `fin` are whole numbers of samples at 48 kHz, counted from the start of the take, and the words joined must match the `frase` of that take.
+`my-video/palabras.json`:
 
-The package is private and has not been published. Run `npm pack --ignore-scripts` in the repository, then install the resulting tarball in your project with `npm install --ignore-scripts /path/to/shorts-engine-0.1.0.tgz`. You can run this module from any directory.
+```json
+{
+  "shape": [
+    {"palabra": "A", "inicio": 24000, "fin": 36000},
+    {"palabra": "square", "inicio": 43200, "fin": 72000}
+  ]
+}
+```
+
+Create `my-video` inside the folder where you installed the package, and run these commands from that folder. Outside it, `npx` would look for `shorts-engine` in the public npm registry, where this package is not published, and could offer someone else's. `--no-install` keeps it from installing anything.
+
+```sh
+npx --no-install shorts-engine check my-video
+npx --no-install shorts-engine render my-video
+```
+
+`palabras.json` maps each take name used in `voz` to its words, in order and without overlap.
+
+`inicio` and `fin` are whole numbers of samples at 48 kHz, counted from the start of the take, and the words joined must match the `frase` of that take. **The sound is still test tones made from these timings: your voice is not used yet.**
+
+`check` reads both files and reports every problem it finds. It writes nothing and does not need FFmpeg. `render` checks, renders and leaves everything in `my-video/build`, or in the folder given with `--out`. It prints one line per video, with its id and the path of the MP4. Progress, warnings and errors go to stderr. Each error is one line with its [code](ERRORS.md). The exit codes and the `MOTOR_FFMPEG`, `MOTOR_FFPROBE` and `MOTOR_PLAZO_MS` variables are those of the demo (see [Quick start](#quick-start)). Ctrl+C cancels and releases the lock. Run `npx --no-install shorts-engine --help` for the usage.
+
+### From code
+
+The same package has an API. You can run this module from any directory.
 
 ```js
 import { chequear, renderizar, entorno, VERSION } from 'shorts-engine'
@@ -118,7 +158,7 @@ Both calls copy `escenas` and `palabras` before validating them. You can edit ei
 
 Engine failures in `chequear`, `renderizar` and `entorno` reject with an Error. Cancellation uses `CANCELADO` and `AbortError`. Unexpected failures use `INESPERADO`. Both expose `cause`. Callback exceptions pass through unchanged except during cleanup. Keep process diagnostics (`detalle`) for troubleshooting. Use [the stable codes](ERRORS.md) in `codigo` and show `ingles` to the reader. The original `message` stays intact. For multiple problems, inspect `errores` in order. Each entry includes `codigo`, `mensaje`, `ingles` and relevant fields. All warnings reach `alAvisar` as one object with `codigo`, `mensaje` and `ingles`. Timeline warnings in `linea.avisos` remain strings.
 
-Both calls take `palabras` (temporary until voice resources arrive), optional `modulos`, an AbortSignal in `signal` and optional callbacks. Progress includes `etapa` and, where applicable, an output `id` or child `pid`. Rendering requires `trabajo` and defaults to a lock at `trabajo/render.lock`. Use `candado` to share a lock across projects. Pass executable names or paths as `ffmpeg` and `ffprobe` to `entorno` or `renderizar`, and set `plazo` in milliseconds to override the 30 s inactivity timeout. The timeout stops when the child closes, even if the engine is still waiting for `alAvanzar`. Only the demo reads the `MOTOR_*` settings.
+Both calls take `palabras` (temporary until voice resources arrive), optional `modulos`, an AbortSignal in `signal` and optional callbacks. Progress includes `etapa` and, where applicable, an output `id` or child `pid`. Rendering requires `trabajo` and defaults to a lock at `trabajo/render.lock`. Use `candado` to share a lock across projects. Pass executable names or paths as `ffmpeg` and `ffprobe` to `entorno` or `renderizar`, and set `plazo` in milliseconds to override the 30 s inactivity timeout. The timeout stops when the child closes, even if the engine is still waiting for `alAvanzar`. Of the library and its entry points, only the demo and the command read the `MOTOR_*` settings.
 
 ## What is checked before a render
 
