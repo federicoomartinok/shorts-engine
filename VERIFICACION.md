@@ -43,7 +43,7 @@ The limit is 0.010 RMS in each band. The test tones have a peak amplitude of 0.0
 
 | Audio, FFmpeg 9.1 | Low | Mid | High |
 |---|---:|---:|---:|
-| Faithful demo | 0.001850 | 0.002025 | 0.000782 |
+| Faithful demo | 0.001521 | 0.001839 | 0.002274 |
 | AAC re-encode 192 kbit/s | 0.003018 | 0.003186 | 0.003770 |
 | AAC re-encode 96 kbit/s | 0.003708 | 0.007609 | 0.005829 |
 | Faithful harmonic voice | 0.000573 | 0.000223 | 0.000058 |
