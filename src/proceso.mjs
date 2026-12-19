@@ -86,7 +86,7 @@ export function proceso(etapa,args,{
         const tipo=!hijo.pid?'PROGRAMA_AUSENTE':fallo==='sin progreso'?'PLAZO_VENCIDO':'PROCESO_FALLIDO'
         const datos={programa:bin,paso:pasos[etapa]??etapa,ms:plazo,etapa}
         const e=fallo==='cancelado'?cancelado(signal,mensaje):error(tipo,datos,mensaje)
-        reject(Object.assign(e,{pid:hijo.pid,detalle:''}))
+        reject(Object.assign(e,{pid:hijo.pid,detalle}))
       } else resolve({datos:Buffer.concat(salida),log:diagnostico})
     })
     signal?.addEventListener('abort',abortar)
@@ -126,7 +126,7 @@ export function exigirX264(datos) {
 
 export function exigirVersion(programa,texto) {
   const version=/^\w+ version (\S+)/m.exec(texto)?.[1]??'unknown'
-  if(false && !/^n?9\.1(?:[-.].*)?$/.test(version))
+  if(!/^n?9\.1(?:[-.].*)?$/.test(version))
     throw error('VERSION_INCOMPATIBLE',{programa,version},'ENTORNO '+programa+' versión '+version+', se espera 9.1')
 }
 

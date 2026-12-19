@@ -232,7 +232,7 @@ export function esquema(e,mensaje,datos) {
   const limites={minimum:'at least',maximum:'at most',exclusiveMinimum:'more than',exclusiveMaximum:'less than',
     minItems:'at least',maxItems:'at most',minLength:'at least',maxLength:'at most',
     minProperties:'at least',maxProperties:'at most',multipleOf:'a multiple of'}
-  const codigo=false?'LIMITE_INVALIDO':({required:'CAMPO_FALTA',additionalProperties:'CAMPO_DESCONOCIDO',type:'TIPO_INVALIDO',
+  const codigo=Object.hasOwn(limites,e.keyword)?'LIMITE_INVALIDO':({required:'CAMPO_FALTA',additionalProperties:'CAMPO_DESCONOCIDO',type:'TIPO_INVALIDO',
     enum:'VALOR_INVALIDO',const:'VALOR_INVALIDO',pattern:'PATRON_INVALIDO',ancla:'ANCLA_INVALIDA'})[e.keyword]??'ESTRUCTURA_INVALIDA'
   const info={...datos,campo:campo||'escenas',...e.params}
   if (e.keyword==='minItems') info.minItems=limit
@@ -255,7 +255,7 @@ export function errorTexto(l,e,id,f,codigo,d={}) {
     ESCALA_DESPAREJA:' '+d.sx+' por '+d.sy,
     TEXTO_NO_SE_VE:' cambia el '+d.porcentaje+' % de su tinta'
   }[codigo]??''
-  const origen=codigo==='TEXTO_POR_OTRO_CAMINO'?{texto:'"'+id+'"'}:{id}
+  const origen=codigo==='TEXTO_POR_OTRO_CAMINO'?{texto:id}:{id}
   return error(codigo,{salida:l.salida,escena:e.id,...origen,cuadro:f,fps:l.fps,...d},
     l.salida+' '+e.id+' '+(origen.texto===undefined?id:'"'+id+'"')+' cuadro '+f+' '+codigo+detalle)
 }
@@ -265,7 +265,7 @@ export function inesperado(cause,message=cause?.message??String(cause)) {
 }
 
 export function cancelado(signal,message=signal.reason?.message??String(signal.reason)) {
-  return Object.assign(error('CANCELADO',{},message),{name:'Error',cause:signal.reason})
+  return Object.assign(error('CANCELADO',{},message),{name:'AbortError',cause:signal.reason})
 }
 
 export function comprobar(signal) {
@@ -283,7 +283,7 @@ export async function ejecutar(fn,opciones,...args) {
     comprobar(signal)
     return await fn(...args,{...opciones,alAvanzar:proteger(alAvanzar),alAvisar:proteger(alAvisar)})
   } catch(e) {
-    if(e instanceof DeCallback) throw e
+    if(e instanceof DeCallback) throw e.cause
     throw propios.has(e)?e:inesperado(e)
   }
 }
