@@ -91,5 +91,5 @@ test('la compresión conserva las cifras y explica cómo reintentar',()=>{
   b.terminar()
   b.medir([1,0])
   assert.throws(()=>b.terminar(),{codigo:'AUDIO_BANDA',
-    ingles:/by [\d.]+ RMS, above 0.01\. Video compression changed the sound. Your recording is fine. Render again.*FFmpeg 9.1 and report/})
+    ingles:/^Video compression changed the sound\. Your recording is fine\. Render again.*FFmpeg 9\.1 and report this error \(audio band 0, [\d.]+ RMS, limit 0\.01\)\.$/})
 })
