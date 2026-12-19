@@ -13,6 +13,7 @@ const USO=`Usage:
   shorts-engine check <folder>                  Check the script, recordings and word timings
   shorts-engine render <folder> [--out <dir>]   Check and render into <folder>/build or <dir>
   shorts-engine --help | --version
+Put scene images in <folder>/imagenes/.
 Save voz.wav, voz.m4a or voz.mp3 next to escenas.json. Pause one second between phrases,
 never in the middle. Or use one file per take in voz/ instead. Recordings need FFmpeg.
 `

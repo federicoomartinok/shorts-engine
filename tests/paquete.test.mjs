@@ -1,3 +1,4 @@
+import { createCanvas } from '@napi-rs/canvas'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { execFileSync,spawnSync } from 'node:child_process'
@@ -139,6 +140,44 @@ test('paquete instalado desde otra carpeta',t=>{
       'horizontal: checking\nvertical: checking\nchecking FFmpeg\n'+
       ['horizontal','vertical'].map(id=>['preparing audio','encoding video','verifying video']
         .map(etapa=>id+': '+etapa+'\n').join('')).join(''))
+  }
+
+  // Una foto llena cada formato, la otra deja espacio para el fondo.
+  const fotos=join(cwd,'fotos')
+  mkdirSync(join(fotos,'imagenes'),{recursive:true})
+  const {salidas}=JSON.parse(readFileSync('ejemplos/demo/escenas.json'))
+  const imagenes={}, tiempos={}
+  const tomas=salidas.map(({id},i)=>{
+    const c=i?createCanvas(1080,1920):createCanvas(1920,1080)
+    const ctx=c.getContext('2d')
+    ctx.fillStyle=i?'#773333':'#334477'
+    ctx.fillRect(0,0,c.width,c.height)
+    ctx.fillStyle='#779988'
+    ctx.fillRect(0,0,c.width/2,c.height)
+    imagenes[id]='fotos/imagenes/'+id+'.PNG'
+    writeFileSync(join(cwd,imagenes[id]),c.encodeSync('png'))
+    tiempos[id]=palabras.cielo
+    return {id,anim:'imagen',ventana:96000,parametros:{imagen:id,titulo:id},voz:[{toma:id,frase:'Nube'}]}
+  })
+  const guion={version:1,fps:30,total:0,salidas,escenas:tomas}
+  writeFileSync(join(fotos,'escenas.json'),JSON.stringify(guion))
+  writeFileSync(join(fotos,'palabras.json'),JSON.stringify(tiempos))
+  writeFileSync(join(cwd,'fotos.mjs'),`
+    import { renderizar } from 'shorts-engine'
+    await renderizar(${JSON.stringify(guion)},{trabajo:'api',imagenes:${JSON.stringify(imagenes)},
+      palabras:${JSON.stringify(tiempos)}})
+  `)
+  run(['fotos.mjs'])
+  const cli=spawnSync('npx --no-install shorts-engine render fotos',{cwd,env,shell:true,windowsHide:true,encoding:'utf8'})
+  assert.equal(cli.status,0,cli.stderr)
+  for (const destino of [join(cwd,'api'),join(fotos,'build')]) {
+    const lote=JSON.parse(readFileSync(join(destino,'aprobado.json')))
+    assert.deepEqual(lote.salidas.map(s=>s.id),['horizontal','vertical'])
+    for (const {id,corrida} of lote.salidas) {
+      const ruta=join(destino,id,'corridas',corrida)
+      assert.ok(existsSync(join(ruta,'salida.mp4')))
+      assert.equal(JSON.parse(readFileSync(join(ruta,'linea.json'))).escenas.length,2)
+    }
   }
 
   // Como dice el README: con la grabación en voz/ y sin palabras.json.

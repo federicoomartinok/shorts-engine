@@ -19,7 +19,7 @@ function cambios(linea,e) {
 
 // Un grupo de subtítulos en los renglones que pide el formato, con el último
 // apoyado en y. Los grupos y sus tiempos vienen de la línea: acá solo se parten.
-function grupo(s,i,{x,y,ancho,nominal,piso},rec) {
+export function grupo(s,i,{x,y,ancho,nominal,piso},rec) {
   const {size,renglones,pasos} = rec.ajustar(s.texto,{ancho,nominal,piso,maximo:s.renglones,partirSiempre:true})
   let base = y-pasos.reduce((a,b)=>a+b,0)
   let antes = 0

@@ -52,5 +52,7 @@ const esquema = {type:'object',additionalProperties:false,required:['rotulo','te
 }}
 const ejemplo = {rotulo:'Rótulo',texto:'Texto'}
 
+horizontal.campos=vertical.campos={texto:'texto',etiqueta:'rotulo',subtitulos:true}
+
 export const tarjeta = Object.freeze({nombre:'tarjeta',version:1,dibujaCapas:true,esquema,ejemplo,
   componer:Object.freeze({horizontal,vertical}),dibujar})

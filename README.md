@@ -65,7 +65,7 @@ The script requires `version` (always `1`), `fps`, `salidas` (outputs), `total` 
   A mix still more than 1 LU off target stops the render before encoding.
   The encoded audio must still pass the final loudness and true peak checks.
 - `salidas[]`: `id`, `formato` (`horizontal` or `vertical`) and `zonas`, the margins in pixels (`arriba`, `derecha`, `abajo`, `izquierda`) that the app's buttons cover. The text stays inside the safe area; without `zonas` you get `ZONA_FALTA`.
-- `escenas[]`: `id`, `anim` (`tarjeta`), `parametros` (for `tarjeta`: `rotulo`, the label, and `texto`), `voz`, and optionally `ventana` (fixed length in samples), `recortarVoz`, `subtitulos` and `veredicto`.
+- `escenas[]`: `id`, `anim` (`tarjeta` or `imagen`), `parametros` (for `tarjeta`: `rotulo`, the label, and `texto`), `voz`, and optionally `ventana` (fixed length in samples), `recortarVoz`, `subtitulos` and `veredicto`.
 - `voz`: the takes of the scene, such as `"voz": [{"toma":"a","frase":"uno","pausa":8000},{"toma":"b","frase":"dos"}]`. Each take starts after the last word before it plus its `pausa`, in samples at 48 kHz. Take names use lowercase `a`–`z`, digits and hyphens. A silent scene is `"voz": []` with `ventana` and no subtitles.
 
 **Animations and parameters.** Each scene picks its animation with `anim` and passes it `parametros`:
@@ -74,6 +74,15 @@ The script requires `version` (always `1`), `fps`, `salidas` (outputs), `total` 
 { "id": "respuesta", "anim": "tarjeta", "voz": [], "ventana": 48000,
   "parametros": { "rotulo": "02   /   RESPUESTA", "texto": "Cuatro iguales." } }
 ```
+
+For a still image, put a photo or drawing you own or have permission to use in `imagenes/` beside `escenas.json`. Use .png, .jpg, .jpeg or .webp (any extension case). Give `imagen` the filename without its extension. With the API, pass `imagenes: {pulpo: "art/pulpo.png"}` in the options to `chequear` or `renderizar`.
+
+```json
+{ "id": "uno", "anim": "imagen", "voz": [], "ventana": 48000,
+  "parametros": { "imagen": "pulpo", "titulo": "Tres corazones", "lugar": "arriba", "placa": true } }
+```
+
+The whole image stays centered. A blurred copy fills any gaps. Aim for 1080 × 1920 or larger in vertical and 1920 × 1080 or larger in horizontal. The title is optional. Place it at the top (`arriba`, default), middle (`centro`) or bottom (`abajo`). Set `placa` to `false` to remove the dark backing behind the title, score and subtitles.
 
 `src/modulos.mjs` exports the registry. A module is `{nombre, version, esquema, ejemplo, componer: {horizontal, vertical}, dibujar}`: to add one, create its file and add one line there. The JSON never loads code. The `esquema` (JSON Schema) needs `additionalProperties: false` at the root, and a field that is a point in time is marked with `ancla: true`, only inside `properties` and `items`. The module receives the absolute frame, already resolved; `linea.json` keeps those parameters and the module `version`.
 
@@ -86,7 +95,7 @@ With the demo margins and font, repeating "Una casa azul" without a score gives 
 
 The score appears from the start if any verdict awards a point.
 
-For now only `tarjeta` draws subtitles, score and stamp. A module without `dibujaCapas` rejects `veredicto` and `subtitulos` (`CAPA_SIN_DIBUJO`) and gets no automatic subtitles.
+Both `tarjeta` and `imagen` draw subtitles, score and stamp. A module without `dibujaCapas` rejects `veredicto` and `subtitulos` (`CAPA_SIN_DIBUJO`) and gets no automatic subtitles.
 
 **Anchors.** An anchor is a number (seconds from the start of the scene), a word such as `@cierto`, `fin` or `fin-0.5`. `veredicto.en`, which says when the verdict appears, and the marked parameters take one. `@cierto` is the first time that word is said, `@cierto$` the last, `@cierto#2` the second. `@cierto#2+0.3` adds 0.3 s. Words with digits or signs go in single quotes: `@'C++'#2+0.3`, `@'C#'$`, `@'-2'`. To search one take: `@voz-32:cierto`. Matching ignores case, NFC/NFD form and punctuation at the edges, so `¿Cierto?` matches `cierto`.
 

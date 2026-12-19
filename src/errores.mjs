@@ -2,6 +2,7 @@ export const catalogo = Object.freeze({
   IMAGEN_FALTA:'Image missing.{alternativa} Add a JPEG, PNG or WebP file with this name.',
   IMAGEN_REPETIDA:'Multiple files match: {archivos}. Keep only one.',
   IMAGEN_ILEGIBLE:'Cannot read the complete image. Export it again as JPEG, PNG or WebP.',
+  IMAGEN_CHICA:'Image is {ancho} × {alto}. At this aspect ratio use at least {minAncho} × {minAlto} for {formato}.',
   IMAGEN_GRANDE:'Image is {ancho} × {alto}. Resize it to at most 64 megapixels.',
   GRABACION_SIN_FRASES:'The script has no phrases for this recording. Remove the recording or add phrases to voz.',
   FUENTES_DE_VOZ:'Keep one voice source and remove the others from this list: {archivos}.',
@@ -130,7 +131,7 @@ export const catalogo = Object.freeze({
   TEXTO_SIN_DECLARAR:'The animation drew undeclared text. Declare it before drawing.',
   CAJA_DISTINTA:'The text moved outside its declared box. Match the declared and drawn positions.',
   TEXTO_NO_DIBUJADO:'Declared text was not drawn. Draw it during its declared frames.',
-  TEXTO_NO_SE_VE:'Only {porcentaje}% of the text is visible. Increase contrast or move covering elements.',
+  TEXTO_NO_SE_VE:'Only {porcentaje}% of the text is visible. Increase contrast or move covering elements.{consejo}',
   BLOQUE_LEJOS_DE_LA_VOZ:'The caption misses the spoken words. Adjust its start and end times.',
   VERSION_NO_PROBADA:'{programa} version: {version}. The engine is tested with version 9.1. If rendering fails, install version 9.1.',
   CANDADO_RECUPERADO:'An abandoned render lock was recovered. No action is needed.',
@@ -148,6 +149,7 @@ const mensajes={
   IMAGEN_FALTA:d=>d.escena+' IMAGEN_FALTA '+d.imagen,
   IMAGEN_REPETIDA:d=>d.escena+' IMAGEN_REPETIDA '+d.archivos,
   IMAGEN_ILEGIBLE:d=>d.escena+' IMAGEN_ILEGIBLE '+d.imagen,
+  IMAGEN_CHICA:d=>d.escena+' IMAGEN_CHICA '+d.imagen+' '+d.ancho+' × '+d.alto+', mínimo '+d.minAncho+' × '+d.minAlto+' en '+d.formato,
   IMAGEN_GRANDE:d=>d.escena+' IMAGEN_GRANDE '+d.imagen,
   GRABACION_SIN_FRASES:()=>'El guion no tiene frases para esta grabación. Sacala o agregá las frases en voz.',
   FUENTES_DE_VOZ:d=>'Dejá una sola fuente y sacá las demás de esta lista: '+d.archivos,
@@ -245,7 +247,7 @@ function guia(codigo,d) {
     return 'The word starts after the last frame. Extend the scene or move the word earlier.'
   if (d.alternativas) return 'Choose one caption format. Set either palabras or bloques in subtitulos.'
   if (d.minItems) return 'The list is too short. Add at least '+d.minItems+(d.minItems===1?' item.':' items.')
-  const valores={...d}
+  const valores={consejo:'',...d}
   if(codigo==='CORTES_DUDOSOS') valores.pistas=pistas(d,'Check these possible locations first. They are uncertain: ')
   if(codigo==='RITMOS_DISTINTOS') {
     valores.lenta=ubicar(d.lenta)
@@ -316,7 +318,7 @@ export function esquema(e,mensaje,datos) {
   return diagnostico(codigo,info,mensaje)
 }
 
-export const deAjuste = e=>propios.has(e) && ['TEXTO_CHICO','BLOQUE_NO_ENTRA','TEXTO_DESBORDA'].includes(e.codigo)
+export const deAjuste = e=>propios.has(e) && ['IMAGEN_CHICA','TEXTO_CHICO','BLOQUE_NO_ENTRA','TEXTO_DESBORDA'].includes(e.codigo)
 
 export function errorTexto(l,e,id,f,codigo,d={}) {
   const detalle={
@@ -326,6 +328,8 @@ export function errorTexto(l,e,id,f,codigo,d={}) {
     ESCALA_DESPAREJA:' '+d.sx+' por '+d.sy,
     TEXTO_NO_SE_VE:' cambia el '+d.porcentaje+' % de su tinta'
   }[codigo]??''
+  if (codigo==='TEXTO_NO_SE_VE' && e.parametros?.placa===false)
+    d.consejo=' Remove "placa": false from this scene.'
   const origen=codigo==='TEXTO_POR_OTRO_CAMINO'?{texto:id}:{id}
   const pista=d.entran===undefined?'':' '+d.campo+' ('+d.letras+' letras, entran unas '+d.entran+' según las letras).'+
     (d.larga?' La primera palabra es demasiado larga.':'')+(d.bajar?' Bajá subtitulos.palabras.':'')
