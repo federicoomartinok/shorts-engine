@@ -4,10 +4,11 @@ import { dibujante } from './lienzo.mjs'
 import { FORMATOS } from './formatos.mjs'
 import { firmar,escritor } from './firma.mjs'
 import { mezclar } from './audio.mjs'
-import { proceso } from './proceso.mjs'
+import { proceso,modoAAC } from './proceso.mjs'
 
 export async function componer(l,dir,config={},senal) {
   const mezcla=await mezclar(l,dir,config,senal)
+  const aac=config.aac??await modoAAC(config)
   const d=dibujante(l,config.modulos)
   const {ancho,alto}=FORMATOS[l.formato]
   const ruta=dir+'/firmas.bin'
@@ -23,9 +24,11 @@ export async function componer(l,dir,config={},senal) {
     '-colorspace','bt709','-color_primaries','bt709','-color_trc','bt709','-color_range','tv',
     '-c:v','libx264','-preset','veryfast','-threads:v','4','-crf','16',
     '-x264-params','colorprim=bt709:transfer=bt709:colormatrix=bt709',
-    // En 9.1 el AAC predeterminado puede colgarse al salir del silencio.
-    // https://code.ffmpeg.org/FFmpeg/FFmpeg/issues/25580
-    '-c:a','aac','-aac_coder','fast','-b:a','192k','-ar','48000','-metadata','comment='+l.corrida,
+    // El AAC de FFmpeg 9.1 falla de dos maneras a 192k en mono. El modo
+    // predeterminado puede colgarse al salir del silencio
+    // (https://code.ffmpeg.org/FFmpeg/FFmpeg/issues/25580) y -aac_coder fast
+    // recorta los graves fuertes. -aac_rc abr no hizo ninguna de las dos.
+    '-c:a','aac',...aac,'-b:a','192k','-ar','48000','-metadata','comment='+l.corrida,
     '-movie_timescale','48000',dir+'/salida.part.mp4']
   const firmas=escritor(ruta)
   try { await proceso('CODIFICADOR',args,{...config,cuadros:{total:l.cuadros,dibujar}}) }

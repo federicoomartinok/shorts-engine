@@ -10,7 +10,7 @@
 
 - The package installs a `shorts-engine` command: `check <folder>` validates `escenas.json` and `palabras.json`, and `render <folder>` renders them into `<folder>/build` or `--out`. New codes `CARPETA_FALTA`, `ARCHIVO_FALTA`, `JSON_INVALIDO` and `DESTINO_ES_ARCHIVO`. The sound is still test tones.
 
-- Use the fast AAC coder to avoid a reproducible FFmpeg 9.1 hang after silence in 192 kbit/s mono audio.
+- Encode mono AAC in ABR mode (`-aac_rc abr`). The default FFmpeg 9.1 mode can hang after silence, and the fast coder the engine used to avoid that clipped loud low voices, so videos failed with `AUDIO_BANDA`. FFmpeg builds without `aac_rc` use their normal AAC coder, which was not measured.
 
 - Runtime errors include stable codes and English guidance. Cancellation consistently reports `CANCELADO` with the original reason. The engine is tested with FFmpeg and FFprobe 9.1. Other or unreadable versions trigger a warning and execution continues.
 

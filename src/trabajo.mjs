@@ -5,7 +5,7 @@ import { tomar } from './guardia.mjs'
 import { freemem } from 'node:os'
 import { leer } from './leer.mjs'
 import { compilar } from './compilar.mjs'
-import { entorno } from './proceso.mjs'
+import { entorno,modoAAC } from './proceso.mjs'
 import { componer } from './componer.mjs'
 import { huella } from './huella.mjs'
 import { publicar } from './verificar.mjs'
@@ -40,6 +40,8 @@ export async function trabajo(dir,datos=leer(),render=componer,config={}) {
   try {
     if(aviso) await alAvisar?.(advertencia('CANDADO_RECUPERADO',{ruta:candado},aviso))
     await entorno(config)
+    // Una sola consulta por render, para todas las salidas.
+    const conModo={...config,aac:await modoAAC(config)}
     const lote=[], temporal=dir+'/'+randomUUID()+'.tmp'
     try {
       for(const l of lineas) {
@@ -51,7 +53,7 @@ export async function trabajo(dir,datos=leer(),render=componer,config={}) {
           mkdirSync(carpeta,{recursive:true})
           const item={id:l.salida,corrida}
           lote.push(item)
-          Object.assign(item,await preparar(carpeta,l,render,corrida,config))
+          Object.assign(item,await preparar(carpeta,l,render,corrida,conModo))
         } catch(e) { throw enSalida(e,l.salida,config.devolverLote) }
       }
       // Lo verificado antes pudo cambiar mientras se hacían las otras salidas.

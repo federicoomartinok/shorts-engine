@@ -45,10 +45,12 @@ test('las dos salidas de un mismo guion',async t=>{
   const dir=carpeta(t,'salidas')
   // FFmpeg 9.1 puede elegir 48000 por defecto. Observar también la orden real.
   const ordenes=[]
+  let consultas=0
   const spawn=procesos.spawn
   const espia=t.mock.method(procesos,'spawn',(bin,args,opciones)=>{
     if(args.at(-1).endsWith('/salida.part.mp4') && args.includes('rawvideo'))
       ordenes.push([...args])
+    if(args.includes('encoder=aac')) consultas++
     return spawn(bin,args,opciones)
   })
   syncBuiltinESMExports()
@@ -58,6 +60,7 @@ test('las dos salidas de un mismo guion',async t=>{
     espia.mock.restore()
     syncBuiltinESMExports()
   }
+  await t.test('una sola consulta al codificador para las dos salidas',()=>assert.equal(consultas,1))
   await t.test('el codificador recibe la escala explícita en ambas salidas',()=>{
     assert.equal(ordenes.length,2)
     function comprobar(args) {

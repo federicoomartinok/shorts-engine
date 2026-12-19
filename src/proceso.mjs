@@ -154,6 +154,14 @@ async function avisarVersion(programa,texto,alAvisar) {
     await alAvisar?.(aviso('VERSION_NO_PROBADA',{programa,version}))
 }
 
+// El modo ABR del AAC existe desde FFmpeg 9.1. Se le pregunta al binario
+// elegido, sin guiarse por su número de versión. Sin ese modo queda el
+// codificador normal de esa versión.
+export async function modoAAC(opciones={}) {
+  const {datos}=await proceso('ENTORNO ffmpeg',['-hide_banner','-h','encoder=aac'],{...opciones,alAvanzar:undefined})
+  return /\baac_rc\b/.test(datos.toString()) ? ['-aac_rc','abr'] : []
+}
+
 export async function entorno(opciones={}) {
   const {datos,log}=await proceso('ENTORNO ffmpeg',['-encoders'],opciones)
   await avisarVersion('ffmpeg',log,opciones.alAvisar)
