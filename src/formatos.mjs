@@ -1,3 +1,4 @@
+import { error } from './errores.mjs'
 export const MARCA = 64
 export const colores = Object.freeze({fondo:'#082F35',tinta:'#FFF1CB',enfasis:'#FFB454'})
 // Lista cerrada: cada formato tiene que estar probado. minimo es el texto más
@@ -16,9 +17,9 @@ export const marcasDemo = fps => SEGUNDOS_DEMO.map(s=>s*fps)
 // Zona segura de una salida: el mayor margen de cada lado manda.
 export function zonaSegura(salida) {
   const {ancho,alto}=FORMATOS[salida.formato]
-  if (!salida.zonas?.length) throw Error(salida.id+' ZONA_FALTA')
+  if (!salida.zonas?.length) throw error('ZONA_FALTA',salida.id+' ZONA_FALTA',{salida:salida.id})
   const mayor=lado=>Math.max(...salida.zonas.map(z=>z[lado]))
   const zona={x0:mayor('izquierda'),y0:mayor('arriba'),x1:ancho-mayor('derecha'),y1:alto-mayor('abajo')}
-  if (zona.x0>=zona.x1 || zona.y0>=zona.y1) throw Error(salida.id+' ZONA_VACIA')
+  if (zona.x0>=zona.x1 || zona.y0>=zona.y1) throw error('ZONA_VACIA',salida.id+' ZONA_VACIA',{salida:salida.id})
   return zona
 }

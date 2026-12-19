@@ -1,3 +1,4 @@
+import { error, diagnostico, conjunto, esquema } from './errores.mjs'
 import Ajv from 'ajv/dist/2020.js'
 import { readFileSync } from 'node:fs'
 import { hash, recurso } from '../scripts/reglas.mjs'
@@ -59,7 +60,7 @@ let glifo
 function glifoDeArchivo() {
   if (!glifo) {
     const fuente = JSON.parse(readFileSync(rutaPaquete('assets.json'))).find(a=>a.ruta.endsWith('.ttf'))
-    if (!fuente) throw Error('ENTORNO falta fuente')
+    if (!fuente) throw error('FUENTE_FALTA','ENTORNO falta fuente')
     glifo = glifoDe(fuente)
   }
   return glifo
@@ -74,28 +75,30 @@ function textos(valor,ruta) {
 
 export function validar(datos, palabras, modulos=MODULOS) {
   const errores = []
-  for (const [test,entrada] of [[guionDe(modulos),datos],[tomas,palabras]]) {
+  const mensajes=[]
+  for (const [test,entrada,campo] of [[guionDe(modulos),datos,'escenas'],[tomas,palabras,'palabras']]) {
     if (!test(entrada)) {
-      errores.push(ajv.errorsText(test.errors))
-      if (test.errors.some(e=>e.instancePath.endsWith('/veredicto/en'))) errores.push(ayudaAncla)
+      mensajes.push(ajv.errorsText(test.errors))
+      for (const e of test.errors) errores.push(esquema(e,ajv.errorsText([e]),{campo}))
+      if (test.errors.some(e=>e.instancePath.endsWith('/veredicto/en'))) mensajes.push(ayudaAncla)
     }
   }
-  if (errores.length) throw Error(errores.join('\n'))
+  if (errores.length) throw conjunto(errores,mensajes.join('\n'))
   const repetidos = lista=>lista.filter((v,i)=>lista.indexOf(v)!==i)
-  for (const id of repetidos(datos.salidas.map(s=>s.id))) errores.push(id+' ID de salida repetido')
+  for (const id of repetidos(datos.salidas.map(s=>s.id))) errores.push(diagnostico('SALIDA_REPETIDA',id+' ID de salida repetido',{salida:id}))
   for (const s of datos.salidas) zonaSegura(s)
   for (const [nombre,lista] of Object.entries(palabras)) {
     let fin = 0
     for (const p of lista) {
-      if (p.inicio < fin || p.fin <= p.inicio) errores.push(nombre+' tiempos desordenados')
+      if (p.inicio < fin || p.fin <= p.inicio) errores.push(diagnostico('TIEMPOS_TOMA',nombre+' tiempos desordenados',{toma:nombre}))
       fin = p.fin
     }
   }
-  for (const id of repetidos(datos.escenas.map(e=>e.id))) errores.push(id+' ID repetido')
+  for (const id of repetidos(datos.escenas.map(e=>e.id))) errores.push(diagnostico('ESCENA_REPETIDA',id+' ID repetido',{escena:id}))
   const dicho = texto=>separar(texto.normalize('NFC')).join(' ')
   const tiene = glifoDeArchivo()
   const sinGlifo = texto=>[...texto].some(c=>!/\s/.test(c) && !tiene(c))
-  const revisar = (campo,texto)=>{ if (sinGlifo(texto)) errores.push(campo+' GLIFO_FALTA') }
+  const revisar = (campo,texto)=>{ if (sinGlifo(texto)) errores.push(diagnostico('GLIFO_FALTA',campo+' GLIFO_FALTA',{campo})) }
   for (const e of datos.escenas) {
     const modulo = modulos[e.anim]
     errores.push(...revisarParametros(e.id,modulo,e.parametros),...capasSinDibujo(e,modulo))
@@ -104,26 +107,26 @@ export function validar(datos, palabras, modulos=MODULOS) {
     for (const v of e.subtitulos?.enfasis ?? []) revisar(e.id+' enfasis',v)
     for (const {toma} of e.voz) if (Object.hasOwn(palabras,toma))
       for (const p of palabras[toma]) revisar(e.id+' '+toma,p.palabra)
-    if (e.ventana<porCuadro(datos.fps)) errores.push(e.id+' ventana menor que un cuadro')
-    if (e.ventana!==undefined && e.voz.at(-1)?.pausa!==undefined) errores.push(e.id+' pausa con ventana')
-    if (e.recortarVoz && e.ventana===undefined) errores.push(e.id+' recortarVoz sin ventana')
-    if (!e.voz.length && e.ventana===undefined) errores.push(e.id+' VENTANA_FALTA')
-    if (!e.voz.length && e.subtitulos) errores.push(e.id+' SUBTITULOS_SIN_VOZ')
-    for (const nombre of repetidos(e.voz.map(v=>v.toma))) errores.push(e.id+' TOMA_REPETIDA '+nombre)
+    if (e.ventana<porCuadro(datos.fps)) errores.push(diagnostico('VENTANA_CORTA',e.id+' ventana menor que un cuadro',{escena:e.id}))
+    if (e.ventana!==undefined && e.voz.at(-1)?.pausa!==undefined) errores.push(diagnostico('PAUSA_CON_VENTANA',e.id+' pausa con ventana',{escena:e.id}))
+    if (e.recortarVoz && e.ventana===undefined) errores.push(diagnostico('RECORTE_SIN_VENTANA',e.id+' recortarVoz sin ventana',{escena:e.id}))
+    if (!e.voz.length && e.ventana===undefined) errores.push(diagnostico('VENTANA_FALTA',e.id+' VENTANA_FALTA',{escena:e.id}))
+    if (!e.voz.length && e.subtitulos) errores.push(diagnostico('SUBTITULOS_SIN_VOZ',e.id+' SUBTITULOS_SIN_VOZ',{escena:e.id}))
+    for (const nombre of repetidos(e.voz.map(v=>v.toma))) errores.push(diagnostico('TOMA_REPETIDA',e.id+' TOMA_REPETIDA '+nombre,{escena:e.id,toma:nombre}))
     let largo = 0
     for (const {toma,frase,pausa=0} of e.voz) {
       if (!Object.hasOwn(palabras,toma)) {
-        errores.push(e.id+' toma desconocida '+toma)
+        errores.push(diagnostico('TOMA_DESCONOCIDA',e.id+' toma desconocida '+toma,{escena:e.id,toma}))
         continue
       }
       if (dicho(palabras[toma].map(p=>p.palabra).join(' ')) !== dicho(frase))
-        errores.push(e.id+' frase equivocada '+toma)
+        errores.push(diagnostico('FRASE_EQUIVOCADA',e.id+' frase equivocada '+toma,{escena:e.id,toma}))
       largo += palabras[toma].at(-1).fin+pausa
     }
     if (e.ventana<largo && !e.recortarVoz)
-      errores.push(e.id+' VOZ_NO_ENTRA '+largo+' muestras en una ventana de '+e.ventana)
+      errores.push(diagnostico('VOZ_NO_ENTRA',e.id+' VOZ_NO_ENTRA '+largo+' muestras en una ventana de '+e.ventana,{escena:e.id,largo,ventana:e.ventana}))
   }
-  if (errores.length) throw Error(errores.join('\n'))
+  if (errores.length) throw conjunto(errores)
   return {...datos,palabras}
 }
 
@@ -135,7 +138,7 @@ export function leer(dir='ejemplos/demo') {
 export function cargar(escenas,palabras,modulos) {
   const datos = validar(escenas,palabras,modulos)
   const fuente = JSON.parse(readFileSync(rutaPaquete('assets.json'))).find(a=>a.ruta.endsWith('.ttf'))
-  if (!fuente) throw Error('ENTORNO falta fuente')
-  recurso(fuente,readFileSync(rutaPaquete(fuente.ruta)))
+  if (!fuente) throw error('FUENTE_FALTA','ENTORNO falta fuente')
+  recurso(fuente,readFileSync(rutaPaquete(fuente.ruta)),m=>error('FUENTE_INVALIDA',m))
   return {...datos,fuente,huella:hash(JSON.stringify(datos))}
 }

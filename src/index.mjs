@@ -1,3 +1,4 @@
+import { error } from './errores.mjs'
 import { cargar } from './leer.mjs'
 import { revisar, trabajo } from './trabajo.mjs'
 import { VERSION } from './compilar.mjs'
@@ -9,10 +10,7 @@ function copiar(valor,campo) {
   try { return structuredClone(valor) }
   catch(cause) {
     if(cause?.name!=='DataCloneError') throw cause
-    throw Object.assign(Error('No se pudo copiar '+campo,{cause}),{
-      codigo:'ENTRADA_NO_COPIABLE',
-      ingles:'Could not copy '+campo+'. Use plain JSON data without functions.'
-    })
+    throw Object.assign(error('ENTRADA_NO_COPIABLE','No se pudo copiar '+campo,{campo}),{cause})
   }
 }
 
@@ -25,7 +23,7 @@ export async function chequear(escenas,{palabras,modulos,signal,alAvanzar,alAvis
 
 export async function renderizar(escenas,{palabras,trabajo:dir,modulos,ffmpeg,ffprobe,plazo,
   signal,alAvanzar,alAvisar,candado}={}) {
-  if(typeof dir!=='string' || !dir.trim()) throw Error('Falta trabajo')
+  if(typeof dir!=='string' || !dir.trim()) throw error('TRABAJO_FALTA','Falta trabajo',{campo:'trabajo'})
   signal?.throwIfAborted()
   escenas=copiar(escenas,'escenas')
   palabras=copiar(palabras,'palabras')

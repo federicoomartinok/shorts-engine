@@ -25,9 +25,9 @@ export function licencias(lock) {
   }
 }
 
-export function recurso(item, datos) {
+export function recurso(item, datos, fallo=Error) {
   if (!item?.origen?.trim() || !['Apache-2.0','OFL-1.1'].includes(item.spdx)
-      || item.sha256 !== hash(datos)) throw Error('Recurso ausente o alterado')
+      || item.sha256 !== hash(datos)) throw fallo('Recurso ausente o alterado')
 }
 
 // Tocar tests o referencias pide explicarlo en la descripción del PR.

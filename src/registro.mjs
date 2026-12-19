@@ -1,3 +1,4 @@
+import { error, diagnostico, esquema } from './errores.mjs'
 // Los módulos de animación: qué tiene que cumplir uno para registrarse y cómo
 // se validan y resuelven sus parámetros. Acá no se nombra ningún módulo.
 import Ajv from 'ajv/dist/2020.js'
@@ -27,7 +28,7 @@ function revisarAnclas(nombre,raiz) {
       const aca = ruta+'/'+clave
       if (clave==='ancla') {
         marcas++
-        if (!alcanzable || !ruta) throw Error(nombre+' ANCLA_FUERA_DE_LUGAR '+(ruta||'en la raíz'))
+        if (!alcanzable || !ruta) throw error('ANCLA_FUERA_DE_LUGAR',nombre+' ANCLA_FUERA_DE_LUGAR '+(ruta||'en la raíz'),{modulo:nombre,campo:ruta})
       }
       if (/^\$(?:dynamic|recursive)?ref$/i.test(clave)) referencia = aca
       if (DATOS.has(clave)) continue
@@ -38,7 +39,7 @@ function revisarAnclas(nombre,raiz) {
   }
   recorrer(raiz,'',true)
   // Un $ref puede apuntar a un campo marcado y no se convertiría.
-  if (marcas && referencia) throw Error(nombre+' ANCLA_FUERA_DE_LUGAR '+referencia)
+  if (marcas && referencia) throw error('ANCLA_FUERA_DE_LUGAR',nombre+' ANCLA_FUERA_DE_LUGAR '+referencia,{modulo:nombre,campo:referencia})
 }
 
 const ajv = conAnclas(new Ajv({allErrors:true,strict:true}))
@@ -47,7 +48,7 @@ function validador(nombre,{esquema}) {
   let test = validadores.get(esquema)
   if (!test) {
     if (esquema?.type!=='object' || esquema.additionalProperties!==false)
-      throw Error(nombre+' ESQUEMA_ABIERTO la raíz necesita type object y additionalProperties false')
+      throw error('ESQUEMA_ABIERTO',nombre+' ESQUEMA_ABIERTO la raíz necesita type object y additionalProperties false',{modulo:nombre})
     revisarAnclas(nombre,esquema)
     test = ajv.compile(esquema)
     validadores.set(esquema,test)
@@ -58,7 +59,7 @@ function validador(nombre,{esquema}) {
 // Comprueba cada módulo y devuelve el registro, cerrado.
 export function registrar(modulos) {
   for (const [nombre,modulo] of Object.entries(modulos)) {
-    if (modulo.nombre!==nombre) throw Error(nombre+' NOMBRE_DISTINTO '+modulo.nombre)
+    if (modulo.nombre!==nombre) throw error('NOMBRE_DISTINTO',nombre+' NOMBRE_DISTINTO '+modulo.nombre,{modulo:nombre})
     validador(nombre,modulo)
   }
   return Object.freeze({...modulos})
@@ -70,9 +71,9 @@ export function revisarParametros(id,modulo,parametros) {
   if (test(parametros)) return []
   const errores = test.errors.map(e=>{
     const campo = e.params.missingProperty ?? e.params.additionalProperty
-    return id+' parametros'+e.instancePath+(campo===undefined ? '' : '/'+campo)+' '+e.message
+    return esquema(e,id+' parametros'+e.instancePath+(campo===undefined ? '' : '/'+campo)+' '+e.message,{escena:id,campo:'parametros'})
   })
-  if (test.errors.some(e=>e.keyword==='ancla')) errores.push(ayudaAncla)
+  if (test.errors.some(e=>e.keyword==='ancla')) errores.at(-1).mensaje+='\n'+ayudaAncla
   return errores
 }
 
@@ -81,7 +82,7 @@ export function revisarParametros(id,modulo,parametros) {
 export function capasSinDibujo(escena,modulo) {
   if (modulo.dibujaCapas) return []
   return ['veredicto','subtitulos'].filter(campo=>escena[campo]!==undefined)
-    .map(campo=>escena.id+' '+campo+' CAPA_SIN_DIBUJO '+modulo.nombre+' no la dibuja')
+    .map(campo=>diagnostico('CAPA_SIN_DIBUJO',escena.id+' '+campo+' CAPA_SIN_DIBUJO '+modulo.nombre+' no la dibuja',{escena:escena.id,campo,modulo:modulo.nombre}))
 }
 
 // Una copia de los parámetros con cada ancla convertida. objeto ve cada objeto
