@@ -143,8 +143,8 @@ export const catalogo = Object.freeze({
 export const ayudaAncla = "Usá @cierto o comillas simples para signos y números, como @'C++'#2+0.3"
 const camposEvento={subtitulos:'subtitulo','subtitulos/enfasis':'enfasis','veredicto/en':'veredicto'}
 const evento=d=>d.valor===undefined?d.campo:camposEvento[d.campo]+' '+d.valor
-const ubicar=d=>d.segundo+' s ('+d.toma+' “'+d.comienzo+'”)'
-const pistas=(d,texto)=>d.lugares.length?' '+texto+d.lugares.map(ubicar).join(', ')+'.':''
+const ubicar=(d,idioma='frase')=>(d.numero?idioma+' '+d.numero+', ':'')+d.segundo+' s ('+d.toma+' “'+d.comienzo+'”)'
+const pistas=(d,texto,idioma)=>d.lugares.length?' '+texto+d.lugares.map(l=>ubicar(l,idioma)).join(', ')+'.':''
 const mensajes={
   IMAGEN_FALTA:d=>d.escena+' IMAGEN_FALTA '+d.imagen,
   IMAGEN_REPETIDA:d=>d.escena+' IMAGEN_REPETIDA '+d.archivos,
@@ -248,10 +248,10 @@ function guia(codigo,d) {
   if (d.alternativas) return 'Choose one caption format. Set either palabras or bloques in subtitulos.'
   if (d.minItems) return 'The list is too short. Add at least '+d.minItems+(d.minItems===1?' item.':' items.')
   const valores={consejo:'',...d}
-  if(codigo==='CORTES_DUDOSOS') valores.pistas=pistas(d,'Check these possible locations first. They are uncertain: ')
+  if(codigo==='CORTES_DUDOSOS') valores.pistas=pistas(d,'Check these possible locations first. They are uncertain: ','phrase')
   if(codigo==='RITMOS_DISTINTOS') {
-    valores.lenta=ubicar(d.lenta)
-    valores.rapida=ubicar(d.rapida)
+    valores.lenta=ubicar(d.lenta,'phrase')
+    valores.rapida=ubicar(d.rapida,'phrase')
   }
   if (codigo==='JSON_INVALIDO') valores.posicion=d.linea?' at line '+d.linea+', column '+d.columna:''
   if (codigo==='VOZ_NO_ENTRA') {
@@ -274,13 +274,17 @@ function guia(codigo,d) {
 export function diagnostico(codigo,datos={},mensaje=mensajes[codigo](datos)) {
   const donde=Object.entries(etiquetas).filter(([k])=>datos[k]!==undefined && codigo!=='ENTRADA_NO_COPIABLE')
     .map(([k,n])=>n+' '+(k==='cuadro'?instante(datos[k],datos.fps):datos[k])).join(', ')
-  const texto=guia(codigo,datos)
+  const numeros=datos.numeros??[datos.numero,datos.numeroSiguiente].filter(Boolean)
+  const prefijo=(nombre,y)=>numeros.length ? nombre+(numeros.length>1?'s ':' ')+
+    (numeros.length>1?numeros.slice(0,-1).join(', ')+y:'')+numeros.at(-1)+', ' : ''
+  mensaje=prefijo('frase',' y ')+mensaje
+  const texto=prefijo('phrase',' and ')+guia(codigo,datos)
   return {codigo,mensaje,ingles:(donde ? donde+' — ' : '')+texto,...datos}
 }
 
 export function aviso(...args) {
-  const {codigo,mensaje,ingles}=diagnostico(...args)
-  return {codigo,mensaje,ingles}
+  const {codigo,mensaje,ingles,numero}=diagnostico(...args)
+  return {codigo,mensaje,ingles,...(numero?{numero}:{})}
 }
 
 const propios=new WeakSet()
