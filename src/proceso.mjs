@@ -131,7 +131,7 @@ export function exigirX264(datos) {
 async function avisarVersion(programa,texto,alAvisar) {
   const version=/^\w+ version (\S+)/m.exec(texto)?.[1]??'unknown'
   if(!/^n?9\.1(?:[-.].*)?$/.test(version))
-    await alAvisar?.(aviso('VERSION_NO_PROBADA',{programa,version}))
+    throw error('VERSION_NO_PROBADA',{programa,version})
 }
 
 export async function entorno(opciones={}) {
