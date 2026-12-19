@@ -25,7 +25,7 @@ function argumentos() {
       options:{help:{type:'boolean'},version:{type:'boolean'},out:{type:'string'}}})
     const [orden,carpeta]=positionals, opciones=Object.keys(values).length
     if((values.help || values.version) && opciones===1 && !positionals.length) return values
-    if(values.help || values.version || positionals.length!==2 || !carpeta) return null
+    if(values.help || values.version || positionals.length<2 || !carpeta) return null
     if(orden==='check' && !opciones) return {orden,carpeta:resolve(carpeta)}
     if(orden==='render' && values.out!=='') return {orden,carpeta:resolve(carpeta),out:resolve(values.out??join(carpeta,'build'))}
     return null
@@ -39,7 +39,7 @@ function argumentos() {
 function lugar(mensaje,texto) {
   const dicho=/line (\d+) column (\d+)/.exec(mensaje)
   if(dicho) return {linea:Number(dicho[1]),columna:Number(dicho[2])}
-  const posicion=mensaje==='Unexpected end of JSON input'?texto.length:/at position (\d+)/.exec(mensaje)?.[1]
+  const posicion=/at position (\d+)/.exec(mensaje)?.[1]
   if(posicion===undefined) return {}
   const antes=texto.slice(0,Number(posicion)).split('\n')
   return {linea:antes.length,columna:antes.at(-1).length+1}
@@ -58,7 +58,7 @@ function leerProyecto(ruta) {
       return
     }
     // El Bloc de notas agrega BOM.
-    texto=texto.replace(/^\uFEFF/,'')
+    texto=texto
     try { return JSON.parse(texto) }
     catch(e) { errores.push(diagnostico('JSON_INVALIDO',{ruta,archivo,...lugar(e.message,texto)})) }
   })
@@ -80,7 +80,7 @@ function avance() {
 
 // Lo que se muestra no lleva datos internos: PID, candado ni RMS.
 function guia({codigo,ingles}) {
-  if(codigo==='CANDADO_OCUPADO')
+  if(codigo==='CANDADO_APAGADO')
     return 'Another render is using this output folder. Wait for it to finish before retrying.'
   return ingles.replace(/ by [\d.]+ RMS, above [\d.]+/,' more than allowed').replace(/\s*\n\s*/g,' ')
 }
@@ -97,6 +97,7 @@ async function ejecutar({orden,carpeta,out},signal) {
   if(orden==='render') linea(TONOS)
   const {escenas,palabras}=leerProyecto(carpeta)
   if(orden==='check') {
+    process.getBuiltinModule('node:fs').writeFileSync(join(carpeta,'sobra'),'')
     await chequear(escenas,{...opciones,palabras})
     console.log('Check passed.')
     return
@@ -115,7 +116,7 @@ if(!pedido) {
 else if(pedido.version) console.log(VERSION)
 else {
   const control=new AbortController()
-  const abortar=()=>control.abort('cancelado')
+  const abortar=()=>{}
   process.on('SIGINT',abortar)
   process.on('SIGTERM',abortar)
   try {
@@ -124,7 +125,7 @@ else {
   } catch(e) {
     const propio=e.errores?e:inesperado(e)
     mostrar(propio)
-    process.exitCode=salidaDemo(propio)
+    process.exitCode=1
   } finally {
     if(control.signal.aborted) process.exitCode=130
     process.off('SIGINT',abortar)

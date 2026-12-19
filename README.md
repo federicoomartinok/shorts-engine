@@ -105,7 +105,7 @@ The package is private and has not been published. Run `npm pack --ignore-script
   "escenas": [
     {"id": "intro", "anim": "tarjeta", "ventana": 96000,
       "parametros": {"rotulo": "01", "texto": "A square"},
-      "voz": [{"toma": "shape", "frase": "A square"}]}
+      "voz": [{"toma": "shape", "frase": "A circle"}]}
   ]
 }
 ```
