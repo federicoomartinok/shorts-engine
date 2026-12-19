@@ -60,6 +60,10 @@ The script requires `version` (always `1`), `fps`, `salidas` (outputs), `total` 
 
 - `fps`: 24, 25, 30, 50 or 60.
 - `audio.lufs`: target loudness, from -24 to -12 LUFS (default -14).
+  The engine measures the normalized mix and leaves it untouched within 0.3 LU of the target.
+  For larger differences it tries up to three gain adjustments with peak limiting.
+  A mix still more than 1 LU off target stops the render before encoding.
+  The encoded audio must still pass the final loudness and true peak checks.
 - `salidas[]`: `id`, `formato` (`horizontal` or `vertical`) and `zonas`, the margins in pixels (`arriba`, `derecha`, `abajo`, `izquierda`) that the app's buttons cover. The text stays inside the safe area; without `zonas` you get `ZONA_FALTA`.
 - `escenas[]`: `id`, `anim` (`tarjeta`), `parametros` (for `tarjeta`: `rotulo`, the label, and `texto`), `voz`, and optionally `ventana` (fixed length in samples), `recortarVoz`, `subtitulos` and `veredicto`.
 - `voz`: the takes of the scene, such as `"voz": [{"toma":"a","frase":"uno","pausa":8000},{"toma":"b","frase":"dos"}]`. Each take starts after the last word before it plus its `pausa`, in samples at 48 kHz. Take names use lowercase `a`–`z`, digits and hyphens. A silent scene is `"voz": []` with `ventana` and no subtitles.

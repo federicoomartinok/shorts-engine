@@ -1,4 +1,6 @@
-import { writeFileSync } from 'node:fs'
+import { renameSync,writeFileSync } from 'node:fs'
+import { error } from './errores.mjs'
+import { TOLERANCIA_LUFS } from './volumen.mjs'
 import { etapaAudio } from './proceso.mjs'
 import { porCuadro } from './reloj.mjs'
 
@@ -29,9 +31,41 @@ export function sintetizar(l) {
   return Buffer.from(audio.buffer)
 }
 
-export async function mezclar(l,dir,config={}) {
+function finito(valor) {
+  const n=Number(valor)
+  if(!Number.isFinite(n)) throw error('MEZCLA_INMEDIBLE',{},
+    'No se pudo medir el volumen. Revisá si hay silencio o una señal demasiado baja.')
+  return n
+}
+
+async function corregir(mezcla,objetivo,config) {
+  const medir=async ruta=>{
+    const {log}=await etapaAudio('medir mezcla',['-hide_banner','-i',ruta,
+      '-af','ebur128=peak=true','-f','null','-'],config)
+    const resumen=log.slice(log.lastIndexOf('Summary:'))
+    return finito(resumen.match(/I:\s*([-\d.]+) LUFS/)?.[1])
+  }
+  const temporal=mezcla+'.part.wav'
+  let lufs=await medir(mezcla), ganancia=0, vueltas=0
+  // ebur128 informa décimas. Evitar que -14.3 quede fuera por redondeo binario.
+  while(Math.abs(objetivo-lufs)>0.3+1e-12 && vueltas<3) {
+    ganancia+=objetivo-lufs
+    const filtro='aresample=192000,volume='+ganancia.toFixed(6)+'dB,'+
+      'alimiter=limit=0.75:level=0:latency=1,aresample=48000'
+    await etapaAudio('corrección',['-hide_banner','-y','-i',mezcla,'-af',filtro,
+      '-c:a','pcm_f32le',temporal],config)
+    lufs=await medir(temporal)
+    vueltas++
+  }
+  if(Math.abs(objetivo-lufs)>TOLERANCIA_LUFS)
+    throw error('VOLUMEN_INALCANZABLE',{lufs,objetivo},
+      'Se lograron '+lufs+' LUFS de '+objetivo+' LUFS pedidos. Pedí menos volumen o grabá con menos picos.')
+  if(vueltas) renameSync(temporal,mezcla)
+}
+
+export async function mezclar(l,dir,config={},senal=sintetizar(l)) {
   const raw=dir+'/senal.f32', mezcla=dir+'/mezcla.wav'
-  writeFileSync(raw,sintetizar(l))
+  writeFileSync(raw,senal)
   const entrada=['-hide_banner','-y','-f','f32le','-ar','48000','-ac','1','-i',raw,'-af']
   const previo='aresample=192000,alimiter=limit=0.7:level=0:latency=1,'
   const filtro=previo+'loudnorm=I='+l.lufs+':TP=-2.5:print_format=json:LRA='
@@ -40,10 +74,12 @@ export async function mezclar(l,dir,config={}) {
     return JSON.parse(log.slice(log.lastIndexOf('{'),log.lastIndexOf('}')+1))
   }
   const a=await medir('medición','11',['-f','null','-'])
+  for(const valor of [a.input_i,a.input_tp,a.input_lra,a.input_thresh,a.target_offset]) finito(valor)
   const opciones=[Math.max(11,Number(a.input_lra)),'measured_I='+a.input_i,
     'measured_TP='+a.input_tp,'measured_LRA='+a.input_lra,'measured_thresh='+a.input_thresh,
     'offset='+a.target_offset,'linear=true'].join(':')
   const b=await medir('normalización',opciones,['-c:a','pcm_f32le',mezcla])
+  await corregir(mezcla,l.lufs,config)
   await config.alAvanzar?.({etapa:'loudnorm',tipo:b.normalization_type,tp:b.output_tp})
   return mezcla
 }

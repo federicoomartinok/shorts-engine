@@ -65,6 +65,12 @@ Keep this technical output separate from the English guidance.
 
 `FIRMA_INCOMPLETA`, `FIRMA_LARGO`, `FIRMA_INVALIDA`, `IMAGEN_CANTIDAD`, `IMAGEN_DETALLE`, `IMAGEN_ORDEN`, `AUDIO_BANDA`, `FRASE_AMBIGUA`, `FRASE_CORRIDA`, `FRASE_INCOMPLETA`
 
+## Audio mixing
+
+`MEZCLA_INMEDIBLE` means the engine could not measure the signal. Check for silence or very low levels.
+
+`VOLUMEN_INALCANZABLE` reports the measured and requested LUFS when the mix still misses by more than 1 LU after three attempts. Lower the target or record with fewer peaks.
+
 ## Output verification
 
 `VIDEO_FPS`, `PISTAS_INVALIDAS`, `VIDEO_FORMATO`, `VIDEO_ASPECTO`, `VIDEO_RECORTADO`, `AUDIO_FORMATO`, `VIDEO_COLOR`, `PISTA_TIEMPO`, `VIDEO_CUADROS`, `PISTA_PTS`, `PISTA_FIN`
