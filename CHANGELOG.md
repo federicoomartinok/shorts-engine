@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Runtime errors include stable codes and English guidance. Cancellation consistently reports `CANCELADO` with the original reason. FFmpeg and FFprobe must report version 9.1.
+
 - Script and layout errors now carry stable codes, English guidance and ordered diagnostics. `alAvisar` now receives a single `{codigo, mensaje, ingles}` object.
 
 - Checks and renders now copy both inputs before validation. Uncopyable values such as functions raise `ENTRADA_NO_COPIABLE`.

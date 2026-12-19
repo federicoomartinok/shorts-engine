@@ -7,15 +7,14 @@ import { MODULOS } from '../src/modulos.mjs'
 import { minimo } from './minimo.mjs'
 import { dosTomas } from './comun.mjs'
 
-test('solo el catálogo crea errores salvo los pendientes de ejecución',()=>{
-  const pendientes={demo:1,firma:8,guardia:1,proceso:5,trabajo:4,verificar:2,voz:4}
+test('solo el catálogo crea errores',()=>{
   const encontrados={}
   for (const f of readdirSync('src',{recursive:true})) {
     if (!f.endsWith('.mjs') || f==='errores.mjs') continue
     const usos=readFileSync('src/'+f,'utf8').match(/\b(?:[A-Z]\w*)?Error\s*\(|\bnew\s+(?:\w*Error|DOMException)\b/g)
     if (usos) encontrados[f.slice(0,-4)]=usos.length
   }
-  assert.deepEqual(encontrados,pendientes)
+  assert.deepEqual(encontrados,{})
 })
 
 test('ERRORS.md enumera el catálogo una sola vez',()=>{
