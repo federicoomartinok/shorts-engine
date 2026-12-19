@@ -28,7 +28,7 @@ try {
 catch(e) {
   console.error(e.message)
   const pc=['CANDADO_OCUPADO','MEMORIA_INSUFICIENTE']
-  const entorno=['PROGRAMA_AUSENTE','VERSION_INCOMPATIBLE','ENCODER_AUSENTE','CANDIDATO_AUSENTE',
+  const entorno=['PROGRAMA_AUSENTE','ENCODER_AUSENTE','CANDIDATO_AUSENTE',
     'PLAZO_INVALIDO','BLOQUE_INVALIDO']
   const etapa=e.errores?.[0].etapa
   process.exitCode=e.codigo==='CANCELADO'?130:pc.includes(e.codigo)||e.cause?.code==='ENOSPC'?3:

@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- Runtime errors include stable codes and English guidance. Cancellation consistently reports `CANCELADO` with the original reason. FFmpeg and FFprobe must report version 9.1.
+- Runtime errors include stable codes and English guidance. Cancellation consistently reports `CANCELADO` with the original reason. The engine is tested with FFmpeg and FFprobe 9.1. Other or unreadable versions trigger a warning and execution continues.
 
 - Script and layout errors now carry stable codes, English guidance and ordered diagnostics. `alAvisar` now receives a single `{codigo, mensaje, ingles}` object.
 

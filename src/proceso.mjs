@@ -1,4 +1,4 @@
-import { error, comprobar, cancelado, inesperado } from './errores.mjs'
+import { aviso, error, comprobar, cancelado, inesperado } from './errores.mjs'
 import { spawn } from 'node:child_process'
 import { setPriority } from 'node:os'
 
@@ -128,16 +128,17 @@ export function exigirX264(datos) {
   if (!/\blibx264\b/.test(datos.toString())) throw error('ENCODER_AUSENTE',{},'ENTORNO falta libx264')
 }
 
-export function exigirVersion(programa,texto) {
+async function avisarVersion(programa,texto,alAvisar) {
   const version=/^\w+ version (\S+)/m.exec(texto)?.[1]??'unknown'
   if(!/^n?9\.1(?:[-.].*)?$/.test(version))
-    throw error('VERSION_INCOMPATIBLE',{programa,version},'ENTORNO '+programa+' versión '+version+', se espera 9.1')
+    await alAvisar?.(aviso('VERSION_NO_PROBADA',{programa,version}))
 }
 
 export async function entorno(opciones={}) {
   const {datos,log}=await proceso('ENTORNO ffmpeg',['-encoders'],opciones)
-  exigirVersion('ffmpeg',log)
+  await avisarVersion('ffmpeg',log,opciones.alAvisar)
   exigirX264(datos)
   const probe=await proceso('ENTORNO ffprobe',['-version'],{...opciones,bin:opciones.ffprobe??'ffprobe'})
-  exigirVersion('ffprobe',probe.datos)
+  await avisarVersion('ffprobe',probe.datos,opciones.alAvisar)
+  comprobar(opciones.signal)
 }

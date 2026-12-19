@@ -2,7 +2,10 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { mkdtempSync,readFileSync,writeFileSync,rmSync,mkdirSync } from 'node:fs'
 import { hash } from '../scripts/reglas.mjs'
-import { proceso, entorno, exigirVersion, exigirX264, etapaAudio } from '../src/proceso.mjs'
+import cp from 'node:child_process'
+import { syncBuiltinESMExports } from 'node:module'
+import { entorno } from '../src/index.mjs'
+import { proceso, exigirX264, etapaAudio } from '../src/proceso.mjs'
 import { EN_PRUEBA, solo, demo } from './comun.mjs'
 import { existsSync } from 'node:fs'
 import { setPriority } from 'node:os'
@@ -96,12 +99,36 @@ test('stdout por bloques conserva límites y rechaza una cola truncada',async()=
   await assert.rejects(leer(2,()=>{ throw Error('QA flujo') }),/QA flujo/)
 })
 
-test('versiones de herramientas',()=>{
-  exigirVersion('ffmpeg','ffmpeg version n9.1-7')
-  exigirVersion('ffprobe','ffprobe version 9.1-full_build')
-  for(const bin of ['ffmpeg','ffprobe']) for(const v of ['9.10','8.0'])
-    assert.throws(()=>exigirVersion(bin,bin+' version '+v),{codigo:'VERSION_INCOMPATIBLE',
-      ingles:'Found '+bin+' version '+v+'. Install version 9.1 and check its path.'})
+test('versiones de herramientas',async t=>{
+  const spawn=cp.spawn
+  let versiones
+  const espia=t.mock.method(cp,'spawn',bin=>{
+    const texto=JSON.stringify(versiones[bin])
+    const script=bin==='ffmpeg'?'console.error('+texto+'); console.log("libx264")':'console.log('+texto+')'
+    return spawn(process.execPath,['-e',script],{windowsHide:true})
+  })
+  syncBuiltinESMExports()
+  try {
+    for(const bin of ['ffmpeg','ffprobe']) for(const v of ['9.1','n9.1-7','9.1-full_build','8.0','9.10','']) {
+      versiones={ffmpeg:'ffmpeg version 9.1',ffprobe:'ffprobe version 9.1'}
+      versiones[bin]=v?bin+' version '+v:'no banner'
+      const avisos=[]
+      await entorno({async alAvisar(a) {
+        await new Promise(setImmediate)
+        avisos.push(a)
+      }})
+      assert.deepEqual(avisos,['9.1','n9.1-7','9.1-full_build'].includes(v)?[]:[{
+        codigo:'VERSION_NO_PROBADA',
+        mensaje:bin+' versión '+(v||'desconocida')+'. El motor se prueba con 9.1. Si falla el render, instalá 9.1.',
+        ingles:bin+' version: '+(v||'unknown')+'. The engine is tested with version 9.1. If rendering fails, install version 9.1.'
+      }])
+    }
+    const causa=Error('aviso')
+    await assert.rejects(entorno({async alAvisar(){throw causa}}),e=>e===causa)
+  } finally {
+    espia.mock.restore()
+    syncBuiltinESMExports()
+  }
 })
 
 test('diagnósticos de herramientas',async()=>{

@@ -35,6 +35,8 @@ The first entry sets the error code. Multiple errors also show a count in Englis
 
 ## Warnings
 
+`VERSION_NO_PROBADA` warns about an untested or unreadable FFmpeg or FFprobe version. The engine continues after the warning callback completes.
+
 `BLOQUE_LEJOS_DE_LA_VOZ`, `CANDADO_RECUPERADO`, `INDICADOR_ILEGIBLE`, `CORRIDA_AUSENTE`, `LIMPIEZA_FALLIDA`
 
 ## Cancellation and unexpected failures
@@ -46,7 +48,7 @@ change an already decided result.
 
 ## Tools and processes
 
-`PLAZO_INVALIDO`, `BLOQUE_INVALIDO`, `PROGRAMA_AUSENTE`, `VERSION_INCOMPATIBLE`, `ENCODER_AUSENTE`, `PLAZO_VENCIDO`, `PROCESO_FALLIDO`
+`PLAZO_INVALIDO`, `BLOQUE_INVALIDO`, `PROGRAMA_AUSENTE`, `ENCODER_AUSENTE`, `PLAZO_VENCIDO`, `PROCESO_FALLIDO`
 
 Process failures can include `pid` and `detalle` (the last lines of tool diagnostics).
 Keep this technical output separate from the English guidance.
