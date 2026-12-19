@@ -145,5 +145,3 @@ export function cargar(escenas,palabras,modulos) {
   recurso(fuente,readFileSync(rutaPaquete(fuente.ruta)),m=>error('FUENTE_INVALIDA',m))
   return {...datos,fuente,huella:hash(JSON.stringify(datos))}
 }
-
-function control() { throw new TypeError('control') }
