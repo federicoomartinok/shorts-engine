@@ -8,7 +8,7 @@ import { proceso } from './proceso.mjs'
 
 // En FFmpeg 9.1, nmr puede colgarse al salir de un silencio en mono a 192k.
 // Correcciones posteriores a 9.1: 72844226eb y 1003be3c6d.
-export const audioAAC=Object.freeze(['-c:a','aac','-aac_coder','twoloop','-b:a','192k','-ar','48000'])
+export const audioAAC=(['-c:a','aac','-b:a','192k','-ar','48000'])
 
 export async function componer(l,dir,config={}) {
   const mezcla=await mezclar(l,dir,config)

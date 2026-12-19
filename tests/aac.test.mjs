@@ -44,3 +44,39 @@ test(etapa+': la CPU y los cuadros no renuevan el plazo sin avance de audio',asy
     return true
   })
 })
+
+import { demo, vigente } from './comun.mjs'
+import { verificar } from '../src/verificar.mjs'
+import { readFileSync } from 'node:fs'
+
+for(const progreso of [true,false])
+test('real nmr '+progreso,async()=>{
+  const b=Buffer.alloc(48000*4)
+  for(let i=14400;i<48000;i++) b.writeFloatLE(.75*Math.sin(2*Math.PI*220*(i-14400)/48000),4*i)
+  const args=['-f','f32le','-ar','48000','-ac','1','-i','pipe:0',...audioAAC,'-aac_coder','nmr','-f','null','-']
+  const opts={plazo:4000,cuadros:{total:1,dibujar:()=>b}}
+  await assert.rejects(progreso?etapaAudio('aac',args,opts):proceso('CODIFICADOR',args,opts),e=>{
+    assert.throws(()=>process.kill(e.pid,0),{code:'ESRCH'})
+    console.log('REAL',progreso,e.codigo,e.pid,'dead')
+    return e.codigo==='PLAZO_VENCIDO'
+  })
+})
+
+for(const coder of ['nmr','twoloop'])
+test('demo '+coder,async()=>{
+  if(coder==='twoloop') audioAAC.push('-aac_coder',coder)
+  const raiz='build/medir-'+coder
+  await demo(raiz)
+  for(const formato of ['horizontal','vertical']){
+    const dir=vigente(raiz+'/'+formato)
+    const {corrida,hashAudio,hashFirmas}=JSON.parse(readFileSync(dir+'/linea.json'))
+    console.log('HASH',coder,formato,hashAudio,hashFirmas)
+    const master=dir+'/salida.mp4'
+    for(const kb of [0,192,96]){
+      const ruta=kb?raiz+'/otra.mp4':master
+      if(kb) await proceso('copia',['-y','-i',master,'-c:v','copy','-af','atrim=end_sample=576000','-c:a','aac','-b:a',kb+'k',ruta])
+      const {bandas,lufs,pico}=await verificar(ruta,dir,corrida)
+      console.log('METRIC',coder,formato,kb,...bandas,lufs,pico)
+    }
+  }
+})
