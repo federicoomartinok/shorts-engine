@@ -255,3 +255,26 @@ test('CODIFICADOR: el primer y el ultimo cuadro dan tiempo para abrir y cerrar',
     cuadros:{total:3,dibujar:()=>Buffer.alloc(1024)}
   })
 })
+
+test('CODIFICADOR: dibujar despacio mientras se llena la cola inicial',async()=>{
+  const buffer=Buffer.alloc(1024*1024)
+  const pausa=new Int32Array(new SharedArrayBuffer(4))
+  const hijo=`
+    let bytes=0, cuadros=0
+    process.stdin.on('data',b=>{
+      bytes+=b.length
+      const n=Math.floor(bytes/1048576)
+      if(n>=20 && n>cuadros){
+        cuadros=n
+        console.error('frame='+(n-19)+' time=00:00:00.'+n)
+      }
+    })
+    process.stdin.on('end',()=>{if(cuadros!==30) process.exitCode=1})`
+  await proceso('CODIFICADOR',['-e',hijo],{
+    bin:process.execPath,plazo:1200,signal:AbortSignal.timeout(10000),
+    cuadros:{total:30,dibujar(){
+      Atomics.wait(pausa,0,0,100)
+      return buffer
+    }}
+  })
+})
