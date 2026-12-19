@@ -2,6 +2,7 @@ export const catalogo = Object.freeze({
   CARPETA_FALTA:'This folder does not exist. Check the path.',
   ARCHIVO_FALTA:'The file {archivo} is missing. Add it to this folder.',
   JSON_INVALIDO:'The file {archivo} is not valid JSON{posicion}. Check commas, quotes and brackets.',
+  DESTINO_ES_ARCHIVO:'The output path {destino} is a file, not a folder. Choose a folder with --out.',
   VIDEO_FPS:'Found {fps} fps. Choose one of {lista} fps. Render again.',
   PISTAS_INVALIDAS:'Expected one audio and one video track. Found {n} tracks. Render again.',
   VIDEO_FORMATO:'Expected H.264 at {ancho} × {alto}, {fps} fps in yuv420p. Found {formato}. Render again.',
@@ -120,6 +121,7 @@ export const ayudaAncla = "Usá @cierto o comillas simples para signos y número
 const camposEvento={subtitulos:'subtitulo','subtitulos/enfasis':'enfasis','veredicto/en':'veredicto'}
 const evento=d=>d.valor===undefined?d.campo:camposEvento[d.campo]+' '+d.valor
 const mensajes={
+  DESTINO_ES_ARCHIVO:d=>'La salida es un archivo '+d.destino,
   CARPETA_FALTA:d=>'No existe la carpeta '+d.ruta,
   ARCHIVO_FALTA:d=>'Falta '+d.archivo+' en '+d.ruta,
   JSON_INVALIDO:d=>'JSON inválido '+d.archivo+' en '+d.ruta,

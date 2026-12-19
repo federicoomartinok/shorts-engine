@@ -3,9 +3,10 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { existsSync,mkdirSync,mkdtempSync,readdirSync,rmSync,writeFileSync } from 'node:fs'
+import { copyFileSync,existsSync,mkdirSync,mkdtempSync,readdirSync,rmSync,writeFileSync } from 'node:fs'
 import { tmpdir,setPriority } from 'node:os'
 import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 
 setPriority(10)
 const comando=new URL('../src/comando.mjs',import.meta.url).href
@@ -181,6 +182,56 @@ test('si FFmpeg deja de avanzar al codificar, PLAZO_VENCIDO y sale con 2',t=>{
     'PLAZO_VENCIDO: Output uno — ffmpeg made no progress for 5000 ms during video encoding. '+
     'Close other applications or increase the timeout.\nTechnical details:\n  quieto\n'),r.stderr)
   assert.ok(!existsSync(join(cwd,'mi vídeo/build/render.lock')))
+})
+
+test('si la salida es un archivo, lo dice y sale con 1',t=>{
+  const {cwd,dir}=proyecto(t)
+  writeFileSync(join(cwd,'salida'),'x')
+  writeFileSync(join(dir,'build'),'x')
+  const falla=destino=>({status:1,stdout:'',stderr:TONOS+'DESTINO_ES_ARCHIVO: The output path '+destino+
+    ' is a file, not a folder. Choose a folder with --out.\n'})
+  assert.deepEqual(correr(['render','mi vídeo','--out','salida'],{cwd,antes:SIN_PROCESOS}),falla(join(cwd,'salida')))
+  assert.deepEqual(correr(['render','mi vídeo'],{cwd,antes:SIN_PROCESOS}),falla(join(dir,'build')))
+})
+
+// Como en Linux cuando el proceso ya corre con un nice mayor que 10.
+const prioridad=codigo=>`
+  const os=process.getBuiltinModule('node:os')
+  os.setPriority=()=>{ throw Object.assign(Error('no se pudo'),{code:'ERR_SYSTEM_ERROR',info:{code:'${codigo}'}}) }
+  syncBuiltinESMExports()
+`
+
+test('sin permiso para bajar la prioridad, el comando sigue',t=>{
+  const {cwd,dir}=proyecto(t)
+  const bien={status:0,stdout:'Check passed.\n',stderr:'uno: checking\n'}
+  for(const codigo of ['EACCES','EPERM'])
+    assert.deepEqual(correr(['check','mi vídeo'],{cwd,antes:prioridad(codigo)}),bien)
+  assert.equal(correr(['render','mi vídeo'],{cwd,antes:prioridad('EACCES'),env:{MOTOR_FFMPEG:'inexistente'}}).status,2)
+  // Otra falla del sistema no se ignora.
+  assert.match(correr(['check','mi vídeo'],{cwd,antes:prioridad('EINVAL')}).stderr,/^INESPERADO: /)
+  // En Linux, además, de verdad.
+  if(process.platform==='linux') {
+    const r=spawnSync('nice',['-n','15',process.execPath,fileURLToPath(comando),'check',dir],{encoding:'utf8',timeout:60000})
+    assert.deepEqual([r.status,r.stdout],[0,'Check passed.\n'],r.stderr)
+  }
+})
+
+test('sin permiso para bajar la prioridad, la demo sigue',t=>{
+  const {cwd}=proyecto(t)
+  mkdirSync(join(cwd,'ejemplos/demo'),{recursive:true})
+  for(const archivo of ['escenas.json','palabras.json'])
+    copyFileSync('ejemplos/demo/'+archivo,join(cwd,'ejemplos/demo',archivo))
+  const demo=new URL('../src/demo.mjs',import.meta.url).href
+  const correrDemo=(comandoDeNode)=>spawnSync(comandoDeNode[0],comandoDeNode.slice(1),
+    {cwd,windowsHide:true,encoding:'utf8',timeout:60000,env:{...process.env,MOTOR_FFMPEG:'inexistente'}})
+  const r=correrDemo([process.execPath,'--input-type=module','-e',
+    "import { syncBuiltinESMExports } from 'node:module'"+prioridad('EACCES')+"await import('"+demo+"')"])
+  // Llega hasta buscar FFmpeg.
+  assert.equal(r.status,2,r.stderr)
+  if(process.platform==='linux') {
+    const real=correrDemo(['nice','-n','15',process.execPath,fileURLToPath(demo)])
+    assert.equal(real.status,2,real.stderr)
+  }
 })
 
 test('candado ocupado sale con 3, sin mostrar el proceso dueño',t=>{

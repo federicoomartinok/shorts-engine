@@ -100,36 +100,45 @@ test('paquete instalado desde otra carpeta',t=>{
   assert.equal(linea.fuente.ruta,'assets/archivo/ArchivoSemiCondensed-Bold.ttf')
   assert.ok(!JSON.stringify(linea).includes(JSON.stringify(cwd).slice(1,-1)))
 
-  // El comando instalado, con el ejemplo y los comandos que trae el README.
+  // El ejemplo y los comandos del README, con el paquete instalado.
   const readme=readFileSync('README.md','utf8')
-  const propio=join(cwd,'otra carpeta á')
   const ejemplos=[...readme.matchAll(/`my-video\/(\w+\.json)`:\n\n```json\n([\s\S]*?)```/g)]
   assert.deepEqual(ejemplos.map(e=>e[1]),['escenas.json','palabras.json'])
-  mkdirSync(join(propio,'my-video'),{recursive:true})
-  for(const [,nombre,texto] of ejemplos) writeFileSync(join(propio,'my-video',nombre),texto)
-  const ordenes=[...readme.matchAll(/^npx shorts-engine (.+) my-video$/gm)].map(m=>m[1])
+  const propio=join(cwd,'otra carpeta á')
+  mkdirSync(propio)
+  mkdirSync(join(cwd,'my-video'))
+  for(const [,nombre,texto] of ejemplos) writeFileSync(join(cwd,'my-video',nombre),texto)
+  const ordenes=[...readme.matchAll(/^npx --no-install shorts-engine (.+) my-video$/gm)].map(m=>m[1])
   assert.deepEqual(ordenes,['check','render'])
-  // En Windows se ejecuta el .cmd que crea npm.
+  // Las variables que deja npm test harían que npx mire el repositorio.
+  const env=Object.fromEntries(Object.entries(process.env).filter(([k])=>!/^npm_/i.test(k)))
   const bin=join(cwd,'node_modules/.bin/shorts-engine')
-  const comando=orden=>process.platform==='win32'
-    ? spawnSync('"'+bin+'.cmd" '+orden+' my-video',{cwd:propio,shell:true,windowsHide:true,encoding:'utf8'})
-    : spawnSync(bin,[orden,'my-video'],{cwd:propio,encoding:'utf8'})
-  const [revision,render]=ordenes.map(comando)
-  assert.equal(revision.status,0,revision.stderr)
-  assert.equal(revision.stdout,'Check passed.\n')
-  assert.equal(revision.stderr,'horizontal: checking\nvertical: checking\n')
-  assert.equal(render.status,0,render.stderr)
-  const videos=render.stdout.trimEnd().split('\n').map(l=>/^(\S+) (.+)$/.exec(l).slice(1))
-  assert.deepEqual(videos.map(v=>v[0]),['horizontal','vertical'])
-  for(const [id,mp4] of videos) {
-    assert.ok(isAbsolute(mp4) && mp4.startsWith(join(propio,'my-video/build',id)),mp4)
-    assert.ok(mp4.endsWith('salida.mp4') && existsSync(mp4),mp4)
+  // Como dice el README, y el comando instalado desde otra carpeta.
+  // En Windows se ejecuta el .cmd que crea npm.
+  for(const [carpeta,proyecto,correr] of [
+    [cwd,'my-video',orden=>spawnSync('npx --no-install shorts-engine '+orden+' my-video',
+      {cwd,env,shell:true,windowsHide:true,encoding:'utf8'})],
+    [propio,'../my-video',orden=>process.platform==='win32'
+      ? spawnSync('"'+bin+'.cmd" '+orden+' ../my-video',{cwd:propio,shell:true,windowsHide:true,encoding:'utf8'})
+      : spawnSync(bin,[orden,'../my-video'],{cwd:propio,encoding:'utf8'})]
+  ]) {
+    const [revision,render]=ordenes.map(correr)
+    assert.equal(revision.status,0,revision.stderr)
+    assert.equal(revision.stdout,'Check passed.\n')
+    assert.equal(revision.stderr,'horizontal: checking\nvertical: checking\n')
+    assert.equal(render.status,0,render.stderr)
+    const videos=render.stdout.trimEnd().split('\n').map(l=>/^(\S+) (.+)$/.exec(l).slice(1))
+    assert.deepEqual(videos.map(v=>v[0]),['horizontal','vertical'])
+    for(const [id,mp4] of videos) {
+      assert.ok(isAbsolute(mp4) && mp4.startsWith(join(carpeta,proyecto,'build',id)),mp4)
+      assert.ok(mp4.endsWith('salida.mp4') && existsSync(mp4),mp4)
+    }
+    assert.equal(render.stderr,
+      'Note: the sound is still test tones made from the word timings. Your voice is not used yet.\n'+
+      'horizontal: checking\nvertical: checking\nchecking FFmpeg\n'+
+      ['horizontal','vertical'].map(id=>['preparing audio','encoding video','verifying video']
+        .map(etapa=>id+': '+etapa+'\n').join('')).join(''))
   }
-  assert.equal(render.stderr,
-    'Note: the sound is still test tones made from the word timings. Your voice is not used yet.\n'+
-    'horizontal: checking\nvertical: checking\nchecking FFmpeg\n'+
-    ['horizontal','vertical'].map(id=>['preparing audio','encoding video','verifying video']
-      .map(etapa=>id+': '+etapa+'\n').join('')).join(''))
 })
 
 test('chequeo en memoria, cancelación y limpieza',async t=>{

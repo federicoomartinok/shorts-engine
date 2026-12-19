@@ -121,18 +121,18 @@ The package is private and has not been published. Run `npm pack --ignore-script
 }
 ```
 
-Then run, from the folder that holds `my-video`:
+Create `my-video` inside the folder where you installed the package, and run these commands from that folder. Outside it, `npx` would look for `shorts-engine` in the public npm registry, where this package is not published, and could offer someone else's. `--no-install` keeps it from installing anything.
 
 ```sh
-npx shorts-engine check my-video
-npx shorts-engine render my-video
+npx --no-install shorts-engine check my-video
+npx --no-install shorts-engine render my-video
 ```
 
 `palabras.json` maps each take name used in `voz` to its words, in order and without overlap.
 
 `inicio` and `fin` are whole numbers of samples at 48 kHz, counted from the start of the take, and the words joined must match the `frase` of that take. **The sound is still test tones made from these timings: your voice is not used yet.**
 
-`check` reads both files and reports every problem it finds. It writes nothing and does not need FFmpeg. `render` checks, renders and leaves everything in `my-video/build`, or in the folder given with `--out`. It prints one line per video, with its id and the path of the MP4. Progress, warnings and errors go to stderr. Each error is one line with its [code](ERRORS.md). The exit codes and the `MOTOR_FFMPEG`, `MOTOR_FFPROBE` and `MOTOR_PLAZO_MS` variables are those of the demo (see [Quick start](#quick-start)). Ctrl+C cancels and releases the lock. Run `npx shorts-engine --help` for the usage.
+`check` reads both files and reports every problem it finds. It writes nothing and does not need FFmpeg. `render` checks, renders and leaves everything in `my-video/build`, or in the folder given with `--out`. It prints one line per video, with its id and the path of the MP4. Progress, warnings and errors go to stderr. Each error is one line with its [code](ERRORS.md). The exit codes and the `MOTOR_FFMPEG`, `MOTOR_FFPROBE` and `MOTOR_PLAZO_MS` variables are those of the demo (see [Quick start](#quick-start)). Ctrl+C cancels and releases the lock. Run `npx --no-install shorts-engine --help` for the usage.
 
 ### From code
 

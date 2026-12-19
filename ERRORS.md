@@ -7,7 +7,7 @@ The first entry sets the error code. Multiple errors also show a count in Englis
 
 ## Project folder (command only)
 
-`CARPETA_FALTA`, `ARCHIVO_FALTA`, `JSON_INVALIDO`
+`CARPETA_FALTA`, `ARCHIVO_FALTA`, `JSON_INVALIDO`, `DESTINO_ES_ARCHIVO`
 
 ## Inputs, fonts and safe areas
 
