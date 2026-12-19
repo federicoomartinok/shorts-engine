@@ -11,9 +11,10 @@ import { fileURLToPath } from 'node:url'
 setPriority(10)
 const comando=new URL('../src/comando.mjs',import.meta.url).href
 const USO=`Usage:
-  shorts-engine check <folder>                  Check escenas.json and palabras.json
+  shorts-engine check <folder>                  Check escenas.json, voz/ and palabras.json
   shorts-engine render <folder> [--out <dir>]   Check and render into <folder>/build or <dir>
   shorts-engine --help | --version
+Recordings go in <folder>/voz/<take>.wav, .m4a or .mp3. With them, check needs FFmpeg.
 `
 const TONOS='Note: the sound is still test tones made from the word timings. Your voice is not used yet.\n'
 const escena={id:'inicio',anim:'tarjeta',ventana:96000,parametros:{rotulo:'01',texto:'Una nube'},
