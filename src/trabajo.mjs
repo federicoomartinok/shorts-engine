@@ -61,7 +61,11 @@ export async function trabajo(dir,datos=leer(),render=componer,config={}) {
       return config.devolverLote ? lote : lote.map(item=>item.informe)
     } finally {
       rmSync(temporal,{force:true})
-      for(const args of limpiar(dir,lote)) await alAvisar?.(...args)
+      const avisos=[...limpiar(dir,lote)]
+      for(const args of avisos) {
+        // La publicación o el error original ya decidieron el resultado.
+        try { await alAvisar?.(...args) } catch {}
+      }
     }
   } finally { liberar() }
 }
