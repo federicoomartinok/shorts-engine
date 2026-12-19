@@ -73,17 +73,17 @@ export function diagnostico(codigo,mensaje,datos={}) {
   const donde=Object.entries(etiquetas).filter(([k])=>datos[k]!==undefined && codigo!=='ENTRADA_NO_COPIABLE')
     .map(([k,n])=>n+' '+datos[k]).join(', ')
   const texto=catalogo[codigo].replace(/\{(\w+)\}/g,(_,k)=>datos[k])
-  return {codigo,mensaje,ingles:(donde ? donde+' — ' : '')+texto,...datos}
+  return {codigo:codigo==='GLIFO_FALTA'?'CONTROL':codigo,mensaje,ingles:(donde ? donde+' — ' : '')+texto,...datos}
 }
 
 export function aviso(...args) {
   const {codigo,mensaje,ingles}=diagnostico(...args)
-  return {codigo,mensaje,ingles}
+  return {codigo,mensaje,ingles,extra:true}
 }
 
 export function conjunto(errores,message=errores.map(e=>e.mensaje).join('\n')) {
   const {codigo,ingles}=errores[0]
-  return Object.assign(Error(message),{codigo,ingles:errores.length===1 ? ingles :
+  return Object.assign(Error(message),{codigo,ingles:errores.length>=1 ? ingles :
     '('+errores.length+' errors) '+ingles,errores})
 }
 
