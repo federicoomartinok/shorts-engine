@@ -66,10 +66,66 @@ export const catalogo = Object.freeze({
   LIMPIEZA_FALLIDA:'Old files could not be removed. Close open files and check folder permissions.',
 })
 
+export const ayudaAncla = "Usá @cierto o comillas simples para signos y números, como @'C++'#2+0.3"
+const mensajes={
+  ENTRADA_NO_COPIABLE:d=>'No se pudo copiar '+d.campo,
+  TRABAJO_FALTA:()=>'Falta trabajo',
+  FUENTE_FALTA:()=>'ENTORNO falta fuente',
+  FUENTE_INCOMPATIBLE:()=>'ENTORNO cmap incompatible',
+  FUENTE_REGISTRO:()=>'ENTORNO fuente',
+  ZONA_FALTA:d=>d.salida+' ZONA_FALTA',
+  ZONA_VACIA:d=>d.salida+' ZONA_VACIA',
+  SALIDA_REPETIDA:d=>d.salida+' ID de salida repetido',
+  ESCENA_REPETIDA:d=>d.escena+' ID repetido',
+  TIEMPOS_TOMA:d=>d.toma+' tiempos desordenados',
+  GLIFO_FALTA:d=>d.escena+' '+(d.toma??(d.campo==='subtitulos.bloques'?'bloque':d.campo))+' GLIFO_FALTA',
+  VENTANA_CORTA:d=>d.escena+' ventana menor que un cuadro',
+  PAUSA_CON_VENTANA:d=>d.escena+' pausa con ventana',
+  RECORTE_SIN_VENTANA:d=>d.escena+' recortarVoz sin ventana',
+  VENTANA_FALTA:d=>d.escena+' VENTANA_FALTA',
+  SUBTITULOS_SIN_VOZ:d=>d.escena+' SUBTITULOS_SIN_VOZ',
+  TOMA_REPETIDA:d=>d.escena+' TOMA_REPETIDA '+d.toma,
+  TOMA_DESCONOCIDA:d=>d.escena+' toma desconocida '+d.toma,
+  FRASE_EQUIVOCADA:d=>d.escena+' frase equivocada '+d.toma,
+  VOZ_NO_ENTRA:d=>d.escena+' '+(d.largo!==undefined?'VOZ_NO_ENTRA '+d.largo+' muestras en una ventana de '+d.ventana:
+    d.palabra!==undefined?d.palabra+' VOZ_NO_ENTRA en el último cuadro':d.toma+' VOZ_NO_ENTRA en '+d.muestras+' muestras'),
+  ANCLA_FUERA_DE_LUGAR:d=>d.modulo+' ANCLA_FUERA_DE_LUGAR '+(d.campo||'en la raíz'),
+  ESQUEMA_ABIERTO:d=>d.modulo+' ESQUEMA_ABIERTO la raíz necesita type object y additionalProperties false',
+  NOMBRE_DISTINTO:d=>d.modulo+' NOMBRE_DISTINTO '+d.nombre,
+  CAPA_SIN_DIBUJO:d=>d.escena+' '+d.campo+' CAPA_SIN_DIBUJO '+d.modulo+' no la dibuja',
+  ANCLA_INVALIDA:d=>d.donde+' '+d.ancla+' ANCLA_INVALIDA '+(d.puntuacion?'solo puntuación':ayudaAncla),
+  ANCLA_RECORTADA:d=>d.donde+' '+d.ancla+' ANCLA_RECORTADA',
+  ANCLA_NO_ENCONTRADA:d=>d.escena+' '+(d.cuadro===undefined?d.campo+' '+d.ancla:
+    'veredicto '+d.ancla+' cuadro '+d.cuadro)+' ANCLA_NO_ENCONTRADA '+ayudaAncla,
+  EVENTO_FUERA_DE_ESCENA:d=>d.escena+' '+(d.palabra!==undefined?'voz '+d.palabra+' EVENTO_FUERA_DE_ESCENA':
+    d.campo.replace(/^subtitulos /,'subtitulo ')+' cuadro '+d.cuadro+' EVENTO_FUERA_DE_ESCENA ['+d.inicio+', '+d.fin+(d.final?']':')')),
+  TIEMPOS_DESORDENADOS:d=>d.escena+' '+d.campo+' cuadro '+d.cuadro+' y '+d.despues+' cuadro '+d.hasta+' TIEMPOS_DESORDENADOS',
+  COMPOSICION_FALTA:d=>d.salida+' '+d.escena+' COMPOSICION_FALTA '+d.modulo+' '+d.formato,
+  PALABRA_SIN_CUADRO:d=>d.escena+' '+d.palabra+' PALABRA_SIN_CUADRO '+
+    (d.cuadro===undefined?'después del último cuadro':'cuadro '+d.cuadro),
+  TOTAL_INCORRECTO:()=>'Total incorrecto',
+  ENFASIS_INVALIDO:d=>d.escena+' ENFASIS_INVALIDO solo puntuación',
+  BLOQUES_NO_COINCIDEN:d=>d.escena+' BLOQUES_NO_COINCIDEN palabra '+d.palabra+
+    ': se esperaba "'+(d.esperada??'')+'" y dice "'+(d.actual??'')+'"',
+  TIEMPOS_BLOQUE:d=>d.escena+' bloque '+d.bloque+' tiempos desordenados',
+  BLOQUE_CRUZA_TOMAS:d=>d.escena+' bloque '+d.bloque+' BLOQUE_CRUZA_TOMAS',
+  ENFASIS_SIN_TIEMPO:d=>d.escena+' '+d.palabra+' ENFASIS_SIN_TIEMPO',
+  ENFASIS_FUERA_DE_BLOQUE:d=>d.escena+' '+d.palabra+' ENFASIS_FUERA_DE_BLOQUE',
+  ENFASIS_NO_ENCONTRADO:d=>d.escena+' '+d.palabra+' ENFASIS_NO_ENCONTRADO',
+  TEXTO_POR_OTRO_CAMINO:d=>d.salida+' "'+d.texto+'" TEXTO_POR_OTRO_CAMINO',
+  ID_DE_TEXTO:d=>d.salida+' '+d.escena+' '+d.id+' ID_DE_TEXTO ausente o repetido',
+  RESTORE_SIN_SAVE:()=>'restore sin save',
+  SAVE_SIN_RESTORE:()=>'save sin restore',
+  BLOQUE_LEJOS_DE_LA_VOZ:d=>d.escena+' bloque '+d.bloque+' BLOQUE_LEJOS_DE_LA_VOZ '+d.toma,
+  INDICADOR_ILEGIBLE:d=>'No se limpia: indicador ilegible '+d.ruta+' '+d.motivo,
+  CORRIDA_AUSENTE:d=>'No se limpia: el indicador no nombra una corrida de '+d.ruta,
+  LIMPIEZA_FALLIDA:d=>'No se pudo limpiar '+d.ruta+' '+d.motivo,
+}
+
 const etiquetas={salida:'Output',escena:'Scene',campo:'Field',toma:'Take',bloque:'Block',
   cuadro:'Frame',modulo:'Module',palabra:'Word',ancla:'Anchor',ruta:'Folder'}
 
-export function diagnostico(codigo,mensaje,datos={}) {
+export function diagnostico(codigo,datos={},mensaje=mensajes[codigo](datos)) {
   const donde=Object.entries(etiquetas).filter(([k])=>datos[k]!==undefined && codigo!=='ENTRADA_NO_COPIABLE')
     .map(([k,n])=>n+' '+datos[k]).join(', ')
   const texto=catalogo[codigo].replace(/\{(\w+)\}/g,(_,k)=>datos[k])
@@ -99,13 +155,14 @@ export function esquema(e,mensaje,datos) {
     enum:'VALOR_INVALIDO',const:'VALOR_INVALIDO',pattern:'PATRON_INVALIDO',ancla:'ANCLA_INVALIDA',
     minimum:'LIMITE_INVALIDO',maximum:'LIMITE_INVALIDO',minItems:'LIMITE_INVALIDO'})[e.keyword]??'ESTRUCTURA_INVALIDA'
   const info={...datos,campo,...e.params}
+  if (e.keyword==='propertyNames') info.campo+='/'+e.params.propertyName
   if (type) info.tipo=type
   if (codigo==='VALOR_INVALIDO') info.opciones=(allowedValues??[allowedValue]).join(', ')
   if (limit!==undefined) info.limite=(comparison??'at least')+' '+limit
-  return diagnostico(codigo,mensaje,info)
+  return diagnostico(codigo,info,mensaje)
 }
 
 export function errorTexto(l,e,id,f,codigo,detalle='') {
-  return error(codigo,l.salida+' '+e.id+' '+id+' cuadro '+f+' '+codigo+detalle,
-    {salida:l.salida,escena:e.id,id,cuadro:f})
+  return error(codigo,{salida:l.salida,escena:e.id,id,cuadro:f},
+    l.salida+' '+e.id+' '+id+' cuadro '+f+' '+codigo+detalle)
 }

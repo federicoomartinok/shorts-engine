@@ -7,7 +7,7 @@ import { MODULOS } from './modulos.mjs'
 
 function disponer(l,e,rec,modulos) {
   const componer = modulos[e.anim]?.componer[l.formato]
-  if (!componer) throw error('COMPOSICION_FALTA',l.salida+' '+e.id+' COMPOSICION_FALTA '+e.anim+' '+l.formato,{salida:l.salida,escena:e.id})
+  if (!componer) throw error('COMPOSICION_FALTA',{salida:l.salida,escena:e.id,modulo:e.anim,formato:l.formato})
   return componer({parametros:e.parametros,escena:e,fps:l.fps,linea:l},l.zona,rec)
 }
 
@@ -20,14 +20,14 @@ export async function comprobar(l,modulos=MODULOS,signal) {
   const rec = recursos(l.fuente)
   const {minimo} = FORMATOS[l.formato], {x0,y0,x1,y1} = l.zona
   const lienzo = dibujante(l,modulos)
-  const ajeno = (ctx,texto)=>{ throw error('TEXTO_POR_OTRO_CAMINO',l.salida+' "'+texto+'" TEXTO_POR_OTRO_CAMINO',{salida:l.salida,texto}) }
+  const ajeno = (ctx,texto)=>{ throw error('TEXTO_POR_OTRO_CAMINO',{salida:l.salida,texto}) }
   // Primero que todas las escenas tengan composición.
   const disposiciones = espiar(ajeno,()=>l.escenas.map(e=>disponer(l,e,rec,modulos)))
   const declarados = []
   l.escenas.forEach((e,i)=>{
     const ids = disposiciones[i].map(t=>t.id)
     const mal = ids.findIndex((id,n)=>!id || ids.indexOf(id)!==n)
-    if (mal>=0) throw error('ID_DE_TEXTO',l.salida+' '+e.id+' '+ids[mal]+' ID_DE_TEXTO ausente o repetido',{salida:l.salida,escena:e.id})
+    if (mal>=0) throw error('ID_DE_TEXTO',{salida:l.salida,escena:e.id,id:ids[mal]})
     const vistos = new Set()
     for (let f=e.inicio;f<e.fin;f++) {
       const cajas = []
@@ -70,7 +70,7 @@ export function dibujante(l,modulos=MODULOS) {
   const save = ctx.save.bind(ctx), restore = ctx.restore.bind(ctx)
   ctx.save = ()=>{ profundidad++; save() }
   ctx.restore = ()=>{
-    if (!profundidad) throw error('RESTORE_SIN_SAVE','restore sin save')
+    if (!profundidad) throw error('RESTORE_SIN_SAVE',{salida:l.salida,escena:actual.id})
     profundidad--
     restore()
   }
@@ -86,7 +86,7 @@ export function dibujante(l,modulos=MODULOS) {
     ctx.fillStyle = colores.tinta
     if (l.marcas.includes(f)) ctx.fillRect(marca.x,marca.y,MARCA,MARCA)
     modulos[e.anim].dibujar(ctx,f,disposicion,{escena:e,rec})
-    if (profundidad) throw error('SAVE_SIN_RESTORE','save sin restore')
+    if (profundidad) throw error('SAVE_SIN_RESTORE',{salida:l.salida,escena:actual.id})
     if (f===e.fin-1) disposicion = actual = undefined
     return canvas
   }

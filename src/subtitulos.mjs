@@ -16,7 +16,7 @@ export const clave = palabra => palabra.toLocaleLowerCase('es').normalize('NFC')
 
 // Las comillas dejan los sufijos de selección y tiempo fuera de la palabra.
 export const ancla = /^@(?:([a-z0-9]+(?:-[a-z0-9]+)*):)?(\p{L}[\p{L}\p{M}]*|'[^'\s]+')(#(?:[1-9]\d*)|\$)?([+-]\d+(?:\.\d+)?)?$/u
-export const ayudaAncla = "Usá @cierto o comillas simples para signos y números, como @'C++'#2+0.3"
+export { ayudaAncla } from './errores.mjs'
 
 // Las palabras de una entrada de la toma, que puede traer varias.
 const partes = p => separar(p.palabra).map(palabra=>({...p,palabra,entrada:p.palabra}))
@@ -40,7 +40,7 @@ export function bloquear(escena,dichas,errores,avisos) {
   if (!config) return dichas.map(p=>({texto:p.palabra,inicio:p.inicio,fin:p.fin}))
   const {id} = escena
   const marcadas = new Set((config.enfasis??[]).map(v=>clave(separar(v).join(' '))))
-  if (marcadas.has("")) errores.push(diagnostico('ENFASIS_INVALIDO',id+" ENFASIS_INVALIDO solo puntuación",{escena:id}))
+  if (marcadas.has("")) errores.push(diagnostico('ENFASIS_INVALIDO',{escena:id}))
   const halladas = new Set()
   // Las palabras de cada bloque, cada una con sus tiempos si la toma los tiene.
   let bloques
@@ -52,19 +52,18 @@ export function bloquear(escena,dichas,errores,avisos) {
     const n = frase.findIndex((p,i)=>p!==puestas[i])
     if (n>=0 || puestas.length!==frase.length) {
       const i = n<0 ? frase.length : n
-      errores.push(diagnostico('BLOQUES_NO_COINCIDEN',id+' BLOQUES_NO_COINCIDEN palabra '+(i+1)+': se esperaba "'+(frase[i]??'')+
-        '" y dice "'+(puestas[i]??'')+'"',{escena:id,palabra:i+1,esperada:frase[i],actual:puestas[i]}))
+      errores.push(diagnostico('BLOQUES_NO_COINCIDEN',{escena:id,palabra:i+1,esperada:frase[i],actual:puestas[i]}))
       return []
     }
     let k = 0, fin = 0
     bloques = config.bloques.map((b,i)=>{
-      if (b.inicio<fin || b.fin<=b.inicio) errores.push(diagnostico('TIEMPOS_BLOQUE',id+' bloque '+(i+1)+' tiempos desordenados',{escena:id,bloque:i+1}))
+      if (b.inicio<fin || b.fin<=b.inicio) errores.push(diagnostico('TIEMPOS_BLOQUE',{escena:id,bloque:i+1}))
       fin = b.fin
       const tramo = dichos.slice(k,k+textos[i].length)
       k += tramo.length
-      if (tramo[0].toma!==tramo.at(-1).toma) errores.push(diagnostico('BLOQUE_CRUZA_TOMAS',id+' bloque '+(i+1)+' BLOQUE_CRUZA_TOMAS',{escena:id,bloque:i+1}))
+      if (tramo[0].toma!==tramo.at(-1).toma) errores.push(diagnostico('BLOQUE_CRUZA_TOMAS',{escena:id,bloque:i+1}))
       else if (tramo.every(p=>p.entrada===p.palabra) && !tramo.some(p=>p.inicio<b.fin && b.inicio<p.fin))
-        avisos.push(aviso('BLOQUE_LEJOS_DE_LA_VOZ',id+' bloque '+(i+1)+' BLOQUE_LEJOS_DE_LA_VOZ '+tramo[0].toma,{escena:id,bloque:i+1,toma:tramo[0].toma}))
+        avisos.push(aviso('BLOQUE_LEJOS_DE_LA_VOZ',{escena:id,bloque:i+1,toma:tramo[0].toma}))
       return {inicio:b.inicio,fin:b.fin,
         palabras:tramo.map(d=>{
           // De una entrada de varias palabras solo se sabe cuándo se dice si
@@ -84,14 +83,14 @@ export function bloquear(escena,dichas,errores,avisos) {
       if (!pedidas.length) return []
       for (const c of pedidas) halladas.add(c)
       if (p.inicio===undefined) {
-        errores.push(diagnostico('ENFASIS_SIN_TIEMPO',id+' '+p.palabra+' ENFASIS_SIN_TIEMPO',{escena:id,palabra:p.palabra}))
+        errores.push(diagnostico('ENFASIS_SIN_TIEMPO',{escena:id,palabra:p.palabra}))
         return []
       }
       const inicio = Math.max(p.inicio,b.inicio), fin = Math.min(p.fin,b.fin)
-      if (inicio>=fin) errores.push(diagnostico('ENFASIS_FUERA_DE_BLOQUE',id+' '+p.palabra+' ENFASIS_FUERA_DE_BLOQUE',{escena:id,palabra:p.palabra}))
+      if (inicio>=fin) errores.push(diagnostico('ENFASIS_FUERA_DE_BLOQUE',{escena:id,palabra:p.palabra}))
       return [{palabra,inicio,fin}]
     })
   }))
-  for (const p of marcadas) if (!halladas.has(p)) errores.push(diagnostico('ENFASIS_NO_ENCONTRADO',id+' '+p+' ENFASIS_NO_ENCONTRADO',{escena:id,palabra:p}))
+  for (const p of marcadas) if (!halladas.has(p)) errores.push(diagnostico('ENFASIS_NO_ENCONTRADO',{escena:id,palabra:p}))
   return lista
 }

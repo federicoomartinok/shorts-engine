@@ -37,7 +37,7 @@ export async function trabajo(dir,datos=leer(),render=componer,config={}) {
   let aviso
   const liberar=tomar(candado,m=>{ aviso=m })
   try {
-    if(aviso) await alAvisar?.(advertencia('CANDADO_RECUPERADO',aviso,{ruta:candado}))
+    if(aviso) await alAvisar?.(advertencia('CANDADO_RECUPERADO',{ruta:candado},aviso))
     await entorno(config)
     const lote=[], temporal=dir+'/'+randomUUID()+'.tmp'
     try {
@@ -84,7 +84,7 @@ function* limpiar(dir,lote) {
       return {id,corrida}
     })
   } catch(e) {
-    yield advertencia('INDICADOR_ILEGIBLE',['No se limpia: indicador ilegible',dir,e.code??e.message].join(' '),{ruta:dir})
+    yield advertencia('INDICADOR_ILEGIBLE',{ruta:dir,motivo:e.code??e.message})
     return
   }
   for(const {id,corrida} of lote) {
@@ -93,13 +93,13 @@ function* limpiar(dir,lote) {
       const nombradas=vigentes.filter(v=>v.id===id).map(v=>v.corrida)
       const carpetas=readdirSync(raiz,{withFileTypes:true})
       if(!carpetas.some(c=>c.isDirectory() && nombradas.includes(c.name))) {
-        yield advertencia('CORRIDA_AUSENTE',['No se limpia: el indicador no nombra una corrida de',dir+'/'+id].join(' '),{ruta:dir+'/'+id})
+        yield advertencia('CORRIDA_AUSENTE',{ruta:dir+'/'+id})
         continue
       }
       for(const {name} of carpetas) {
         if(name!==corrida && !nombradas.includes(name)) rmSync(raiz+'/'+name,{recursive:true,force:true})
       }
-    } catch(e) { yield advertencia('LIMPIEZA_FALLIDA',['No se pudo limpiar',dir+'/'+id,e.code].join(' '),{ruta:dir+'/'+id}) }
+    } catch(e) { yield advertencia('LIMPIEZA_FALLIDA',{ruta:dir+'/'+id,motivo:e.code}) }
   }
 }
 

@@ -28,7 +28,7 @@ function revisarAnclas(nombre,raiz) {
       const aca = ruta+'/'+clave
       if (clave==='ancla') {
         marcas++
-        if (!alcanzable || !ruta) throw error('ANCLA_FUERA_DE_LUGAR',nombre+' ANCLA_FUERA_DE_LUGAR '+(ruta||'en la raíz'),{modulo:nombre,campo:ruta})
+        if (!alcanzable || !ruta) throw error('ANCLA_FUERA_DE_LUGAR',{modulo:nombre,campo:ruta})
       }
       if (/^\$(?:dynamic|recursive)?ref$/i.test(clave)) referencia = aca
       if (DATOS.has(clave)) continue
@@ -39,7 +39,7 @@ function revisarAnclas(nombre,raiz) {
   }
   recorrer(raiz,'',true)
   // Un $ref puede apuntar a un campo marcado y no se convertiría.
-  if (marcas && referencia) throw error('ANCLA_FUERA_DE_LUGAR',nombre+' ANCLA_FUERA_DE_LUGAR '+referencia,{modulo:nombre,campo:referencia})
+  if (marcas && referencia) throw error('ANCLA_FUERA_DE_LUGAR',{modulo:nombre,campo:referencia})
 }
 
 const ajv = conAnclas(new Ajv({allErrors:true,strict:true}))
@@ -48,7 +48,7 @@ function validador(nombre,{esquema}) {
   let test = validadores.get(esquema)
   if (!test) {
     if (esquema?.type!=='object' || esquema.additionalProperties!==false)
-      throw error('ESQUEMA_ABIERTO',nombre+' ESQUEMA_ABIERTO la raíz necesita type object y additionalProperties false',{modulo:nombre})
+      throw error('ESQUEMA_ABIERTO',{modulo:nombre})
     revisarAnclas(nombre,esquema)
     test = ajv.compile(esquema)
     validadores.set(esquema,test)
@@ -59,7 +59,7 @@ function validador(nombre,{esquema}) {
 // Comprueba cada módulo y devuelve el registro, cerrado.
 export function registrar(modulos) {
   for (const [nombre,modulo] of Object.entries(modulos)) {
-    if (modulo.nombre!==nombre) throw error('NOMBRE_DISTINTO',nombre+' NOMBRE_DISTINTO '+modulo.nombre,{modulo:nombre})
+    if (modulo.nombre!==nombre) throw error('NOMBRE_DISTINTO',{modulo:nombre,nombre:modulo.nombre})
     validador(nombre,modulo)
   }
   return Object.freeze({...modulos})
@@ -82,7 +82,7 @@ export function revisarParametros(id,modulo,parametros) {
 export function capasSinDibujo(escena,modulo) {
   if (modulo.dibujaCapas) return []
   return ['veredicto','subtitulos'].filter(campo=>escena[campo]!==undefined)
-    .map(campo=>diagnostico('CAPA_SIN_DIBUJO',escena.id+' '+campo+' CAPA_SIN_DIBUJO '+modulo.nombre+' no la dibuja',{escena:escena.id,campo,modulo:modulo.nombre}))
+    .map(campo=>diagnostico('CAPA_SIN_DIBUJO',{escena:escena.id,campo,modulo:modulo.nombre}))
 }
 
 // Una copia de los parámetros con cada ancla convertida. objeto ve cada objeto

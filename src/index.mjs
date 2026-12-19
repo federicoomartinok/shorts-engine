@@ -10,7 +10,7 @@ function copiar(valor,campo) {
   try { return structuredClone(valor) }
   catch(cause) {
     if(cause?.name!=='DataCloneError') throw cause
-    throw Object.assign(error('ENTRADA_NO_COPIABLE','No se pudo copiar '+campo,{campo}),{cause})
+    throw Object.assign(error('ENTRADA_NO_COPIABLE',{campo}),{cause})
   }
 }
 
@@ -23,7 +23,7 @@ export async function chequear(escenas,{palabras,modulos,signal,alAvanzar,alAvis
 
 export async function renderizar(escenas,{palabras,trabajo:dir,modulos,ffmpeg,ffprobe,plazo,
   signal,alAvanzar,alAvisar,candado}={}) {
-  if(typeof dir!=='string' || !dir.trim()) throw error('TRABAJO_FALTA','Falta trabajo',{campo:'trabajo'})
+  if(typeof dir!=='string' || !dir.trim()) throw error('TRABAJO_FALTA',{campo:'trabajo'})
   signal?.throwIfAborted()
   escenas=copiar(escenas,'escenas')
   palabras=copiar(palabras,'palabras')
