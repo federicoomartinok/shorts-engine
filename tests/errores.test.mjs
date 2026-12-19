@@ -44,13 +44,41 @@ test('errores juntos conservan orden, datos y texto',async()=>{
   await assert.rejects(renderizar({}),{codigo:'TRABAJO_FALTA'})
 })
 
+const ingles={
+  CAMPO_DESCONOCIDO:'Scene primera, Field escenas/0/color — This field is not supported. Remove it or correct its spelling.',
+  ZONA_VACIA:'Output horizontal — The margins leave no room. Reduce them until there is space for the text.',
+  GLIFO_FALTA:'Scene primera, Field parametros/texto — The font cannot display “😀”, “🌙”. Replace these characters.',
+  FRASE_EQUIVOCADA:'Scene primera, Take a, Word 1 — Expected “uno” but found “two”. Match frase to the words in palabras.',
+  VOZ_NO_ENTRA:'Scene primera — Speech lasts 1.333 s and the scene allows 0.667 s. Extend the scene or shorten the voice track.',
+  TIEMPOS_DESORDENADOS:'Scene primera, Field parametros/en, Frame 12 (0.400 s) — The events are out of order. Move this event before parametros/sale at frame 6 (0.200 s).',
+  EVENTO_FUERA_DE_ESCENA:'Scene primera, Field veredicto/en, Value 10, Frame 300 (10.000 s) — The event falls outside the scene. Keep it within frames 0 (0.000 s) through 39 (1.300 s) and allow at least one frame.',
+  TOTAL_INCORRECTO:'Field total — The number of definite verdicts is 0 but total is 1. Set total to 0.',
+  BLOQUES_NO_COINCIDEN:'Scene primera, Word 2 — Expected “dos” but found the end of the text. Match the caption to the spoken words.',
+  SOLAPE:'Output horizontal, Scene primera, Text ID marcador-0, Frame 0 (0.000 s) — Text overlaps another element. Move the elements apart or shorten the text.',
+  TEXTO_DESBORDA:'Output horizontal, Scene primera, Text ID texto, Frame 0 (0.000 s) — Text extends beyond the safe area. Shorten it or reduce the margins.',
+  TEXTO_CHICO:'Output horizontal, Scene primera, Text ID etiqueta, Frame 0 (0.000 s) — The text is 1 px. Increase its size to at least 28 px.',
+  TEXTO_NO_SE_VE:'Output horizontal, Scene primera, Text ID etiqueta, Frame 19 (0.633 s) — Only 0% of the text is visible. Increase contrast or move covering elements.',
+  ESCALA_DESPAREJA:'Output horizontal, Scene primera, Text ID etiqueta, Frame 0 (0.000 s) — The text is distorted (scale 1.000 by 0.980). Use equal scales without reflection or skew.'
+}
+
+test('listas y alternativas de subtítulos',async()=>{
+  await assert.rejects(probar((e,m,p,d)=>d.escenas=[]),{ingles:'Field escenas — The list is too short. Add at least 1 item.'})
+  const consejo='Choose one caption format. Set either palabras or bloques in subtitulos.'
+  await assert.rejects(probar(e=>e.subtitulos={}),e=>{
+    assert.equal(e.ingles,'(3 errors) Scene primera, Field escenas/0/subtitulos/palabras — '+consejo)
+    assert.deepEqual(e.errores.map(x=>x.ingles),['Scene primera, Field escenas/0/subtitulos/palabras — '+consejo,
+      'Scene primera, Field escenas/0/subtitulos/bloques — '+consejo,'Scene primera, Field escenas/0/subtitulos — '+consejo])
+    return true
+  })
+})
+
 const en=valor=>e=>e.veredicto={valor:'?',en:valor}
 const bloque=(texto,inicio,fin)=>({texto,inicio,fin})
 const bloques=[bloque('uno',0,24000),bloque('dos',48000,64000)]
 const barra=e=>Object.assign(e,{anim:'minimo',parametros:{texto:'X',en:0.4,sale:0.2}})
 for (const [codigo,cambiar] of [
   ['CAMPO_FALTA',e=>delete e.voz],
-  ['CAMPO_DESCONOCIDO',e=>e.extra=1],
+  ['CAMPO_DESCONOCIDO',e=>e.color=1],
   ['TIPO_INVALIDO',e=>e.voz=false],
   ['VALOR_INVALIDO',e=>e.anim='missing'],
   ['PATRON_INVALIDO',e=>e.voz[0].toma='A'],
@@ -61,7 +89,7 @@ for (const [codigo,cambiar] of [
   ['ZONA_VACIA',(e,m,p,d,s)=>s.zonas[0].arriba=2000],
   ['ESCENA_REPETIDA',(e,m)=>m.id=e.id],
   ['TIEMPOS_TOMA',(e,m,p)=>p.a[0].fin=0],
-  ['GLIFO_FALTA',e=>e.parametros.texto='😀'],
+  ['GLIFO_FALTA',e=>e.parametros.texto='😀🌙😀'],
   ['VENTANA_CORTA',(e,m)=>m.ventana=800],
   ['PAUSA_CON_VENTANA',e=>{e.ventana=80000; e.voz[1].pausa=1}],
   ['RECORTE_SIN_VENTANA',e=>e.recortarVoz=true],
@@ -99,14 +127,18 @@ for (const [codigo,cambiar] of [
     assert.ok(e instanceof Error)
     const dato=e.errores.find(x=>x.codigo===codigo)
     assert.ok(dato,e.message)
+    if (ingles[codigo]) assert.equal(dato.ingles,ingles[codigo])
+    if (codigo==='CAMPO_DESCONOCIDO') assert.deepEqual([dato.escena,dato.campo],['primera','escenas/0/color'])
     assert.ok(dato.mensaje && dato.ingles)
     assert.doesNotMatch(dato.ingles,/undefined|\{\w+\}/)
     return true
   })
 })
 
-for (const [codigo,cambiar] of [
+for (const [codigo,cambiar,esperado=ingles[codigo]] of [
   ['ID_DE_TEXTO',t=>t.id=''],
+  ['BLOQUE_NO_ENTRA',t=>{t.maximo=1; t.renglones.push(t.renglones[0])},
+    'Output horizontal, Scene primera, Text ID etiqueta, Frame 0 (0.000 s) — The text needs 2 lines and the limit is 1. Shorten it or allow more lines.'],
   ['TEXTO_CHICO',t=>t.size=1],
   ['TEXTO_NO_SE_VE',t=>t.renglones[0].texto='']
 ]) test('composición '+codigo,async()=>{
@@ -117,7 +149,7 @@ for (const [codigo,cambiar] of [
       cambiar(textos[0])
       return textos
     }}}
-  }),{codigo})
+  }),esperado?{codigo,ingles:esperado}:{codigo})
 })
 
 for (const [codigo,alterar] of [
@@ -135,5 +167,5 @@ for (const [codigo,alterar] of [
       alterar(ctx,textos)
       tarjeta.dibujar(ctx,f,textos,config)
     }}
-  }),{codigo})
+  }),ingles[codigo]?{codigo,ingles:ingles[codigo]}:{codigo})
 })
