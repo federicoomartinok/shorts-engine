@@ -11,6 +11,28 @@ function proyecto() {
   return {datos,palabras}
 }
 
+test('el título horizontal comparte la tarjeta con todas las capas',async()=>{
+  const {datos,palabras}=proyecto()
+  const e=datos.escenas[0]
+  datos.total=1
+  e.veredicto={valor:'CIERTO',en:0}
+  e.subtitulos={palabras:2,renglones:2}
+  const palabra='W'.repeat(14)
+  e.voz[0].pausa=0
+  for(const v of e.voz) {
+    palabras[v.toma][0].palabra=palabra
+    v.frase=palabra
+  }
+  for(const texto of ['¿Siempre es felicidad?','Una casa azul '.repeat(5).slice(0,58)]) {
+    e.parametros.texto=texto
+    await chequear(datos,{palabras})
+    datos.salidas=datos.salidas.filter(s=>s.formato==='horizontal')
+  }
+  e.parametros.texto='Una casa azul '.repeat(5).slice(0,59)
+  await assert.rejects(chequear(datos,{palabras}),err=>
+    err.errores.some(d=>d.salida==='horizontal' && d.entran===58))
+})
+
 test('un informe, un recorte por texto y salida',async()=>{
   const {datos,palabras}=proyecto()
   const largo='Una casa azul '.repeat(12).trim()

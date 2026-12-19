@@ -110,8 +110,8 @@ for (const formato of EN_PRUEBA) test(formato+': sello y punto se mueven juntos'
 })
 
 for (const formato of EN_PRUEBA) test(formato+': errores antes de dibujar',async ()=>{
-  // En horizontal once W solo se salen mientras el texto rebota.
-  const ancho=formato==='horizontal' ? [11,/texto cuadro [1-9]\d* TEXTO_DESBORDA/] : [12,/texto cuadro \d+ TEXTO_DESBORDA/]
+  // En horizontal diecisiete W al piso solo se salen mientras el texto rebota.
+  const ancho=formato==='horizontal' ? [17,/texto cuadro [1-9]\d* TEXTO_DESBORDA/] : [12,/texto cuadro \d+ TEXTO_DESBORDA/]
   for(const [cambiar,error] of [
     [d=>d.escenas[1].veredicto.en='fin-0.01',/respuesta veredicto .* cuadro 360 EVENTO_FUERA_DE_ESCENA/],
     [d=>d.escenas[1].veredicto.en='@cierto-1',/EVENTO_FUERA_DE_ESCENA/],

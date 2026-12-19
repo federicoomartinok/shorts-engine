@@ -55,7 +55,7 @@ const ingles={
   TOTAL_INCORRECTO:'Field total — The number of definite verdicts is 0 but total is 1. Set total to 0.',
   BLOQUES_NO_COINCIDEN:'Scene primera, Word 2 — Expected “dos” but found the end of the text. Match the caption to the spoken words.',
   SOLAPE:'Output horizontal, Scene primera, Text ID marcador-0, Frame 0 (0.000 s) — Text overlaps another element. Move the elements apart or shorten the text.',
-  TEXTO_DESBORDA:'Output horizontal, Scene primera, Field parametros.texto, Text ID texto, Frame 0 (0.000 s) — 60 characters, about 9 fit depending on the letters. The first word is too long. Shorten the text.',
+  TEXTO_DESBORDA:'Output horizontal, Scene primera, Field parametros.texto, Text ID texto, Frame 0 (0.000 s) — 60 characters, about 15 fit depending on the letters. The first word is too long. Shorten the text.',
   TEXTO_CHICO:'Output horizontal, Scene primera, Text ID etiqueta, Frame 0 (0.000 s) — The text is 1 px. Increase its size to at least 28 px.',
   TEXTO_NO_SE_VE:'Output horizontal, Scene primera, Text ID etiqueta, Frame 19 (0.633 s) — Only 0% of the text is visible. Increase contrast or move covering elements.',
   ESCALA_DESPAREJA:'Output horizontal, Scene primera, Text ID etiqueta, Frame 0 (0.000 s) — The text is distorted (scale 1.000 by 0.980). Use equal scales without reflection or skew.'

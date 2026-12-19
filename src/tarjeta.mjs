@@ -18,11 +18,24 @@ export function preparar(e,fps) {
 function horizontal(p,zona,rec) {
   const {parametros,escena:e,fps} = p
   const {uno,cx,cy,marcador,subtitulos,sello} = capas.horizontal(p,zona,rec)
+  const dx=preparar(e,fps)
+  // El rebote s?lo avanza a la derecha. Respetar la tinta asim?trica del original.
+  const m=rec.medir(parametros.texto,174)
+  const avance=dx.reduce((a,b)=>Math.max(a,b),0)
+  const cabe=m.actualBoundingBoxLeft<=cx-zona.x0 && m.actualBoundingBoxRight+avance<=zona.x1-cx
+  const titulo=uno('texto',parametros.texto,174,cx,cy+2)
+  if (!cabe) {
+    const ancho=zona.x1-zona.x0-2*avance
+    const {size,renglones,pasos}=rec.ajustar(parametros.texto,{ancho,nominal:144,piso:112,maximo:2})
+    let y=cy+2-pasos.reduce((a,b)=>a+b,0)
+    Object.assign(titulo,{size,maximo:2,renglones:renglones.map((texto,i)=>
+      ({texto,x:cx,y:y+=pasos[i-1]??0}))})
+  }
   return [
     uno('etiqueta',parametros.rotulo,36,
       zona.x0+Math.max(184,Math.ceil(rec.anchoDe(parametros.rotulo,36)/2)),zona.y0+88),
     ...marcador(),
-    {...uno('texto',parametros.texto,174,cx,cy+2),dx:preparar(e,fps)},
+    {...titulo,dx},
     ...subtitulos(),
     ...sello()
   ]
