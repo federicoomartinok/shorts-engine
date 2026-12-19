@@ -124,7 +124,7 @@ The package is private and has not been published. Run `npm pack --ignore-script
 Create `my-video` inside the folder where you installed the package, and run these commands from that folder. Outside it, `npx` would look for `shorts-engine` in the public npm registry, where this package is not published, and could offer someone else's. `--no-install` keeps it from installing anything.
 
 ```sh
-npx shorts-engine check my-video
+npx --no-install shorts-engine check my-video
 npx --no-install shorts-engine render my-video
 ```
 
