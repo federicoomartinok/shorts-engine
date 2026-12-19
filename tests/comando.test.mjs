@@ -204,16 +204,16 @@ const prioridad=codigo=>`
 test('sin permiso para bajar la prioridad, el comando sigue',t=>{
   const {cwd,dir}=proyecto(t)
   const bien={status:0,stdout:'Check passed.\n',stderr:'uno: checking\n'}
+  // En Linux, primero de verdad.
+  if(process.platform==='linux') {
+    const r=spawnSync('nice',['-n','15',process.execPath,fileURLToPath(comando),'check',dir],{encoding:'utf8',timeout:60000})
+    assert.deepEqual([r.status,r.stdout],[0,'Check passed.\n'],r.stderr)
+  }
   for(const codigo of ['EACCES','EPERM'])
     assert.deepEqual(correr(['check','mi vídeo'],{cwd,antes:prioridad(codigo)}),bien)
   assert.equal(correr(['render','mi vídeo'],{cwd,antes:prioridad('EACCES'),env:{MOTOR_FFMPEG:'inexistente'}}).status,2)
   // Otra falla del sistema no se ignora.
   assert.match(correr(['check','mi vídeo'],{cwd,antes:prioridad('EINVAL')}).stderr,/^INESPERADO: /)
-  // En Linux, además, de verdad.
-  if(process.platform==='linux') {
-    const r=spawnSync('nice',['-n','15',process.execPath,fileURLToPath(comando),'check',dir],{encoding:'utf8',timeout:60000})
-    assert.deepEqual([r.status,r.stdout],[0,'Check passed.\n'],r.stderr)
-  }
 })
 
 test('sin permiso para bajar la prioridad, la demo sigue',t=>{
@@ -224,14 +224,14 @@ test('sin permiso para bajar la prioridad, la demo sigue',t=>{
   const demo=new URL('../src/demo.mjs',import.meta.url).href
   const correrDemo=(comandoDeNode)=>spawnSync(comandoDeNode[0],comandoDeNode.slice(1),
     {cwd,windowsHide:true,encoding:'utf8',timeout:60000,env:{...process.env,MOTOR_FFMPEG:'inexistente'}})
-  const r=correrDemo([process.execPath,'--input-type=module','-e',
-    "import { syncBuiltinESMExports } from 'node:module'"+prioridad('EACCES')+"await import('"+demo+"')"])
-  // Llega hasta buscar FFmpeg.
-  assert.equal(r.status,2,r.stderr)
   if(process.platform==='linux') {
     const real=correrDemo(['nice','-n','15',process.execPath,fileURLToPath(demo)])
     assert.equal(real.status,2,real.stderr)
   }
+  const r=correrDemo([process.execPath,'--input-type=module','-e',
+    "import { syncBuiltinESMExports } from 'node:module'"+prioridad('EACCES')+"await import('"+demo+"')"])
+  // Llega hasta buscar FFmpeg.
+  assert.equal(r.status,2,r.stderr)
 })
 
 test('candado ocupado sale con 3, sin mostrar el proceso dueño',t=>{
