@@ -159,7 +159,7 @@ async function avisarVersion(programa,texto,alAvisar) {
 // codificador normal de esa versión.
 export async function modoAAC(opciones={}) {
   const {datos}=await proceso('ENTORNO ffmpeg',['-hide_banner','-h','encoder=aac'],{...opciones,alAvanzar:undefined})
-  return ['-aac_coder','fast']
+  return /\baac_rc\b/.test(datos.toString()) ? ['-aac_rc','abr'] : []
 }
 
 export async function entorno(opciones={}) {
