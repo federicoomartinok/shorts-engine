@@ -1,3 +1,4 @@
+import { salidaDemo } from './errores.mjs'
 import { trabajo } from './trabajo.mjs'
 import { leer } from './leer.mjs'
 import { componer } from './componer.mjs'
@@ -27,12 +28,7 @@ try {
 }
 catch(e) {
   console.error(e.message)
-  const pc=['CANDADO_OCUPADO','MEMORIA_INSUFICIENTE']
-  const entorno=['PROGRAMA_AUSENTE','ENCODER_AUSENTE','CANDIDATO_AUSENTE',
-    'PLAZO_INVALIDO','BLOQUE_INVALIDO']
-  const etapa=e.errores?.[0].etapa
-  process.exitCode=e.codigo==='CANCELADO'?130:pc.includes(e.codigo)||e.cause?.code==='ENOSPC'?3:
-    entorno.includes(e.codigo)||['ENTORNO ffmpeg','ENTORNO ffprobe','CODIFICADOR'].includes(etapa)?2:1
+  process.exitCode=salidaDemo(e)
 } finally {
   if(control.signal.aborted) process.exitCode=130
   process.off('SIGINT',abortar)

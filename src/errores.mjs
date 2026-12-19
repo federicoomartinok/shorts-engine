@@ -303,3 +303,12 @@ export function enSalida(e,salida,publico=false) {
   if(e.errores.length===1) e.ingles=e.errores[0].ingles
   return e
 }
+
+export function salidaDemo(e) {
+  const pc=['CANDADO_OCUPADO','MEMORIA_INSUFICIENTE']
+  const entorno=['PROGRAMA_AUSENTE','ENCODER_AUSENTE','CANDIDATO_AUSENTE',
+    'PLAZO_INVALIDO','BLOQUE_INVALIDO']
+  const etapa=e.errores?.[0].etapa
+  return e.codigo==='CANCELADO'?130:pc.includes(e.codigo)||e.cause?.code==='ENOSPC'?3:
+    entorno.includes(e.codigo)||['ENTORNO ffmpeg','ENTORNO ffprobe','CODIFICADOR'].includes(etapa)?2:1
+}
