@@ -54,6 +54,27 @@ export function medidor() {
   }
 }
 
+// En tramos de 10 ms. Un toque desalineado puede ocupar un tramo más.
+const TOQUE=6, AISLADO=30
+
+// Buscar desde cada extremo. Varios toques pueden estar cerca entre sí,
+// pero hay que encontrar silencio suficiente antes de llegar a la voz.
+function extremo(niveles,fuerte,inicio,limite,paso) {
+  let borde=inicio, i=inicio
+  const dentro=()=>paso>0?i<=limite:i>=limite
+  while(dentro()) {
+    const golpe=i
+    while(dentro() && fuerte(niveles[i])) {
+      i+=paso
+      if(Math.abs(i-golpe)>TOQUE) return borde
+    }
+    const silencio=i
+    while(dentro() && !fuerte(niveles[i])) i+=paso
+    if(Math.abs(i-silencio)>=AISLADO) borde=i
+  }
+  return borde
+}
+
 // Dónde empieza y termina la voz y sus pausas, en muestras. null si es muda.
 export function escuchar({niveles,muestras}) {
   const orden=[...niveles].sort((a,b)=>a-b)
@@ -62,7 +83,9 @@ export function escuchar({niveles,muestras}) {
   // voz en mucho silencio, del más fuerte.
   const alto=orden[Math.floor(orden.length*0.95)]
   const fuerte=v=>v>=(alto>PISO?alto:orden.at(-1))-DEBAJO
-  const primero=niveles.findIndex(fuerte), ultimo=niveles.findLastIndex(fuerte)
+  const a=niveles.findIndex(fuerte), b=niveles.findLastIndex(fuerte)
+  let primero=extremo(niveles,fuerte,a,b,1), ultimo=extremo(niveles,fuerte,b,a,-1)
+  if(primero>ultimo) { primero=a; ultimo=b }
   const pausas=[]
   let desde
   for(let i=primero;i<=ultimo;i++) {
@@ -72,7 +95,13 @@ export function escuchar({niveles,muestras}) {
       desde=undefined
     }
   }
-  return {inicio:primero*TRAMO,fin:Math.min(muestras,(ultimo+1)*TRAMO),muestras,pausas}
+  const inicio=primero*TRAMO, fin=Math.min(muestras,(ultimo+1)*TRAMO)
+  const oido={inicio,fin,muestras,pausas}
+  // Con archivos separados se mantiene el reloj original, incluso si los
+  // tiempos escritos abarcan los toques. Silenciar solo los extremos afectados.
+  if(primero!==a) oido.desdeVoz=inicio-ANTICIPO
+  if(ultimo!==b) oido.hastaVoz=fin+MARGEN
+  return oido
 }
 
 // Un número se dice con unas tres letras por cifra. Nada pesa cero.
@@ -141,6 +170,98 @@ export function estimar(frase,{inicio,fin,muestras,pausas}) {
 export const ritmo=(frase,{inicio,fin,pausas})=>
   separar(frase).reduce((s,p)=>s+letras(p),0)*TASA/pausas.reduce((n,[a,b])=>n-(b-a),fin-inicio)
 
+const MIN_PAUSA=0.8*TASA, PROPORCION=0.8, ANTICIPO=0.2*TASA
+const FACTOR=1.8, FACTOR_BREVE=3, BREVE=2
+const VENTAJA=4, DESVIO_MAXIMO=0.20
+const duracion=([a,b])=>b-a
+const hablado=o=>o.fin-o.inicio-o.pausas.reduce((s,p)=>s+duracion(p),0)
+
+// Partir en los silencios elegidos. Los demás quedan dentro de su toma.
+function partir({inicio,fin,muestras,pausas},elegidas) {
+  const cortes=[]
+  let internas=[]
+  function cerrar(hasta,limite) {
+    const desde=Math.max(0,inicio-ANTICIPO)
+    const oido={inicio:inicio-desde,fin:hasta-desde,muestras:Math.min(limite,hasta+MARGEN)-desde,
+      pausas:internas.map(([a,b])=>[a-desde,b-desde])}
+    cortes.push({desde,oido})
+    internas=[]
+  }
+  for(const p of pausas) {
+    if(!elegidas.has(p)) internas.push(p)
+    else { cerrar(p[0],p[0]+MARGEN); inicio=p[1] }
+  }
+  cerrar(fin,muestras)
+  return cortes
+}
+
+// Probar cada lugar posible para una unión, pausa interna o repetición.
+// Comparar duraciones en escala logarítmica para pesar igual ambos sentidos.
+function localizar(pesos,tiempos) {
+  const diferencia=tiempos.length-pesos.length
+  if(Math.abs(diferencia)!==1) return {indices:[]}
+  const opciones=[]
+  for(let i=0;i<Math.min(tiempos.length,pesos.length);i++) {
+    for(const repetir of diferencia>0?[false,true]:[false]) {
+      const p=pesos.slice(), t=tiempos.slice()
+      if(diferencia<0) p.splice(i,2,p[i]+p[i+1])
+      else if(repetir) p.splice(i,0,p[i])
+      else t.splice(i,2,t[i]+t[i+1])
+      const ratios=p.map((n,j)=>Math.log(t[j]/n))
+      const media=ratios.reduce((a,b)=>a+b)/ratios.length
+      opciones.push({i,error:ratios.reduce((s,r)=>s+(r-media)**2,0)})
+    }
+  }
+  opciones.sort((a,b)=>a.error-b.error)
+  const indices=[...new Set(opciones.map(o=>o.i))].slice(0,3)
+  const otra=opciones.find(o=>o.i!==indices[0])
+  return {indices,segura:!otra || otra.error>opciones[0].error*VENTAJA}
+}
+
+// frases: [{toma,frase}, ...] en orden. Cada oido es relativo a desde.
+export function separarGrabacion(frases,oido) {
+  const n=frases.length, orden=[...oido.pausas].sort((a,b)=>duracion(b)-duracion(a))
+  const largas=orden.filter(p=>duracion(p)>=MIN_PAUSA)
+  const palabras=frases.map(f=>separar(f.frase.normalize('NFC')))
+  const pesos=palabras.map(ps=>ps.reduce((s,p)=>s+letras(p),0))
+  const dudosa=(encontradas,lugares=[])=>({
+    falla:diagnostico('CORTES_DUDOSOS',{esperadas:n,encontradas,lugares})})
+  const inicio=i=>palabras[i].slice(0,4).join(' ')
+  const lugar=(i,cortes)=>({toma:frases[i].toma,comienzo:inicio(i),
+    segundo:((cortes[i].desde+cortes[i].oido.inicio)/TASA).toFixed(2)})
+  if(!n) return {falla:diagnostico('GRABACION_SIN_FRASES')}
+  if(n===1) return {cortes:partir(oido,new Set())}
+  const ultima=orden[n-2], siguiente=orden[n-1]
+  if(largas.length<n-1 || (siguiente && duracion(siguiente)>PROPORCION*duracion(ultima))) {
+    // Si la pausa competidora apenas baja de 0,8 s también hay que revisarla.
+    if(largas.length===n-1) largas.push(siguiente)
+    const cortes=partir(oido,new Set(largas))
+    const {indices,segura}=localizar(pesos,cortes.map(c=>hablado(c.oido)))
+    const lugares=indices.map(i=>lugar(i,cortes))
+    if(!segura) return dudosa(cortes.length,lugares)
+    const j=indices[0]+1
+    return {falla:cortes.length<n
+      ?diagnostico('FRASES_JUNTAS',{...lugares[0],siguiente:frases[j].toma,otra:inicio(j)})
+      :diagnostico('FRASE_PARTIDA',lugares[0])}
+  }
+  const cortes=partir(oido,new Set(orden.slice(0,n-1)))
+  const porLetra=hablado(oido)/pesos.reduce((a,b)=>a+b)
+  const locales=cortes.map((c,i)=>hablado(c.oido)/pesos[i])
+  const fuera=locales.some((local,i)=>{
+    const factor=palabras[i].length<=BREVE?FACTOR_BREVE:FACTOR
+    return local>porLetra*factor || local*factor<porLetra
+  })
+  const largasLog=locales.filter((_,i)=>palabras[i].length>BREVE).map(Math.log)
+  const promedio=xs=>xs.length?xs.reduce((a,b)=>a+b)/xs.length:0
+  const media=promedio(largasLog)
+  const desvio=Math.sqrt(promedio(largasLog.map(x=>(x-media)**2)))
+  if(!fuera && desvio<=DESVIO_MAXIMO) return {cortes}
+  const indices=locales.map((_,i)=>i).filter(i=>fuera || palabras[i].length>BREVE)
+  indices.sort((a,b)=>locales[a]-locales[b])
+  return {falla:diagnostico('RITMOS_DISTINTOS',{
+    lenta:lugar(indices.at(-1),cortes),rapida:lugar(indices[0],cortes)})}
+}
+
 async function escucharArchivo(toma,ruta,config) {
   const ilegible=()=>diagnostico('GRABACION_ILEGIBLE',{toma})
   let sha256
@@ -169,21 +290,40 @@ async function escucharArchivo(toma,ruta,config) {
 
 // Comprueba las grabaciones de un guion ya validado contra su esquema y completa
 // las palabras que no estén escritas.
-export async function preparar(guion,palabras,voces,{alAvisar,...config}) {
+export async function preparar(guion,palabras,voces,{alAvisar,grabacion,...config}) {
   const frases=new Map()
   for(const e of guion.escenas) for(const {toma,frase} of e.voz) if(!frases.has(toma)) frases.set(toma,frase)
-  const faltan=[...frases.keys()].filter(t=>!Object.hasOwn(voces,t))
-  if(faltan.length) throw conjunto([diagnostico('GRABACION_FALTA',{faltan})])
-  for(const toma of Object.keys(voces))
-    if(!frases.has(toma)) await alAvisar?.(aviso('GRABACION_SIN_USO',{toma}))
+  let unica
+  if(grabacion!==undefined) {
+    for(const toma of frases.keys())
+      if(Object.hasOwn(palabras,toma)) throw error('TIEMPOS_SIN_ORIGEN',{toma})
+    const ruta=resolve(grabacion)
+    const {falla,sha256,oido}=await escucharArchivo('voz',ruta,config)
+    if(falla) throw conjunto([falla])
+    const lista=Array.from(frases,([toma,frase])=>({toma,frase}))
+    const resultado=separarGrabacion(lista,oido)
+    if(resultado.falla) throw conjunto([resultado.falla])
+    unica=new Map(lista.map(({toma},i)=>[toma,{...resultado.cortes[i],sha256,ruta}]))
+  } else {
+    const faltan=[...frases.keys()].filter(t=>!Object.hasOwn(voces,t))
+    if(faltan.length) throw conjunto([diagnostico('GRABACION_FALTA',{faltan})])
+    for(const toma of Object.keys(voces))
+      if(!frases.has(toma)) await alAvisar?.(aviso('GRABACION_SIN_USO',{toma}))
+  }
   const errores=[], estimadas={}, grabadas={}
   for(const [toma,frase] of frases) {
     comprobar(config.signal)
-    const ruta=resolve(voces[toma])
-    const {falla,sha256,oido}=await escucharArchivo(toma,ruta,config)
+    const corte=unica?.get(toma)
+    const ruta=corte?.ruta??resolve(voces[toma])
+    const {falla,sha256,oido,desde}=corte??await escucharArchivo(toma,ruta,config)
     if(falla) { errores.push(falla); continue }
-    grabadas[toma]={ruta,sha256,muestras:oido.muestras}
+    grabadas[toma]={ruta,sha256,muestras:oido.hastaVoz??oido.muestras,desde,omitir:oido.desdeVoz}
     if(!Object.hasOwn(palabras,toma)) estimadas[toma]=estimar(frase,oido)
+    else {
+      const fin=palabras[toma].at(-1).fin
+      if(fin<oido.fin-MARGEN || fin>oido.muestras)
+        errores.push(diagnostico('TIEMPOS_GRABACION',{toma}))
+    }
     const letrasPorSegundo=ritmo(frase,oido)
     if(!(letrasPorSegundo>=RITMO.minimo && letrasPorSegundo<=RITMO.maximo))
       await alAvisar?.(aviso('RITMO_DUDOSO',{toma,ritmo:letrasPorSegundo.toFixed(1),...RITMO}))
@@ -196,17 +336,30 @@ export async function preparar(guion,palabras,voces,{alAvisar,...config}) {
 // corto en los cortes.
 export async function senal(l,grabadas,config) {
   const audio=new Float32Array(l.cuadros*porCuadro(l.fps))
+  const archivos=new Map()
   for(const e of l.escenas) for(const {toma,muestra,largo} of e.voz) {
-    const {ruta,sha256,muestras}=grabadas[toma]
+    const {ruta,sha256,muestras,desde=0,omitir=0}=grabadas[toma]
+    if(!archivos.has(ruta)) archivos.set(ruta,[])
+    archivos.get(ruta).push({toma,sha256,desde,muestra,omitir,n:Math.min(largo,muestras,audio.length-muestra)})
+  }
+  for(const [ruta,usos] of archivos) {
+    usos.sort((a,b)=>a.desde-b.desde)
     const intacta=async()=>{
       const actual=await huella(ruta).catch(()=>null)
-      if(actual!==sha256) throw error('GRABACION_MODIFICADA',{toma})
+      for(const {toma,sha256} of usos)
+        if(actual!==sha256) throw error('GRABACION_MODIFICADA',{toma})
     }
     await intacta()
-    const n=Math.min(largo,muestras,audio.length-muestra)
-    let i=0
+    let i=0, primero=0
     await decodificar(ruta,config,x=>{
-      for(let k=0;k<x.length && i<n;k++,i++) audio[muestra+i]=x[k]*Math.min(1,i/FUNDIDO,(n-1-i)/FUNDIDO)
+      for(let j=primero;j<usos.length && usos[j].desde<i+x.length;j++) {
+        const {desde,muestra,n,omitir}=usos[j]
+        const fin=Math.min(n,i+x.length-desde)
+        for(let k=Math.max(omitir,i-desde);k<fin;k++)
+          audio[muestra+k]=x[desde+k-i]*Math.min(1,k/FUNDIDO,(n-1-k)/FUNDIDO)
+        if(fin===n && j===primero) primero++
+      }
+      i+=x.length
     })
     await intacta()
   }

@@ -13,6 +13,11 @@ The first entry sets the error code. Multiple errors also show a count in Englis
 
 `GRABACION_FALTA`, `GRABACION_REPETIDA` (command only), `GRABACION_ILEGIBLE`, `GRABACION_MUDA`, `GRABACION_LARGA`, `GRABACION_MODIFICADA`
 
+- `GRABACION_SIN_FRASES` means the script has no phrases for the recording. Remove it or add phrases to `voz`.
+- `FUENTES_DE_VOZ` means you need to keep just one recording or the `voz/` folder. In the API choose either `grabacion` or `voces`.
+- For `FRASES_JUNTAS`, check that you said both phrases with a second between them. For `FRASE_PARTIDA`, remove repeats or long pauses inside the phrase. `CORTES_DUDOSOS` means the engine cannot locate the problem safely. Any suggested locations are tentative. For `RITMOS_DISTINTOS`, listen to the fastest and slowest phrases and compare them with the script. Check the order and pauses or use one file per take in `voz/`.
+- For `TIEMPOS_SIN_ORIGEN`, remove `palabras.json` or switch to separate files. For `TIEMPOS_GRABACION`, delete or fix that take's entry. The last word must reach within 50 ms of the end of speech and cannot go past the file. To trim on purpose use `ventana` and `recortarVoz`.
+
 Two of these are warnings: `GRABACION_SIN_USO` (a recording no take uses) and
 `RITMO_DUDOSO` (letters per second of speech outside 4 to 28).
 
