@@ -33,3 +33,26 @@ test('diagnósticos de pistas, marcas y frases',()=>{
   assert.throws(()=>voz.terminar(),{codigo:'FRASE_INCOMPLETA',
     ingles:'Scene uno, Take a — The phrase ends early. Check its duration and render again.'})
 })
+
+test('cada cambio de pista identifica la propiedad que falló',()=>{
+  const tiempo={time_base:'1/48000',start_pts:0,duration_ts:1600}
+  const video={...tiempo,index:0,codec_type:'video',codec_name:'h264',width:1920,height:1080,
+    pix_fmt:'yuv420p',avg_frame_rate:'30/1',color_range:'tv',color_space:'bt709',
+    color_transfer:'bt709',color_primaries:'bt709'}
+  const audio={...tiempo,index:1,codec_type:'audio',codec_name:'aac',sample_rate:48000,channels:1}
+  const frames=[{stream_index:0,pts:0},{stream_index:1,pts:0,nb_samples:1600}]
+  const revisar=(v={},a={},f=frames)=>pistas({streams:[{...video,...v},{...audio,...a}],frames:f},
+    {cuadros:1,formato:'horizontal',fps:30})
+  revisar()
+  for(const [codigo,...cambios] of [
+    ['VIDEO_FORMATO',{width:1280}],['VIDEO_ASPECTO',{sample_aspect_ratio:'2:1'}],
+    ['VIDEO_RECORTADO',{side_data_list:[{side_data_type:'Frame Cropping'}]}],
+    ['AUDIO_FORMATO',{},{channels:2}],['VIDEO_COLOR',{color_range:'pc'}],
+    ['PISTA_TIEMPO',{start_pts:1}],['VIDEO_CUADROS',{},{},[]],
+    ['PISTA_PTS',{},{},[{stream_index:0,pts:1}]],['PISTA_FIN',{},{},[frames[0]]]
+  ]) assert.throws(()=>revisar(...cambios),e=>{
+    assert.equal(e.codigo,codigo)
+    assert.doesNotMatch(e.ingles,/undefined|NaN|\{\w+\}/)
+    return true
+  })
+})

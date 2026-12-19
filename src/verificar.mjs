@@ -26,25 +26,31 @@ export function pistas({streams,frames},linea) {
   const a=streams.find(s=>s.codec_type==='audio')
   exigir(streams.length===2 && a && v,'dos pistas','PISTAS_INVALIDAS',{n:streams.length})
   exigir(v.codec_name==='h264' && v.width===ancho && v.height===alto &&
-    v.pix_fmt==='yuv420p' && v.avg_frame_rate===fps+'/1','formato de video','VIDEO_FORMATO',{ancho,alto,fps,formato:[v.codec_name,v.width,v.height,v.avg_frame_rate,v.pix_fmt].join(" ")})
+    v.pix_fmt==='yuv420p' && v.avg_frame_rate===fps+'/1','formato de video',
+    'VIDEO_FORMATO',{ancho,alto,fps,formato:[v.codec_name,v.width,v.height,v.avg_frame_rate,v.pix_fmt].join(' ')})
   // Sin declarar (ausente o 0:1) se reproduce como 1:1.
-  exigir([undefined,'0:1','1:1'].includes(v.sample_aspect_ratio),'aspecto '+v.sample_aspect_ratio,'VIDEO_ASPECTO',{aspecto:v.sample_aspect_ratio})
+  exigir([undefined,'0:1','1:1'].includes(v.sample_aspect_ratio),'aspecto '+v.sample_aspect_ratio,
+    'VIDEO_ASPECTO',{aspecto:v.sample_aspect_ratio})
   exigir(!v.side_data_list?.some(d=>PRESENTACION.includes(d.side_data_type)),'orientación o recorte','VIDEO_RECORTADO')
-  exigir(a.codec_name==='aac' && +a.sample_rate===48000 && a.channels===1,'formato de audio','AUDIO_FORMATO',{formato:[a.codec_name,a.sample_rate,a.channels].join(" ")})
+  exigir(a.codec_name==='aac' && +a.sample_rate===48000 && a.channels===1,'formato de audio',
+    'AUDIO_FORMATO',{formato:[a.codec_name,a.sample_rate,a.channels].join(' ')})
   exigir(v.color_range==='tv' && [v.color_space,v.color_transfer,v.color_primaries]
     .every(x=>x==='bt709'),'color','VIDEO_COLOR')
   for(const s of [v,a]) {
     const [num,den]=s.time_base.split('/').map(Number)
     const lista=frames.filter(f=>f.stream_index===s.index)
-    exigir(s.start_pts===0 && s.duration_ts*num*fps===cuadros*den,'inicio o fin '+s.codec_type,'PISTA_TIEMPO',{pista:s.codec_type,inicio:s.start_pts,duracion:s.duration_ts,fin:cuadros*den/(fps*num)})
+    exigir(s.start_pts===0 && s.duration_ts*num*fps===cuadros*den,'inicio o fin '+s.codec_type,
+      'PISTA_TIEMPO',{pista:s.codec_type,inicio:s.start_pts,duracion:s.duration_ts,fin:cuadros*den/(fps*num)})
     if (s===v) exigir(lista.length===cuadros,'cuadros','VIDEO_CUADROS',{n:lista.length,cuadros})
     let muestra=0
     for(const f of lista) {
-      exigir(f.pts*num*48000===muestra*den,'PTS '+s.codec_type,'PISTA_PTS',{pista:s.codec_type,pts:f.pts,esperado:muestra*den/(48000*num)})
+      exigir(f.pts*num*48000===muestra*den,'PTS '+s.codec_type,
+        'PISTA_PTS',{pista:s.codec_type,pts:f.pts,esperado:muestra*den/(48000*num)})
       muestra+=s===v?paso:f.nb_samples
     }
     // AAC puede entregar relleno en el último bloque de 1024 muestras.
-    exigir(muestra>=total && muestra-total<(s===a?1024:1),'fin decodificado','PISTA_FIN',{n:muestra,pista:s.codec_type,total,extra:s===a?1023:0})
+    exigir(muestra>=total && muestra-total<(s===a?1024:1),'fin decodificado',
+      'PISTA_FIN',{n:muestra,pista:s.codec_type,total,extra:s===a?1023:0})
   }
 }
 
@@ -52,7 +58,8 @@ export function nivel(log,objetivo=LUFS) {
   const resumen=log.slice(log.lastIndexOf('Summary:'))
   const lufs=Number(resumen.match(/I:\s*([-\d.]+) LUFS/)?.[1])
   const pico=Number(resumen.match(/Peak:\s*([-\d.]+) dB/)?.[1])
-  exigir(Math.abs(lufs-objetivo)<=TOLERANCIA_LUFS,'LUFS '+lufs+' con objetivo '+objetivo,'VOLUMEN_INVALIDO',{lufs,objetivo,margen:TOLERANCIA_LUFS})
+  exigir(Math.abs(lufs-objetivo)<=TOLERANCIA_LUFS,'LUFS '+lufs+' con objetivo '+objetivo,
+    'VOLUMEN_INVALIDO',{lufs,objetivo,margen:TOLERANCIA_LUFS})
   exigir(pico<=PICO,'pico '+pico,'PICO_ALTO',{pico,max:PICO})
   return {lufs,pico}
 }
@@ -91,11 +98,13 @@ function sincronizar(luma,marcasVideo,cuadros,fps,posicion) {
   const marcas=[]
   exigir(luma.length===cuadros,'INCONCLUSA luminancia','LUMINANCIA_INCOMPLETA',{n:luma.length,cuadros})
   luma.forEach((y,i)=>{if(y>180) marcas.push(i)})
-  exigir(marcas.length===marcasVideo.length,'INCONCLUSA marcas','MARCAS_INVALIDAS',{n:marcas.length,total:marcasVideo.length})
+  exigir(marcas.length===marcasVideo.length,'INCONCLUSA marcas',
+    'MARCAS_INVALIDAS',{n:marcas.length,total:marcasVideo.length})
   return marcasVideo.map((f,k)=>{
     const muestra=posicion(k,f)
     const desvio=muestra/paso-marcas[k]
-    exigir(marcas[k]===f && Math.abs(muestra-marcas[k]*paso)<=desvioMaximo(fps),'SINCRONIA '+f+' desvío '+desvio,'SINCRONIA_INVALIDA',{f,marca:marcas[k],delta:muestra-marcas[k]*paso,max:desvioMaximo(fps)})
+    exigir(marcas[k]===f && Math.abs(muestra-marcas[k]*paso)<=desvioMaximo(fps),'SINCRONIA '+f+' desvío '+desvio,
+      'SINCRONIA_INVALIDA',{f,marca:marcas[k],delta:muestra-marcas[k]*paso,max:desvioMaximo(fps)})
     return desvio
   })
 }

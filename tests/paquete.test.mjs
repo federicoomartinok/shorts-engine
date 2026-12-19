@@ -236,3 +236,21 @@ test('la API distingue errores ajenos de fallas internas',async()=>{
     return true
   })
 })
+
+for(const code of ['ENOSPC','EACCES']) test('fallo de carpeta '+code,async t=>{
+  const causa=Object.assign(Error('disk'),{code,codigo:'CANDADO_OCUPADO'})
+  const espia=t.mock.method(fs,'mkdirSync',()=>{throw causa})
+  syncBuiltinESMExports()
+  try {
+    await assert.rejects(motor.renderizar(escenas,{trabajo:'build',palabras}),e=>{
+      assert.equal(e.codigo,'INESPERADO')
+      assert.equal(e.errores[0].codigo,'INESPERADO')
+      assert.equal(e.cause,causa)
+      assert.equal(e.message,'disk')
+      return true
+    })
+  } finally {
+    espia.mock.restore()
+    syncBuiltinESMExports()
+  }
+})
