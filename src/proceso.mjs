@@ -27,7 +27,7 @@ export function proceso(etapa,args,{
     let ultimo=-1, diagnostico='', fallo, timer, terminado=!cuadros
     // Al llenar las colas, cada escritura cuenta hasta el primer cuadro informado.
     // Desde entonces los cuadros intermedios pueden avanzar con la salida
-    // trabada: solo renuevan el plazo el tiempo de salida y el ?ltimo cuadro.
+    // trabada: solo renuevan el plazo el tiempo de salida y el ultimo cuadro.
     const codificando=etapa==='CODIFICADOR'
     let codificados=0, tiempo=''
     const salida=[]
