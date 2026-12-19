@@ -160,6 +160,7 @@ test('si FFmpeg deja de avanzar al codificar, PLAZO_VENCIDO y sale con 2',t=>{
     const args=process.argv.slice(1)
     if(args[0]==='-encoders') console.log('libx264'), console.error('ffmpeg version 9.1')
     else if(args[0]==='-version') console.log('ffprobe version 9.1')
+    else if(args.includes('ebur128=peak=true')) console.error('Summary: I: -14.0 LUFS Peak: -3.0 dBTP')
     else if(args.includes('rawvideo')) {
       console.error('quieto')
       process.stdin.resume()

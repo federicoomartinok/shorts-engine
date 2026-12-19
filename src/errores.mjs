@@ -15,6 +15,8 @@ export const catalogo = Object.freeze({
   PISTA_PTS:'The {pista} timestamp is {pts} ticks, expected {esperado}. Render again.',
   PISTA_FIN:'Decoded {n} samples of {pista}, expected {total} plus up to {extra} padding samples. Render again.',
   VOLUMEN_INVALIDO:'Loudness is {lufs} LUFS. Adjust the mix to {objetivo} ± {margen} LUFS. Render again.',
+  MEZCLA_INMEDIBLE:'Could not measure the mix. Check for silence or very low audio levels.',
+  VOLUMEN_INALCANZABLE:'The mix reached {lufs} LUFS against a target of {objetivo} LUFS. Choose a lower target or record with fewer peaks.',
   PICO_ALTO:'Audio peaks at {pico} dBTP. Reduce it to {max} dBTP or lower. Render again.',
   RAFAGA_AMBIGUA:'Sync sound {k} needs a unique match above 0.75. Best correlation was {mejor}. Render again.',
   LUMINANCIA_INCOMPLETA:'Read brightness for {n} frames, expected {cuadros}. Render again.',

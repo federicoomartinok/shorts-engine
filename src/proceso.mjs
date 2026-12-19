@@ -3,6 +3,7 @@ import { spawn } from 'node:child_process'
 import { setPriority } from 'node:os'
 
 const pasos={'ENTORNO ffmpeg':'FFmpeg setup','ENTORNO ffprobe':'FFprobe setup',
+  'medir mezcla':'mix loudness measurement',corrección:'loudness correction',
   medición:'audio analysis',normalización:'audio normalization',CODIFICADOR:'video encoding',
   sondeo:'file inspection',volumen:'loudness checks',mezcla:'audio checks',
   marcas:'sync checks',firmas:'image checks'}

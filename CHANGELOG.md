@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Measure the normalized mix and adjust gain with peak limiting when loudness misses the target by more than 0.3 LU. Unmeasurable audio and mixes still outside the 1 LU tolerance now fail before encoding.
+
 - The package installs a `shorts-engine` command: `check <folder>` validates `escenas.json` and `palabras.json`, and `render <folder>` renders them into `<folder>/build` or `--out`. New codes `CARPETA_FALTA`, `ARCHIVO_FALTA`, `JSON_INVALIDO` and `DESTINO_ES_ARCHIVO`. The sound is still test tones.
 
 - Use the fast AAC coder to avoid a reproducible FFmpeg 9.1 hang after silence in 192 kbit/s mono audio.

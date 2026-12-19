@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { mkdirSync,mkdtempSync,rmSync,readFileSync,statSync,existsSync,copyFileSync,writeFileSync,readdirSync } from 'node:fs'
 import { hash } from '../scripts/reglas.mjs'
 import { trabajo } from '../src/trabajo.mjs'
+import { componer } from '../src/componer.mjs'
 import { leer } from '../src/leer.mjs'
 import { EN_PRUEBA, solo, demo, copia } from './comun.mjs'
 import { proceso } from '../src/proceso.mjs'
@@ -29,8 +30,15 @@ for (const formato of EN_PRUEBA) test(formato+': máster, fallos de pistas y can
   mkdirSync('build',{recursive:true})
   const raiz=mkdtempSync('build/test-')
   t.after(()=>rmSync(raiz,{recursive:true,force:true}))
-  const [informe]=await demo(raiz,solo(formato))
+  let normalizada
+  const [informe]=await demo(raiz,solo(formato),(l,ruta,config)=>componer(l,ruta,{
+    ...config,alAvanzar({etapa}){
+      assert.notEqual(etapa,'corrección')
+      if(etapa==='medir mezcla') normalizada=readFileSync(ruta+'/mezcla.wav')
+    }
+  }))
   const dir=copia(raiz+'/'+formato)
+  assert.deepEqual(readFileSync(dir+'/mezcla.wav'),normalizada)
   console.log(informe)
   assert.equal(informe.cuadros,360)
   assert.equal(informe.desvios.length,3)
@@ -39,6 +47,11 @@ for (const formato of EN_PRUEBA) test(formato+': máster, fallos de pistas y can
   const original=huella()
   const datos=await inspeccionar(master)
   const linea=JSON.parse(readFileSync(dir+'/linea.json'))
+  console.log('Demo',formato,linea.hashAudio,linea.hashFirmas)
+  if(process.platform==='win32') {
+    assert.ok(linea.hashAudio.startsWith('cb4d453f'))
+    assert.ok(linea.hashFirmas.startsWith(formato==='horizontal'?'5f53c6c1':'e97ebb77'))
+  }
   pistas(datos,linea)
   for (const [cambiar,error] of [
     [d=>d.streams.pop(),/dos pistas/],
