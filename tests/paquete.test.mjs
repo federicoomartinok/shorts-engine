@@ -178,12 +178,12 @@ test('la limpieza termina antes del aviso y conserva el resultado publicado',asy
   syncBuiltinESMExports()
   const avisos=[]
   try {
-    const {promesa,huella}=iniciar(motor.renderizar,{trabajo:dir,async alAvisar(m,ruta,codigo) {
-      avisos.push([codigo,existsSync(vieja('dos'))])
+    const {promesa,huella}=iniciar(motor.renderizar,{trabajo:dir,async alAvisar({codigo,mensaje}) {
+      avisos.push([codigo,mensaje.split(' ').at(-1),existsSync(vieja('dos'))])
       throw Error('aviso fallido')
     }})
     const {salidas}=await promesa
-    assert.deepEqual(avisos,[['EBUSY',false]])
+    assert.deepEqual(avisos,[['LIMPIEZA_FALLIDA','EBUSY',false]])
     const aprobadas=JSON.parse(readFileSync(join(dir,'aprobado.json'))).salidas
     assert.deepEqual(salidas.map(s=>s.sha256),aprobadas.map(s=>s.sha256['salida.mp4']))
     assert.equal(salidas.length,2)

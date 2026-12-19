@@ -1,4 +1,4 @@
-export const catalogo = {
+export const catalogo = Object.freeze({
   ENTRADA_NO_COPIABLE:'Could not copy {campo}. Use plain JSON data without functions.',
   TRABAJO_FALTA:'The output folder is missing. Set trabajo to a folder path.',
   FUENTE_FALTA:'The bundled font is missing. Reinstall the engine.',
@@ -64,7 +64,7 @@ export const catalogo = {
   INDICADOR_ILEGIBLE:'Cleanup stopped because the approval file is unreadable. Check aprobado.json.',
   CORRIDA_AUSENTE:'Cleanup stopped because an approved run is missing. Check the output folder.',
   LIMPIEZA_FALLIDA:'Old files could not be removed. Close open files and check folder permissions.',
-}
+})
 
 const etiquetas={salida:'Output',escena:'Scene',campo:'Field',toma:'Take',bloque:'Block',
   cuadro:'Frame',modulo:'Module',palabra:'Word',ancla:'Anchor',ruta:'Folder'}
@@ -98,7 +98,14 @@ export function esquema(e,mensaje,datos) {
   const codigo=({required:'CAMPO_FALTA',additionalProperties:'CAMPO_DESCONOCIDO',type:'TIPO_INVALIDO',
     enum:'VALOR_INVALIDO',const:'VALOR_INVALIDO',pattern:'PATRON_INVALIDO',ancla:'ANCLA_INVALIDA',
     minimum:'LIMITE_INVALIDO',maximum:'LIMITE_INVALIDO',minItems:'LIMITE_INVALIDO'})[e.keyword]??'ESTRUCTURA_INVALIDA'
-  const opciones=(allowedValues??[allowedValue]).join(', ')
-  const limite=(comparison??'at least')+' '+limit
-  return diagnostico(codigo,mensaje,{...datos,campo,...e.params,tipo:type,opciones,limite})
+  const info={...datos,campo,...e.params}
+  if (type) info.tipo=type
+  if (codigo==='VALOR_INVALIDO') info.opciones=(allowedValues??[allowedValue]).join(', ')
+  if (limit!==undefined) info.limite=(comparison??'at least')+' '+limit
+  return diagnostico(codigo,mensaje,info)
+}
+
+export function errorTexto(l,e,id,f,codigo,detalle='') {
+  return error(codigo,l.salida+' '+e.id+' '+id+' cuadro '+f+' '+codigo+detalle,
+    {salida:l.salida,escena:e.id,id,cuadro:f})
 }

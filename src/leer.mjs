@@ -98,15 +98,18 @@ export function validar(datos, palabras, modulos=MODULOS) {
   const dicho = texto=>separar(texto.normalize('NFC')).join(' ')
   const tiene = glifoDeArchivo()
   const sinGlifo = texto=>[...texto].some(c=>!/\s/.test(c) && !tiene(c))
-  const revisar = (campo,texto)=>{ if (sinGlifo(texto)) errores.push(diagnostico('GLIFO_FALTA',campo+' GLIFO_FALTA',{campo})) }
+  function revisar(escena,campo,texto) {
+    if (sinGlifo(texto)) errores.push(diagnostico('GLIFO_FALTA',escena+' '+campo+' GLIFO_FALTA',
+      {escena,campo:campo==='bloque'?'subtitulos.bloques':campo}))
+  }
   for (const e of datos.escenas) {
     const modulo = modulos[e.anim]
     errores.push(...revisarParametros(e.id,modulo,e.parametros),...capasSinDibujo(e,modulo))
-    for (const [ruta,texto] of textos(e.parametros,'parametros')) revisar(e.id+' '+ruta,texto)
-    for (const b of e.subtitulos?.bloques ?? []) revisar(e.id+' bloque',b.texto)
-    for (const v of e.subtitulos?.enfasis ?? []) revisar(e.id+' enfasis',v)
+    for (const [ruta,texto] of textos(e.parametros,'parametros')) revisar(e.id,ruta,texto)
+    for (const b of e.subtitulos?.bloques ?? []) revisar(e.id,'bloque',b.texto)
+    for (const v of e.subtitulos?.enfasis ?? []) revisar(e.id,'enfasis',v)
     for (const {toma} of e.voz) if (Object.hasOwn(palabras,toma))
-      for (const p of palabras[toma]) revisar(e.id+' '+toma,p.palabra)
+      for (const p of palabras[toma]) revisar(e.id,toma,p.palabra)
     if (e.ventana<porCuadro(datos.fps)) errores.push(diagnostico('VENTANA_CORTA',e.id+' ventana menor que un cuadro',{escena:e.id}))
     if (e.ventana!==undefined && e.voz.at(-1)?.pausa!==undefined) errores.push(diagnostico('PAUSA_CON_VENTANA',e.id+' pausa con ventana',{escena:e.id}))
     if (e.recortarVoz && e.ventana===undefined) errores.push(diagnostico('RECORTE_SIN_VENTANA',e.id+' recortarVoz sin ventana',{escena:e.id}))

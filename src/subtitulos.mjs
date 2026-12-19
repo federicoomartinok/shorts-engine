@@ -1,3 +1,4 @@
+import { diagnostico, aviso } from './errores.mjs'
 // Qué palabras se muestran juntas y cuándo. No mira el formato: los grupos y sus
 // tiempos son los mismos en todos; cada composición solo los parte en renglones.
 
@@ -39,7 +40,7 @@ export function bloquear(escena,dichas,errores,avisos) {
   if (!config) return dichas.map(p=>({texto:p.palabra,inicio:p.inicio,fin:p.fin}))
   const {id} = escena
   const marcadas = new Set((config.enfasis??[]).map(v=>clave(separar(v).join(' '))))
-  if (marcadas.has("")) errores.push(id+" ENFASIS_INVALIDO solo puntuación")
+  if (marcadas.has("")) errores.push(diagnostico('ENFASIS_INVALIDO',id+" ENFASIS_INVALIDO solo puntuación",{escena:id}))
   const halladas = new Set()
   // Las palabras de cada bloque, cada una con sus tiempos si la toma los tiene.
   let bloques
@@ -51,19 +52,19 @@ export function bloquear(escena,dichas,errores,avisos) {
     const n = frase.findIndex((p,i)=>p!==puestas[i])
     if (n>=0 || puestas.length!==frase.length) {
       const i = n<0 ? frase.length : n
-      errores.push(id+' BLOQUES_NO_COINCIDEN palabra '+(i+1)+': se esperaba "'+(frase[i]??'')+
-        '" y dice "'+(puestas[i]??'')+'"')
+      errores.push(diagnostico('BLOQUES_NO_COINCIDEN',id+' BLOQUES_NO_COINCIDEN palabra '+(i+1)+': se esperaba "'+(frase[i]??'')+
+        '" y dice "'+(puestas[i]??'')+'"',{escena:id,palabra:i+1,esperada:frase[i],actual:puestas[i]}))
       return []
     }
     let k = 0, fin = 0
     bloques = config.bloques.map((b,i)=>{
-      if (b.inicio<fin || b.fin<=b.inicio) errores.push(id+' bloque '+(i+1)+' tiempos desordenados')
+      if (b.inicio<fin || b.fin<=b.inicio) errores.push(diagnostico('TIEMPOS_BLOQUE',id+' bloque '+(i+1)+' tiempos desordenados',{escena:id,bloque:i+1}))
       fin = b.fin
       const tramo = dichos.slice(k,k+textos[i].length)
       k += tramo.length
-      if (tramo[0].toma!==tramo.at(-1).toma) errores.push(id+' bloque '+(i+1)+' BLOQUE_CRUZA_TOMAS')
+      if (tramo[0].toma!==tramo.at(-1).toma) errores.push(diagnostico('BLOQUE_CRUZA_TOMAS',id+' bloque '+(i+1)+' BLOQUE_CRUZA_TOMAS',{escena:id,bloque:i+1}))
       else if (tramo.every(p=>p.entrada===p.palabra) && !tramo.some(p=>p.inicio<b.fin && b.inicio<p.fin))
-        avisos.push(id+' bloque '+(i+1)+' BLOQUE_LEJOS_DE_LA_VOZ '+tramo[0].toma)
+        avisos.push(aviso('BLOQUE_LEJOS_DE_LA_VOZ',id+' bloque '+(i+1)+' BLOQUE_LEJOS_DE_LA_VOZ '+tramo[0].toma,{escena:id,bloque:i+1,toma:tramo[0].toma}))
       return {inicio:b.inicio,fin:b.fin,
         palabras:tramo.map(d=>{
           // De una entrada de varias palabras solo se sabe cuándo se dice si
@@ -83,14 +84,14 @@ export function bloquear(escena,dichas,errores,avisos) {
       if (!pedidas.length) return []
       for (const c of pedidas) halladas.add(c)
       if (p.inicio===undefined) {
-        errores.push(id+' '+p.palabra+' ENFASIS_SIN_TIEMPO')
+        errores.push(diagnostico('ENFASIS_SIN_TIEMPO',id+' '+p.palabra+' ENFASIS_SIN_TIEMPO',{escena:id,palabra:p.palabra}))
         return []
       }
       const inicio = Math.max(p.inicio,b.inicio), fin = Math.min(p.fin,b.fin)
-      if (inicio>=fin) errores.push(id+' '+p.palabra+' ENFASIS_FUERA_DE_BLOQUE')
+      if (inicio>=fin) errores.push(diagnostico('ENFASIS_FUERA_DE_BLOQUE',id+' '+p.palabra+' ENFASIS_FUERA_DE_BLOQUE',{escena:id,palabra:p.palabra}))
       return [{palabra,inicio,fin}]
     })
   }))
-  for (const p of marcadas) if (!halladas.has(p)) errores.push(id+' '+p+' ENFASIS_NO_ENCONTRADO')
+  for (const p of marcadas) if (!halladas.has(p)) errores.push(diagnostico('ENFASIS_NO_ENCONTRADO',id+' '+p+' ENFASIS_NO_ENCONTRADO',{escena:id,palabra:p}))
   return lista
 }
