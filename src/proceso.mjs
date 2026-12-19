@@ -127,7 +127,7 @@ export function proceso(etapa,args,{
         while (!fallo && cuadros && ultimo+1<cuadros.total) {
           if (cuadros.preparar) {
             await cuadros.preparar(ultimo+1)
-            if (fallo) return
+            if (fallo || hijo.exitCode!==null || hijo.signalCode!==null) return
           }
           const buffer=cuadros.dibujar(ultimo+1)
           let libre
