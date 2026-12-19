@@ -132,7 +132,7 @@ for (const formato of EN_PRUEBA) test(formato+': errores antes de dibujar',async
 
 test('dibujo sin reloj ni azar',()=>{
   const impuro=/\bDate\b|performance|Math\.random/
-  for (const nombre of ['tarjeta','lienzo','texto','espia','subtitulos'])
+  for (const nombre of ['tarjeta','capas','lienzo','texto','espia','subtitulos'])
     assert.doesNotMatch(readFileSync('src/'+nombre+'.mjs','utf8'),impuro)
   assert.match('Math.random()',impuro)
 })
