@@ -28,6 +28,7 @@ export function proceso(etapa,args,{
     let codificados=0, tiempo=''
     const salida=[]
     function cancelar(motivo) {
+      if(fallo?.corte && (motivo==='cancelado' || motivo==='sin progreso')) fallo=motivo
       fallo ??= motivo
       if (hijo.pid && hijo.exitCode===null && !hijo.killed) hijo.kill('SIGKILL')
     }
@@ -38,7 +39,9 @@ export function proceso(etapa,args,{
     }
     const fallar=cause=>cancelar({cause})
     hijo.on('error',e=>e.code==='ENOENT'?cancelar(e.message):fallar(e))
-    hijo.stdin.on('error',fallar)
+    const falloEntrada=e=>['EPIPE','ECONNRESET','EOF','ERR_STREAM_DESTROYED'].includes(e?.code)
+      ? cancelar({corte:e.message}) : fallar(e)
+    hijo.stdin.on('error',falloEntrada)
     let pendiente='', micros=-1
     // Los cortes de stdout no respetan los límites de los cuadros.
     const buffer=recibir && Buffer.alloc(bloque)
@@ -87,8 +90,10 @@ export function proceso(etapa,args,{
       } else if (usados!==cola) fallo ??= "bloque incompleto"
       if (fallo || codigo!==0 || !terminado) {
         const detalle=diagnostico.trim().split('\n').slice(-20).join('\n')
-        if(fallo && typeof fallo==='object') return reject(falloHijo(fallo.cause,datos,hijo.pid,ultimo,detalle))
-        const mensaje=etapa+' PID '+hijo.pid+' último cuadro '+ultimo+' '+(fallo||senial||'salida '+codigo)+'\n'+detalle
+        if(fallo && typeof fallo==='object' && 'cause' in fallo)
+          return reject(falloHijo(fallo.cause,datos,hijo.pid,ultimo,detalle))
+        const motivo=fallo?.corte??(fallo||senial||'salida '+codigo)
+        const mensaje=etapa+' PID '+hijo.pid+' último cuadro '+ultimo+' '+motivo+'\n'+detalle
         const tipo=!hijo.pid?'PROGRAMA_AUSENTE':fallo==='sin progreso'?'PLAZO_VENCIDO':'PROCESO_FALLIDO'
         const e=fallo==='cancelado'?cancelado(signal,mensaje):error(tipo,datos,mensaje)
         reject(Object.assign(e,{pid:hijo.pid,detalle}))
@@ -111,7 +116,8 @@ export function proceso(etapa,args,{
       try {
         while (!fallo && cuadros && ultimo+1<cuadros.total) {
           const buffer=cuadros.dibujar(ultimo+1)
-          const libre=hijo.stdin.write(buffer)
+          let libre
+          try { libre=hijo.stdin.write(buffer) } catch(e) { return falloEntrada(e) }
           ultimo++
           avance()
           if (!libre) {
@@ -120,7 +126,7 @@ export function proceso(etapa,args,{
           }
         }
         terminado=true
-        hijo.stdin.end()
+        try { hijo.stdin.end() } catch(e) { return falloEntrada(e) }
         avance()
       } catch(e) { fallar(e) }
     }
