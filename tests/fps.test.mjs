@@ -9,7 +9,7 @@ import { compilar } from '../src/compilar.mjs'
 import { trabajo } from '../src/trabajo.mjs'
 import { componer } from '../src/componer.mjs'
 import { proceso } from '../src/proceso.mjs'
-import { pistas, publicar, sincronia } from '../src/verificar.mjs'
+import { inspeccionar, pistas, publicar, sincronia } from '../src/verificar.mjs'
 import { patron } from '../src/audio.mjs'
 import { preparar } from '../src/tarjeta.mjs'
 import { comparar, vecinos, TAM, DISTINTO } from '../src/firma.mjs'
@@ -309,3 +309,38 @@ for (const [fps,cuadros,resto] of [[24,25,2000],[60,61,800]]) {
     await mutante.publicar(dir)
   })
 }
+
+for(const silencio of [14400,1024,4800,'ruido'])
+test('AAC mono tras '+(silencio==='ruido'?'14400 ceros con ruido':silencio+' ceros'),async t=>{
+  const dir=carpeta(t,'aac'), datos=clip(30,{total:0})
+  datos.escenas.pop()
+  const l=await linea(datos)
+  const signal=AbortSignal.timeout(45000)
+  let inyectado=false
+  await componer({...l,corrida:'aac'},dir,{signal,plazo:10000,alAvanzar({etapa}){
+    // Sustituir solo las muestras tras normalizar conserva el WAV real del motor.
+    if(etapa!=='loudnorm') return
+    const ruta=dir+'/mezcla.wav', wav=readFileSync(ruta)
+    const inicio=wav.indexOf('data')+8
+    assert.ok(inicio>=8)
+    assert.equal(wav.readUInt32LE(inicio-4),48000*4)
+    wav.fill(0,inicio)
+    const n=silencio==='ruido'?14400:silencio
+    let semilla=1
+    for(let i=n;i<48000;i++){
+      semilla=(Math.imul(1664525,semilla)+1013904223)>>>0
+      const v=silencio==='ruido'?semilla/2**31-1:Math.sin(2*Math.PI*220*(i-n)/48000)
+      wav.writeFloatLE(.75*v,inicio+i*4)
+    }
+    writeFileSync(ruta,wav)
+    inyectado=true
+  }})
+  assert.ok(inyectado)
+  const {streams}=await inspeccionar(dir+'/salida.part.mp4',{signal})
+  const a=streams.find(s=>s.codec_type==='audio')
+  assert.equal(a.codec_name,'aac')
+  assert.equal(a.channels,1)
+  assert.equal(+a.sample_rate,48000)
+  assert.equal(a.time_base,'1/48000')
+  assert.equal(a.duration_ts,48000)
+})
