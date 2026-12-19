@@ -1,3 +1,4 @@
+import { cancelado } from './errores.mjs'
 import { trabajo } from './trabajo.mjs'
 import { leer } from './leer.mjs'
 import { componer } from './componer.mjs'
@@ -6,7 +7,7 @@ import { marcasDemo } from './formatos.mjs'
 import { setPriority } from 'node:os'
 
 const control=new AbortController()
-const abortar=()=>control.abort(Error('cancelado'))
+const abortar=()=>control.abort('cancelado')
 try {
   const datos=leer()
   setPriority(10)
@@ -27,9 +28,14 @@ try {
 }
 catch(e) {
   console.error(e.message)
-  process.exitCode=e.message.startsWith('PC ')?3:/ENTORNO|CODIFICADOR/.test(e.message)?2:1
+  const pc=['CANDADO_OCUPADO','MEMORIA_INSUFICIENTE']
+  const entorno=['PROGRAMA_AUSENTE','VERSION_INCOMPATIBLE','ENCODER_AUSENTE','CANDIDATO_AUSENTE',
+    'PLAZO_INVALIDO','BLOQUE_INVALIDO']
+  const etapa=e.errores?.[0].etapa
+  if(control.signal.aborted) e=cancelado(control.signal)
+  process.exitCode=e.codigo==='CANCELADO'?130:pc.includes(e.codigo)?3:
+    entorno.includes(e.codigo)||['ENTORNO ffmpeg','ENTORNO ffprobe','CODIFICADOR'].includes(etapa)?2:1
 } finally {
-  if(control.signal.aborted) process.exitCode=130
   process.off('SIGINT',abortar)
   process.off('SIGTERM',abortar)
 }

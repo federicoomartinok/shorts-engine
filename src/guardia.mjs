@@ -1,3 +1,4 @@
+import { error } from './errores.mjs'
 import {
   mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync,
   rmdirSync, statSync, unlinkSync, writeFileSync
@@ -81,7 +82,7 @@ export function tomar(dir='build/render.lock',avisar) {
         if (archivos) {
           for (const n of archivos) {
             const pid=vivo(join(dir,n))
-            if (pid) throw Error('PC ocupada: candado '+join(dir,n)+' del PID '+pid)
+            if (pid) throw error('CANDADO_OCUPADO',{pid,ruta:join(dir,n)},'PC ocupada: candado '+join(dir,n)+' del PID '+pid)
           }
           recuperado=true
           retirar(dir,archivos)

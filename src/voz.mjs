@@ -1,3 +1,4 @@
+import { error } from './errores.mjs'
 import { porCuadro } from './reloj.mjs'
 
 export const VENTANA = 4800
@@ -80,7 +81,7 @@ export function bandas() {
     maximos,
     terminar() {
       for(const [i,rms] of maximos.entries()) {
-        if(!(rms<=LIMITE_AUDIO)) throw Error('QA AUDIO banda '+i+' RMS '+rms.toFixed(6))
+        if(!(rms<=LIMITE_AUDIO)) throw error('AUDIO_BANDA',{i,rms,max:LIMITE_AUDIO},'QA AUDIO banda '+i+' RMS '+rms.toFixed(6))
       }
       return maximos
     }
@@ -115,7 +116,7 @@ export function frases(escenas,fps=30) {
           if(mezcla.subarray(0,usados).some(x=>x!==0)) {
             const {ambiguo,desfase}=correlacion(audio.subarray(0,usados),mezcla,0,usados)
             if(ambiguo) ambigua=toma.id
-            if(Math.abs(desfase)>tope) corrida=toma.id+' corrido '+desfase+' muestras'
+            if(Math.abs(desfase)>tope) corrida={toma:toma.id,desfase}
           }
           usados=0
           if(fin) indice++
@@ -123,9 +124,9 @@ export function frases(escenas,fps=30) {
       }
     },
     terminar() {
-      if(ambigua!==undefined) throw Error('QA AUDIO frase '+ambigua+' ambiguo')
-      if(corrida) throw Error('QA AUDIO frase '+corrida)
-      if(indice!==tomas.length) throw Error('QA AUDIO frase incompleta '+tomas[indice].id)
+      if(ambigua!==undefined) throw error('FRASE_AMBIGUA',{toma:ambigua},'QA AUDIO frase '+ambigua+' ambiguo')
+      if(corrida) throw error('FRASE_CORRIDA',{...corrida,tope},'QA AUDIO frase '+corrida.toma+' corrido '+corrida.desfase+' muestras')
+      if(indice!==tomas.length) throw error('FRASE_INCOMPLETA',{toma:tomas[indice].id},'QA AUDIO frase incompleta '+tomas[indice].id)
     }
   }
 }
