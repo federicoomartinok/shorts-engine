@@ -157,6 +157,8 @@ export function diagnostico(codigo,datos={},mensaje=mensajes[codigo](datos)) {
   const donde=Object.entries(etiquetas).filter(([k])=>datos[k]!==undefined && codigo!=='ENTRADA_NO_COPIABLE')
     .map(([k,n])=>n+' '+(k==='cuadro'?instante(datos[k],datos.fps):datos[k])).join(', ')
   const texto=guia(codigo,datos)
+  if (datos.escena || datos.salida || datos.campo && codigo!=='ENTRADA_NO_COPIABLE')
+    return {codigo,mensaje,ingles:'Check your input.',...datos,campo:'escenas/'+datos.campo}
   return {codigo,mensaje,ingles:(donde ? donde+' — ' : '')+texto,...datos}
 }
 
