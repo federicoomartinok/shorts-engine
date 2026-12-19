@@ -58,20 +58,20 @@ function medidas(b) {
   }
 }
 
-function abrir(bytes) {
-  const foto=new Image()
+async function abrir(bytes,foto=new Image()) {
   foto.src=bytes
+  await foto.decode()
   return foto
 }
 
-function leer({ruta,codigo,archivos:nombres}) {
+async function leer({ruta,codigo,archivos:nombres},lector) {
   if (!ruta) return {codigo:codigo??'IMAGEN_FALTA',archivos:nombres}
   try {
     const bytes=readFileSync(ruta)
     const [w,h]=medidas(bytes) || []
     if (!w || !h) return {codigo:'IMAGEN_ILEGIBLE'}
     if (w*h>64000000) return {codigo:'IMAGEN_GRANDE',ancho:w,alto:h}
-    const {width:ancho,height:alto}=abrir(bytes)
+    const {width:ancho,height:alto}=await abrir(bytes,lector)
     if (ancho*alto!==w*h) return {codigo:'IMAGEN_ILEGIBLE'}
     const ficha={sha256:hash(bytes),ancho,alto}
     archivos.set(ficha,bytes)
@@ -81,13 +81,13 @@ function leer({ruta,codigo,archivos:nombres}) {
 
 export async function cargarImagenes(datos,modulos=MODULOS,rutas={},dir) {
   const usadas=new Map(), errores=[]
-  let encontrar
+  let encontrar,lector
   for (const {id,anim,parametros} of datos.escenas) {
     const imagen=modulos[anim].imagen?.(parametros)
     if (imagen===undefined) continue
     encontrar??=dir ? buscar(dir) : nombre=>({ruta:Object.hasOwn(rutas,nombre)?rutas[nombre]:undefined})
     if (!usadas.has(imagen)) {
-      usadas.set(imagen,leer(encontrar(imagen)))
+      usadas.set(imagen,await leer(encontrar(imagen),lector??=new Image()))
       await new Promise(setImmediate)
     }
     const {codigo,...detalle}=usadas.get(imagen)

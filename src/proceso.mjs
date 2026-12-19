@@ -122,9 +122,13 @@ export function proceso(etapa,args,{
           cancelar(falloAviso)
         })
     }
-    function enviar() {
+    async function enviar() {
       try {
         while (!fallo && cuadros && ultimo+1<cuadros.total) {
+          if (cuadros.preparar) {
+            await cuadros.preparar(ultimo+1)
+            if (fallo) return
+          }
           const buffer=cuadros.dibujar(ultimo+1)
           let libre
           try { libre=hijo.stdin.write(buffer) } catch(e) { return falloEntrada(e) }

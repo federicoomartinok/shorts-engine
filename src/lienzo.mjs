@@ -124,7 +124,15 @@ export function dibujante(l,modulos=MODULOS) {
   const rec = recursos(l.fuente)
   const {ancho,alto} = FORMATOS[l.formato], marca = FORMATOS[l.formato].marca(l.zona)
   const canvas = createCanvas(ancho,alto), ctx = canvas.getContext('2d')
-  let actual, disposicion, imagen, profundidad=0
+  let actual, disposicion, imagen, preparada, profundidad=0
+  // Las dimensiones previas a decode() pueden ignorar la orientación EXIF.
+  // Esperar fuera del espía, incluso al volver a muestrear el último cuadro.
+  async function preparar(e) {
+    if (preparada===e) return
+    imagen=undefined
+    imagen=await imagenDe(l,modulos[e.anim],e)
+    preparada=e
+  }
   const save = ctx.save.bind(ctx), restore = ctx.restore.bind(ctx)
   ctx.save = ()=>{ profundidad++; save() }
   ctx.restore = ()=>{
@@ -137,7 +145,6 @@ export function dibujante(l,modulos=MODULOS) {
     const e = l.escenas.find(s=>s.inicio<=f && f<s.fin)
     if (actual!==e) {
       disposicion = disponer(l,e,rec,modulos)
-      imagen = imagenDe(l,modulos[e.anim],e)
       actual = e
     }
     ctx.fillStyle = colores.fondo
@@ -146,8 +153,8 @@ export function dibujante(l,modulos=MODULOS) {
     if (l.marcas.includes(f)) ctx.fillRect(marca.x,marca.y,MARCA,MARCA)
     modulos[e.anim].dibujar(ctx,f,disposicion,{escena:e,rec,imagen})
     if (profundidad) throw error('SAVE_SIN_RESTORE',{salida:l.salida,escena:actual.id})
-    if (f===e.fin-1) imagen = disposicion = actual = undefined
+    if (f===e.fin-1) disposicion = actual = undefined
     return canvas
   }
-  return {dibujar,ctx}
+  return {dibujar,ctx,preparar}
 }

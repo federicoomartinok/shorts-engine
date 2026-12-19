@@ -8,6 +8,7 @@ import { createCanvas } from '@napi-rs/canvas'
 import { chequear } from '../src/index.mjs'
 import { carpetaImagenes } from '../src/imagenes.mjs'
 import { dibujante } from '../src/lienzo.mjs'
+import { comparar } from '../src/espia.mjs'
 import { foto, guion } from './foto.mjs'
 import { minimo } from './minimo.mjs'
 
@@ -89,7 +90,10 @@ test('la API valida la copia de imagenes y reconoce el contenido sin extensión'
     ancho:96,alto:64,sha256:createHash('sha256').update(bytes).digest('hex')})
   assert.equal(Object.keys(l.imagenes).length,2)
   const d=dibujante(l,{foto})
-  for(const [i,rojo] of [255,0,255].entries()) assert.equal(pixel(d.dibujar(i*2),12,12)[0],rojo)
+  for(const [i,rojo] of [255,0,255].entries()) {
+    await d.preparar(l.escenas[i])
+    assert.equal(pixel(d.dibujar(i*2),12,12)[0],rojo)
+  }
   writeFileSync(a,bytes)
   const [igual]=await probar(nombres,{imagenes:{a,b}})
   assert.equal(igual.huella,l.huella)
@@ -126,6 +130,7 @@ test('las ocho orientaciones EXIF cambian las medidas y las cuatro esquinas',asy
     const [w,h]=i<4?[96,64]:[64,96]
     const {ancho,alto}=l.imagenes[nombre]
     assert.deepEqual([ancho,alto],[w,h])
+    await d.preparar(l.escenas[i])
     const c=d.dibujar(2*i)
     const colores=[[12,12],[w-12,12],[12,h-12],[w-12,h-12]].map(([x,y])=>{
       const canales=pixel(c,x,y).map(v=>v>127?1:0).join('')
@@ -161,6 +166,15 @@ test('dos chequeos intercalados restauran el prototipo entre escenas',async t=>{
     return probar(['a','a','a'],{...comando(dir),modulos})
   }
   await Promise.all([correr(1),correr(2)])
-  assert.deepEqual(orden,[1,2,1,2,1,2])
+  assert.deepEqual([...orden].sort(),[1,1,1,2,2,2])
   for(const par of await Promise.all(pausas)) assert.deepEqual(par,[fillText,strokeText])
+  // Sin E/S asíncrona, el orden entre ambos recorridos es determinista.
+  orden.length=0
+  const escenas=[0,1,2].map(inicio=>({inicio,fin:inicio+1}))
+  const intercalar=id=>comparar({escenas,zona:{},imagenes:{}},{
+    preparar(){ assert.equal(ctx.fillText,fillText) },
+    dibujar(){ orden.push(id) }
+  },[[],[],[]])
+  await Promise.all([intercalar(1),intercalar(2)])
+  assert.deepEqual(orden,[1,2,1,2,1,2])
 })

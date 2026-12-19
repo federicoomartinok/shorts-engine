@@ -35,6 +35,7 @@ export async function comparar(l,lienzo,declarados) {
   const {x0,y0,x1,y1} = l.zona
   const desbordes=[]
   for (const e of l.escenas) for (let f=e.inicio;f<e.fin;f++) {
+    if (l.imagenes && f===e.inicio) await lienzo.preparar(e)
     const faltan = new Set(declarados[f])
     const error = (id,...args)=>errorTexto(l,e,id,f,...args)
     espiar((ctx,texto,x,y)=>{
@@ -143,6 +144,7 @@ export async function comprobarVisibles(l,lienzo,disposiciones,signal) {
     // las letras a la vez manteniendo los fondos y las demás capas.
     for (const [f,grupo] of cuadros) {
       if (!grupo.length) continue
+      if (l.imagenes) await lienzo.preparar(e)
       lienzo.dibujar(f)
       const lecturas = grupo.map(({t,parte})=>{
         const medida = lectura(mascara,e,t,f,parte)

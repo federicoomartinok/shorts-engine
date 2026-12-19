@@ -31,7 +31,9 @@ export async function componer(l,dir,config={},senal) {
     '-c:a','aac',...aac,'-b:a','192k','-ar','48000','-metadata','comment='+l.corrida,
     '-movie_timescale','48000',dir+'/salida.part.mp4']
   const firmas=escritor(ruta)
-  try { await proceso('CODIFICADOR',args,{...config,cuadros:{total:l.cuadros,dibujar}}) }
+  const cuadros={total:l.cuadros,dibujar}
+  if (l.imagenes) cuadros.preparar=f=>d.preparar(l.escenas.find(e=>e.inicio<=f && f<e.fin))
+  try { await proceso('CODIFICADOR',args,{...config,cuadros}) }
   finally { firmas.cerrar() }
   // La línea se escribe al final: solo describe una composición terminada.
   const linea={...l,hashAudio:await huella(mezcla),hashFirmas:await huella(ruta)}
