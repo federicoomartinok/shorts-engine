@@ -108,7 +108,14 @@ for(const objetivo of [-14,-17,-12]) test('voz con picos a '+objetivo+' LUFS',as
 test('los impulsos aislados no alcanzan el objetivo',async t=>{
   const dir=carpeta(t), x=new Float32Array(n), etapas=[]
   for(let i=6000;i<n;i+=12000) x[i]=.6
-  const render=(l,ruta,config)=>componer(l,ruta,config,x)
+  const pasadas=[]
+  const render=(l,ruta,config)=>componer(l,ruta,{...config,alAvanzar(evento){
+    config.alAvanzar(evento)
+    if(evento.etapa==='medir mezcla') {
+      const archivo=ruta+'/mezcla.wav'+(pasadas.length?'.part.wav':'')
+      pasadas.push(readFileSync(archivo))
+    }
+  }},x)
   await assert.rejects(trabajo(dir,proyecto(-12),render,{alAvanzar:({etapa})=>etapas.push(etapa)}),e=>{
     assert.equal(e.codigo,'VOLUMEN_INALCANZABLE')
     const {lufs,objetivo}=e.errores[0]
@@ -119,6 +126,13 @@ test('los impulsos aislados no alcanzan el objetivo',async t=>{
     return true
   })
   assert.equal(etapas.filter(e=>e==='corrección').length,3)
+  const niveles=[], copia=carpeta(t)+'/pasada.wav'
+  for(const wav of pasadas) {
+    writeFileSync(copia,wav)
+    niveles.push(await medir(copia))
+  }
+  console.log('Niveles de impulsos',niveles)
+  assert.equal(niveles.length,4)
   assert.ok(!etapas.includes('CODIFICADOR'))
   assert.ok(!existsSync(dir+'/aprobado.json'))
   assert.ok(!readdirSync(dir,{recursive:true}).some(f=>/\.mp4$|firmas\.bin$/.test(f)))
