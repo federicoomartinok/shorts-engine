@@ -23,7 +23,9 @@ export async function componer(l,dir,config={}) {
     '-colorspace','bt709','-color_primaries','bt709','-color_trc','bt709','-color_range','tv',
     '-c:v','libx264','-preset','veryfast','-threads:v','4','-crf','16',
     '-x264-params','colorprim=bt709:transfer=bt709:colormatrix=bt709',
-    '-c:a','aac','-b:a','192k','-ar','48000','-metadata','comment='+l.corrida,
+    // En 9.1 el AAC predeterminado puede colgarse al salir del silencio.
+    // https://code.ffmpeg.org/FFmpeg/FFmpeg/issues/25580
+    '-c:a','aac','-aac_coder','fast','-b:a','192k','-ar','48000','-metadata','comment='+l.corrida,
     '-movie_timescale','48000',dir+'/salida.part.mp4']
   const firmas=escritor(ruta)
   try { await proceso('CODIFICADOR',args,{...config,cuadros:{total:l.cuadros,dibujar}}) }
