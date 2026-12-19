@@ -10,83 +10,6 @@ import { medidor,escuchar,estimar,ritmo,RITMO,separarGrabacion } from '../src/gr
 import { proceso } from '../src/proceso.mjs'
 import { voz,wav } from './voces.mjs'
 
-test('una decodificación inicial y una por MP4, con cada frase en su lugar',async t=>{
-  const dir=temporal(t), grabacion=join(dir,'voz.wav'), trabajo=join(dir,'build')
-  const proyecto=structuredClone(guion)
-  proyecto.salidas.push({id:'dos',formato:'vertical',
-    zonas:[{nombre:'general',arriba:200,derecha:140,abajo:400,izquierda:60}]})
-  const voces={}, partes=proyecto.escenas.map((e,i)=>{
-    const v=e.voz[0]
-    v.frase=['Un sol','Una nube azul','El viento'][i]
-    v.pausa=4800
-    e.subtitulos={palabras:1}
-    const parte=voz(v.frase,i+10)
-    voces[v.toma]=join(dir,v.toma+'.wav')
-    wav(voces[v.toma],parte.audio)
-    return parte
-  })
-  wav(grabacion,unir(partes))
-  const separadas=await chequear(proyecto,{voces})
-  const juntas=await chequear(proyecto,{grabacion})
-  let veces=0
-  const {salidas}=await renderizar(proyecto,{trabajo,grabacion,
-    alAvanzar({etapa}) { if(etapa==='decodificación') veces++ }})
-  assert.equal(veces,3)
-  assert.equal(salidas.length,2)
-  for(const [j,{mp4}] of salidas.entries()) {
-    const mezcla=await audioDe(mp4)
-    for(const [i,e] of juntas[j].escenas.entries()) {
-      const [v]=e.voz
-      assert.deepEqual(v,separadas[j].escenas[i].voz[0])
-      assert.equal(v.palabras.length,partes[i].palabras.length)
-      for(const [k,p] of v.palabras.entries()) {
-        assert.ok(p.muestra>=v.muestra && p.muestra+p.largo<=v.muestra+v.largo)
-        assert.ok(Math.abs(p.muestra-v.muestra-partes[i].palabras[k].inicio)<=0.3*48000)
-      }
-      const r=parecido(mezcla,partes[i].audio,v.muestra,v.largo).r
-      t.diagnostic(j+' '+v.toma+' r='+r.toFixed(3))
-      assert.ok(r>0.9)
-      assert.ok(parecido(mezcla,partes[(i+1)%3].audio,v.muestra,v.largo).r<0.5)
-    }
-  }
-  await assert.rejects(renderizar(proyecto,{trabajo,grabacion,
-    alAvanzar({etapa}) { if(etapa==='salida') appendFileSync(grabacion,Buffer.alloc(2)) }
-  }),{codigo:'GRABACION_MODIFICADA'})
-  const otras=await chequear(proyecto,{grabacion})
-  assert.notEqual(otras[0].huella,juntas[0].huella)
-})
-
-test('tiempos escritos y fuentes incompatibles',async t=>{
-  const dir=temporal(t), grabacion=join(dir,'voz.wav'), voces={uno:grabacion}
-  const proyecto={...guion,escenas:[guion.escenas[0]]}
-  const {audio,palabras}=VOCES.uno
-  wav(grabacion,audio)
-  const fin=n=>({uno:[...palabras.slice(0,-1),{...palabras.at(-1),fin:n}]})
-  const final=oir(audio).fin
-  for(const n of [final-2400,audio.length]) await chequear(proyecto,{voces,palabras:fin(n)})
-  for(const n of [final-2401,audio.length+1])
-    await assert.rejects(chequear(proyecto,{voces,palabras:fin(n)}),e=>{
-      assert.match(e.ingles,/Take uno.*palabras.json/)
-      return e.codigo==='TIEMPOS_GRABACION'
-    })
-  await assert.rejects(chequear(proyecto,{grabacion,palabras:{uno:palabras}}),{codigo:'TIEMPOS_SIN_ORIGEN'})
-  await assert.rejects(chequear(proyecto,{grabacion,voces}),{codigo:'FUENTES_DE_VOZ'})
-  await assert.rejects(chequear(proyecto,{grabacion:42}),{codigo:'TIPO_INVALIDO'})
-  writeFileSync(join(dir,'escenas.json'),JSON.stringify(proyecto))
-  const comando=fileURLToPath(new URL('../src/comando.mjs',import.meta.url))
-  const correr=()=>spawnSync(process.execPath,[comando,'check',dir],{encoding:'utf8',windowsHide:true})
-  assert.equal(correr().status,0)
-  for(const nombre of ['voz.mp3','voz.m4a','voz']) {
-    const ruta=join(dir,nombre)
-    if(nombre==='voz') mkdirSync(ruta)
-    else writeFileSync(ruta,'')
-    const r=correr()
-    assert.equal(r.status,1)
-    assert.match(r.stderr,/FUENTES_DE_VOZ/)
-    assert.ok(r.stderr.includes(nombre==='voz'?'voz/':nombre) && r.stderr.includes('voz.wav'))
-    rmSync(ruta,{recursive:true})
-  }
-})
 setPriority(10)
 const FRASES={
   uno:'Primero, mezclamos la harina; luego agregamos agua.',
@@ -335,10 +258,13 @@ test('límites de pausa, separación, ritmo y ambigüedad',()=>{
   assert.ok(medir(par,[24000,24000,48000],[38400,48000]).cortes)
   assert.ok(medir(par,[24000,24000,48000],[38401,48000]).falla)
   for(const [frase,limite] of [[larga,25000],['cinco cinco',15000],['abcdefghij',15000]]) {
-    const probar=n=>medir([frase,larga],[n,90000-n])
+    const probar=n=>medir([frase,'cinco cinco'],[n,90000-n])
     assert.ok(probar(limite).cortes)
     assert.ok(probar(limite-1).falla)
   }
+  // Una omisión y una frase partida al medio pueden sesgar la media.
+  assert.ok(medir([...par,larga],[45000,25000,25000]).cortes)
+  assert.equal(medir([...par,larga],[45001,25000,25000]).falla.codigo,'CORTES_DUDOSOS')
   const dudosa=medir([...par,larga],[48000,48000]).falla
   assert.equal(dudosa.codigo,'CORTES_DUDOSOS')
   assert.equal(dudosa.toma,undefined)
@@ -346,4 +272,82 @@ test('límites de pausa, separación, ritmo y ambigüedad',()=>{
   // Las dos alineaciones quedan a ambos lados de la ventaja mínima del 20 %.
   assert.equal(medir([...par,larga],[49500,48000]).falla.codigo,'CORTES_DUDOSOS')
   assert.equal(medir([...par,larga],[49600,48000]).falla.codigo,'FRASES_JUNTAS')
+})
+
+test('una decodificación inicial y una por MP4, con cada frase en su lugar',async t=>{
+  const dir=temporal(t), grabacion=join(dir,'voz.wav'), trabajo=join(dir,'build')
+  const proyecto=structuredClone(guion)
+  proyecto.salidas.push({id:'dos',formato:'vertical',
+    zonas:[{nombre:'general',arriba:200,derecha:140,abajo:400,izquierda:60}]})
+  const voces={}, partes=proyecto.escenas.map((e,i)=>{
+    const v=e.voz[0]
+    v.frase=['Un sol','Una nube azul','El viento'][i]
+    v.pausa=4800
+    e.subtitulos={palabras:1}
+    const parte=voz(v.frase,i+10)
+    voces[v.toma]=join(dir,v.toma+'.wav')
+    wav(voces[v.toma],parte.audio)
+    return parte
+  })
+  wav(grabacion,unir(partes))
+  const separadas=await chequear(proyecto,{voces})
+  const juntas=await chequear(proyecto,{grabacion})
+  let veces=0
+  const {salidas}=await renderizar(proyecto,{trabajo,grabacion,
+    alAvanzar({etapa}) { if(etapa==='decodificación') veces++ }})
+  assert.equal(veces,3)
+  assert.equal(salidas.length,2)
+  for(const [j,{mp4}] of salidas.entries()) {
+    const mezcla=await audioDe(mp4)
+    for(const [i,e] of juntas[j].escenas.entries()) {
+      const [v]=e.voz
+      assert.deepEqual(v,separadas[j].escenas[i].voz[0])
+      assert.equal(v.palabras.length,partes[i].palabras.length)
+      for(const [k,p] of v.palabras.entries()) {
+        assert.ok(p.muestra>=v.muestra && p.muestra+p.largo<=v.muestra+v.largo)
+        assert.ok(Math.abs(p.muestra-v.muestra-partes[i].palabras[k].inicio)<=0.3*48000)
+      }
+      const r=parecido(mezcla,partes[i].audio,v.muestra,v.largo).r
+      t.diagnostic(j+' '+v.toma+' r='+r.toFixed(3))
+      assert.ok(r>0.9)
+      assert.ok(parecido(mezcla,partes[(i+1)%3].audio,v.muestra,v.largo).r<0.5)
+    }
+  }
+  await assert.rejects(renderizar(proyecto,{trabajo,grabacion,
+    alAvanzar({etapa}) { if(etapa==='salida') appendFileSync(grabacion,Buffer.alloc(2)) }
+  }),{codigo:'GRABACION_MODIFICADA'})
+  const otras=await chequear(proyecto,{grabacion})
+  assert.notEqual(otras[0].huella,juntas[0].huella)
+})
+
+test('tiempos escritos y fuentes incompatibles',async t=>{
+  const dir=temporal(t), grabacion=join(dir,'voz.wav'), voces={uno:grabacion}
+  const proyecto={...guion,escenas:[guion.escenas[0]]}
+  const {audio,palabras}=VOCES.uno
+  wav(grabacion,audio)
+  const fin=n=>({uno:[...palabras.slice(0,-1),{...palabras.at(-1),fin:n}]})
+  const final=oir(audio).fin
+  for(const n of [final-2400,audio.length]) await chequear(proyecto,{voces,palabras:fin(n)})
+  for(const n of [final-2401,audio.length+1])
+    await assert.rejects(chequear(proyecto,{voces,palabras:fin(n)}),e=>{
+      assert.match(e.ingles,/Take uno.*palabras.json/)
+      return e.codigo==='TIEMPOS_GRABACION'
+    })
+  await assert.rejects(chequear(proyecto,{grabacion,palabras:{uno:palabras}}),{codigo:'TIEMPOS_SIN_ORIGEN'})
+  await assert.rejects(chequear(proyecto,{grabacion,voces}),{codigo:'FUENTES_DE_VOZ'})
+  await assert.rejects(chequear(proyecto,{grabacion:42}),{codigo:'TIPO_INVALIDO'})
+  writeFileSync(join(dir,'escenas.json'),JSON.stringify(proyecto))
+  const comando=fileURLToPath(new URL('../src/comando.mjs',import.meta.url))
+  const correr=()=>spawnSync(process.execPath,[comando,'check',dir],{encoding:'utf8',windowsHide:true})
+  assert.equal(correr().status,0)
+  for(const nombre of ['voz.mp3','voz.m4a','voz']) {
+    const ruta=join(dir,nombre)
+    if(nombre==='voz') mkdirSync(ruta)
+    else writeFileSync(ruta,'')
+    const r=correr()
+    assert.equal(r.status,1)
+    assert.match(r.stderr,/FUENTES_DE_VOZ/)
+    assert.ok(r.stderr.includes(nombre==='voz'?'voz/':nombre) && r.stderr.includes('voz.wav'))
+    rmSync(ruta,{recursive:true})
+  }
 })

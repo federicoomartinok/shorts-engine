@@ -215,13 +215,19 @@ export function separarGrabacion(frases,oido) {
   const cortes=partir(oido,new Set(orden.slice(0,n-1)))
   const porLetra=hablado(oido)/pesos.reduce((a,b)=>a+b)
   const fuera=[]
+  let minimo=Infinity, maximo=0
   cortes.forEach((c,i)=>{
     const factor=palabras[i].length<=BREVE?FACTOR_BREVE:FACTOR
-    const relativo=hablado(c.oido)/(porLetra*pesos[i])
-    if(relativo>factor || relativo<1/factor) fuera.push(i)
+    const local=hablado(c.oido)/pesos[i]
+    if(local>porLetra*factor || local*factor<porLetra) fuera.push(i)
+    if(palabras[i].length>BREVE) {
+      minimo=Math.min(minimo,local)
+      maximo=Math.max(maximo,local)
+    }
   })
   if(fuera.length===1) return revisar(fuera[0],cortes,false)
-  return fuera.length?dudosa(n):{cortes}
+  // Si media frase ocupa dos cortes, la media global también se desplaza.
+  return fuera.length || maximo>minimo*FACTOR?dudosa(n):{cortes}
 }
 
 async function escucharArchivo(toma,ruta,config) {
