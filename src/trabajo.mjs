@@ -1,3 +1,4 @@
+import { comprobar } from './errores.mjs'
 import { aviso as advertencia } from './errores.mjs'
 import { existsSync,mkdirSync,rmSync,readdirSync,readFileSync,renameSync,writeFileSync } from 'node:fs'
 import { randomUUID } from 'node:crypto'
@@ -14,14 +15,14 @@ export async function revisar(datos,{marcas,modulos,signal,alAvisar,alAvanzar}={
   const lineas=[]
   for (const salida of datos.salidas) {
     await alAvanzar?.({etapa:'chequeo',id:salida.id})
-    signal?.throwIfAborted()
+    comprobar(signal)
     const linea=await compilar(datos,{salida,marcas,modulos,signal,alAvisar})
     lineas.push(linea)
     // La memoria nativa del chequeo se libera recién al ceder el turno.
     await new Promise(setImmediate)
   }
   if (freemem()<1024**3) throw Error('PC sin memoria libre')
-  signal?.throwIfAborted()
+  comprobar(signal)
   return lineas
 }
 
@@ -43,7 +44,7 @@ export async function trabajo(dir,datos=leer(),render=componer,config={}) {
     try {
       for(const l of lineas) {
         await alAvanzar?.({etapa:'salida',id:l.salida})
-        signal?.throwIfAborted()
+        comprobar(signal)
         const corrida=randomUUID()
         const carpeta=dir+'/'+l.salida+'/corridas/'+corrida
         mkdirSync(carpeta,{recursive:true})
@@ -57,7 +58,7 @@ export async function trabajo(dir,datos=leer(),render=componer,config={}) {
         if(actual!==verificada) throw Error('PUBLICACION '+id+' '+nombre+' cambió después de verificado')
       }
       const salidas=lote.map(({id,corrida,sha256})=>({id,corrida,sha256}))
-      signal?.throwIfAborted()
+      comprobar(signal)
       writeFileSync(temporal,JSON.stringify({salidas},null,2))
       renameSync(temporal,dir+'/aprobado.json')
       return config.devolverLote ? lote : lote.map(item=>item.informe)

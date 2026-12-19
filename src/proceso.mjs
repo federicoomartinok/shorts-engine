@@ -1,3 +1,8 @@
+import { error, comprobar, cancelado, inesperado } from './errores.mjs'
+const pasos={'ENTORNO ffmpeg':'FFmpeg setup','ENTORNO ffprobe':'FFprobe setup',
+  medición:'audio analysis',normalización:'audio normalization',CODIFICADOR:'video encoding',
+  sondeo:'file inspection',volumen:'loudness checks',mezcla:'audio checks',
+  marcas:'sync checks',firmas:'image checks'}
 import { spawn } from 'node:child_process'
 import { setPriority } from 'node:os'
 
@@ -12,9 +17,9 @@ export function proceso(etapa,args,{
   ffmpeg='ffmpeg', bin=ffmpeg, cuadros, bloque, cola=0, recibir, plazo=30000, signal, alAvanzar, progreso=false
 }={}) {
   return new Promise((resolve,reject)=>{
-    if (!Number.isInteger(plazo) || plazo<1 || plazo>2147483647) throw Error('ENTORNO plazo')
-    if(recibir && (!Number.isSafeInteger(bloque) || bloque<1)) throw Error('ENTORNO bloque')
-    signal?.throwIfAborted()
+    if (!Number.isInteger(plazo) || plazo<1 || plazo>2147483647) throw error('PLAZO_INVALIDO',{ms:plazo},'ENTORNO plazo')
+    if(recibir && (!Number.isSafeInteger(bloque) || bloque<1)) throw error('BLOQUE_INVALIDO',{},'ENTORNO bloque')
+    comprobar(signal)
     const hijo=spawn(bin,args,{windowsHide:true})
     let ultimo=-1, diagnostico='', fallo, timer, terminado=!cuadros
     let codificados=0, tiempo=''
@@ -28,7 +33,7 @@ export function proceso(etapa,args,{
       clearTimeout(timer)
       timer=setTimeout(()=>cancelar('sin progreso'),plazo)
     }
-    hijo.on('error',e=>cancelar(e.message))
+    hijo.on('error',e=>cancelar(e.code==='ENOENT'?e.message:inesperado(e)))
     hijo.stdin.on('error',e=>cancelar(e.message))
     let pendiente='', micros=-1
     // Los cortes de stdout no respetan los límites de los cuadros.
@@ -76,20 +81,23 @@ export function proceso(etapa,args,{
         try { recibir(buffer.subarray(0,usados)) } catch(e) { return reject(e) }
       } else if (usados!==cola) fallo ??= "bloque incompleto"
       if (fallo || codigo!==0 || !terminado) {
-        const error=Error(etapa+' PID '+hijo.pid+' último cuadro '+ultimo+' '+(fallo||senial||'salida '+codigo)+'\n'+diagnostico.trim().split('\n').slice(-20).join('\n'))
-        error.pid=hijo.pid
-        reject(error)
+        const detalle=diagnostico.trim().split('\n').slice(-20).join('\n')
+        const mensaje=etapa+' PID '+hijo.pid+' último cuadro '+ultimo+' '+(fallo||senial||'salida '+codigo)+'\n'+detalle
+        const tipo=!hijo.pid?'PROGRAMA_AUSENTE':fallo==='sin progreso'?'PLAZO_VENCIDO':'PROCESO_FALLIDO'
+        const datos={programa:bin,paso:pasos[etapa]??etapa,ms:plazo,etapa}
+        const e=fallo==='cancelado'?cancelado(signal,mensaje):error(tipo,datos,mensaje)
+        reject(Object.assign(e,{pid:hijo.pid,detalle}))
       } else resolve({datos:Buffer.concat(salida),log:diagnostico})
     })
     signal?.addEventListener('abort',abortar)
     avance()
     if (signal?.aborted) return abortar()
     if (hijo.pid) {
-      try { setPriority(hijo.pid,10) } catch (e) { if(e.code!=='ERR_SYSTEM_ERROR') cancelar(e.message) }
+      try { setPriority(hijo.pid,10) } catch (e) { if(e.code!=='ERR_SYSTEM_ERROR') cancelar(e) }
     }
     if(hijo.pid && alAvanzar) {
       aviso=Promise.resolve().then(()=>alAvanzar({etapa,pid:hijo.pid}))
-        .catch(e=>cancelar(e instanceof Error ? e : Error(String(e))))
+        .catch(e=>cancelar(e instanceof Error ? e : inesperado(e)))
     }
     function enviar() {
       try {
@@ -106,18 +114,26 @@ export function proceso(etapa,args,{
         terminado=true
         hijo.stdin.end()
         avance()
-      } catch(e) { cancelar(e.message) }
+      } catch(e) { cancelar(e) }
     }
     enviar()
   })
 }
 
 export function exigirX264(datos) {
-  if (!/\blibx264\b/.test(datos.toString())) throw Error('ENTORNO falta libx264')
+  if (!/\blibx264\b/.test(datos.toString())) throw error('ENCODER_AUSENTE',{},'ENTORNO falta libx264')
+}
+
+export function exigirVersion(programa,texto) {
+  const version=/^\w+ version (\S+)/m.exec(texto)?.[1]??'unknown'
+  if(!/^n?9\.1(?:[-.].*)?$/.test(version))
+    throw error('VERSION_INCOMPATIBLE',{programa,version},'ENTORNO '+programa+' versión '+version+', se espera 9.1')
 }
 
 export async function entorno(opciones={}) {
-  const {datos}=await proceso('ENTORNO ffmpeg',['-hide_banner','-encoders'],opciones)
+  const {datos,log}=await proceso('ENTORNO ffmpeg',['-encoders'],opciones)
+  exigirVersion('ffmpeg',log)
   exigirX264(datos)
-  await proceso('ENTORNO ffprobe',['-version'],{...opciones,bin:opciones.ffprobe??'ffprobe'})
+  const probe=await proceso('ENTORNO ffprobe',['-version'],{...opciones,bin:opciones.ffprobe??'ffprobe'})
+  exigirVersion('ffprobe',probe.datos)
 }

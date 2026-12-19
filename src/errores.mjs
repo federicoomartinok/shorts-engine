@@ -1,4 +1,13 @@
 export const catalogo = Object.freeze({
+  CANCELADO:'The operation was canceled. Start again when ready.',
+  INESPERADO:'The engine stopped unexpectedly. Check free disk space and folder permissions, then retry. If it happens again, report the error.',
+  PLAZO_INVALIDO:'The timeout is {ms} ms. Choose a whole number from 1 to 2147483647 ms.',
+  BLOQUE_INVALIDO:'The read buffer size is invalid. Report this engine error.',
+  PROGRAMA_AUSENTE:'Could not find {programa}. Install version 9.1 or check its path.',
+  VERSION_INCOMPATIBLE:'Found {programa} version {version}. Install version 9.1 and check its path.',
+  ENCODER_AUSENTE:'FFmpeg lacks the libx264 video encoder. Install a build with libx264.',
+  PLAZO_VENCIDO:'{programa} made no progress for {ms} ms during {paso}. Close other applications or increase the timeout.',
+  PROCESO_FALLIDO:'{programa} failed during {paso}. Check the installation and available disk space, then retry.',
   ENTRADA_NO_COPIABLE:'Could not copy {campo}. Use plain JSON data without functions.',
   TRABAJO_FALTA:'The output folder is missing. Set trabajo to a folder path.',
   FUENTE_FALTA:'The bundled font is missing. Reinstall the engine.',
@@ -165,10 +174,13 @@ export function aviso(...args) {
   return {codigo,mensaje,ingles}
 }
 
+const propios=new WeakSet()
 export function conjunto(errores,message=errores.map(e=>e.mensaje).join('\n')) {
   const {codigo,ingles}=errores[0]
-  return Object.assign(Error(message),{codigo,ingles:errores.length===1 ? ingles :
+  const e=Object.assign(Error(message),{codigo,ingles:errores.length===1 ? ingles :
     '('+errores.length+' errors) '+ingles,errores})
+  propios.add(e)
+  return e
 }
 
 export function error(...args) {
@@ -203,4 +215,43 @@ export function errorTexto(l,e,id,f,codigo,d={}) {
   const origen=codigo==='TEXTO_POR_OTRO_CAMINO'?{texto:id}:{id}
   return error(codigo,{salida:l.salida,escena:e.id,...origen,cuadro:f,fps:l.fps,...d},
     l.salida+' '+e.id+' '+id+' cuadro '+f+' '+codigo+detalle)
+}
+
+export function inesperado(cause,message=cause?.message??String(cause)) {
+  return Object.assign(error('INESPERADO',{},message),{cause})
+}
+
+export function cancelado(signal,message=signal.reason?.message??String(signal.reason)) {
+  return Object.assign(error('CANCELADO',{},message),{name:'AbortError',cause:signal.reason})
+}
+
+export function comprobar(signal) {
+  if(signal?.aborted) throw cancelado(signal)
+}
+
+class DeCallback extends Error {}
+export async function ejecutar(fn,opciones,...args) {
+  const proteger=cb=>cb && (async valor=>{
+    try { return await cb(valor) }
+    catch(cause) { throw new DeCallback('callback',{cause}) }
+  })
+  try {
+    const {signal,alAvanzar,alAvisar}=opciones
+    comprobar(signal)
+    return await fn(...args,{...opciones,alAvanzar:proteger(alAvanzar),alAvisar:proteger(alAvisar)})
+  } catch(e) {
+    if(e instanceof DeCallback) throw e.cause
+    throw propios.has(e)?e:inesperado(e)
+  }
+}
+
+export function enSalida(e,salida) {
+  if(e instanceof DeCallback) return e
+  if(!propios.has(e)) return e
+  for(const d of e.errores) if(d.salida===undefined) {
+    d.salida=salida
+    d.ingles='Output '+salida+' — '+d.ingles
+  }
+  e.ingles=e.errores[0].ingles
+  return e
 }

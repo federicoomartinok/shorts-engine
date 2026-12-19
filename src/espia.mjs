@@ -1,3 +1,4 @@
+import { comprobar } from './errores.mjs'
 import { errorTexto } from './errores.mjs'
 import { createCanvas } from '@napi-rs/canvas'
 import { caja, escribir, escribiendo, filtrando, trozos, visible } from './texto.mjs'
@@ -146,7 +147,7 @@ export async function comprobarVisibles(l,lienzo,disposiciones,signal) {
       }
       // El canvas libera la memoria nativa de getImageData al ceder el turno.
       await new Promise(setImmediate)
-      signal?.throwIfAborted()
+      comprobar(signal)
     }
   }
 }
