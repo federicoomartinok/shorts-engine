@@ -25,8 +25,9 @@ export function proceso(etapa,args,{
     try { hijo=spawn(bin,args,{windowsHide:true}) }
     catch(e) { throw falloHijo(e,datos,undefined,-1,'') }
     let ultimo=-1, diagnostico='', fallo, timer, terminado=!cuadros
-    // Los cuadros pueden avanzar con la salida trabada. Solo el primer
-    // cuadro y el ultimo dan un plazo propio para llenar y vaciar las colas.
+    // Al llenar las colas, cada escritura cuenta hasta el primer cuadro informado.
+    // Desde entonces los cuadros intermedios pueden avanzar con la salida
+    // trabada: solo renuevan el plazo el tiempo de salida y el ?ltimo cuadro.
     const codificando=etapa==='CODIFICADOR'
     let codificados=0, tiempo=''
     const salida=[]
@@ -126,7 +127,7 @@ export function proceso(etapa,args,{
           let libre
           try { libre=hijo.stdin.write(buffer) } catch(e) { return falloEntrada(e) }
           ultimo++
-          if (!codificando && !progreso) avance()
+          if (!progreso && (!codificando || !codificados)) avance()
           if (!libre) {
             hijo.stdin.once('drain',enviar)
             return
