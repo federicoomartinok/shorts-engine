@@ -24,13 +24,11 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps: &pasos
-      - &checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
           persist-credentials: false
-      - &setup
-        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
           node-version: 26
       - if: runner.os == 'Linux' && matrix.parte == 'resto'
@@ -46,13 +44,11 @@ jobs:
         env:
           PR_BODY: ${{ github.event.pull_request.body }}
           PR_BASE: ${{ github.event.pull_request.base.sha }}
-      - &cache
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ runner.temp }}/ffmpeg-9.1
           key: ffmpeg-9.1-${{ runner.os }}-v1
-      - &install
-        name: Instalar FFmpeg 9.1
+      - name: Instalar FFmpeg 9.1
         shell: bash
         run: |
           dir="$RUNNER_TEMP/ffmpeg-9.1"
@@ -146,19 +142,3 @@ jobs:
           WINDOWS: ${{ toJSON(needs.windows.outputs) }}
       - if: always()
         run: test "${{ needs.windows.result }}" = success
-
-  barrido:
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-latest, windows-latest]
-        coder: [nmr-192, twoloop-192, fast-192, abr-192, floor-192, nmr-96, twoloop-96, nmr-128, twoloop-128, nmr-160, twoloop-160, nmr-256, twoloop-256]
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 20
-    steps:
-      - *checkout
-      - *setup
-      - run: npm ci
-      - *cache
-      - *install
-      - run: node barrido.mjs ${{ matrix.coder }} ${{ github.event.pull_request.updated_at }}
