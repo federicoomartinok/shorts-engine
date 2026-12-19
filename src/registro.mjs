@@ -78,8 +78,7 @@ export function revisarParametros(id,modulo,parametros,indice) {
   return errores
 }
 
-// Solo la tarjeta dibuja subtítulos, marcador y sello: en otro módulo, un
-// veredicto se contaría sin que nadie lo vea.
+// Sin dibujo de capas, un veredicto se contaría sin que nadie lo vea.
 export function capasSinDibujo(escena,modulo) {
   if (modulo.dibujaCapas) return []
   return ['veredicto','subtitulos'].filter(campo=>escena[campo]!==undefined)
