@@ -74,9 +74,11 @@ function cuadro(foto,{width:w,height:h}) {
     const k=Math.max((w/8+32)/a,(h/8+32)/b)
     c.filter='blur(4px)'
     c.drawImage(foto,(w/8-a*k)/2,(h/8-b*k)/2,a*k,b*k)
-    ctx.globalAlpha=0.55
+    c.filter='none'
+    c.globalCompositeOperation='source-atop'
+    c.fillStyle='rgba(0,0,0,0.45)'
+    c.fillRect(0,0,fondo.width,fondo.height)
     ctx.drawImage(fondo,0,0,w,h)
-    ctx.globalAlpha=1
     ctx.drawImage(foto,x,y,a*escala,b*escala)
   }
   return lienzo

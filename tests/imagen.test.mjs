@@ -61,7 +61,7 @@ function comprobar(ctx,w,h,rojo) {
     assert.notDeepEqual(...borde)
     for (const [i,original] of [102,rojo].entries()) {
       assert.ok(borde[i][0]<original)
-      assert.ok(Math.abs(borde[i][0]-(original*0.55+8*0.45))<=2,JSON.stringify(borde))
+      assert.ok(Math.abs(borde[i][0]-original*0.55)<=2,JSON.stringify(borde))
     }
     return borde
   }
@@ -97,7 +97,7 @@ test('detecta desplazamiento, deformación, recorte y sustitución',()=>{
   function pintar(...args) {
     ctx.reset()
     ctx.drawImage(c,0,0,1920,1080)
-    ctx.fillStyle='#082F3573'
+    ctx.fillStyle='#00000073'
     ctx.fillRect(0,0,1920,1080)
     ctx.drawImage(c,...args)
   }
