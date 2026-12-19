@@ -104,11 +104,11 @@ function avance() {
   }
 }
 
-// Lo que se muestra no lleva datos internos: PID, candado ni RMS.
+// Lo que se muestra no lleva datos internos: PID ni candado.
 function guia({codigo,ingles}) {
   if(codigo==='CANDADO_OCUPADO')
     return 'Another render is using this output folder. Wait for it to finish before retrying.'
-  return ingles.replace(/ by [\d.]+ RMS, above [\d.]+/,' more than allowed').replace(/\s*\n\s*/g,' ')
+  return ingles.replace(/\s*\n\s*/g,' ')
 }
 
 function mostrar(e) {

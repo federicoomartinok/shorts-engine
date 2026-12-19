@@ -1,4 +1,4 @@
-import { comprobar, error, enSalida, aviso as advertencia } from './errores.mjs'
+import { conjunto, deAjuste, comprobar, error, enSalida, aviso as advertencia } from './errores.mjs'
 import { statSync,mkdirSync,rmSync,readdirSync,readFileSync,renameSync,writeFileSync } from 'node:fs'
 import { randomUUID } from 'node:crypto'
 import { tomar } from './guardia.mjs'
@@ -11,15 +11,20 @@ import { huella } from './huella.mjs'
 import { publicar } from './verificar.mjs'
 
 export async function revisar(datos,{marcas,modulos,signal,alAvisar,alAvanzar}={}) {
-  const lineas=[]
+  const lineas=[], errores=[]
   for (const salida of datos.salidas) {
     await alAvanzar?.({etapa:'chequeo',id:salida.id})
     comprobar(signal)
-    const linea=await compilar(datos,{salida,marcas,modulos,signal,alAvisar})
-    lineas.push(linea)
+    try {
+      lineas.push(await compilar(datos,{salida,marcas,modulos,signal,alAvisar}))
+    } catch(e) {
+      if(!deAjuste(e)) throw e
+      errores.push(...e.errores)
+    }
     // La memoria nativa del chequeo se libera recién al ceder el turno.
     await new Promise(setImmediate)
   }
+  if(errores.length) throw conjunto(errores)
   const bytes=freemem()
   if (bytes<1024**3) throw error('MEMORIA_INSUFICIENTE',{bytes},'PC sin memoria libre')
   comprobar(signal)

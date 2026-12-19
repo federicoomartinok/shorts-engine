@@ -79,6 +79,13 @@ The script requires `version` (always `1`), `fps`, `salidas` (outputs), `total` 
 
 Among the marked fields of one object, `en` is an instant inside the scene, `desde` and `hasta` bound an action, and `sale` is the frame from which it is no longer shown (the end of the scene if missing). After the action ends at `hasta`, what was drawn stays on screen until `sale`. Times out of order give `TIEMPOS_DESORDENADOS`.
 
+With the demo margins and font, repeating "Una casa azul" without a score gives these approximate character counts, including spaces. Width depends on the letters.
+
+- Horizontal: about 19 in `parametros.texto` and 111 in `parametros.rotulo`.
+- Vertical: about 58 in `parametros.texto` and 50 in `parametros.rotulo`.
+
+The score appears from the start if any verdict awards a point.
+
 For now only `tarjeta` draws subtitles, score and stamp. A module without `dibujaCapas` rejects `veredicto` and `subtitulos` (`CAPA_SIN_DIBUJO`) and gets no automatic subtitles.
 
 **Anchors.** An anchor is a number (seconds from the start of the scene), a word such as `@cierto`, `fin` or `fin-0.5`. `veredicto.en`, which says when the verdict appears, and the marked parameters take one. `@cierto` is the first time that word is said, `@cierto$` the last, `@cierto#2` the second. `@cierto#2+0.3` adds 0.3 s. Words with digits or signs go in single quotes: `@'C++'#2+0.3`, `@'C#'$`, `@'-2'`. To search one take: `@voz-32:cierto`. Matching ignores case, NFC/NFD form and punctuation at the edges, so `¿Cierto?` matches `cierto`.

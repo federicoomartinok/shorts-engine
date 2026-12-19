@@ -55,7 +55,7 @@ const ingles={
   TOTAL_INCORRECTO:'Field total — The number of definite verdicts is 0 but total is 1. Set total to 0.',
   BLOQUES_NO_COINCIDEN:'Scene primera, Word 2 — Expected “dos” but found the end of the text. Match the caption to the spoken words.',
   SOLAPE:'Output horizontal, Scene primera, Text ID marcador-0, Frame 0 (0.000 s) — Text overlaps another element. Move the elements apart or shorten the text.',
-  TEXTO_DESBORDA:'Output horizontal, Scene primera, Text ID texto, Frame 0 (0.000 s) — Text extends beyond the safe area. Shorten it or reduce the margins.',
+  TEXTO_DESBORDA:'Output horizontal, Scene primera, Field parametros.texto, Text ID texto, Frame 0 (0.000 s) — 60 characters, about 9 fit depending on the letters. The first word is too long. Shorten the text.',
   TEXTO_CHICO:'Output horizontal, Scene primera, Text ID etiqueta, Frame 0 (0.000 s) — The text is 1 px. Increase its size to at least 28 px.',
   TEXTO_NO_SE_VE:'Output horizontal, Scene primera, Text ID etiqueta, Frame 19 (0.633 s) — Only 0% of the text is visible. Increase contrast or move covering elements.',
   ESCALA_DESPAREJA:'Output horizontal, Scene primera, Text ID etiqueta, Frame 0 (0.000 s) — The text is distorted (scale 1.000 by 0.980). Use equal scales without reflection or skew.'
@@ -120,7 +120,7 @@ for (const [codigo,cambiar] of [
     e.subtitulos={enfasis:['uno'],bloques:[bloque('uno',0,12000),bloque('tres',12000,24000),bloques[1]]}
   }],
   ['COMPOSICION_FALTA',(e,m,p,d,s,r)=>r.tarjeta={...r.tarjeta,componer:{}}],
-  ['SOLAPE',(e,m,p,d,s)=>{s.zonas[0].derecha=1260; e.parametros.rotulo='W'.repeat(12)}],
+  ['SOLAPE',(e,m,p,d,s)=>{d.total=1; m.veredicto={valor:'CIERTO',en:0}; s.zonas[0].derecha=1260; e.parametros.rotulo='W'.repeat(12)}],
   ['TEXTO_DESBORDA',e=>e.parametros.texto='W'.repeat(60)],
   ['BLOQUE_NO_ENTRA',(e,m,p)=>{
     p.a[0].palabra=e.voz[0].frase='extraordinario '.repeat(12).trim()
@@ -148,12 +148,21 @@ for (const [codigo,cambiar,esperado=ingles[codigo]] of [
 ]) test('composición '+codigo,async()=>{
   await assert.rejects(probar((e,m,p,d,s,r)=>{
     const {tarjeta}=r
-    r.tarjeta={...tarjeta,componer:{horizontal(...args) {
+    r.tarjeta={...tarjeta,componer:{...tarjeta.componer,horizontal(...args) {
       const textos=tarjeta.componer.horizontal(...args)
       cambiar(textos[0])
       return textos
     }}}
-  }),esperado?{codigo,ingles:esperado}:{codigo})
+  }),esperado?err=>{
+    assert.equal(err.codigo,codigo)
+    assert.equal(err.errores[0].ingles,esperado)
+    if (['BLOQUE_NO_ENTRA','TEXTO_CHICO'].includes(codigo)) {
+      assert.equal(err.ingles,'(2 errors) '+esperado)
+      assert.deepEqual(err.errores.map(d=>[d.escena,d.codigo,d.campo]),
+        [['primera',codigo,undefined],['segunda',codigo,undefined]])
+    } else assert.equal(err.ingles,esperado)
+    return true
+  }:{codigo})
 })
 
 for (const [codigo,alterar] of [

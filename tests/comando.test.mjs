@@ -79,6 +79,24 @@ test('ayuda, versión y uso equivocado',t=>{
   assert.deepEqual(readdirSync(cwd),['mi vídeo'])
 })
 
+test('el comando conserva la medida y el límite de AUDIO_BANDA',t=>{
+  const {cwd}=proyecto(t)
+  const antes=`
+    import fs from 'node:fs'
+    import { error } from '${new URL('../src/errores.mjs',import.meta.url).href}'
+    const leer=fs.readFileSync
+    fs.readFileSync=(ruta,...args)=>{
+      if(String(ruta).endsWith('escenas.json'))
+        throw error('AUDIO_BANDA',{i:1,rms:0.013104,max:0.01},'QA AUDIO')
+      return leer(ruta,...args)
+    }
+    syncBuiltinESMExports()
+  `
+  const r=correr(['check','mi vídeo'],{cwd,antes})
+  assert.equal(r.status,1)
+  assert.match(r.stderr,/AUDIO_BANDA: Video compression changed the sound\. Your recording is fine\. Use FFmpeg 9\.1\. If you already do, report this error \(audio band 1, 0\.013104 RMS, limit 0\.01\)\./)
+})
+
 test('check no escribe ni arranca procesos',t=>{
   const {cwd,dir}=proyecto(t)
   assert.deepEqual(correr(['check','mi vídeo'],{cwd,antes:SIN_PROCESOS}),

@@ -1,4 +1,4 @@
-import { comprobar } from './errores.mjs'
+import { comprobar, conjunto } from './errores.mjs'
 import { errorTexto } from './errores.mjs'
 import { createCanvas } from '@napi-rs/canvas'
 import { caja, escribir, escribiendo, filtrando, trozos, visible } from './texto.mjs'
@@ -33,6 +33,7 @@ function real(ctx,texto,x,y,fallo) {
 // declarados[f] lista los trozos que el chequeo midió para ese cuadro.
 export function comparar(l,lienzo,declarados) {
   const {x0,y0,x1,y1} = l.zona
+  const desbordes=[]
   for (const e of l.escenas) for (let f=e.inicio;f<e.fin;f++) {
     const faltan = new Set(declarados[f])
     const error = (id,...args)=>errorTexto(l,e,id,f,...args)
@@ -43,7 +44,12 @@ export function comparar(l,lienzo,declarados) {
       const propios = declarados[f].filter(d=>d.id===id && d.texto===texto)
       if (!propios.length) fallo('TEXTO_SIN_DECLARAR',{texto})
       const r = real(ctx,texto,x,y,fallo)
-      if (r.a<x0 || r.b>x1 || r.c<y0 || r.d>y1) fallo('TEXTO_DESBORDA')
+      if (r.a<x0 || r.b>x1 || r.c<y0 || r.d>y1) {
+        if (!desbordes.some(d=>d.escena===e.id && d.id===id))
+          desbordes.push(error(id,'TEXTO_DESBORDA').errores[0])
+        faltan.delete(propios.find(d=>faltan.has(d)))
+        return
+      }
       const igual = propios.find(d=>['a','b','c','d']
         .every(k=>Math.abs(d.caja[k]-r[k])<=TOLERANCIA_CAJA))
       if (!igual) fallo('CAJA_DISTINTA')
@@ -52,6 +58,7 @@ export function comparar(l,lienzo,declarados) {
     const [falta] = faltan
     if (falta) throw error(falta.id,'TEXTO_NO_DIBUJADO')
   }
+  if (desbordes.length) throw conjunto(desbordes)
 }
 
 // Fijados con controles: en la demo cambia el 100 % de la tinta de cada texto y

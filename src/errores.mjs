@@ -55,10 +55,10 @@ export const catalogo = Object.freeze({
   IMAGEN_CANTIDAD:'Read {n} frames, expected {cuadros}. Render again.',
   IMAGEN_DETALLE:'Channel {k} differs from the reference by {rms} RMS, above {max}. Check the picture and render again.',
   IMAGEN_ORDEN:'The picture matches frame {j} as well as or better than its reference. Check frame order and render again.',
-  AUDIO_BANDA:'Audio band {i} differs by {rms} RMS, above {max}. Check the mix and render again.',
-  FRASE_AMBIGUA:'The phrase has multiple possible positions. Check repeated sounds and render again.',
-  FRASE_CORRIDA:'The phrase is shifted by {desfase} samples. Keep the shift within {tope} samples.',
-  FRASE_INCOMPLETA:'The phrase ends early. Check its duration and render again.',
+  AUDIO_BANDA:'Video compression changed the sound. Your recording is fine. Use FFmpeg 9.1. If you already do, report this error (audio band {i}, {rms} RMS, limit {max}).',
+  FRASE_AMBIGUA:'We could not confirm when the phrase starts because the take contains a sustained or repeating sound, such as a hum or a tone. Record the take again without that sound. If you hear no such sound, report this error.',
+  FRASE_CORRIDA:'The phrase is out of sync in the video. Use FFmpeg 9.1. If you already do, report this error (shift {desfase} samples, limit {tope} samples).',
+  FRASE_INCOMPLETA:'The phrase ends too early in the video. Use FFmpeg 9.1. If you already do, report this error.',
   CANCELADO:'The operation was canceled. Start again when ready.',
   INESPERADO:'The engine stopped unexpectedly. Check free disk space and folder permissions, then retry. If it happens again, report the error.',
   PLAZO_INVALIDO:'The timeout is {ms} ms. Choose a whole number from 1 to 2147483647 ms.',
@@ -223,6 +223,10 @@ const etiquetas={salida:'Output',escena:'Scene',campo:'Field',toma:'Take',bloque
 const instante=(f,fps)=>f+' ('+(f/fps).toFixed(3)+' s)'
 const citar=v=>v===undefined?'the end of the text':'“'+v+'”'
 function guia(codigo,d) {
+  if (d.entran!==undefined)
+    return d.letras+' characters, about '+d.entran+' fit depending on the letters.'+
+      (d.larga?' The first word is too long.':'')+
+      (d.bajar?' Lower subtitulos.palabras.':' Shorten the text.')
   if(codigo==='VOLUMEN_INVALIDO' && !Number.isFinite(d.lufs))
     return 'Could not measure loudness. Check the audio track and render again.'
   if(codigo==='PICO_ALTO' && !Number.isFinite(d.pico))
@@ -303,6 +307,8 @@ export function esquema(e,mensaje,datos) {
   return diagnostico(codigo,info,mensaje)
 }
 
+export const deAjuste = e=>propios.has(e) && ['TEXTO_CHICO','BLOQUE_NO_ENTRA','TEXTO_DESBORDA'].includes(e.codigo)
+
 export function errorTexto(l,e,id,f,codigo,d={}) {
   const detalle={
     TEXTO_CHICO:' '+d.size+' px, mínimo '+d.minimo,
@@ -312,8 +318,10 @@ export function errorTexto(l,e,id,f,codigo,d={}) {
     TEXTO_NO_SE_VE:' cambia el '+d.porcentaje+' % de su tinta'
   }[codigo]??''
   const origen=codigo==='TEXTO_POR_OTRO_CAMINO'?{texto:id}:{id}
+  const pista=d.entran===undefined?'':' '+d.campo+' ('+d.letras+' letras, entran unas '+d.entran+' según las letras).'+
+    (d.larga?' La primera palabra es demasiado larga.':'')+(d.bajar?' Bajá subtitulos.palabras.':'')
   return error(codigo,{salida:l.salida,escena:e.id,...origen,cuadro:f,fps:l.fps,...d},
-    l.salida+' '+e.id+' '+(origen.texto===undefined?id:'"'+id+'"')+' cuadro '+f+' '+codigo+detalle)
+    l.salida+' '+e.id+' '+(origen.texto===undefined?id:'"'+id+'"')+' cuadro '+f+' '+codigo+detalle+pista)
 }
 
 export function inesperado(cause,message=cause?.message??String(cause)) {

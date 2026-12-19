@@ -194,7 +194,7 @@ export async function compilar({escenas,total,fps,audio,palabras,salidas,huella,
   const veredictos=linea.eventos.filter(e=>e.valor!=='?').length
   if (veredictos!==total) errores.push(diagnostico('TOTAL_INCORRECTO',{campo:'total',total,veredictos}))
   if (errores.length) throw conjunto(errores)
-  await comprobar(linea,modulos,signal)
+  await comprobar(linea,modulos,signal,escenas)
   linea.avisos=avisos.map(a=>a.mensaje)
   for(const aviso of avisos) await alAvisar?.(aviso)
   return linea

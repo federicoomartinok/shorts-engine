@@ -31,7 +31,7 @@ test('diagnósticos de pistas, marcas y frases',()=>{
   assert.throws(()=>sincronia([],[0,0],[1],2),{codigo:'MARCAS_INVALIDAS'})
   const voz=frases([{id:'uno',voz:[{toma:'a',palabras:[{muestra:0}],muestra:0,largo:100}]}])
   assert.throws(()=>voz.terminar(),{codigo:'FRASE_INCOMPLETA',
-    ingles:'Scene uno, Take a — The phrase ends early. Check its duration and render again.'})
+    ingles:'Scene uno, Take a — The phrase ends too early in the video. Use FFmpeg 9.1. If you already do, report this error.'})
 })
 
 test('cada cambio de pista identifica la propiedad que falló',()=>{

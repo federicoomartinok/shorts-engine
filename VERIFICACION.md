@@ -47,7 +47,7 @@ The limit is 0.010 RMS in each band. The test tones have a peak amplitude of 0.0
 | AAC re-encode 192 kbit/s | 0.003016 | 0.003459 | 0.003844 |
 | AAC re-encode 96 kbit/s | 0.003189 | 0.006406 | 0.005477 |
 | Faithful harmonic voice | 0.000573 | 0.000223 | 0.000058 |
-| 3 kHz tone over a word | 0.003016 | 0.013034 | 0.008534 |
+| 3 kHz tone over a word | 0.003016 | 0.013104 | 0.008568 |
 
 In the harmonic voice, the smallest maximum among the eight tones gave 0.01261. A click of 16 samples with amplitude 0.45 gave 0.01880. Added noise of amplitude ±0.04 gave 0.01557, a 200 ms cut gave 0.09528, halving the level gave 0.06073 and inverting the audio gave 0.14225. These are results for those examples. An isolated one-sample click or a small drop in level can pass. Because the limit is absolute, a sound whose level in each band does not exceed 0.010 RMS (about −40 dBFS), for example very faint music in a pause, can be missing entirely without the verification noticing. The previous check, relative to the energy of each window, detected it in a pause.
 
