@@ -27,6 +27,9 @@ export async function comprobar(l,modulos=MODULOS,signal,originales) {
   const declarados = []
   const errores=[]
   l.escenas.forEach((e,i)=>{
+    const modulo=modulos[e.anim]
+    const problema=modulo.ajuste?.(l,e)
+    if (problema) errores.push(problema)
     try {
       validar(e,disposiciones[i],declarados)
     } catch(err) {
@@ -38,7 +41,7 @@ export async function comprobar(l,modulos=MODULOS,signal,originales) {
         catch(fallo) {
           if (!deAjuste(fallo)) throw fallo
           const [{codigo,cuadro,lineas,maximo,size,minimo}]=fallo.errores
-          const pista=modulos[e.anim]===MODULOS.tarjeta && orientar(t.id,l,e,originales?.[i],rec,validar)
+          const pista=modulo.campos && orientar(modulos,modulo.campos,t.id,l,e,originales?.[i],rec,validar)
           errores.push(pista ? errorTexto(l,e,t.id,cuadro,codigo,
             {lineas,maximo,size,minimo,...pista}).errores[0] : fallo.errores[0])
         }
@@ -87,10 +90,10 @@ export async function comprobar(l,modulos=MODULOS,signal,originales) {
 }
 
 // Probar prefijos con la misma fuente, cortes, rebote, sello y marcador.
-function orientar(id,l,e,original,rec,validar) {
-  const clave=id==='texto'?'texto':id==='etiqueta'?'rotulo':null
+function orientar(modulos,campos,id,l,e,original,rec,validar) {
+  const clave=campos[id]
   const i=Number(/^subtitulo-(\d+)$/.exec(id)?.[1])
-  const sub=e.subtitulos[i]
+  const sub=campos.subtitulos ? e.subtitulos[i] : undefined
   if (!clave && !sub) return
   const letras=[...(sub?.texto??e.parametros[clave])]
   const campo=clave?'parametros.'+clave:original?.subtitulos?.bloques
@@ -100,7 +103,7 @@ function orientar(id,l,e,original,rec,validar) {
     if (!texto) return true
     const escena=clave ? {...e,parametros:{...e.parametros,[clave]:texto},subtitulos:[]}
       : {...e,subtitulos:[{...sub,texto}]}
-    const textos=disponer(l,escena,rec,MODULOS).filter(t=>
+    const textos=disponer(l,escena,rec,modulos).filter(t=>
       t.id===(clave?id:'subtitulo-0') || t.id==='sello' || t.id.startsWith('marcador-'))
     try { validar(escena,textos,undefined,sub?.inicio,sub?.fin); return true }
     catch(err) {
@@ -124,11 +127,12 @@ export function dibujante(l,modulos=MODULOS) {
   const rec = recursos(l.fuente)
   const {ancho,alto} = FORMATOS[l.formato], marca = FORMATOS[l.formato].marca(l.zona)
   const canvas = createCanvas(ancho,alto), ctx = canvas.getContext('2d')
-  let actual, disposicion, imagen, preparada, profundidad=0
+  let actual, disposicion, imagen, cache, preparada, profundidad=0
   // Las dimensiones previas a decode() pueden ignorar la orientación EXIF.
   // Esperar fuera del espía, incluso al volver a muestrear el último cuadro.
   async function preparar(e) {
     if (preparada===e) return
+    cache={}
     imagen=undefined
     imagen=await imagenDe(l,modulos[e.anim],e)
     preparada=e
@@ -150,8 +154,12 @@ export function dibujante(l,modulos=MODULOS) {
     ctx.fillStyle = colores.fondo
     ctx.fillRect(0,0,ancho,alto)
     ctx.fillStyle = colores.tinta
-    if (l.marcas.includes(f)) ctx.fillRect(marca.x,marca.y,MARCA,MARCA)
-    modulos[e.anim].dibujar(ctx,f,disposicion,{escena:e,rec,imagen})
+    modulos[e.anim].dibujar(ctx,f,disposicion,{escena:e,rec,imagen,cache})
+    if (l.marcas.includes(f)) {
+      ctx.resetTransform()
+      ctx.fillStyle=colores.tinta
+      ctx.fillRect(marca.x,marca.y,MARCA,MARCA)
+    }
     if (profundidad) throw error('SAVE_SIN_RESTORE',{salida:l.salida,escena:actual.id})
     if (f===e.fin-1) disposicion = actual = undefined
     return canvas

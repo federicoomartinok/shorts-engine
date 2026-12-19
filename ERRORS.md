@@ -11,9 +11,10 @@ The first entry sets the error code. Multiple errors also show a count in Englis
 
 ## Image files
 
-`IMAGEN_FALTA`, `IMAGEN_REPETIDA` (command only), `IMAGEN_ILEGIBLE`, `IMAGEN_GRANDE`
+`IMAGEN_FALTA`, `IMAGEN_REPETIDA` (command only), `IMAGEN_ILEGIBLE`, `IMAGEN_GRANDE`, `IMAGEN_CHICA`
 
 The engine accepts complete PNG, JPEG and WebP files up to 64 megapixels.
+`IMAGEN_CHICA` gives the minimum size at the same aspect ratio when fitting the image would require more than 2× enlargement.
 Each error identifies the scene and image. For duplicate names keep one supported file.
 
 ## Voice recordings

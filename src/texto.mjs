@@ -94,6 +94,7 @@ export function escribir(ctx,t,f,escena) {
     formato(ctx,t.size)
     if (t.rect) {
       const {a,b,c,d} = t.rect
+      if (t.placa) ctx.fillStyle=t.placa
       ctx.fillRect(a,c,b-a,d-c)
     }
     if (t.color) ctx.fillStyle = t.color
