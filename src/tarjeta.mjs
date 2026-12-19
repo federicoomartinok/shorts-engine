@@ -12,6 +12,9 @@ export function preparar(e,fps) {
   }))
 }
 
+// La disposición es una lista de textos: con qué id, cuándo se ven, con qué
+// tamaño, en qué renglones, con qué fondo y por dónde se mueven. La usan el
+// chequeo y el dibujo.
 function horizontal(p,zona,rec) {
   const {parametros,escena:e,fps} = p
   const {uno,cx,cy,marcador,subtitulos,sello} = capas.horizontal(p,zona,rec)
@@ -25,6 +28,8 @@ function horizontal(p,zona,rec) {
   ]
 }
 
+// Una columna: rótulo y marcador arriba, el texto en varios renglones al centro,
+// el sello debajo y el subtítulo al pie.
 function vertical(p,zona,rec) {
   const {parametros,escena:e,fps} = p
   const {bloque,alturas,alto,marcador,subtitulos,sello} = capas.vertical(p,zona,rec)
