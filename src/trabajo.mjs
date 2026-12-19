@@ -31,6 +31,7 @@ export async function revisar(datos,{marcas,modulos,signal,alAvisar,alAvanzar}={
 export async function trabajo(dir,datos=leer(),render=componer,config={}) {
   const {signal,alAvisar,alAvanzar,candado}=config
   const lineas=await revisar(datos,config)
+  config.alTerminarChequeo?.()
   mkdirSync(dir,{recursive:true})
   let aviso
   const liberar=tomar(candado,m=>{ aviso=m })

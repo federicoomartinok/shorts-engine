@@ -2,21 +2,33 @@ import { cargar } from './leer.mjs'
 import { revisar, trabajo } from './trabajo.mjs'
 import { VERSION } from './compilar.mjs'
 
-import { setPriority } from 'node:os'
 export { VERSION }
 export { entorno } from './proceso.mjs'
 
+function copiar(valor,campo) {
+  try { return structuredClone(valor) }
+  catch(cause) {
+    if(cause?.name!=='DataCloneError') throw cause
+    throw Object.assign(Error('No se pudo copiar '+campo,{cause}),{
+      codigo:'ENTRADA_NO_COPIABLE',
+      ingles:'Could not copy '+campo+'. Use plain JSON data without functions.'
+    })
+  }
+}
+
 export async function chequear(escenas,{palabras,modulos,signal,alAvanzar,alAvisar}={}) {
-  setPriority(10)
   signal?.throwIfAborted()
+  escenas=copiar(escenas,'escenas')
+  palabras=copiar(palabras,'palabras')
   return revisar(cargar(escenas,palabras,modulos),{modulos,signal,alAvanzar,alAvisar})
 }
 
 export async function renderizar(escenas,{palabras,trabajo:dir,modulos,ffmpeg,ffprobe,plazo,
   signal,alAvanzar,alAvisar,candado}={}) {
   if(typeof dir!=='string' || !dir.trim()) throw Error('Falta trabajo')
-  setPriority(10)
   signal?.throwIfAborted()
+  escenas=copiar(escenas,'escenas')
+  palabras=copiar(palabras,'palabras')
   const datos=cargar(escenas,palabras,modulos)
   const informes=await trabajo(dir,datos,undefined,{modulos,ffmpeg,ffprobe,plazo,signal,
     alAvanzar,alAvisar,candado:candado??dir+'/render.lock',devolverLote:true})

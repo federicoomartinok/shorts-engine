@@ -41,6 +41,8 @@ npm run demo
 | `npm run check` | repository rules: privacy, file sizes, licenses, asset hashes, commit messages |
 | `npm run diagrama` | rebuilds the diagram above from `scripts/diagrama.mjs` |
 
+During the initial checks, Ctrl+C stops the demo immediately, before it holds a lock. After the checks, the demo cancels work, releases its lock and exits with code 130. CI sends SIGINT on Linux. On Windows, Node cannot send a console Ctrl+C with `process.kill`, so the test emits the SIGINT event in the demo process.
+
 Each process has an inactivity timeout of 30 s; change it in milliseconds with `MOTOR_PLAZO_MS`. The render runs at low priority and needs about 1 GB of free memory. If the demo stops, the exit code says why: `2` for a missing FFmpeg or encoder (`ENTORNO`, `CODIFICADOR`), `3` for a PC problem such as low memory, `1` for anything else.
 
 ## How a render works
@@ -112,7 +114,9 @@ const { version, salidas } = await renderizar(escenas, {
 
 `chequear` draws in memory and returns one timeline per output without writing files or starting FFmpeg. `renderizar` repeats these checks, checks the tools and returns `version` (equal to `VERSION`) and one `{ id, mp4, sha256, informe }` per approved output. The hash covers the MP4. Relative output paths start at the caller's working directory. The approval record is `trabajo/aprobado.json`.
 
-Both calls take `palabras` (temporary until voice resources arrive), optional `modulos`, an AbortSignal in `signal` and optional callbacks. Progress includes `etapa` and, where applicable, an output `id` or child `pid`. Timeline warnings remain in `linea.avisos`. Rendering requires `trabajo` and defaults to a lock at `trabajo/render.lock`. Use `candado` to share a lock across projects. Pass executable names or paths as `ffmpeg` and `ffprobe` to `entorno` or `renderizar`, and set `plazo` in milliseconds to override the 30 s inactivity timeout. Only the demo reads the `MOTOR_*` settings.
+Both calls copy `escenas` and `palabras` before validating them. You can edit either as soon as the call returns a promise. Use plain JSON data. A function in either input causes an `ENTRADA_NO_COPIABLE` error with an English explanation in `ingles`.
+
+Both calls take `palabras` (temporary until voice resources arrive), optional `modulos`, an AbortSignal in `signal` and optional callbacks. Progress includes `etapa` and, where applicable, an output `id` or child `pid`. Timeline warnings remain in `linea.avisos`. Rendering requires `trabajo` and defaults to a lock at `trabajo/render.lock`. Use `candado` to share a lock across projects. Pass executable names or paths as `ffmpeg` and `ffprobe` to `entorno` or `renderizar`, and set `plazo` in milliseconds to override the 30 s inactivity timeout. The timeout stops when the child closes, even if the engine is still waiting for `alAvanzar`. Only the demo reads the `MOTOR_*` settings.
 
 ## What is checked before a render
 
