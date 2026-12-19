@@ -265,19 +265,19 @@ export async function preparar(guion,palabras,voces,{alAvisar,grabacion,...confi
     const lista=Array.from(frases,([toma,frase])=>({toma,frase}))
     const resultado=separarGrabacion(lista,oido)
     if(resultado.falla) throw conjunto([resultado.falla])
-    voces=Object.fromEntries(lista.map(({toma})=>[toma,ruta]))
-    unica=resultado.cortes.map(c=>({...c,sha256}))
+    unica=new Map(lista.map(({toma},i)=>[toma,{...resultado.cortes[i],sha256,ruta}]))
+  } else {
+    const faltan=[...frases.keys()].filter(t=>!Object.hasOwn(voces,t))
+    if(faltan.length) throw conjunto([diagnostico('GRABACION_FALTA',{faltan})])
+    for(const toma of Object.keys(voces))
+      if(!frases.has(toma)) await alAvisar?.(aviso('GRABACION_SIN_USO',{toma}))
   }
-  const faltan=[...frases.keys()].filter(t=>!Object.hasOwn(voces,t))
-  if(faltan.length) throw conjunto([diagnostico('GRABACION_FALTA',{faltan})])
-  for(const toma of Object.keys(voces))
-    if(!frases.has(toma)) await alAvisar?.(aviso('GRABACION_SIN_USO',{toma}))
   const errores=[], estimadas={}, grabadas={}
-  let indice=0
   for(const [toma,frase] of frases) {
     comprobar(config.signal)
-    const ruta=resolve(voces[toma])
-    const {falla,sha256,oido,desde}=unica?.[indice++]??await escucharArchivo(toma,ruta,config)
+    const corte=unica?.get(toma)
+    const ruta=corte?.ruta??resolve(voces[toma])
+    const {falla,sha256,oido,desde}=corte??await escucharArchivo(toma,ruta,config)
     if(falla) { errores.push(falla); continue }
     grabadas[toma]={ruta,sha256,muestras:oido.muestras,desde}
     if(!Object.hasOwn(palabras,toma)) estimadas[toma]=estimar(frase,oido)
