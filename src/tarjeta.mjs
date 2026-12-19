@@ -22,7 +22,7 @@ export function preparar(e,fps) {
 function cambios(linea,e) {
   const cortes = [...new Set([e.inicio,
     ...linea.eventos.map(v=>v.cuadro).filter(c=>c>e.inicio && c<e.fin),e.fin])].sort((a,b)=>a-b)
-  const marcador = cortes.slice(1).map((hasta,i)=>({desde:cortes[i],hasta,
+  const marcador = !linea.eventos.some(v=>v.valor!=='?') ? [] : cortes.slice(1).map((hasta,i)=>({desde:cortes[i],hasta,
     texto:'PUNTOS   '+estado(linea,e,cortes[i]).puntos}))
   const evento = linea.eventos.find(v=>v.escena===e.id)
   return {marcador,sello:evento && {desde:evento.cuadro,hasta:e.fin,texto:evento.valor}}

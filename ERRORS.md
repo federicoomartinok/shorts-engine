@@ -75,7 +75,9 @@ Keep this technical output separate from the English guidance.
 
 ## Picture and sound references
 
-`FIRMA_INCOMPLETA`, `FIRMA_LARGO`, `FIRMA_INVALIDA`, `IMAGEN_CANTIDAD`, `IMAGEN_DETALLE`, `IMAGEN_ORDEN`, `AUDIO_BANDA`, `FRASE_AMBIGUA`, `FRASE_CORRIDA`, `FRASE_INCOMPLETA`
+`FIRMA_INCOMPLETA`, `FIRMA_LARGO`, `FIRMA_INVALIDA`, `IMAGEN_CANTIDAD`, `IMAGEN_DETALLE`, `IMAGEN_ORDEN`, `FRASE_AMBIGUA`, `FRASE_CORRIDA`, `FRASE_INCOMPLETA`
+
+`AUDIO_BANDA` means video compression changed the sound. Your recording is fine. Render again. If this or a phrase verification error persists, use FFmpeg 9.1 and report the error.
 
 ## Audio mixing
 
