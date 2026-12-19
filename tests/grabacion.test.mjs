@@ -6,7 +6,7 @@ import { tmpdir,setPriority } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { chequear,renderizar } from '../src/index.mjs'
-import { medidor,escuchar,estimar,ritmo,RITMO,separarGrabacion } from '../src/grabacion.mjs'
+import { medidor,escuchar,estimar,ritmo,RITMO,separarGrabacion,preparar,senal } from '../src/grabacion.mjs'
 import { proceso } from '../src/proceso.mjs'
 import { voz,wav } from './voces.mjs'
 
@@ -195,6 +195,69 @@ function unir(partes,ruido=0) {
   return audio
 }
 const todas=Object.values(VOCES)
+
+test('solo se ignoran toques aislados en los extremos',()=>{
+  const medir=(golpe,silencio)=>{
+    const n=golpe+silencio
+    const audio=new Float32Array(2*n+48000).fill(0.2,n,n+48000)
+    audio.fill(0.3,0,golpe).fill(0.3,-golpe)
+    const {inicio,fin}=oir(audio)
+    return [inicio,audio.length-fin]
+  }
+  assert.deepEqual(medir(6*480,30*480),[36*480,36*480])
+  assert.deepEqual(medir(7*480,30*480),[0,0])
+  assert.deepEqual(medir(6*480,29*480),[0,0])
+  const solo=oir(new Float32Array(48000).fill(0.2,240,1200))
+  assert.deepEqual([solo.inicio,solo.fin],[0,1440])
+  const audio=new Float32Array(144000).fill(0.2,0,48000).fill(0.2,72000,72960).fill(0.2,96000)
+  assert.deepEqual(oir(audio).pausas,[[48000,72000],[72960,96000]])
+  const final=oir(unir([VOCES.uno,voz('Sí')]))
+  assert.ok(final.fin>VOCES.uno.audio.length)
+  assert.ok(final.fin-final.pausas.at(-1)[1]>6*480)
+  const larga=unir(todas)
+  const conToques=new Float32Array(larga.length+144000)
+  conToques.set(larga,72000)
+  for(const i of [240,24000,conToques.length-48000,conToques.length-9600])
+    conToques.fill(0.4,i,i+960)
+  const limpia=separarGrabacion(frases,oir(larga)).cortes
+  assert.deepEqual(separarGrabacion(frases,oir(conToques)).cortes,
+    limpia.map(c=>({...c,desde:c.desde+72000})))
+  assert.equal(separarGrabacion([],final).falla.codigo,'GRABACION_SIN_FRASES')
+})
+
+test('los toques no suenan en la mezcla ni invalidan tiempos escritos',async t=>{
+  const dir=temporal(t), ruta=join(dir,'voz.wav')
+  const proyecto={...guion,escenas:[guion.escenas[0]]}
+  const {audio,palabras}=VOCES.uno
+  const ultimo=palabras.at(-1).fin
+  const margen=48000
+  const x=new Float32Array(margen+ultimo+48000)
+  x.set(audio.subarray(0,ultimo),margen)
+  const escritos=palabras.map(p=>({...p,inicio:p.inicio+margen,fin:p.fin+margen}))
+  const voces={uno:ruta}
+  // Un toque de 20 ms medio segundo después de la última palabra.
+  const golpe=margen+ultimo+24000
+  x.fill(0.4,golpe,golpe+960)
+  wav(ruta,x)
+  await chequear(proyecto,{voces,palabras:{uno:escritos}})
+  for(const i of [240,5040,9840,golpe+4800,golpe+9600]) x.fill(0.4,i,i+960)
+  wav(ruta,x)
+  await assert.rejects(chequear({...proyecto,escenas:[{...proyecto.escenas[0],voz:[],ventana:48000}]},
+    {grabacion:ruta}),{codigo:'GRABACION_SIN_FRASES',ingles:/no phrases.*Remove.*voz/})
+  // Aun si la última palabra escrita abarca el golpe, no debe mezclarse.
+  escritos.at(-1).fin=x.length
+  for(const unica of [true,false]) {
+    const {grabadas,palabras:p}=await preparar(proyecto,unica?{}:{uno:escritos},
+      unica?undefined:voces,unica?{grabacion:ruta}:{})
+    const largo=p.uno.at(-1).fin
+    const linea={fps:30,cuadros:Math.ceil(largo/1600),escenas:[{voz:[{toma:'uno',muestra:0,largo}]}]}
+    const mezcla=new Float32Array((await senal(linea,grabadas,{})).buffer)
+    assert.ok(mezcla.subarray(0,p.uno[0].inicio-480).every(v=>v===0))
+    assert.ok(mezcla.some(v=>v>0.1))
+    if(unica) assert.ok(largo<golpe-margen)
+    else assert.ok(mezcla.subarray(golpe).every(v=>v===0))
+  }
+})
 
 test('cortes con ruido, silencio exterior y palabras en el reloj de cada archivo',()=>{
   for(const ruido of [0,0.002]) {

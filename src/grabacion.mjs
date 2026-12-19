@@ -54,6 +54,27 @@ export function medidor() {
   }
 }
 
+// En tramos de 10 ms. Un toque desalineado puede ocupar un tramo más.
+const TOQUE=6, AISLADO=30
+
+// Buscar desde cada extremo. Varios toques pueden estar cerca entre sí,
+// pero hay que encontrar silencio suficiente antes de llegar a la voz.
+function extremo(niveles,fuerte,inicio,limite,paso) {
+  let borde=inicio, i=inicio
+  const dentro=()=>paso>0?i<=limite:i>=limite
+  while(dentro()) {
+    const golpe=i
+    while(dentro() && fuerte(niveles[i])) {
+      i+=paso
+      if(Math.abs(i-golpe)>TOQUE) return borde
+    }
+    const silencio=i
+    while(dentro() && !fuerte(niveles[i])) i+=paso
+    if(Math.abs(i-silencio)>=AISLADO) borde=i
+  }
+  return borde
+}
+
 // Dónde empieza y termina la voz y sus pausas, en muestras. null si es muda.
 export function escuchar({niveles,muestras}) {
   const orden=[...niveles].sort((a,b)=>a-b)
@@ -62,7 +83,9 @@ export function escuchar({niveles,muestras}) {
   // voz en mucho silencio, del más fuerte.
   const alto=orden[Math.floor(orden.length*0.95)]
   const fuerte=v=>v>=(alto>PISO?alto:orden.at(-1))-DEBAJO
-  const primero=niveles.findIndex(fuerte), ultimo=niveles.findLastIndex(fuerte)
+  const a=niveles.findIndex(fuerte), b=niveles.findLastIndex(fuerte)
+  let primero=extremo(niveles,fuerte,a,b,1), ultimo=extremo(niveles,fuerte,b,a,-1)
+  if(primero>ultimo) { primero=a; ultimo=b }
   const pausas=[]
   let desde
   for(let i=primero;i<=ultimo;i++) {
@@ -72,7 +95,13 @@ export function escuchar({niveles,muestras}) {
       desde=undefined
     }
   }
-  return {inicio:primero*TRAMO,fin:Math.min(muestras,(ultimo+1)*TRAMO),muestras,pausas}
+  const inicio=primero*TRAMO, fin=Math.min(muestras,(ultimo+1)*TRAMO)
+  const oido={inicio,fin,muestras,pausas}
+  // Con archivos separados se mantiene el reloj original, incluso si los
+  // tiempos escritos abarcan los toques. Silenciar solo los extremos afectados.
+  if(primero!==a) oido.desdeVoz=inicio-ANTICIPO
+  if(ultimo!==b) oido.hastaVoz=fin+MARGEN
+  return oido
 }
 
 // Un número se dice con unas tres letras por cifra. Nada pesa cero.
@@ -200,7 +229,7 @@ export function separarGrabacion(frases,oido) {
   const inicio=i=>palabras[i].slice(0,4).join(' ')
   const lugar=(i,cortes)=>({toma:frases[i].toma,comienzo:inicio(i),
     segundo:((cortes[i].desde+cortes[i].oido.inicio)/TASA).toFixed(2)})
-  if(!n) return dudosa(largas.length+1)
+  if(!n) return {falla:diagnostico('GRABACION_SIN_FRASES')}
   if(n===1) return {cortes:partir(oido,new Set())}
   const ultima=orden[n-2], siguiente=orden[n-1]
   if(largas.length<n-1 || (siguiente && duracion(siguiente)>PROPORCION*duracion(ultima))) {
@@ -288,7 +317,7 @@ export async function preparar(guion,palabras,voces,{alAvisar,grabacion,...confi
     const ruta=corte?.ruta??resolve(voces[toma])
     const {falla,sha256,oido,desde}=corte??await escucharArchivo(toma,ruta,config)
     if(falla) { errores.push(falla); continue }
-    grabadas[toma]={ruta,sha256,muestras:oido.muestras,desde}
+    grabadas[toma]={ruta,sha256,muestras:oido.hastaVoz??oido.muestras,desde,omitir:oido.desdeVoz}
     if(!Object.hasOwn(palabras,toma)) estimadas[toma]=estimar(frase,oido)
     else {
       const fin=palabras[toma].at(-1).fin
@@ -309,9 +338,9 @@ export async function senal(l,grabadas,config) {
   const audio=new Float32Array(l.cuadros*porCuadro(l.fps))
   const archivos=new Map()
   for(const e of l.escenas) for(const {toma,muestra,largo} of e.voz) {
-    const {ruta,sha256,muestras,desde=0}=grabadas[toma]
+    const {ruta,sha256,muestras,desde=0,omitir=0}=grabadas[toma]
     if(!archivos.has(ruta)) archivos.set(ruta,[])
-    archivos.get(ruta).push({toma,sha256,desde,muestra,n:Math.min(largo,muestras,audio.length-muestra)})
+    archivos.get(ruta).push({toma,sha256,desde,muestra,omitir,n:Math.min(largo,muestras,audio.length-muestra)})
   }
   for(const [ruta,usos] of archivos) {
     usos.sort((a,b)=>a.desde-b.desde)
@@ -324,9 +353,9 @@ export async function senal(l,grabadas,config) {
     let i=0, primero=0
     await decodificar(ruta,config,x=>{
       for(let j=primero;j<usos.length && usos[j].desde<i+x.length;j++) {
-        const {desde,muestra,n}=usos[j]
+        const {desde,muestra,n,omitir}=usos[j]
         const fin=Math.min(n,i+x.length-desde)
-        for(let k=Math.max(0,i-desde);k<fin;k++)
+        for(let k=Math.max(omitir,i-desde);k<fin;k++)
           audio[muestra+k]=x[desde+k-i]*Math.min(1,k/FUNDIDO,(n-1-k)/FUNDIDO)
         if(fin===n && j===primero) primero++
       }

@@ -1,4 +1,5 @@
 export const catalogo = Object.freeze({
+  GRABACION_SIN_FRASES:'The script has no phrases for this recording. Remove the recording or add phrases to voz.',
   FUENTES_DE_VOZ:'Keep one voice source and remove the others from this list: {archivos}.',
   TIEMPOS_SIN_ORIGEN:'Remove palabras.json or switch to one recording per take in voz/.',
   TIEMPOS_GRABACION:'The last word cuts off speech or extends past the recording. Remove this entry from palabras.json or correct its times.',
@@ -140,6 +141,7 @@ const evento=d=>d.valor===undefined?d.campo:camposEvento[d.campo]+' '+d.valor
 const ubicar=d=>d.segundo+' s ('+d.toma+' “'+d.comienzo+'”)'
 const pistas=(d,texto)=>d.lugares.length?' '+texto+d.lugares.map(ubicar).join(', ')+'.':''
 const mensajes={
+  GRABACION_SIN_FRASES:()=>'El guion no tiene frases para esta grabación. Sacala o agregá las frases en voz.',
   FUENTES_DE_VOZ:d=>'Dejá una sola fuente y sacá las demás de esta lista: '+d.archivos,
   TIEMPOS_SIN_ORIGEN:d=>d.toma+' sacá palabras.json o usá voz/',
   TIEMPOS_GRABACION:d=>d.toma+' borrá esa entrada de palabras.json o corregí sus tiempos',

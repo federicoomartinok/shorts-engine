@@ -144,7 +144,7 @@ We tested 167 recordings of 5 to 9 phrases made with synthetic voices. With paus
 
 For more than 10 phrases, pause for 1.5 seconds. With 40 phrases, the engine split 19 of 24 recordings with 1-second pauses and all 24 with 1.5-second pauses.
 
-**Check the captions before you publish.** When two phrases ran together and another had a long pause in the middle, 6 of 167 recordings passed with wrong cuts. We have no measurements for human voices.
+**Check the captions before you publish.** In 167 recordings, two phrases were spoken without a pause between them. Six passed with wrong cuts because another phrase already had a long pause in the middle. We have no measurements for human voices.
 
 A scene without `ventana` lasts as long as its takes and pauses. With `ventana`, the takes must fit. Use `recortarVoz` to trim on purpose. The engine never edits your files. Without recordings, you need `palabras.json` and the sound is test tones.
 
