@@ -223,6 +223,10 @@ const etiquetas={salida:'Output',escena:'Scene',campo:'Field',toma:'Take',bloque
 const instante=(f,fps)=>f+' ('+(f/fps).toFixed(3)+' s)'
 const citar=v=>v===undefined?'the end of the text':'“'+v+'”'
 function guia(codigo,d) {
+  if (d.entran!==undefined)
+    return d.letras+' characters, about '+d.entran+' fit depending on the letters.'+
+      (d.larga?' The first word is too long.':'')+
+      (d.bajar?' Lower subtitulos.palabras.':' Shorten the text.')
   if(codigo==='VOLUMEN_INVALIDO' && !Number.isFinite(d.lufs))
     return 'Could not measure loudness. Check the audio track and render again.'
   if(codigo==='PICO_ALTO' && !Number.isFinite(d.pico))
@@ -303,6 +307,8 @@ export function esquema(e,mensaje,datos) {
   return diagnostico(codigo,info,mensaje)
 }
 
+export const deAjuste = e=>propios.has(e) && ['TEXTO_CHICO','BLOQUE_NO_ENTRA','TEXTO_DESBORDA'].includes(e.codigo)
+
 export function errorTexto(l,e,id,f,codigo,d={}) {
   const detalle={
     TEXTO_CHICO:' '+d.size+' px, mínimo '+d.minimo,
@@ -312,8 +318,10 @@ export function errorTexto(l,e,id,f,codigo,d={}) {
     TEXTO_NO_SE_VE:' cambia el '+d.porcentaje+' % de su tinta'
   }[codigo]??''
   const origen=codigo==='TEXTO_POR_OTRO_CAMINO'?{texto:id}:{id}
+  const pista=d.entran===undefined?'':' '+d.campo+' ('+d.letras+' letras, entran unas '+d.entran+' según las letras).'+
+    (d.larga?' La primera palabra es demasiado larga.':'')+(d.bajar?' Bajá subtitulos.palabras.':'')
   return error(codigo,{salida:l.salida,escena:e.id,...origen,cuadro:f,fps:l.fps,...d},
-    l.salida+' '+e.id+' '+(origen.texto===undefined?id:'"'+id+'"')+' cuadro '+f+' '+codigo+detalle)
+    l.salida+' '+e.id+' '+(origen.texto===undefined?id:'"'+id+'"')+' cuadro '+f+' '+codigo+detalle+pista)
 }
 
 export function inesperado(cause,message=cause?.message??String(cause)) {

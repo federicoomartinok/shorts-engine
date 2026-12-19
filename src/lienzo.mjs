@@ -1,4 +1,4 @@
-import { error, errorTexto } from './errores.mjs'
+import { conjunto, deAjuste, error, errorTexto } from './errores.mjs'
 import { createCanvas } from '@napi-rs/canvas'
 import { FORMATOS, MARCA, colores } from './formatos.mjs'
 import { recursos, caja, trozos, visible } from './texto.mjs'
@@ -16,7 +16,7 @@ const pisa = (p,q)=>p.a<q.b && p.b>q.a && p.c<q.d && p.d>q.c
 // Cada texto, con su fondo, tiene que quedar en la zona segura en todos los
 // cuadros en que se ve, sin pisar a otro ni a sus propios renglones y sin bajar
 // del tamaño mínimo.
-export async function comprobar(l,modulos=MODULOS,signal) {
+export async function comprobar(l,modulos=MODULOS,signal,originales) {
   const rec = recursos(l.fuente)
   const {minimo} = FORMATOS[l.formato], {x0,y0,x1,y1} = l.zona
   const lienzo = dibujante(l,modulos)
@@ -24,15 +24,39 @@ export async function comprobar(l,modulos=MODULOS,signal) {
   // Primero que todas las escenas tengan composición.
   const disposiciones = espiar(ajeno,()=>l.escenas.map(e=>disponer(l,e,rec,modulos)))
   const declarados = []
+  const errores=[]
   l.escenas.forEach((e,i)=>{
-    const ids = disposiciones[i].map(t=>t.id)
+    try {
+      validar(e,disposiciones[i],declarados)
+    } catch(err) {
+      if (!deAjuste(err)) throw err
+      // Solo en caso de error, aislar cada texto para que un bloque demasiado
+      // grande no oculte los siguientes con solapes secundarios.
+      for (const t of disposiciones[i]) {
+        try { validar(e,[t],undefined,Math.max(e.inicio,t.desde),Math.min(e.fin,t.hasta)) }
+        catch(fallo) {
+          if (!deAjuste(fallo)) throw fallo
+          const [{codigo,cuadro,lineas,maximo,size,minimo}]=fallo.errores
+          const pista=modulos[e.anim]===MODULOS.tarjeta && orientar(t.id,l,e,originales?.[i],rec,validar)
+          errores.push(pista ? errorTexto(l,e,t.id,cuadro,codigo,
+            {lineas,maximo,size,minimo,...pista}).errores[0] : fallo.errores[0])
+        }
+      }
+    }
+  })
+  if (errores.length) throw conjunto(errores)
+  comparar(l,lienzo,declarados)
+  await comprobarVisibles(l,lienzo,disposiciones,signal)
+
+  function validar(e,textos,declarados,desde=e.inicio,hasta=e.fin) {
+    const ids = textos.map(t=>t.id)
     const mal = ids.findIndex((id,n)=>!id || ids.indexOf(id)!==n)
     if (mal>=0) throw error('ID_DE_TEXTO',{salida:l.salida,escena:e.id,id:ids[mal]})
     const vistos = new Set()
-    for (let f=e.inicio;f<e.fin;f++) {
+    for (let f=desde;f<hasta;f++) {
       const cajas = []
-      declarados[f] = []
-      for (const t of disposiciones[i]) {
+      if (declarados) declarados[f] = []
+      for (const t of textos) {
         if (!visible(t,f)) continue
         const fallo = (...args)=>{ throw errorTexto(l,e,t.id,f,...args) }
         if (!vistos.has(t)) {
@@ -45,7 +69,7 @@ export async function comprobar(l,modulos=MODULOS,signal) {
         }
         const propias = trozos(t,f,e).map(p=>{
           const medida = caja(rec.medir(p.texto,t.size),p.x,p.y)
-          declarados[f].push({id:t.id,texto:p.texto,caja:medida})
+          declarados?.[f].push({id:t.id,texto:p.texto,caja:medida})
           return medida
         })
         if (propias.some((p,k)=>propias.slice(0,k).some(q=>pisa(p,q)))) fallo('SOLAPE')
@@ -58,9 +82,41 @@ export async function comprobar(l,modulos=MODULOS,signal) {
         cajas.push(...propias)
       }
     }
-  })
-  comparar(l,lienzo,declarados)
-  await comprobarVisibles(l,lienzo,disposiciones,signal)
+  }
+}
+
+// Probar prefijos con la misma fuente, cortes, rebote, sello y marcador.
+function orientar(id,l,e,original,rec,validar) {
+  const clave=id==='texto'?'texto':id==='etiqueta'?'rotulo':null
+  const i=Number(/^subtitulo-(\d+)$/.exec(id)?.[1])
+  const sub=e.subtitulos[i]
+  if (!clave && !sub) return
+  const letras=[...(sub?.texto??e.parametros[clave])]
+  const campo=clave?'parametros.'+clave:original?.subtitulos?.bloques
+    ? 'subtitulos.bloques['+i+'].texto':'subtitulos'
+  function entra(n) {
+    const texto=letras.slice(0,n).join('').trimEnd()
+    if (!texto) return true
+    const escena=clave ? {...e,parametros:{...e.parametros,[clave]:texto},subtitulos:[]}
+      : {...e,subtitulos:[{...sub,texto}]}
+    const textos=disponer(l,escena,rec,MODULOS).filter(t=>
+      t.id===(clave?id:'subtitulo-0') || t.id==='sello' || t.id.startsWith('marcador-'))
+    try { validar(escena,textos,undefined,sub?.inicio,sub?.fin); return true }
+    catch(err) {
+      if (deAjuste(err) || err.codigo==='SOLAPE') return false
+      throw err
+    }
+  }
+  let a=0,b=letras.length
+  while (a+1<b) {
+    const n=Math.floor((a+b)/2)
+    if (entra(n)) a=n
+    else b=n
+  }
+  const entran=[...letras.slice(0,a).join('').trimEnd()].length
+  const larga=entran<[...letras.join('').match(/^\s*\S+/)[0]].length
+  const bajar=!!sub && original?.subtitulos?.palabras>1 && !larga
+  return {campo,letras:letras.length,entran,larga,bajar}
 }
 
 export function dibujante(l,modulos=MODULOS) {
