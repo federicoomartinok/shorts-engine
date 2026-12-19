@@ -78,17 +78,18 @@ async function audioDe(ruta) {
   return new Float32Array(new Uint8Array(datos).buffer)
 }
 // La mejor correlación de la toma en su lugar, con hasta 10 ms de corrimiento.
-function parecido(mezcla,original,muestra,largo) {
-  let mejor=-1
-  for(let d=-480;d<=480;d+=4) {
+function parecido(mezcla,original,muestra,largo,margen=480) {
+  let mejor=-1, lugar=0
+  for(let d=-margen;d<=margen;d+=4) {
     let suma=0,a=0,b=0
     for(let i=0;i<largo;i++) {
       const x=mezcla[muestra+d+i]||0, y=original[i]
       suma+=x*y; a+=x*x; b+=y*y
     }
-    mejor=Math.max(mejor,suma/Math.sqrt(a*b||1))
+    const r=suma/Math.sqrt(a*b||1)
+    if(r>mejor) { mejor=r; lugar=d }
   }
-  return mejor
+  return {r:mejor,lugar}
 }
 
 test('el mp4 lleva cada grabación en su lugar',async t=>{
@@ -102,13 +103,14 @@ test('el mp4 lleva cada grabación en su lugar',async t=>{
   const mp4=await audioDe(salidas[0].mp4)
   const [a,b,c]=linea.escenas.map(e=>e.voz[0])
   for(const {toma,muestra,largo} of [a,b,c]) {
-    const r=parecido(mp4,VOCES[toma].audio,muestra,largo)
+    const {r}=parecido(mp4,VOCES[toma].audio,muestra,largo)
     t.diagnostic(toma+' r='+r.toFixed(3))
+    if(!(r>0.9)) t.diagnostic(toma+' más lejos: '+JSON.stringify(parecido(mp4,VOCES[toma].audio,muestra,largo,4800)))
     assert.ok(r>0.9,toma+' '+r)
   }
   // Controles negativos: corrida 100 ms y cambiada por otra toma.
-  assert.ok(parecido(mp4,VOCES.uno.audio,a.muestra+4800,a.largo)<0.5)
-  assert.ok(parecido(mp4,VOCES.dos.audio,a.muestra,a.largo)<0.5)
+  assert.ok(parecido(mp4,VOCES.uno.audio,a.muestra+4800,a.largo).r<0.5)
+  assert.ok(parecido(mp4,VOCES.dos.audio,a.muestra,a.largo).r<0.5)
 
   // Con palabras escritas mandan sus tiempos; las demás se estiman.
   const [escrita]=await chequear(guion,{voces,palabras:{uno:VOCES.uno.palabras}})
