@@ -288,13 +288,16 @@ export async function ejecutar(fn,opciones,...args) {
   }
 }
 
-export function enSalida(e,salida) {
+export function enSalida(e,salida,publico=false) {
   if(e instanceof DeCallback) return e
-  if(!propios.has(e)) return e
+  if(!propios.has(e)) {
+    if(!publico) return e
+    e=inesperado(e)
+  }
   for(const d of e.errores) if(d.salida===undefined) {
     d.salida=salida
     d.ingles='Output '+salida+' — '+d.ingles
   }
-  e.ingles=e.errores[0].ingles
+  if(e.errores.length===1) e.ingles=e.errores[0].ingles
   return e
 }

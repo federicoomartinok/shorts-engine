@@ -1,5 +1,5 @@
 import { comprobar, error, enSalida, aviso as advertencia } from './errores.mjs'
-import { existsSync,mkdirSync,rmSync,readdirSync,readFileSync,renameSync,writeFileSync } from 'node:fs'
+import { statSync,mkdirSync,rmSync,readdirSync,readFileSync,renameSync,writeFileSync } from 'node:fs'
 import { randomUUID } from 'node:crypto'
 import { tomar } from './guardia.mjs'
 import { freemem } from 'node:os'
@@ -47,11 +47,12 @@ export async function trabajo(dir,datos=leer(),render=componer,config={}) {
         comprobar(signal)
         const corrida=randomUUID()
         const carpeta=dir+'/'+l.salida+'/corridas/'+corrida
-        mkdirSync(carpeta,{recursive:true})
-        const item={id:l.salida,corrida}
-        lote.push(item)
-        try { Object.assign(item,await preparar(carpeta,l,render,corrida,config)) }
-        catch(e) { throw enSalida(e,l.salida) }
+        try {
+          mkdirSync(carpeta,{recursive:true})
+          const item={id:l.salida,corrida}
+          lote.push(item)
+          Object.assign(item,await preparar(carpeta,l,render,corrida,config))
+        } catch(e) { throw enSalida(e,l.salida,config.devolverLote) }
       }
       // Lo verificado antes pudo cambiar mientras se hacían las otras salidas.
       for(const {id,corrida,sha256} of lote) for(const [nombre,verificada] of Object.entries(sha256)) {
@@ -114,7 +115,7 @@ async function preparar(dir,l,render,corrida,config) {
   try {
     await render({...l,corrida},dir,config)
     segundos=(performance.now()-inicio)/1000
-    if (!existsSync(dir+'/salida.part.mp4')) throw error('CANDIDATO_AUSENTE',{},'CODIFICADOR no escribió el candidato')
+    if (!statSync(dir+'/salida.part.mp4',{throwIfNoEntry:false})) throw error('CANDIDATO_AUSENTE',{},'CODIFICADOR no escribió el candidato')
     resultado=await publicar(dir,corrida,config)
   } finally {
     for(const nombre of readdirSync(dir)) {

@@ -1,11 +1,11 @@
 import { error, comprobar, cancelado, inesperado } from './errores.mjs'
+import { spawn } from 'node:child_process'
+import { setPriority } from 'node:os'
+
 const pasos={'ENTORNO ffmpeg':'FFmpeg setup','ENTORNO ffprobe':'FFprobe setup',
   medición:'audio analysis',normalización:'audio normalization',CODIFICADOR:'video encoding',
   sondeo:'file inspection',volumen:'loudness checks',mezcla:'audio checks',
   marcas:'sync checks',firmas:'image checks'}
-import { spawn } from 'node:child_process'
-import { setPriority } from 'node:os'
-
 
 // Las etapas de análisis y mezcla escriben a archivo o al muxer null.
 // Reservamos stdout para progreso y dejamos intactos los informes de stderr.
@@ -34,7 +34,7 @@ export function proceso(etapa,args,{
       timer=setTimeout(()=>cancelar('sin progreso'),plazo)
     }
     hijo.on('error',e=>cancelar(e.code==='ENOENT'?e.message:inesperado(e)))
-    hijo.stdin.on('error',e=>cancelar(e.message))
+    hijo.stdin.on('error',e=>cancelar(['EPIPE','ECONNRESET','EOF'].includes(e.code)?e.message:inesperado(e)))
     let pendiente='', micros=-1
     // Los cortes de stdout no respetan los límites de los cuadros.
     const buffer=recibir && Buffer.alloc(bloque)
@@ -71,11 +71,12 @@ export function proceso(etapa,args,{
       if (frame>codificados) { codificados=frame; avance() }
       if (pts>tiempo) { tiempo=pts; avance() }
     })
-    let aviso
+    let aviso, falloAviso
     hijo.once('close',async (codigo,senial)=>{
       clearTimeout(timer)
       await aviso
       signal?.removeEventListener('abort',abortar)
+      if (falloAviso) return reject(falloAviso)
       if (fallo instanceof Error) return reject(fallo)
       if (!fallo && usados && usados===cola) {
         try { recibir(buffer.subarray(0,usados)) } catch(e) { return reject(e) }
@@ -97,7 +98,10 @@ export function proceso(etapa,args,{
     }
     if(hijo.pid && alAvanzar) {
       aviso=Promise.resolve().then(()=>alAvanzar({etapa,pid:hijo.pid}))
-        .catch(e=>cancelar(e instanceof Error ? e : inesperado(e)))
+        .catch(e=>{
+          falloAviso=e instanceof Error ? e : inesperado(e)
+          cancelar(falloAviso)
+        })
     }
     function enviar() {
       try {
@@ -114,7 +118,7 @@ export function proceso(etapa,args,{
         terminado=true
         hijo.stdin.end()
         avance()
-      } catch(e) { cancelar(e) }
+      } catch(e) { cancelar(e instanceof Error?e:inesperado(e)) }
     }
     enviar()
   })

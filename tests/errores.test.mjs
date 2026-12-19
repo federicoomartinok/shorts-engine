@@ -1,7 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync, readdirSync } from 'node:fs'
-import { catalogo, esquema } from '../src/errores.mjs'
+import { revisarParametros } from '../src/registro.mjs'
+import { catalogo } from '../src/errores.mjs'
 import { chequear, renderizar } from '../src/index.mjs'
 import { MODULOS } from '../src/modulos.mjs'
 import { minimo } from './minimo.mjs'
@@ -177,14 +178,14 @@ for (const [codigo,alterar] of [
   }:ingles[codigo]?{codigo,ingles:ingles[codigo]}:{codigo})
 })
 
-for(const [keyword,esperado] of [
-  ['minLength','at least 2 characters'],['maxLength','at most 2 characters'],
-  ['maxItems','at most 2 items'],['multipleOf','a multiple of 2'],
-  ['exclusiveMinimum','more than 2'],['exclusiveMaximum','less than 2'],
-  ['minProperties','at least 2 properties'],['maxProperties','at most 2 properties']
+for(const [keyword,type,x,esperado] of [
+  ['minLength','string','a','at least 2 characters'],['maxLength','string','abc','at most 2 characters'],
+  ['maxItems','array',[1,2,3],'at most 2 items'],['multipleOf','number',3,'a multiple of 2'],
+  ['exclusiveMinimum','number',2,'more than 2'],['exclusiveMaximum','number',2,'less than 2'],
+  ['minProperties','object',{},'at least 2 properties'],['maxProperties','object',{a:1,b:2,c:3},'at most 2 properties']
 ]) test('límite de módulo '+keyword,()=>{
-  const params=keyword==='multipleOf'?{multipleOf:2}:{limit:2}
-  const d=esquema({keyword,params,instancePath:'/x'},'test',{campo:'parametros'})
+  const esquema={type:'object',additionalProperties:false,properties:{x:{type,[keyword]:2}}}
+  const [d]=revisarParametros('a',{...minimo,esquema},{x})
   assert.equal(d.codigo,'LIMITE_INVALIDO')
-  assert.equal(d.ingles,'Field parametros/x — The value is outside the allowed range. Use '+esperado+'.')
+  assert.equal(d.ingles,'Scene a, Field parametros/x — The value is outside the allowed range. Use '+esperado+'.')
 })
