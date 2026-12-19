@@ -339,16 +339,16 @@ for (const formato of EN_PRUEBA) test(formato+': los espacios de más en una ent
   await falla(formato,vacio,/pregunta etiqueta cuadro \d+ TEXTO_NO_SE_VE/)
 })
 
-for (const formato of EN_PRUEBA) test(formato+': un título de más de 4 renglones no compila',async ()=>{
+for (const formato of EN_PRUEBA) test(formato+': el título respeta el máximo de renglones del formato',async ()=>{
   const conTitulo=n=>{
     const d=leer()
     d.escenas[0].parametros.texto=Array(n).fill('Cuadrilátero').join(' ')
     return d
   }
-  // En horizontal el título no se parte: ya se salía de la zona.
-  if (formato==='horizontal')
-    return await assert.rejects(()=>linea(formato,conTitulo(5)),/pregunta texto cuadro \d+ TEXTO_DESBORDA/)
+  // En horizontal entran dos palabras por renglón, en vertical una.
   await linea(formato,conTitulo(4))
+  if (formato==='horizontal')
+    return await assert.rejects(()=>linea(formato,conTitulo(5)),/pregunta texto cuadro 0 BLOQUE_NO_ENTRA 3 renglones, máximo 2/)
   await assert.rejects(()=>linea(formato,conTitulo(5)),/pregunta texto cuadro 0 BLOQUE_NO_ENTRA 5 renglones, máximo 4/)
 })
 
