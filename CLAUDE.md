@@ -1,5 +1,7 @@
 # shorts-engine
 
+When helping someone make a video, follow [Making a video with someone](README.md#making-a-video-with-someone).
+
 Only what the code does not tell you. Usage is in [README.md](README.md); what publishing verifies is in [VERIFICACION.md](VERIFICACION.md).
 
 ## Commands
