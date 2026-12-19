@@ -22,6 +22,15 @@ test('repetir el mismo tiempo de audio no renueva el plazo',{timeout:5000},async
     {bin:process.execPath,progreso:true,plazo:800}),/sin progreso/)
 })
 
+test('el plazo termina al cerrar el hijo aunque siga el aviso',async()=>{
+  let listo=false
+  await proceso('rapido',['-e',''],{bin:process.execPath,plazo:1200,async alAvanzar(){
+    await new Promise(resolve=>setTimeout(resolve,1600))
+    listo=true
+  }})
+  assert.ok(listo)
+})
+
 test('entorno ausente',async()=>{
   assert.throws(()=>exigirX264('libx264rgb'),/ENTORNO falta libx264/)
   await assert.rejects(entorno({ffmpeg:'binario-inexistente'}),/ENTORNO ffmpeg/)
