@@ -148,20 +148,22 @@ async function proyectos() {
   await medirCorrida('voz',dirname(salidas[0].mp4))
 }
 
-// Voces graves con sílabas fuertes entre otras suaves, por la mezcla real.
+// Voces graves fuertes por la mezcla real, para elegir la señal de la prueba.
 async function mezclas() {
-  for(const lufs of [-14,-12]) for(const f0 of [120,150,180]) for(const largo of [4800,9600,14400]) for(const suave of [.15,.25,.35]) {
-    const x=tono(f0,1,1,192000)
-    for(let i=0;i<x.length;i++) x[i]*=i%48000<largo?.9:suave
+  for(const lufs of [-14,-12]) for(const armonicos of [1,3,12]) for(const f0 of [120,180]) {
+    const x=tono(f0,armonicos,.8,96000)
+    for(let i=0;i<x.length;i++) if(i%24000>=22560) x[i]=0
     const dir='build/mezcla'
     mkdirSync(dir,{recursive:true})
     await mezclar({lufs},dir,{},Buffer.from(x.buffer))
     const ref=await decodificar(dir+'/mezcla.wav')
-    await codificar(dir+'/mezcla.wav',10000)
-    console.log('SILABAS',id,lufs,f0,largo,suave,'pico',ref.reduce((m,v)=>Math.max(m,Math.abs(v)),0).toFixed(3),f6(error(await decodificar('build/out.mp4'),ref)))
+    try {
+      await codificar(dir+'/mezcla.wav',10000)
+      console.log('MEZCLA',id,'lufs',lufs,f0,'x'+armonicos,'pico',ref.reduce((m,v)=>Math.max(m,Math.abs(v)),0).toFixed(3),f6(error(await decodificar('build/out.mp4'),ref)))
+    } catch(e) { console.log('MEZCLA',id,lufs,f0,armonicos,'CUELGUE',e.codigo) }
   }
 }
 
-for(const parte of [mezclas]) {
+for(const parte of [recorte,mezclas,proyectos,cuelgue]) {
   try { await parte() } catch(e) { console.log('ERROR',id,parte.name,e.codigo,e.message) }
 }

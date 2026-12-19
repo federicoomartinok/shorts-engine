@@ -152,7 +152,7 @@ jobs:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, windows-latest]
-        config: [fast192, abr192]
+        config: [fast192, nmr128, nmr160, nmr192, nmr256, abr192, floor192]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     steps:
