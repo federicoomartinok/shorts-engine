@@ -68,7 +68,7 @@ test('paquete instalado desde otra carpeta',t=>{
   const npm=process.env.npm_execpath??join(dirname(process.execPath),'node_modules/npm/bin/npm-cli.js')
   const run=(args,dir=cwd)=>execFileSync(process.execPath,args,{cwd:dir,windowsHide:true,encoding:'utf8'})
   const [pack]=JSON.parse(run([npm,'pack','--ignore-scripts','--json','--pack-destination',cwd],'.'))
-  const archivos=['package.json','README.md','LICENSE','NOTICE','THIRD_PARTY_NOTICES.md','assets.json',
+  const archivos=['package.json','ERRORS.md','README.md','LICENSE','NOTICE','THIRD_PARTY_NOTICES.md','assets.json',
     'assets/archivo/ArchivoSemiCondensed-Bold.ttf','assets/archivo/OFL.txt','scripts/reglas.mjs',
     ...readdirSync('src').filter(n=>n.endsWith('.mjs') && n!=='demo.mjs').map(n=>'src/'+n)]
   assert.deepEqual(pack.files.map(f=>f.path).sort(),archivos.sort())

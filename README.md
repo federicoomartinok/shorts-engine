@@ -108,7 +108,7 @@ const lineas = await chequear(escenas, { palabras })
 const { version, salidas } = await renderizar(escenas, {
   palabras, trabajo: 'build/my-project',
   alAvanzar: evento => console.log(evento),
-  alAvisar: (...aviso) => console.warn(...aviso)
+  alAvisar: ({codigo, ingles}) => console.warn(codigo, ingles)
 })
 ```
 
@@ -116,7 +116,9 @@ const { version, salidas } = await renderizar(escenas, {
 
 Both calls copy `escenas` and `palabras` before validating them. You can edit either as soon as the call returns a promise. Use plain JSON data. A function in either input causes an `ENTRADA_NO_COPIABLE` error with an English explanation in `ingles`.
 
-Both calls take `palabras` (temporary until voice resources arrive), optional `modulos`, an AbortSignal in `signal` and optional callbacks. Progress includes `etapa` and, where applicable, an output `id` or child `pid`. Timeline warnings remain in `linea.avisos`. Rendering requires `trabajo` and defaults to a lock at `trabajo/render.lock`. Use `candado` to share a lock across projects. Pass executable names or paths as `ffmpeg` and `ffprobe` to `entorno` or `renderizar`, and set `plazo` in milliseconds to override the 30 s inactivity timeout. The timeout stops when the child closes, even if the engine is still waiting for `alAvanzar`. Only the demo reads the `MOTOR_*` settings.
+Script validation and layout checks reject with an Error. Use [the stable codes](ERRORS.md) in `codigo` and show `ingles` to the reader. The original `message` stays intact. For multiple problems, inspect `errores` in order. Each entry includes `codigo`, `mensaje`, `ingles` and relevant fields. All warnings reach `alAvisar` as one object with `codigo`, `mensaje` and `ingles`. Timeline warnings in `linea.avisos` remain strings.
+
+Both calls take `palabras` (temporary until voice resources arrive), optional `modulos`, an AbortSignal in `signal` and optional callbacks. Progress includes `etapa` and, where applicable, an output `id` or child `pid`. Rendering requires `trabajo` and defaults to a lock at `trabajo/render.lock`. Use `candado` to share a lock across projects. Pass executable names or paths as `ffmpeg` and `ffprobe` to `entorno` or `renderizar`, and set `plazo` in milliseconds to override the 30 s inactivity timeout. The timeout stops when the child closes, even if the engine is still waiting for `alAvanzar`. Only the demo reads the `MOTOR_*` settings.
 
 ## What is checked before a render
 
