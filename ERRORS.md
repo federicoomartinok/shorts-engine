@@ -5,6 +5,10 @@ Use `codigo` for decisions and `ingles` for display. The original message is in
 Entries include context such as `escena`, `campo`, `cuadro` or `toma` when available.
 The first entry sets the error code. Multiple errors also show a count in English.
 
+## Project folder (command only)
+
+`CARPETA_FALTA`, `ARCHIVO_FALTA`, `JSON_INVALIDO`
+
 ## Inputs, fonts and safe areas
 
 `ENTRADA_NO_COPIABLE`, `TRABAJO_FALTA`, `FUENTE_FALTA`, `FUENTE_INVALIDA`, `FUENTE_INCOMPATIBLE`, `FUENTE_REGISTRO`, `ZONA_FALTA`, `ZONA_VACIA`
