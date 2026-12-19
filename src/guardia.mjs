@@ -64,7 +64,7 @@ function retirar(dir,archivos) {
   catch (e) { if (!['ENOENT','ENOTEMPTY','EEXIST'].includes(e.code)) throw e }
 }
 
-export function tomar(dir='build/render.lock') {
+export function tomar(dir='build/render.lock',avisar) {
   mkdirSync(dirname(dir),{recursive:true})
   const temporal=mkdtempSync(join(dirname(dir),basename(dir)+'-'))
   propio??=nacimiento(process.pid)
@@ -92,7 +92,7 @@ export function tomar(dir='build/render.lock') {
           throw e
         }
         adquirido=true
-        if (recuperado) console.warn('Se recuperó el candado de render huérfano')
+        if (recuperado) avisar?.('Se recuperó el candado de render huérfano')
         return ()=>retirar(dir,[nombre])
       } catch (e) {
         // Windows da EPERM si el destino del renombre ya existe y también en

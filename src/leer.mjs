@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs'
 import { hash, recurso } from '../scripts/reglas.mjs'
 import { MODULOS } from './modulos.mjs'
 import { conAnclas, revisarParametros, capasSinDibujo } from './registro.mjs'
-import { VISIBLE, glifoDe } from './texto.mjs'
+import { VISIBLE, glifoDe, rutaPaquete } from './texto.mjs'
 import { FORMATOS, zonaSegura } from './formatos.mjs'
 import { separar, ayudaAncla } from './subtitulos.mjs'
 import { FPS, porCuadro } from './reloj.mjs'
@@ -58,7 +58,7 @@ const tomas = ajv.compile({type:'object',propertyNames:nombreToma,additionalProp
 let glifo
 function glifoDeArchivo() {
   if (!glifo) {
-    const fuente = JSON.parse(readFileSync('assets.json')).find(a=>a.ruta.endsWith('.ttf'))
+    const fuente = JSON.parse(readFileSync(rutaPaquete('assets.json'))).find(a=>a.ruta.endsWith('.ttf'))
     if (!fuente) throw Error('ENTORNO falta fuente')
     glifo = glifoDe(fuente)
   }
@@ -129,9 +129,13 @@ export function validar(datos, palabras, modulos=MODULOS) {
 
 export function leer(dir='ejemplos/demo') {
   const json = ruta => JSON.parse(readFileSync(ruta))
-  const datos = validar(json(dir+'/escenas.json'),json(dir+'/palabras.json'))
-  const fuente = json('assets.json').find(a=>a.ruta.endsWith('.ttf'))
+  return cargar(json(dir+'/escenas.json'),json(dir+'/palabras.json'))
+}
+
+export function cargar(escenas,palabras,modulos) {
+  const datos = validar(escenas,palabras,modulos)
+  const fuente = JSON.parse(readFileSync(rutaPaquete('assets.json'))).find(a=>a.ruta.endsWith('.ttf'))
   if (!fuente) throw Error('ENTORNO falta fuente')
-  recurso(fuente,readFileSync(fuente.ruta))
+  recurso(fuente,readFileSync(rutaPaquete(fuente.ruta)))
   return {...datos,fuente,huella:hash(JSON.stringify(datos))}
 }

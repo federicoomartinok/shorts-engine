@@ -22,13 +22,9 @@ test('repetir el mismo tiempo de audio no renueva el plazo',{timeout:5000},async
     {bin:process.execPath,progreso:true,plazo:800}),/sin progreso/)
 })
 
-test('entorno ausente',async t=>{
+test('entorno ausente',async()=>{
   assert.throws(()=>exigirX264('libx264rgb'),/ENTORNO falta libx264/)
-  const original=process.env.MOTOR_FFMPEG
-  t.after(()=>{if(original) process.env.MOTOR_FFMPEG=original
-    else delete process.env.MOTOR_FFMPEG})
-  process.env.MOTOR_FFMPEG='binario-inexistente'
-  await assert.rejects(entorno(),/ENTORNO ffmpeg/)
+  await assert.rejects(entorno({ffmpeg:'binario-inexistente'}),/ENTORNO ffmpeg/)
 })
 
 const casos={

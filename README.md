@@ -94,16 +94,25 @@ Put `escenas.json` and `palabras.json` in one folder. `palabras.json` maps each 
 
 `inicio` and `fin` are whole numbers of samples at 48 kHz, counted from the start of the take, and the words joined must match the `frase` of that take.
 
-There is no command for this yet. Write a small module at the repository root, for example `render.mjs`:
+The package is private and has not been published. Run `npm pack --ignore-scripts` in the repository, then install the resulting tarball in your project with `npm install --ignore-scripts /path/to/shorts-engine-0.1.0.tgz`. You can run this module from any directory.
 
 ```js
-import { leer } from './src/leer.mjs'
-import { trabajo } from './src/trabajo.mjs'
+import { chequear, renderizar, entorno, VERSION } from 'shorts-engine'
+import escenas from './escenas.json' with { type: 'json' }
+import palabras from './palabras.json' with { type: 'json' }
 
-await trabajo('build/my-project', leer('my-project'))
+await entorno({})
+const lineas = await chequear(escenas, { palabras })
+const { version, salidas } = await renderizar(escenas, {
+  palabras, trabajo: 'build/my-project',
+  alAvanzar: evento => console.log(evento),
+  alAvisar: (...aviso) => console.warn(...aviso)
+})
 ```
 
-Run it **from the repository root** (`node render.mjs`): `assets.json` and the font are read relative to the current directory. The result is in `build/my-project/aprobado.json`.
+`chequear` draws in memory and returns one timeline per output without writing files or starting FFmpeg. `renderizar` repeats these checks, checks the tools and returns `version` (equal to `VERSION`) and one `{ id, mp4, sha256, informe }` per approved output. The hash covers the MP4. Relative output paths start at the caller's working directory. The approval record is `trabajo/aprobado.json`.
+
+Both calls take `palabras` (temporary until voice resources arrive), optional `modulos`, an AbortSignal in `signal` and optional callbacks. Progress includes `etapa` and, where applicable, an output `id` or child `pid`. Timeline warnings remain in `linea.avisos`. Rendering requires `trabajo` and defaults to a lock at `trabajo/render.lock`. Use `candado` to share a lock across projects. Pass executable names or paths as `ffmpeg` and `ffprobe` to `entorno` or `renderizar`, and set `plazo` in milliseconds to override the 30 s inactivity timeout. Only the demo reads the `MOTOR_*` settings.
 
 ## What is checked before a render
 
