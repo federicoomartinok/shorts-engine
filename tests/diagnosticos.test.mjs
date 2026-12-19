@@ -64,6 +64,9 @@ test('códigos de salida de la demo',()=>{
       'BLOQUE_INVALIDO','ENCODER_AUSENTE','CANDIDATO_AUSENTE']],
     [3,['CANDADO_OCUPADO','MEMORIA_INSUFICIENTE']],[130,['CANCELADO']]
   ]) for(const codigo of codigos) assert.equal(salidaDemo({codigo}),esperado,codigo)
+  const firmas={codigo:'INESPERADO',cause:{code:'ENOSPC'}}
+  assert.equal(salidaDemo(firmas),3)
+  assert.equal(salidaDemo({...firmas,errores:[{etapa:'CODIFICADOR'}]}),2)
   for(const etapa of ['ENTORNO ffmpeg','ENTORNO ffprobe','CODIFICADOR','mezcla'])
     for(const codigo of ['PROGRAMA_AUSENTE','PROCESO_FALLIDO','PLAZO_VENCIDO','INESPERADO'])
       assert.equal(salidaDemo({codigo,errores:[{etapa}]}),etapa==='mezcla'?1:2)

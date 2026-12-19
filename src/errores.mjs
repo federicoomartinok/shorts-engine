@@ -179,6 +179,10 @@ const etiquetas={salida:'Output',escena:'Scene',campo:'Field',toma:'Take',bloque
 const instante=(f,fps)=>f+' ('+(f/fps).toFixed(3)+' s)'
 const citar=v=>v===undefined?'the end of the text':'“'+v+'”'
 function guia(codigo,d) {
+  if(codigo==='VOLUMEN_INVALIDO' && !Number.isFinite(d.lufs))
+    return 'Could not measure loudness. Check the audio track and render again.'
+  if(codigo==='PICO_ALTO' && !Number.isFinite(d.pico))
+    return 'Could not measure the audio peak. Check the audio track and render again.'
   if (d.motivo && /^[A-Z][A-Z0-9_]+$/.test(d.motivo)) return '('+d.motivo+') '+catalogo[codigo]
   if (d.puntuacion) return 'An anchor cannot contain punctuation alone. Choose a spoken word.'
   if (codigo==='PALABRA_SIN_CUADRO' && d.cuadro===undefined)
@@ -304,11 +308,24 @@ export function enSalida(e,salida,publico=false) {
   return e
 }
 
+export function falloHijo(cause,datos,pid,ultimo,detalle) {
+  const mensaje=datos.etapa+' PID '+pid+' último cuadro '+ultimo+' '+(cause?.message??String(cause))+'\n'+detalle
+  const e=propios.has(cause)
+    ? conjunto(cause.errores.map(d=>({...d,etapa:datos.etapa,mensaje})),mensaje)
+    : inesperado(cause,mensaje)
+  if(propios.has(cause) && 'cause' in cause) e.cause=cause.cause
+  Object.assign(e.errores[0],datos)
+  return Object.assign(e,{pid,detalle})
+}
+
 export function salidaDemo(e) {
   const pc=['CANDADO_OCUPADO','MEMORIA_INSUFICIENTE']
-  const entorno=['PROGRAMA_AUSENTE','ENCODER_AUSENTE','CANDIDATO_AUSENTE',
+  const entorno=['FUENTE_FALTA','FUENTE_INCOMPATIBLE','FUENTE_REGISTRO',
+    'ENCODER_AUSENTE','CANDIDATO_AUSENTE',
     'PLAZO_INVALIDO','BLOQUE_INVALIDO']
   const etapa=e.errores?.[0].etapa
-  return e.codigo==='CANCELADO'?130:pc.includes(e.codigo)||e.cause?.code==='ENOSPC'?3:
-    entorno.includes(e.codigo)||['ENTORNO ffmpeg','ENTORNO ffprobe','CODIFICADOR'].includes(etapa)?2:1
+  if(e.codigo==='CANCELADO') return 130
+  if(['ENTORNO ffmpeg','ENTORNO ffprobe','CODIFICADOR'].includes(etapa)) return 2
+  if(pc.includes(e.codigo) || (!etapa && e.cause?.code==='ENOSPC')) return 3
+  return entorno.includes(e.codigo)?2:1
 }
