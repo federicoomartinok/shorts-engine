@@ -1,5 +1,7 @@
 import { error, ejecutar } from './errores.mjs'
-import { cargar } from './leer.mjs'
+import { cargar, validarEsquemas } from './leer.mjs'
+import { preparar, senal } from './grabacion.mjs'
+import { componer } from './componer.mjs'
 import { revisar, trabajo } from './trabajo.mjs'
 import { VERSION } from './compilar.mjs'
 
@@ -18,19 +20,33 @@ function copiar(valor,campo) {
   }
 }
 
-async function chequeo(escenas,{palabras,modulos,signal,alAvanzar,alAvisar}={}) {
+// Sin voces, los datos salen de las palabras escritas. Con voces, las grabaciones
+// se comprueban y completan lo que falte.
+async function datosDe(escenas,opciones) {
   escenas=copiar(escenas,'escenas')
-  palabras=copiar(palabras,'palabras')
-  return revisar(cargar(escenas,palabras,modulos),{modulos,signal,alAvanzar,alAvisar})
+  let palabras=copiar(opciones.palabras,'palabras')
+  const voces=copiar(opciones.voces,'voces')
+  const {modulos}=opciones
+  if(voces===undefined) return {datos:cargar(escenas,palabras,modulos)}
+  palabras??={}
+  validarEsquemas(escenas,palabras,modulos,voces)
+  const listas=await preparar(escenas,palabras,voces,opciones)
+  const huellas=Object.fromEntries(Object.entries(listas.grabadas).map(([toma,g])=>[toma,g.sha256]))
+  return {datos:cargar(escenas,listas.palabras,modulos,huellas),grabadas:listas.grabadas}
 }
 
-async function render(escenas,{palabras,trabajo:dir,modulos,ffmpeg,ffprobe,plazo,
-  signal,alAvanzar,alAvisar,candado}={}) {
+async function chequeo(escenas,opciones={}) {
+  const {modulos,signal,alAvanzar,alAvisar}=opciones
+  const {datos}=await datosDe(escenas,opciones)
+  return revisar(datos,{modulos,signal,alAvanzar,alAvisar})
+}
+
+async function render(escenas,opciones={}) {
+  const {trabajo:dir,modulos,ffmpeg,ffprobe,plazo,signal,alAvanzar,alAvisar,candado}=opciones
   if(typeof dir!=='string' || !dir.trim()) throw error('TRABAJO_FALTA',{campo:'trabajo'})
-  escenas=copiar(escenas,'escenas')
-  palabras=copiar(palabras,'palabras')
-  const datos=cargar(escenas,palabras,modulos)
-  const informes=await trabajo(dir,datos,undefined,{modulos,ffmpeg,ffprobe,plazo,signal,
+  const {datos,grabadas}=await datosDe(escenas,opciones)
+  const conVoz=grabadas && (async(l,carpeta,config)=>componer(l,carpeta,config,await senal(l,grabadas,config)))
+  const informes=await trabajo(dir,datos,conVoz,{modulos,ffmpeg,ffprobe,plazo,signal,
     alAvanzar,alAvisar,candado:candado??dir+'/render.lock',devolverLote:true})
   return {version:VERSION,salidas:informes.map(({id,sha256,informe})=>
     ({id,mp4:informe.mp4,sha256:sha256['salida.mp4'],informe}))}

@@ -9,6 +9,7 @@
   - The SBOM does not declare a license for anstyle 1.0.14, canvas 0.1.0, clap 4.6.7, clap_builder 4.6.7, clap_lex 1.1.1, cxxbridge-cmd 1.0.205, skia-fontations 0.0.0 or strsim 0.11.1, and it does not name Skia.
 - FFmpeg and FFprobe are external programs from https://ffmpeg.org/. The build with libx264 uses GPL. They are not redistributed.
 - The test PNGs are our own renders under Apache-2.0.
+- The word-time estimate in src/grabacion.mjs rewrites the method of ShortForge (https://github.com/federicoomartinok/shortforge, `cli/lib/cuts.mjs` and `engine/captions.mjs`), Apache-2.0.
 
 ## FTL obligations
 

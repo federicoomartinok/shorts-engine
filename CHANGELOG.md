@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- A spoken phrase slightly longer than 6 s no longer fails with a false `FRASE_AMBIGUA`: the check now splits it into equal pieces.
+
+- The video uses your recorded voice: put one `.wav`, `.m4a` or `.mp3` per take in `<folder>/voz/`, or pass `voces` to `chequear` and `renderizar`. `palabras.json` becomes optional; missing word times are estimated from the pauses, the letters and the punctuation. With recordings, `check` needs FFmpeg.
+
 - Measure the normalized mix and adjust gain with peak limiting when loudness misses the target by more than 0.3 LU. Unmeasurable audio and mixes still outside the 1 LU tolerance now fail before encoding.
 
 - The package installs a `shorts-engine` command: `check <folder>` validates `escenas.json` and `palabras.json`, and `render <folder>` renders them into `<folder>/build` or `--out`. New codes `CARPETA_FALTA`, `ARCHIVO_FALTA`, `JSON_INVALIDO` and `DESTINO_ES_ARCHIVO`. The sound is still test tones.

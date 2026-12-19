@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // El comando shorts-engine. El motor se usa por su API pública; de errores.mjs
 // salen el catálogo y los códigos de salida, los mismos de la demo.
-import { readFileSync,statSync } from 'node:fs'
+import { readFileSync,readdirSync,statSync } from 'node:fs'
 import { join,resolve } from 'node:path'
 import { setPriority } from 'node:os'
 import { parseArgs } from 'node:util'
@@ -9,14 +9,15 @@ import { chequear,renderizar,VERSION } from './index.mjs'
 import { diagnostico,conjunto,error,inesperado,salidaDemo } from './errores.mjs'
 
 const USO=`Usage:
-  shorts-engine check <folder>                  Check escenas.json and palabras.json
+  shorts-engine check <folder>                  Check escenas.json, voz/ and palabras.json
   shorts-engine render <folder> [--out <dir>]   Check and render into <folder>/build or <dir>
   shorts-engine --help | --version
+Recordings go in <folder>/voz/<take>.wav, .m4a or .mp3. With them, check needs FFmpeg.
 `
 const TONOS='Note: the sound is still test tones made from the word timings. Your voice is not used yet.'
 const ETAPAS={
   chequeo:'checking','ENTORNO ffmpeg':'checking FFmpeg',salida:'preparing audio',
-  CODIFICADOR:'encoding video',sondeo:'verifying video'
+  decodificación:'reading recordings',CODIFICADOR:'encoding video',sondeo:'verifying video'
 }
 
 function argumentos() {
@@ -45,7 +46,24 @@ function lugar(mensaje,texto) {
   return {linea:antes.length,columna:antes.at(-1).length+1}
 }
 
-// Lee los dos archivos y junta las fallas de ambos.
+const hayCarpeta=ruta=>statSync(ruta,{throwIfNoEntry:false})?.isDirectory()===true
+
+// De cada toma, su archivo en voz/. Sin la carpeta no hay grabaciones.
+function leerVoces(ruta) {
+  const dir=join(ruta,'voz')
+  if(!hayCarpeta(dir)) return
+  const tomas=new Map()
+  for(const nombre of readdirSync(dir).sort()) {
+    const toma=/^([^.].*)\.(?:wav|m4a|mp3)$/i.exec(nombre)?.[1]
+    if(toma) tomas.set(toma,[...tomas.get(toma)??[],nombre])
+  }
+  const repetidas=[...tomas].filter(([,n])=>n.length>1)
+  if(repetidas.length) throw conjunto(repetidas.map(([toma,n])=>
+    diagnostico('GRABACION_REPETIDA',{toma,archivos:n.join(', ')})))
+  return Object.fromEntries([...tomas].map(([toma,[n]])=>[toma,join(dir,n)]))
+}
+
+// Lee los archivos y junta las fallas de todos.
 function leerProyecto(ruta) {
   if(!statSync(ruta,{throwIfNoEntry:false})?.isDirectory()) throw error('CARPETA_FALTA',{ruta})
   const errores=[]
@@ -54,6 +72,8 @@ function leerProyecto(ruta) {
     try { texto=readFileSync(join(ruta,archivo),'utf8') }
     catch(e) {
       if(e.code!=='ENOENT') throw e
+      // Con grabaciones, los tiempos se estiman.
+      if(archivo==='palabras.json' && hayCarpeta(join(ruta,'voz'))) return
       errores.push(diagnostico('ARCHIVO_FALTA',{ruta,archivo}))
       return
     }
@@ -63,7 +83,7 @@ function leerProyecto(ruta) {
     catch(e) { errores.push(diagnostico('JSON_INVALIDO',{ruta,archivo,...lugar(e.message,texto)})) }
   })
   if(errores.length) throw conjunto(errores)
-  return {escenas,palabras}
+  return {escenas,palabras,voces:leerVoces(ruta)}
 }
 
 const linea=texto=>process.stderr.write(texto+'\n')
@@ -73,7 +93,8 @@ function avance() {
   return evento=>{
     if(evento.id) id=evento.id
     if(!Object.hasOwn(ETAPAS,evento.etapa)) return
-    const actual=(evento.etapa.startsWith('ENTORNO')?'':id+': ')+ETAPAS[evento.etapa]
+    const general=evento.etapa.startsWith('ENTORNO') || evento.etapa==='decodificación'
+    const actual=(general?'':id+': ')+ETAPAS[evento.etapa]
     if(actual!==anterior) linea(anterior=actual)
   }
 }
@@ -93,19 +114,19 @@ function mostrar(e) {
 }
 
 async function ejecutar({orden,carpeta,out},signal) {
-  const opciones={signal,alAvanzar:avance(),alAvisar:aviso=>linea('Warning '+aviso.codigo+': '+guia(aviso))}
-  if(orden==='render') linea(TONOS)
-  const {escenas,palabras}=leerProyecto(carpeta)
+  const opciones={signal,alAvanzar:avance(),alAvisar:aviso=>linea('Warning '+aviso.codigo+': '+guia(aviso)),
+    ffmpeg:process.env.MOTOR_FFMPEG || 'ffmpeg',ffprobe:process.env.MOTOR_FFPROBE || 'ffprobe',
+    plazo:Number(process.env.MOTOR_PLAZO_MS??30000)}
+  if(orden==='render' && !hayCarpeta(join(carpeta,'voz'))) linea(TONOS)
+  const {escenas,palabras,voces}=leerProyecto(carpeta)
   if(out && statSync(out,{throwIfNoEntry:false})?.isDirectory()===false)
     throw error('DESTINO_ES_ARCHIVO',{destino:out})
   if(orden==='check') {
-    await chequear(escenas,{...opciones,palabras})
+    await chequear(escenas,{...opciones,palabras,voces})
     console.log('Check passed.')
     return
   }
-  const {salidas}=await renderizar(escenas,{...opciones,palabras,trabajo:out,
-    ffmpeg:process.env.MOTOR_FFMPEG || 'ffmpeg',ffprobe:process.env.MOTOR_FFPROBE || 'ffprobe',
-    plazo:Number(process.env.MOTOR_PLAZO_MS??30000)})
+  const {salidas}=await renderizar(escenas,{...opciones,palabras,voces,trabajo:out})
   for(const {id,mp4} of salidas) console.log(id+' '+resolve(mp4))
 }
 

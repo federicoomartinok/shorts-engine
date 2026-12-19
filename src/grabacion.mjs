@@ -1,0 +1,214 @@
+// La voz grabada: cada toma se decodifica de a partes, se estiman los tiempos de
+// sus palabras y se ubica en la señal que se mezcla.
+// El método de los tiempos (pausas, reparto por letras, signos) es el de
+// ShortForge (cli/lib/cuts.mjs y engine/captions.mjs, Apache-2.0), reescrito.
+import { resolve } from 'node:path'
+import { error, diagnostico, conjunto, aviso, comprobar } from './errores.mjs'
+import { proceso } from './proceso.mjs'
+import { huella } from './huella.mjs'
+import { separar } from './subtitulos.mjs'
+import { porCuadro, TASA } from './reloj.mjs'
+
+const MAXIMO=3600*TASA
+const TRAMO=TASA/100 // un nivel cada 10 ms
+const PAUSA=15 // en tramos: más corto es el cierre de una consonante
+const DEBAJO=30 // dB bajo la voz que cuentan como silencio
+const PISO=-60 // dBFS: algo más débil no es voz
+const MARGEN=TASA/20 // tras el final detectado de la voz
+const CERCA=TASA // habla entre un signo y la pausa que puede tomar
+export const FUNDIDO=TASA/200
+// Letras por segundo de habla, sin las pausas.
+export const RITMO=Object.freeze({minimo:4,maximo:28})
+
+// Entrega el audio de un archivo en mono, 48 kHz y coma flotante, de a partes.
+export async function decodificar(ruta,config,recibir) {
+  let muestras=0
+  await proceso('decodificación',['-v','error','-i','file:'+resolve(ruta),'-map','0:a:0',
+    '-t','3601','-ac','1','-ar',String(TASA),'-c:a','pcm_f32le','-f','f32le','-'],
+  {...config,bloque:TRAMO*4,cola:null,recibir(b) {
+    const x=new Float32Array(b.buffer,b.byteOffset,b.length/4)
+    muestras+=x.length
+    if(muestras>MAXIMO) throw error('GRABACION_LARGA')
+    recibir(x)
+  }})
+  return muestras
+}
+
+// Los niveles en dB de cada tramo. Solo se guarda un número cada 10 ms.
+export function medidor() {
+  const niveles=[]
+  let suma=0, n=0, muestras=0
+  const cerrar=()=>{ niveles.push(10*Math.log10(suma/n||1e-12)); suma=n=0 }
+  return {
+    recibir(x) {
+      for(const v of x) {
+        suma+=v*v
+        muestras++
+        if(++n===TRAMO) cerrar()
+      }
+    },
+    terminar() {
+      if(n) cerrar()
+      return {niveles,muestras}
+    }
+  }
+}
+
+// Dónde empieza y termina la voz y sus pausas, en muestras. null si es muda.
+export function escuchar({niveles,muestras}) {
+  const orden=[...niveles].sort((a,b)=>a-b)
+  if(!(orden.at(-1)>PISO)) return null
+  // La voz sale de los tramos fuertes, así un golpe no la fija. Con muy poca
+  // voz en mucho silencio, del más fuerte.
+  const alto=orden[Math.floor(orden.length*0.95)]
+  const fuerte=v=>v>=(alto>PISO?alto:orden.at(-1))-DEBAJO
+  const primero=niveles.findIndex(fuerte), ultimo=niveles.findLastIndex(fuerte)
+  const pausas=[]
+  let desde
+  for(let i=primero;i<=ultimo;i++) {
+    if(!fuerte(niveles[i])) desde??=i
+    else if(desde!==undefined) {
+      if(i-desde>=PAUSA) pausas.push([desde*TRAMO,i*TRAMO])
+      desde=undefined
+    }
+  }
+  return {inicio:primero*TRAMO,fin:Math.min(muestras,(ultimo+1)*TRAMO),muestras,pausas}
+}
+
+// Un número se dice con unas tres letras por cifra. Nada pesa cero.
+const letras=p=>Math.max(1,p.replace(/\p{N}/gu,'xxx').replace(/[^\p{L}]/gu,'').length)
+const MARCA=/[.;:!?,…]["'»”’)]*$/
+
+// Empareja signos y pausas, ambos en orden: tantos como caigan a menos de CERCA
+// y, entre esos, los más cercanos.
+function emparejar(signos,pausas) {
+  const mejor=(a,b)=>a.pares.length!==b.pares.length ? a.pares.length>b.pares.length : a.error<b.error
+  let fila=Array.from({length:pausas.length+1},()=>({pares:[],error:0}))
+  for(const signo of signos) {
+    const sigue=[fila[0]]
+    pausas.forEach((dicho,j)=>{
+      let elegido=mejor(fila[j+1],sigue[j]) ? fila[j+1] : sigue[j]
+      const lejos=Math.abs(dicho-signo.esperado)
+      const toma={pares:[...fila[j].pares,{letras:signo.letras,dicho}],error:fila[j].error+lejos}
+      if(lejos<=CERCA && mejor(toma,elegido)) elegido=toma
+      sigue.push(elegido)
+    })
+    fila=sigue
+  }
+  return fila.at(-1).pares
+}
+
+// Los tiempos estimados de las palabras de una frase, en muestras de la toma.
+// Solo se reparte el tiempo hablado.
+export function estimar(frase,{inicio,fin,muestras,pausas}) {
+  const tramos=[]
+  let desde=inicio
+  for(const [a,b] of pausas) { tramos.push([desde,a]); desde=b }
+  tramos.push([desde,fin])
+  let total=0
+  const finales=tramos.map(([a,b])=>total+=b-a)
+  // La muestra donde van s muestras habladas. Justo en una pausa, una palabra
+  // empieza después de ella y termina antes.
+  const reloj=(s,empieza)=>{
+    for(const [a,b] of tramos) {
+      if(empieza ? s<b-a : s<=b-a) return a+s
+      s-=b-a
+    }
+    return fin
+  }
+  const palabras=separar(frase.normalize('NFC'))
+  const pesos=palabras.map(letras), todas=pesos.reduce((s,n)=>s+n,0)
+  let van=0
+  const acumuladas=pesos.map(n=>van+=n)
+  const signos=palabras.slice(0,-1).flatMap((p,i)=>
+    MARCA.test(p) ? [{letras:acumuladas[i],esperado:total*acumuladas[i]/todas}] : [])
+  const sabidos=[{letras:0,dicho:0},...emparejar(signos,finales.slice(0,-1)),{letras:todas,dicho:total}]
+  const dicho=n=>{
+    const k=sabidos.findIndex((s,i)=>i && s.letras>=n)
+    const a=sabidos[k-1], b=sabidos[k]
+    return a.dicho+(b.dicho-a.dicho)*(n-a.letras)/(b.letras-a.letras)
+  }
+  let anterior=0
+  return palabras.map((palabra,i)=>{
+    const inicio=Math.max(anterior,Math.round(reloj(dicho(acumuladas[i]-pesos[i]),true)))
+    let final=Math.round(reloj(dicho(acumuladas[i]),false))
+    if(i===palabras.length-1) final=Math.min(muestras,fin+MARGEN)
+    anterior=Math.max(inicio+1,final)
+    return {palabra,inicio,fin:anterior}
+  })
+}
+
+export const ritmo=(frase,{inicio,fin,pausas})=>
+  separar(frase).reduce((s,p)=>s+letras(p),0)*TASA/pausas.reduce((n,[a,b])=>n-(b-a),fin-inicio)
+
+async function escucharArchivo(toma,ruta,config) {
+  const ilegible=()=>diagnostico('GRABACION_ILEGIBLE',{toma})
+  let sha256
+  try { sha256=await huella(ruta) }
+  catch(e) {
+    if(!['ENOENT','EISDIR','EACCES','EPERM'].includes(e.code)) throw e
+    return {falla:ilegible()}
+  }
+  const medida=medidor()
+  let finita=true
+  try {
+    await decodificar(ruta,config,x=>{
+      finita&&=x.every(Number.isFinite)
+      medida.recibir(x)
+    })
+  } catch(e) {
+    if(e.codigo==='PROCESO_FALLIDO') return {falla:ilegible()}
+    if(e.codigo==='GRABACION_LARGA') return {falla:diagnostico('GRABACION_LARGA',{toma})}
+    throw e
+  }
+  const {niveles,muestras}=medida.terminar()
+  if(!muestras || !finita) return {falla:ilegible()}
+  const oido=escuchar({niveles,muestras})
+  return oido ? {sha256,oido} : {falla:diagnostico('GRABACION_MUDA',{toma})}
+}
+
+// Comprueba las grabaciones de un guion ya validado contra su esquema y completa
+// las palabras que no estén escritas.
+export async function preparar(guion,palabras,voces,{alAvisar,...config}) {
+  const frases=new Map()
+  for(const e of guion.escenas) for(const {toma,frase} of e.voz) if(!frases.has(toma)) frases.set(toma,frase)
+  const faltan=[...frases.keys()].filter(t=>!Object.hasOwn(voces,t))
+  if(faltan.length) throw conjunto([diagnostico('GRABACION_FALTA',{faltan})])
+  for(const toma of Object.keys(voces))
+    if(!frases.has(toma)) await alAvisar?.(aviso('GRABACION_SIN_USO',{toma}))
+  const errores=[], estimadas={}, grabadas={}
+  for(const [toma,frase] of frases) {
+    comprobar(config.signal)
+    const ruta=resolve(voces[toma])
+    const {falla,sha256,oido}=await escucharArchivo(toma,ruta,config)
+    if(falla) { errores.push(falla); continue }
+    grabadas[toma]={ruta,sha256,muestras:oido.muestras}
+    if(!Object.hasOwn(palabras,toma)) estimadas[toma]=estimar(frase,oido)
+    const letrasPorSegundo=ritmo(frase,oido)
+    if(!(letrasPorSegundo>=RITMO.minimo && letrasPorSegundo<=RITMO.maximo))
+      await alAvisar?.(aviso('RITMO_DUDOSO',{toma,ritmo:letrasPorSegundo.toFixed(1),...RITMO}))
+  }
+  if(errores.length) throw conjunto(errores)
+  return {palabras:{...palabras,...estimadas},grabadas}
+}
+
+// La señal que se mezcla: silencio y cada toma en su muestra, con un fundido
+// corto en los cortes.
+export async function senal(l,grabadas,config) {
+  const audio=new Float32Array(l.cuadros*porCuadro(l.fps))
+  for(const e of l.escenas) for(const {toma,muestra,largo} of e.voz) {
+    const {ruta,sha256,muestras}=grabadas[toma]
+    const intacta=async()=>{
+      const actual=await huella(ruta).catch(()=>null)
+      if(actual!==sha256) throw error('GRABACION_MODIFICADA',{toma})
+    }
+    await intacta()
+    const n=Math.min(largo,muestras,audio.length-muestra)
+    let i=0
+    await decodificar(ruta,config,x=>{
+      for(let k=0;k<x.length && i<n;k++,i++) audio[muestra+i]=x[k]*Math.min(1,i/FUNDIDO,(n-1-i)/FUNDIDO)
+    })
+    await intacta()
+  }
+  return Buffer.from(audio.buffer)
+}
