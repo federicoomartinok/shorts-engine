@@ -55,13 +55,15 @@ function cuadro(foto,{width:w,height:h}) {
   return lienzo
 }
 
+componer.campos={titulo:'titulo',subtitulos:true}
+
 export const imagen=Object.freeze({
   nombre:'imagen',version:1,dibujaCapas:true,imagen:p=>p.imagen,ejemplo:{imagen:'foto'},
   esquema:{type:'object',additionalProperties:false,required:['imagen'],properties:{
     imagen:{type:'string',pattern:VISIBLE},titulo:{type:'string',pattern:VISIBLE},
     lugar:{enum:['arriba','centro','abajo']},placa:{type:'boolean'}
   }},
-  campos:{titulo:'titulo',subtitulos:true},ajuste,
+  ajuste,
   componer:{horizontal:componer,vertical:componer},
   dibujar(ctx,f,textos,{escena,imagen,cache}) {
     cache.cuadro??=cuadro(imagen,ctx.canvas)

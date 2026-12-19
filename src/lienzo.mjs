@@ -28,6 +28,7 @@ export async function comprobar(l,modulos=MODULOS,signal,originales) {
   const errores=[]
   l.escenas.forEach((e,i)=>{
     const modulo=modulos[e.anim]
+    const {campos}=modulo.componer[l.formato]
     const problema=modulo.ajuste?.(l,e)
     if (problema) errores.push(problema)
     try {
@@ -41,7 +42,7 @@ export async function comprobar(l,modulos=MODULOS,signal,originales) {
         catch(fallo) {
           if (!deAjuste(fallo)) throw fallo
           const [{codigo,cuadro,lineas,maximo,size,minimo}]=fallo.errores
-          const pista=modulo.campos && orientar(modulos,modulo.campos,t.id,l,e,originales?.[i],rec,validar)
+          const pista=campos && orientar(modulos,campos,t.id,l,e,originales?.[i],rec,validar)
           errores.push(pista ? errorTexto(l,e,t.id,cuadro,codigo,
             {lineas,maximo,size,minimo,...pista}).errores[0] : fallo.errores[0])
         }
