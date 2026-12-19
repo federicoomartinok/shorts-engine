@@ -39,6 +39,11 @@ for (const formato of EN_PRUEBA) test(formato+': máster, fallos de pistas y can
   const original=huella()
   const datos=await inspeccionar(master)
   const linea=JSON.parse(readFileSync(dir+'/linea.json'))
+  console.log('Demo',formato,linea.hashAudio,linea.hashFirmas)
+  if(process.platform==='win32') {
+    assert.ok(linea.hashAudio.startsWith('cb4d453f'))
+    assert.ok(linea.hashFirmas.startsWith(formato==='horizontal'?'5f53c6c1':'e97ebb77'))
+  }
   pistas(datos,linea)
   for (const [cambiar,error] of [
     [d=>d.streams.pop(),/dos pistas/],
