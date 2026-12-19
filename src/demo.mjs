@@ -1,4 +1,3 @@
-import { readFileSync } from 'node:fs'
 import { salidaDemo } from './errores.mjs'
 import { trabajo } from './trabajo.mjs'
 import { leer } from './leer.mjs'
@@ -26,8 +25,6 @@ try {
     console.log(informe)
     console.log('MP4 aprobado',informe.mp4)
   }
-  for(const {id,sha256} of JSON.parse(readFileSync('build/demo/aprobado.json')).salidas)
-    console.log('HASH',id,sha256['firmas.bin'],sha256['mezcla.wav'])
 }
 catch(e) {
   console.error(e.message)
