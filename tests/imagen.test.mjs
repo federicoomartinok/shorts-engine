@@ -59,7 +59,10 @@ function comprobar(ctx,w,h,rojo) {
     const borde=[pixel(ctx,0,y?0:H/2),pixel(ctx,W-1,y?0:H/2)]
     assert.deepEqual(borde.map(p=>p[3]),[255,255])
     assert.notDeepEqual(...borde)
-    assert.ok(borde[0][0]>=98 && borde[1][0]>=rojo-4,JSON.stringify(borde))
+    for (const [i,original] of [102,rojo].entries()) {
+      assert.ok(borde[i][0]<original)
+      assert.ok(Math.abs(borde[i][0]-(original*0.55+8*0.45))<=2,JSON.stringify(borde))
+    }
     return borde
   }
 }
@@ -91,11 +94,19 @@ test('detecta desplazamiento, deformación, recorte y sustitución',()=>{
   const ctx=createCanvas(1920,1080).getContext('2d')
   const c=createCanvas(1080,1080)
   patron('#965050')(c.getContext('2d'),1080,1080)
-  for (const args of [[422,0],[420,0,1040,1080],[30,30,1020,1020,420,0,1080,1080],[420,0]]) {
+  function pintar(...args) {
     ctx.reset()
     ctx.drawImage(c,0,0,1920,1080)
+    ctx.fillStyle='#082F3573'
+    ctx.fillRect(0,0,1920,1080)
     ctx.drawImage(c,...args)
-    assert.throws(()=>comprobar(ctx,1080,1080,args[0]===420 && args.length===2?220:150),assert.AssertionError)
+  }
+  pintar(420,0)
+  comprobar(ctx,1080,1080,150)
+  assert.throws(()=>comprobar(ctx,1080,1080,220),assert.AssertionError)
+  for (const args of [[422,0],[420,0,1040,1080],[30,30,1020,1020,420,0,1080,1080]]) {
+    pintar(...args)
+    assert.throws(()=>comprobar(ctx,1080,1080,150),assert.AssertionError)
   }
 })
 
@@ -143,7 +154,19 @@ test('título y placa sobre tres fondos',async t=>{
         d.dibujar(e.inicio)
         const [titulo]=imagen.componer[l.formato]({escena:e,linea:l,parametros:p},l.zona,recursos(l.fuente))
         const {x,y}=titulo.renglones[0]
-        assert.ok(Math.abs((y-y0)/(y1-y0)-{arriba:0.3,centro:0.5,abajo:0.75}[lugar])<0.1)
+        const conPlaca=imagen.componer[l.formato]({escena:e,linea:l,parametros:{...p,placa:true}},l.zona,recursos(l.fuente))
+        const {c,d:fin}=conPlaca[0].rect
+        assert.equal(y,conPlaca[0].renglones[0].y)
+        if (lugar==='arriba') assert.equal(c,y0)
+        if (lugar==='centro') assert.ok(Math.abs(c+fin-y0-y1)<=1)
+        if (lugar==='abajo') {
+          const texto='Una casa azul '.repeat(l.formato==='vertical'?3:5).trim()
+          const escena={...e,subtitulos:[{inicio:0,fin:2,texto,renglones:2}]}
+          const [sub]=imagen.componer[l.formato]({escena,linea:l,parametros:{}},l.zona,recursos(l.fuente))
+          assert.equal(sub.renglones.length,2)
+          assert.equal(sub.size,l.formato==='vertical'?72:60)
+          assert.equal(sub.rect.c-fin,16)
+        }
         assert.equal(!!titulo.rect,placa)
         if (placa) {
           const {a,c}=titulo.rect
@@ -169,8 +192,40 @@ test('marcador, dos líneas de título, sello y dos de subtítulos',async t=>{
     const textos=imagen.componer[l.formato]({escena:e,linea:l,parametros:e.parametros},l.zona,recursos(l.fuente))
     assert.deepEqual(textos.map(t=>[t.id,t.renglones.length,!!t.rect]),
       [['marcador-0',1,true],['titulo',2,true],['subtitulo-0',2,true],['sello',1,true]])
+    assert.equal(textos[1].rect.c-textos[0].rect.d,16)
+    e.parametros.lugar='abajo'
+    await validar(l)
+    const [,abajo]=imagen.componer[l.formato]({escena:e,linea:l,parametros:e.parametros},l.zona,recursos(l.fuente))
+    assert.equal(textos[3].rect.c-abajo.rect.d,16)
     e.subtitulos[0].texto='W'.repeat(200)
     await assert.rejects(validar(l),err=>err.errores[0].campo==='subtitulos' && err.errores[0].entran>0)
+  }
+})
+
+test('placas estables con tildes y descendentes',async t=>{
+  const {foto,revisar}=proyecto(t)
+  foto('luz',1080,1080,'white')
+  for (const l of await revisar(['luz'])) {
+    const [e]=l.escenas, rec=recursos(l.fuente)
+    const frases=['Tres corazones','Águila, un color']
+    e.subtitulos=frases.map((texto,i)=>({texto,inicio:i,fin:i+1}))
+    const placas=[]
+    for (const titulo of frases) {
+      e.parametros.titulo=titulo
+      await validar(l)
+      const textos=imagen.componer[l.formato]({escena:e,linea:l,parametros:e.parametros},l.zona,rec)
+      for (const {rect,size,renglones:[{texto,x,y}]} of textos) {
+        const m=rec.medir(texto,size)
+        assert.equal(rect.a,Math.floor(x-m.actualBoundingBoxLeft)-24)
+        assert.equal(rect.b,Math.ceil(x+m.actualBoundingBoxRight)+24)
+        assert.ok(rect.c<y-m.actualBoundingBoxAscent && rect.d>y+m.actualBoundingBoxDescent)
+      }
+      const [tit,a,b]=textos.map(({size,rect:{c,d}})=>[size,c,d])
+      assert.deepEqual(a,b)
+      assert.equal(a[2],l.zona.y1)
+      placas.push(tit)
+    }
+    assert.deepEqual(...placas)
   }
 })
 

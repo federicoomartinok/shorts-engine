@@ -11,29 +11,54 @@ function ajuste({imagenes,formato,salida},{id,parametros:{imagen}}) {
     minAncho:Math.ceil(ancho*minimo),minAlto:Math.ceil(alto*minimo)})
 }
 
+// La línea reserva siempre el acento y el descendente, incluso sin placa.
+function medidas(size,lineas) {
+  const ascenso=Math.ceil(size*0.92), descenso=Math.ceil(size*0.24)
+  const paso=ascenso+descenso
+  return {base:ascenso+8,paso,alto:lineas*paso+16}
+}
+
 function componer(p,z,rec) {
   const {linea:{formato},escena:e,parametros:{titulo,lugar='arriba',placa=true}}=p
   const {marcador,sello}=capas[formato](p,z,rec)
   const vertical=formato==='vertical', piso=FORMATOS[formato].minimo
-  const x=Math.round((z.x0+z.x1)/2), ancho=2*Math.min(x-z.x0,z.x1-x)-40
-  const textos=marcador()
+  const x=Math.round((z.x0+z.x1)/2), ancho=2*Math.min(x-z.x0,z.x1-x)-48
+  const nominal=vertical?72:60, aire=16
+  const textos=marcador(), sellos=sello()
+  const pie=z.y1-medidas(nominal,2).alto
+  const limite=Math.min(pie,...sellos.map(t=>t.rect.c))
+  let inicio=z.y0
+
+  function ubicar(t,c) {
+    const {base,paso,alto}=medidas(t.size,t.renglones.length)
+    t.renglones.forEach((r,i)=>r.y=c+base+i*paso)
+    if (placa) {
+      const cajas=trozos(t,t.desde,e).map(r=>caja(rec.medir(r.texto,t.size),r.x,r.y))
+      t.rect={a:Math.floor(Math.min(...cajas.map(r=>r.a)))-24,b:Math.ceil(Math.max(...cajas.map(r=>r.b)))+24,
+        c,d:c+alto}
+      t.placa=colores.fondo+'eb'
+      t.color=colores.tinta
+    }
+    return c+alto
+  }
+
+  for (const t of textos) {
+    const borde=ubicar(t,t.renglones[0].y-medidas(t.size,1).base)
+    inicio=Math.max(inicio,borde+aire)
+  }
   if (titulo) {
-    const {size,renglones,pasos}=rec.ajustar(titulo,{ancho,nominal:vertical?76:84,piso,maximo:2})
-    const altura={arriba:0.31,centro:0.5,abajo:0.74}[lugar]
-    let y=Math.round(z.y0+(z.y1-z.y0)*altura+size*0.34-pasos.reduce((a,b)=>a+b,0)/2)
-    textos.push({id:'titulo',desde:e.inicio,hasta:e.fin,size,maximo:2,
-      renglones:renglones.map((texto,i)=>({texto,x,y:y+=pasos[i-1]??0}))})
+    const {size,renglones}=rec.ajustar(titulo,{ancho,nominal:vertical?76:84,piso,maximo:2})
+    const {alto}=medidas(size,renglones.length)
+    const t={id:'titulo',desde:e.inicio,hasta:e.fin,size,maximo:2,renglones:renglones.map(texto=>({texto,x}))}
+    ubicar(t,{arriba:inicio,centro:Math.round((z.y0+z.y1-alto)/2),abajo:limite-aire-alto}[lugar])
+    textos.push(t)
   }
-  e.subtitulos.forEach((s,i)=>textos.push(capas.grupo({...s,renglones:s.renglones??1,enfasis:s.enfasis??[]},
-    i,{x,y:z.y1-48,ancho,nominal:vertical?58:48,piso},rec)))
-  if (placa) for (const t of textos) {
-    const cajas=trozos(t,t.desde,e).map(r=>caja(rec.medir(r.texto,t.size),r.x,r.y))
-    t.rect={a:Math.floor(Math.min(...cajas.map(r=>r.a)))-18,b:Math.ceil(Math.max(...cajas.map(r=>r.b)))+18,
-      c:Math.floor(Math.min(...cajas.map(r=>r.c)))-12,d:Math.ceil(Math.max(...cajas.map(r=>r.d)))+12}
-    t.placa=colores.fondo+'eb'
-    t.color=colores.tinta
-  }
-  return [...textos,...sello()]
+  e.subtitulos.forEach((s,i)=>{
+    const t=capas.grupo({...s,renglones:s.renglones??1,enfasis:s.enfasis??[]},i,{x,y:z.y1,ancho,nominal,piso},rec)
+    ubicar(t,z.y1-medidas(t.size,t.renglones.length).alto)
+    textos.push(t)
+  })
+  return [...textos,...sellos]
 }
 
 function cuadro(foto,{width:w,height:h}) {
@@ -49,7 +74,9 @@ function cuadro(foto,{width:w,height:h}) {
     const k=Math.max((w/8+32)/a,(h/8+32)/b)
     c.filter='blur(4px)'
     c.drawImage(foto,(w/8-a*k)/2,(h/8-b*k)/2,a*k,b*k)
+    ctx.globalAlpha=0.55
     ctx.drawImage(fondo,0,0,w,h)
+    ctx.globalAlpha=1
     ctx.drawImage(foto,x,y,a*escala,b*escala)
   }
   return lienzo
