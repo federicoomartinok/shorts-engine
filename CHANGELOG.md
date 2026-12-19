@@ -2,10 +2,6 @@
 
 ## Unreleased
 
-- Checks and renders now copy both inputs before validation. Uncopyable values such as functions raise `ENTRADA_NO_COPIABLE`.
-- A slow progress callback can finish after the child exits without triggering the inactivity timeout.
-- Ctrl+C stops the demo immediately during checks. After checks it cancels with cleanup and exit code 130.
-
 - The unpublished package exposes `chequear`, `renderizar`, `entorno` and `VERSION` from any working directory. Library calls accept progress and warning callbacks, cancellation and per-call tool settings. The demo handles console output and process signals.
 
 - Peak memory during visibility checks no longer grows with the total volume of pixel data read across all scenes. `compilar` is now asynchronous.

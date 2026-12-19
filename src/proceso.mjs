@@ -68,8 +68,8 @@ export function proceso(etapa,args,{
     })
     let aviso
     hijo.once('close',async (codigo,senial)=>{
-      clearTimeout(timer)
       await aviso
+      clearTimeout(timer)
       signal?.removeEventListener('abort',abortar)
       if (fallo instanceof Error) return reject(fallo)
       if (!fallo && usados && usados===cola) {
