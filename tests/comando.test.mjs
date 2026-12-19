@@ -94,7 +94,7 @@ test('el comando conserva la medida y el límite de AUDIO_BANDA',t=>{
   `
   const r=correr(['check','mi vídeo'],{cwd,antes})
   assert.equal(r.status,1)
-  assert.match(r.stderr,/AUDIO_BANDA: Video compression changed the sound\. .*FFmpeg 9\.1 and report this error \(audio band 1, 0\.013104 RMS, limit 0\.01\)\./)
+  assert.match(r.stderr,/AUDIO_BANDA: Video compression changed the sound\. Your recording is fine\. Use FFmpeg 9\.1\. If you already do, report this error \(audio band 1, 0\.013104 RMS, limit 0\.01\)\./)
 })
 
 test('check no escribe ni arranca procesos',t=>{
