@@ -92,14 +92,18 @@ export const desvioMaximo = fps => Math.min(porCuadro(fps),1600)
 
 // Una señal periódica puede coincidir en más de una posición. La igualdad
 // por bandas no resuelve esa ambigüedad temporal.
-// Se busca ambigüedad por frase en tramos de hasta seis segundos.
+// Se busca ambigüedad por frase en tramos iguales de hasta seis segundos. Un
+// resto corto se parece a sí mismo unos milisegundos más allá y daría por
+// ambiguo un audio correcto.
 // Se difiere el diagnóstico para dar prioridad al de las marcas.
 export function frases(escenas,fps=30) {
-  const tomas=escenas.flatMap(e=>e.voz.map(v=>({
-    escena:e.id,toma:v.toma,id:e.id+' toma '+v.toma,inicio:v.palabras[0].muestra,fin:v.muestra+v.largo
-  })))
   const tope=desvioMaximo(fps)
   const audio=new Float32Array(6*48000)
+  const tomas=escenas.flatMap(e=>e.voz.map(v=>{
+    const inicio=v.palabras[0].muestra, fin=v.muestra+v.largo
+    const tramo=Math.ceil((fin-inicio)/Math.ceil((fin-inicio)/audio.length))
+    return {escena:e.id,toma:v.toma,id:e.id+' toma '+v.toma,inicio,fin,tramo}
+  }))
   const mezcla=new Float32Array(audio.length)
   let muestra=0,indice=0,usados=0,ambigua,corrida
   return {
@@ -110,7 +114,7 @@ export function frases(escenas,fps=30) {
         const fin=muestra+1===toma.fin
         audio[usados]=pares[i]
         mezcla[usados++]=pares[i+1]
-        if(fin || usados===audio.length) {
+        if(fin || usados===toma.tramo) {
           // Solo el silencio digital carece de referencia temporal. Revisar
           // todas las muestras, incluso las que no toma la correlación.
           if(mezcla.subarray(0,usados).some(x=>x!==0)) {
