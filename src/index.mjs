@@ -26,12 +26,14 @@ async function datosDe(escenas,opciones) {
   escenas=copiar(escenas,'escenas')
   let palabras=copiar(opciones.palabras,'palabras')
   const voces=copiar(opciones.voces,'voces')
-  const {modulos}=opciones
-  if(voces===undefined) return {datos:cargar(escenas,palabras,modulos)}
+  const {modulos,grabacion}=opciones
+  if(grabacion!==undefined && voces!==undefined) throw error('FUENTES_DE_VOZ',{archivos:'grabacion, voces'})
+  if(voces===undefined && grabacion===undefined) return {datos:cargar(escenas,palabras,modulos)}
   palabras??={}
-  validarEsquemas(escenas,palabras,modulos,voces)
+  validarEsquemas(escenas,palabras,modulos,grabacion===undefined?voces:{grabacion})
   const listas=await preparar(escenas,palabras,voces,opciones)
-  const huellas=Object.fromEntries(Object.entries(listas.grabadas).map(([toma,g])=>[toma,g.sha256]))
+  const huellas=Object.fromEntries(Object.entries(listas.grabadas).map(([toma,g])=>
+    [toma,g.desde===undefined?g.sha256:[g.sha256,g.desde,g.muestras]]))
   return {datos:cargar(escenas,listas.palabras,modulos,huellas),grabadas:listas.grabadas}
 }
 

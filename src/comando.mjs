@@ -9,10 +9,11 @@ import { chequear,renderizar,VERSION } from './index.mjs'
 import { diagnostico,conjunto,error,inesperado,salidaDemo } from './errores.mjs'
 
 const USO=`Usage:
-  shorts-engine check <folder>                  Check escenas.json, voz/ and palabras.json
+  shorts-engine check <folder>                  Check the script, recordings and word timings
   shorts-engine render <folder> [--out <dir>]   Check and render into <folder>/build or <dir>
   shorts-engine --help | --version
-Recordings go in <folder>/voz/<take>.wav, .m4a or .mp3. With them, check needs FFmpeg.
+Save voz.wav, voz.m4a or voz.mp3 next to escenas.json. Pause one second between phrases,
+never in the middle. Or use one file per take in voz/ instead. Recordings need FFmpeg.
 `
 const TONOS='Note: the sound is still test tones made from the word timings. Your voice is not used yet.'
 const ETAPAS={
@@ -48,7 +49,7 @@ function lugar(mensaje,texto) {
 
 const hayCarpeta=ruta=>statSync(ruta,{throwIfNoEntry:false})?.isDirectory()===true
 
-// De cada toma, su archivo en voz/. Sin la carpeta no hay grabaciones.
+// De cada toma, su archivo en voz/.
 function leerVoces(ruta) {
   const dir=join(ruta,'voz')
   if(!hayCarpeta(dir)) return
@@ -66,6 +67,10 @@ function leerVoces(ruta) {
 // Lee los archivos y junta las fallas de todos.
 function leerProyecto(ruta) {
   if(!statSync(ruta,{throwIfNoEntry:false})?.isDirectory()) throw error('CARPETA_FALTA',{ruta})
+  const fuentes=readdirSync(ruta).filter(n=>/^voz\.(wav|m4a|mp3)$/i.test(n)).sort()
+  const grabacion=fuentes.length?join(ruta,fuentes[0]):undefined
+  if(hayCarpeta(join(ruta,'voz'))) fuentes.push('voz/')
+  if(fuentes.length>1) throw error('FUENTES_DE_VOZ',{archivos:fuentes.join(', ')})
   const errores=[]
   const [escenas,palabras]=['escenas.json','palabras.json'].map(archivo=>{
     let texto
@@ -73,7 +78,7 @@ function leerProyecto(ruta) {
     catch(e) {
       if(e.code!=='ENOENT') throw e
       // Con grabaciones, los tiempos se estiman.
-      if(archivo==='palabras.json' && hayCarpeta(join(ruta,'voz'))) return
+      if(archivo==='palabras.json' && fuentes.length) return
       errores.push(diagnostico('ARCHIVO_FALTA',{ruta,archivo}))
       return
     }
@@ -83,7 +88,7 @@ function leerProyecto(ruta) {
     catch(e) { errores.push(diagnostico('JSON_INVALIDO',{ruta,archivo,...lugar(e.message,texto)})) }
   })
   if(errores.length) throw conjunto(errores)
-  return {escenas,palabras,voces:leerVoces(ruta)}
+  return {escenas,palabras,voces:leerVoces(ruta),grabacion}
 }
 
 const linea=texto=>process.stderr.write(texto+'\n')
@@ -117,8 +122,9 @@ async function ejecutar({orden,carpeta,out},signal) {
   const opciones={signal,alAvanzar:avance(),alAvisar:aviso=>linea('Warning '+aviso.codigo+': '+guia(aviso)),
     ffmpeg:process.env.MOTOR_FFMPEG || 'ffmpeg',ffprobe:process.env.MOTOR_FFPROBE || 'ffprobe',
     plazo:Number(process.env.MOTOR_PLAZO_MS??30000)}
-  if(orden==='render' && !hayCarpeta(join(carpeta,'voz'))) linea(TONOS)
-  const {escenas,palabras,voces}=leerProyecto(carpeta)
+  const {escenas,palabras,voces,grabacion}=leerProyecto(carpeta)
+  if(orden==='render' && !voces && !grabacion) linea(TONOS)
+  opciones.grabacion=grabacion
   if(out && statSync(out,{throwIfNoEntry:false})?.isDirectory()===false)
     throw error('DESTINO_ES_ARCHIVO',{destino:out})
   if(orden==='check') {
