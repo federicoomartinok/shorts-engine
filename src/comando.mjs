@@ -96,8 +96,6 @@ async function ejecutar({orden,carpeta,out},signal) {
   const opciones={signal,alAvanzar:avance(),alAvisar:aviso=>linea('Warning '+aviso.codigo+': '+guia(aviso))}
   if(orden==='render') linea(TONOS)
   const {escenas,palabras}=leerProyecto(carpeta)
-  if(out && statSync(out,{throwIfNoEntry:false})?.isDirectory()===false)
-    throw error('DESTINO_ES_ARCHIVO',{destino:out})
   if(orden==='check') {
     await chequear(escenas,{...opciones,palabras})
     console.log('Check passed.')
@@ -121,9 +119,7 @@ else {
   process.on('SIGINT',abortar)
   process.on('SIGTERM',abortar)
   try {
-    // Bajar la prioridad ayuda, no es un requisito.
-    try { setPriority(10) }
-    catch(e) { if(!['EACCES','EPERM'].includes(e.info?.code)) throw e }
+    setPriority(10)
     await ejecutar(pedido,control.signal)
   } catch(e) {
     const propio=e.errores?e:inesperado(e)
