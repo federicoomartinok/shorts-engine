@@ -214,12 +214,12 @@ test(etapa+': la CPU y los cuadros no renuevan el plazo sin avance de audio',asy
     function trabajar(){
       const hasta=Date.now()+50
       while(Date.now()<hasta) {}
-      console.log('out_time_us=42')
+      if(process.argv[1]==='audio') console.log('out_time_us=42')
       console.error('frame='+(++frame)+' time=00:00:00.00')
       if(Date.now()<fin) setImmediate(trabajar)
     }
     trabajar()`
-  await assert.rejects(proceso(etapa,['-e',hijo],{
+  await assert.rejects(proceso(etapa,['-e',hijo,etapa],{
     bin:process.execPath,progreso:etapa!=='CODIFICADOR',plazo:1200,signal:AbortSignal.timeout(8000),
     cuadros:{total:1,dibujar:()=>Buffer.alloc(1024)}
   }),e=>{
@@ -240,5 +240,18 @@ test('CODIFICADOR: el tiempo de salida creciente renueva el plazo',async()=>{
     },100)`
   await proceso('CODIFICADOR',['-e',hijo],{
     bin:process.execPath,plazo:1200,signal:AbortSignal.timeout(8000)
+  })
+})
+
+test('CODIFICADOR: el primer y el ultimo cuadro dan tiempo para abrir y cerrar',async()=>{
+  const hijo=`
+    process.stdin.resume()
+    setTimeout(()=>console.error('frame=1 time=N/A'),750)
+    setTimeout(()=>console.error('frame=2 time=00:00:00.01'),1500)
+    setTimeout(()=>console.error('frame=3 time=00:00:00.01'),2250)
+    setTimeout(()=>{},3000)`
+  await proceso('CODIFICADOR',['-e',hijo],{
+    bin:process.execPath,plazo:1200,signal:AbortSignal.timeout(8000),
+    cuadros:{total:3,dibujar:()=>Buffer.alloc(1024)}
   })
 })
