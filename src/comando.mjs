@@ -3,6 +3,7 @@
 // salen el catálogo y los códigos de salida, los mismos de la demo.
 import { readFileSync,readdirSync,statSync } from 'node:fs'
 import { join,resolve } from 'node:path'
+import { carpetaImagenes } from './imagenes.mjs'
 import { setPriority } from 'node:os'
 import { parseArgs } from 'node:util'
 import { chequear,renderizar,VERSION } from './index.mjs'
@@ -125,6 +126,7 @@ async function ejecutar({orden,carpeta,out},signal) {
   const {escenas,palabras,voces,grabacion}=leerProyecto(carpeta)
   if(orden==='render' && !voces && !grabacion) linea(TONOS)
   opciones.grabacion=grabacion
+  opciones[carpetaImagenes]=join(carpeta,'imagenes')
   if(out && statSync(out,{throwIfNoEntry:false})?.isDirectory()===false)
     throw error('DESTINO_ES_ARCHIVO',{destino:out})
   if(orden==='check') {

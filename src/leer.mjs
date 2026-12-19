@@ -75,11 +75,12 @@ function textos(valor,ruta) {
 
 const rutas = ajv.compile({type:'object',additionalProperties:{type:'string',minLength:1}})
 
-export function validarEsquemas(datos, palabras, modulos=MODULOS, voces) {
+export function validarEsquemas(datos, palabras, modulos=MODULOS, voces, imagenes) {
   const errores = []
   const mensajes=[]
   const partes=[[guionDe(modulos),datos,'escenas'],[tomas,palabras,'palabras']]
   if (voces!==undefined) partes.push([rutas,voces,'voces'])
+  if (imagenes!==undefined) partes.push([rutas,imagenes,'imagenes'])
   for (const [test,entrada,campo] of partes) {
     if (!test(entrada)) {
       mensajes.push(ajv.errorsText(test.errors))

@@ -1,4 +1,8 @@
 export const catalogo = Object.freeze({
+  IMAGEN_FALTA:'Image missing.{alternativa} Add a JPEG, PNG or WebP file with this name.',
+  IMAGEN_REPETIDA:'Multiple files match: {archivos}. Keep only one.',
+  IMAGEN_ILEGIBLE:'Cannot read the complete image. Export it again as JPEG, PNG or WebP.',
+  IMAGEN_GRANDE:'Image is {ancho} × {alto}. Resize it to at most 64 megapixels.',
   GRABACION_SIN_FRASES:'The script has no phrases for this recording. Remove the recording or add phrases to voz.',
   FUENTES_DE_VOZ:'Keep one voice source and remove the others from this list: {archivos}.',
   TIEMPOS_SIN_ORIGEN:'Remove palabras.json or switch to one recording per take in voz/.',
@@ -141,6 +145,10 @@ const evento=d=>d.valor===undefined?d.campo:camposEvento[d.campo]+' '+d.valor
 const ubicar=d=>d.segundo+' s ('+d.toma+' “'+d.comienzo+'”)'
 const pistas=(d,texto)=>d.lugares.length?' '+texto+d.lugares.map(ubicar).join(', ')+'.':''
 const mensajes={
+  IMAGEN_FALTA:d=>d.escena+' IMAGEN_FALTA '+d.imagen,
+  IMAGEN_REPETIDA:d=>d.escena+' IMAGEN_REPETIDA '+d.archivos,
+  IMAGEN_ILEGIBLE:d=>d.escena+' IMAGEN_ILEGIBLE '+d.imagen,
+  IMAGEN_GRANDE:d=>d.escena+' IMAGEN_GRANDE '+d.imagen,
   GRABACION_SIN_FRASES:()=>'El guion no tiene frases para esta grabación. Sacala o agregá las frases en voz.',
   FUENTES_DE_VOZ:d=>'Dejá una sola fuente y sacá las demás de esta lista: '+d.archivos,
   TIEMPOS_SIN_ORIGEN:d=>d.toma+' sacá palabras.json o usá voz/',
@@ -217,7 +225,7 @@ const mensajes={
   LIMPIEZA_FALLIDA:d=>'No se pudo limpiar '+d.ruta+' '+d.motivo,
 }
 
-const etiquetas={salida:'Output',escena:'Scene',campo:'Field',toma:'Take',bloque:'Block',
+const etiquetas={salida:'Output',escena:'Scene',imagen:'Image',campo:'Field',toma:'Take',bloque:'Block',
   valor:'Value',id:'Text ID',texto:'Text',cuadro:'Frame',modulo:'Module',palabra:'Word',ancla:'Anchor',ruta:'Folder'}
 
 const instante=(f,fps)=>f+' ('+(f/fps).toFixed(3)+' s)'
@@ -250,6 +258,7 @@ function guia(codigo,d) {
     valores.vozSeg=voz.toFixed(cifras)
     valores.escenaSeg=escena.toFixed(cifras)
   }
+  if (codigo==='IMAGEN_FALTA') valores.alternativa=d.archivos?' Convert '+d.archivos+' to JPEG, PNG or WebP.':''
   if (d.faltan) valores.faltan=d.faltan.map(citar).join(', ')
   if (d.despues) {
     valores.orden=d.juntos?'to or before':'before'
