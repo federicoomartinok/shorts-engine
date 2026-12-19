@@ -82,7 +82,7 @@ export function validar(datos, palabras, modulos=MODULOS) {
       for (const e of test.errors) {
         const [,lista,i]=e.instancePath.split('/')
         const id=campo==='escenas' ? entrada?.[lista]?.[i]?.id : undefined
-        const contexto=lista==='escenas'?{escena:id}:lista==='salidas'?{salida:id}:{}
+        const contexto=typeof id!=='string'?{}:lista==='escenas'?{escena:id}:{salida:id}
         errores.push(esquema(e,ajv.errorsText([e]),{campo:campo==='escenas'?'':campo,...contexto}))
       }
       if (test.errors.some(e=>e.instancePath.endsWith('/veredicto/en'))) mensajes.push(ayudaAncla)
@@ -106,9 +106,9 @@ export function validar(datos, palabras, modulos=MODULOS) {
     const faltan=[...new Set(texto)].filter(c=>!/\s/.test(c) && !tiene(c))
     if (faltan.length) errores.push(diagnostico('GLIFO_FALTA',{escena,campo,toma,faltan}))
   }
-  for (const e of datos.escenas) {
+  for (const [indice,e] of datos.escenas.entries()) {
     const modulo = modulos[e.anim]
-    errores.push(...revisarParametros(e.id,modulo,e.parametros),...capasSinDibujo(e,modulo))
+    errores.push(...revisarParametros(e.id,modulo,e.parametros,indice),...capasSinDibujo(e,modulo))
     for (const [ruta,texto] of textos(e.parametros,'parametros')) revisar(e.id,ruta,texto)
     for (const b of e.subtitulos?.bloques ?? []) revisar(e.id,'subtitulos.bloques',b.texto)
     for (const v of e.subtitulos?.enfasis ?? []) revisar(e.id,'enfasis',v)

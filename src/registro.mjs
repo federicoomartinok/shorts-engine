@@ -66,12 +66,13 @@ export function registrar(modulos) {
 }
 
 // Los errores de los parámetros de una escena, cada uno con su ruta.
-export function revisarParametros(id,modulo,parametros) {
+export function revisarParametros(id,modulo,parametros,indice) {
   const test = validador(modulo.nombre,modulo)
   if (test(parametros)) return []
+  const ruta=indice===undefined?'parametros':'escenas/'+indice+'/parametros'
   const errores = test.errors.map(e=>{
     const campo = e.params.missingProperty ?? e.params.additionalProperty
-    return esquema(e,id+' parametros'+e.instancePath+(campo===undefined ? '' : '/'+campo)+' '+e.message,{escena:id,campo:'parametros'})
+    return esquema(e,id+' parametros'+e.instancePath+(campo===undefined ? '' : '/'+campo)+' '+e.message,{escena:id,campo:ruta})
   })
   if (test.errors.some(e=>e.keyword==='ancla')) errores.at(-1).mensaje+='\n'+ayudaAncla
   return errores

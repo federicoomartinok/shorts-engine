@@ -63,6 +63,10 @@ const ingles={
 
 test('listas y alternativas de subtítulos',async()=>{
   await assert.rejects(probar((e,m,p,d)=>d.escenas=[]),{ingles:'Field escenas — The list is too short. Add at least 1 item.'})
+  await assert.rejects(probar(e=>e.parametros={...e.parametros,color:'red'}),{
+    ingles:'Scene primera, Field escenas/0/parametros/color — This field is not supported. Remove it or correct its spelling.'})
+  await assert.rejects(probar(e=>e.ventana=63999),{
+    ingles:'Scene primera — Speech lasts 1.33333 s and the scene allows 1.33331 s. Extend the scene or shorten the voice track.'})
   const consejo='Choose one caption format. Set either palabras or bloques in subtitulos.'
   await assert.rejects(probar(e=>e.subtitulos={}),e=>{
     assert.equal(e.ingles,'(3 errors) Scene primera, Field escenas/0/subtitulos/palabras — '+consejo)
