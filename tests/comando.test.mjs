@@ -152,6 +152,37 @@ test('una falla de FFmpeg muestra aparte sus últimas líneas',t=>{
     'Technical details:\n  line 4\n  line 5\n  line 6\n  line 7\n  line 8\n'})
 })
 
+test('si FFmpeg deja de avanzar al codificar, PLAZO_VENCIDO y sale con 2',t=>{
+  const {cwd}=proyecto(t)
+  // Un FFmpeg de Node que responde cada paso y se queda quieto al codificar.
+  const falso=`
+    const args=process.argv.slice(1)
+    if(args[0]==='-encoders') console.log('libx264'), console.error('ffmpeg version 9.1')
+    else if(args[0]==='-version') console.log('ffprobe version 9.1')
+    else if(args.includes('rawvideo')) {
+      console.error('quieto')
+      process.stdin.resume()
+      setTimeout(()=>{},60000)
+    } else console.error(JSON.stringify({input_i:'-14',input_tp:'-3',input_lra:'1',input_thresh:'-24',
+      target_offset:'0',normalization_type:'linear',output_tp:'-3'}))
+  `
+  const antes=`
+    const spawn=cp.spawn
+    cp.spawn=(bin,args)=>spawn(process.execPath,['-e',${JSON.stringify(falso)},'--',...args],{windowsHide:true})
+    syncBuiltinESMExports()
+  `
+  const r=correr(['render','mi vídeo'],{cwd,antes,env:{MOTOR_PLAZO_MS:'5000'}})
+  assert.equal(r.status,2,r.stderr)
+  assert.equal(r.stdout,'')
+  // Antes del error puede haber avisos; el final es lo que ve el lector.
+  const final='uno: encoding video\n'
+  assert.ok(r.stderr.includes(final),r.stderr)
+  assert.ok(r.stderr.endsWith(
+    'PLAZO_VENCIDO: Output uno — ffmpeg made no progress for 5000 ms during video encoding. '+
+    'Close other applications or increase the timeout.\nTechnical details:\n  quieto\n'),r.stderr)
+  assert.ok(!existsSync(join(cwd,'mi vídeo/build/render.lock')))
+})
+
 test('candado ocupado sale con 3, sin mostrar el proceso dueño',t=>{
   const {cwd}=proyecto(t)
   mkdirSync(join(cwd,'salida/render.lock'),{recursive:true})

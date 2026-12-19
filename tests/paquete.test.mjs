@@ -130,7 +130,6 @@ test('paquete instalado desde otra carpeta',t=>{
     'horizontal: checking\nvertical: checking\nchecking FFmpeg\n'+
     ['horizontal','vertical'].map(id=>['preparing audio','encoding video','verifying video']
       .map(etapa=>id+': '+etapa+'\n').join('')).join(''))
-  console.log(revision.stdout+revision.stderr+render.stdout+render.stderr)
 })
 
 test('chequeo en memoria, cancelación y limpieza',async t=>{
