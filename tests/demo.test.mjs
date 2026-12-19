@@ -30,15 +30,15 @@ for (const formato of EN_PRUEBA) test(formato+': máster, fallos de pistas y can
   mkdirSync('build',{recursive:true})
   const raiz=mkdtempSync('build/test-')
   t.after(()=>rmSync(raiz,{recursive:true,force:true}))
-  let original
+  let normalizada
   const [informe]=await demo(raiz,solo(formato),(l,ruta,config)=>componer(l,ruta,{
     ...config,alAvanzar({etapa}){
       assert.notEqual(etapa,'corrección')
-      if(etapa==='medir mezcla') original=readFileSync(ruta+'/mezcla.wav')
+      if(etapa==='medir mezcla') normalizada=readFileSync(ruta+'/mezcla.wav')
     }
   }))
   const dir=copia(raiz+'/'+formato)
-  assert.deepEqual(readFileSync(dir+'/mezcla.wav'),original)
+  assert.deepEqual(readFileSync(dir+'/mezcla.wav'),normalizada)
   console.log(informe)
   assert.equal(informe.cuadros,360)
   assert.equal(informe.desvios.length,3)
