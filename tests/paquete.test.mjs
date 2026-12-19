@@ -11,6 +11,7 @@ import { tmpdir,setPriority,getPriority } from 'node:os'
 import { join,dirname,isAbsolute } from 'node:path'
 import { hash } from '../scripts/reglas.mjs'
 import * as motor from '../src/index.mjs'
+import { voz,wav } from './voces.mjs'
 
 setPriority(10)
 const salida={id:'uno',formato:'horizontal',zonas:[
@@ -139,6 +140,17 @@ test('paquete instalado desde otra carpeta',t=>{
       ['horizontal','vertical'].map(id=>['preparing audio','encoding video','verifying video']
         .map(etapa=>id+': '+etapa+'\n').join('')).join(''))
   }
+
+  // Como dice el README: con la grabación en voz/ y sin palabras.json.
+  rmSync(join(cwd,'my-video/palabras.json'))
+  mkdirSync(join(cwd,'my-video/voz'))
+  wav(join(cwd,'my-video/voz/shape.wav'),voz('A square').audio)
+  const [revision,render]=ordenes.map(orden=>spawnSync('npx --no-install shorts-engine '+orden+' my-video',
+    {cwd,env,shell:true,windowsHide:true,encoding:'utf8'}))
+  assert.equal(revision.status,0,revision.stderr)
+  assert.equal(render.status,0,render.stderr)
+  assert.equal(render.stdout.trimEnd().split('\n').length,2)
+  assert.doesNotMatch(render.stderr,/test tones|Warning/)
 })
 
 test('chequeo en memoria, cancelación y limpieza',async t=>{
