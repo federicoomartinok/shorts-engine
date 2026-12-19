@@ -8,10 +8,14 @@ import { minimo } from './minimo.mjs'
 import { dosTomas } from './comun.mjs'
 
 test('solo el catálogo crea errores salvo los pendientes de ejecución',()=>{
-  const pendientes=['demo','firma','guardia','proceso','trabajo','verificar','voz']
-  const encontrados=readdirSync('src',{recursive:true}).filter(f=>f.endsWith('.mjs') && f!=='errores.mjs'
-    && /\b(?:[A-Z]\w*)?Error\s*\(|\bnew\s+DOMException\b/.test(readFileSync('src/'+f,'utf8')))
-  assert.deepEqual(encontrados.sort(),pendientes.map(n=>n+'.mjs'))
+  const pendientes={demo:1,firma:8,guardia:1,proceso:5,trabajo:4,verificar:2,voz:4}
+  const encontrados={}
+  for (const f of readdirSync('src',{recursive:true})) {
+    if (!f.endsWith('.mjs') || f==='errores.mjs') continue
+    const usos=readFileSync('src/'+f,'utf8').match(/\b(?:[A-Z]\w*)?Error\s*\(|\bnew\s+(?:\w*Error|DOMException)\b/g)
+    if (usos) encontrados[f.slice(0,-4)]=usos.length
+  }
+  assert.deepEqual(encontrados,pendientes)
 })
 
 test('ERRORS.md enumera el catálogo una sola vez',()=>{
@@ -84,6 +88,7 @@ for (const [codigo,cambiar] of [
     e.subtitulos={enfasis:['uno'],bloques:[bloque('uno',0,12000),bloque('tres',12000,24000),bloques[1]]}
   }],
   ['COMPOSICION_FALTA',(e,m,p,d,s,r)=>r.tarjeta={...r.tarjeta,componer:{}}],
+  ['SOLAPE',(e,m,p,d,s)=>{s.zonas[0].derecha=1260; e.parametros.rotulo='W'.repeat(12)}],
   ['TEXTO_DESBORDA',e=>e.parametros.texto='W'.repeat(60)],
   ['BLOQUE_NO_ENTRA',(e,m,p)=>{
     p.a[0].palabra=e.voz[0].frase='extraordinario '.repeat(12).trim()
@@ -98,4 +103,37 @@ for (const [codigo,cambiar] of [
     assert.doesNotMatch(dato.ingles,/undefined|\{\w+\}/)
     return true
   })
+})
+
+for (const [codigo,cambiar] of [
+  ['ID_DE_TEXTO',t=>t.id=''],
+  ['TEXTO_CHICO',t=>t.size=1],
+  ['TEXTO_NO_SE_VE',t=>t.renglones[0].texto='']
+]) test('composición '+codigo,async()=>{
+  await assert.rejects(probar((e,m,p,d,s,r)=>{
+    const {tarjeta}=r
+    r.tarjeta={...tarjeta,componer:{horizontal(...args) {
+      const textos=tarjeta.componer.horizontal(...args)
+      cambiar(textos[0])
+      return textos
+    }}}
+  }),{codigo})
+})
+
+for (const [codigo,alterar] of [
+  ['TEXTO_POR_OTRO_CAMINO',ctx=>ctx.fillText('X',100,100)],
+  ['ESCALA_DESPAREJA',ctx=>ctx.scale(1,0.98)],
+  ['CAJA_DISTINTA',ctx=>ctx.translate(3,0)],
+  ['RESTORE_SIN_SAVE',ctx=>ctx.restore()],
+  ['SAVE_SIN_RESTORE',ctx=>ctx.save()],
+  ['TEXTO_NO_DIBUJADO',(ctx,d)=>d.shift()],
+  ['TEXTO_SIN_DECLARAR',(ctx,d)=>d[0].renglones[0].texto='other']
+]) test('dibujo '+codigo,async()=>{
+  await assert.rejects(probar((e,m,p,d,s,r)=>{
+    const {tarjeta}=r
+    r.tarjeta={...tarjeta,dibujar(ctx,f,textos,config) {
+      alterar(ctx,textos)
+      tarjeta.dibujar(ctx,f,textos,config)
+    }}
+  }),{codigo})
 })

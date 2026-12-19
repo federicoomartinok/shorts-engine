@@ -128,7 +128,11 @@ test('chequeo en memoria, cancelación y limpieza',async t=>{
   const indicador=join(trabajo,'aprobado.json'), lock=join(trabajo,'render.lock')
   writeFileSync(indicador,'anterior')
   mkdirSync(lock)
-  await assert.rejects(motor.renderizar(escenas,{...config,alAvisar(){throw Error('aviso')}}),/aviso/)
+  await assert.rejects(motor.renderizar(escenas,{...config,alAvisar(...args){
+    assert.equal(args.length,1)
+    assert.equal(args[0].codigo,'CANDADO_RECUPERADO')
+    throw Error('aviso')
+  }}),/aviso/)
   assert.ok(!existsSync(lock))
   for(const modo of ['cancelar','fallar','segunda']) {
     const control=new AbortController()
@@ -162,6 +166,7 @@ test('un aviso de limpieza no oculta el error del render',async t=>{
   await assert.rejects(trabajo(dir,cargar(escenas,palabras),()=>{ throw error },
     {candado,alAvisar}),e=>e===error)
   assert.equal(alAvisar.mock.callCount(),1)
+  assert.equal(alAvisar.mock.calls[0].arguments[0].codigo,'INDICADOR_ILEGIBLE')
   assert.ok(!existsSync(candado))
   assert.ok(!existsSync(join(dir,'aprobado.json')))
 })
