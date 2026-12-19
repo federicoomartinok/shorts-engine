@@ -1,3 +1,4 @@
+import { error } from './errores.mjs'
 import { porCuadro } from './reloj.mjs'
 
 export const VENTANA = 4800
@@ -80,7 +81,7 @@ export function bandas() {
     maximos,
     terminar() {
       for(const [i,rms] of maximos.entries()) {
-        if(!(rms<=LIMITE_AUDIO)) throw Error('QA AUDIO banda '+i+' RMS '+rms.toFixed(6))
+        if(!(rms<=LIMITE_AUDIO)) throw error('AUDIO_BANDA',{i,rms,max:LIMITE_AUDIO},'QA AUDIO banda '+i+' RMS '+rms.toFixed(6))
       }
       return maximos
     }
@@ -95,7 +96,7 @@ export const desvioMaximo = fps => Math.min(porCuadro(fps),1600)
 // Se difiere el diagnóstico para dar prioridad al de las marcas.
 export function frases(escenas,fps=30) {
   const tomas=escenas.flatMap(e=>e.voz.map(v=>({
-    id:e.id+' toma '+v.toma,inicio:v.palabras[0].muestra,fin:v.muestra+v.largo
+    escena:e.id,toma:v.toma,id:e.id+' toma '+v.toma,inicio:v.palabras[0].muestra,fin:v.muestra+v.largo
   })))
   const tope=desvioMaximo(fps)
   const audio=new Float32Array(6*48000)
@@ -114,8 +115,8 @@ export function frases(escenas,fps=30) {
           // todas las muestras, incluso las que no toma la correlación.
           if(mezcla.subarray(0,usados).some(x=>x!==0)) {
             const {ambiguo,desfase}=correlacion(audio.subarray(0,usados),mezcla,0,usados)
-            if(ambiguo) ambigua=toma.id
-            if(Math.abs(desfase)>tope) corrida=toma.id+' corrido '+desfase+' muestras'
+            if(ambiguo) ambigua=toma
+            if(Math.abs(desfase)>tope) corrida={...toma,desfase}
           }
           usados=0
           if(fin) indice++
@@ -123,9 +124,11 @@ export function frases(escenas,fps=30) {
       }
     },
     terminar() {
-      if(ambigua!==undefined) throw Error('QA AUDIO frase '+ambigua+' ambiguo')
-      if(corrida) throw Error('QA AUDIO frase '+corrida)
-      if(indice!==tomas.length) throw Error('QA AUDIO frase incompleta '+tomas[indice].id)
+      if(ambigua!==undefined) throw error('FRASE_AMBIGUA',{escena:ambigua.escena,toma:ambigua.toma},'QA AUDIO frase '+ambigua.id+' ambiguo')
+      if(corrida) throw error('FRASE_CORRIDA',{escena:corrida.escena,toma:corrida.toma,desfase:corrida.desfase,tope},
+        'QA AUDIO frase '+corrida.id+' corrido '+corrida.desfase+' muestras')
+      if(indice!==tomas.length) throw error('FRASE_INCOMPLETA',{escena:tomas[indice].escena,toma:tomas[indice].toma},
+        'QA AUDIO frase incompleta '+tomas[indice].id)
     }
   }
 }

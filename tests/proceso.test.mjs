@@ -2,7 +2,13 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { mkdtempSync,readFileSync,writeFileSync,rmSync,mkdirSync } from 'node:fs'
 import { hash } from '../scripts/reglas.mjs'
-import { proceso, entorno, exigirX264, etapaAudio } from '../src/proceso.mjs'
+import os from 'node:os'
+import { EventEmitter } from 'node:events'
+import { error, salidaDemo } from '../src/errores.mjs'
+import cp from 'node:child_process'
+import { syncBuiltinESMExports } from 'node:module'
+import { entorno } from '../src/index.mjs'
+import { proceso, exigirX264, etapaAudio } from '../src/proceso.mjs'
 import { EN_PRUEBA, solo, demo } from './comun.mjs'
 import { existsSync } from 'node:fs'
 import { setPriority } from 'node:os'
@@ -94,4 +100,107 @@ test('stdout por bloques conserva límites y rechaza una cola truncada',async()=
   await assert.rejects(leer(4,undefined,1),/bloque incompleto/)
   await assert.rejects(leer(0),/ENTORNO bloque/)
   await assert.rejects(leer(2,()=>{ throw Error('QA flujo') }),/QA flujo/)
+})
+
+test('versiones de herramientas',async t=>{
+  const spawn=cp.spawn
+  let versiones
+  const espia=t.mock.method(cp,'spawn',bin=>{
+    const texto=JSON.stringify(versiones[bin])
+    const script=versiones.sinEncoder?'console.error('+texto+')':bin==='ffmpeg'?'console.error('+texto+'); console.log("libx264")':'console.log('+texto+')'
+    return spawn(process.execPath,['-e',script],{windowsHide:true})
+  })
+  syncBuiltinESMExports()
+  try {
+    for(const bin of ['ffmpeg','ffprobe']) for(const v of ['9.1','n9.1-7','9.1-full_build','8.0','9.10','']) {
+      versiones={ffmpeg:'ffmpeg version 9.1',ffprobe:'ffprobe version 9.1'}
+      versiones[bin]=v?bin+' version '+v:'no banner'
+      const avisos=[]
+      await entorno({async alAvisar(a) {
+        await new Promise(setImmediate)
+        avisos.push(a)
+      }})
+      assert.deepEqual(avisos,['9.1','n9.1-7','9.1-full_build'].includes(v)?[]:[{
+        codigo:'VERSION_NO_PROBADA',
+        mensaje:bin+' versión '+(v||'desconocida')+'. El motor se prueba con 9.1. Si falla el render, instalá 9.1.',
+        ingles:bin+' version: '+(v||'unknown')+'. The engine is tested with version 9.1. If rendering fails, install version 9.1.'
+      }])
+    }
+    const causa=Error('aviso')
+    await assert.rejects(entorno({async alAvisar(){throw causa}}),e=>e===causa)
+    versiones={ffmpeg:'ffmpeg version 8.0',sinEncoder:true}
+    const c=new AbortController()
+    await assert.rejects(entorno({signal:c.signal,alAvisar(){c.abort(causa)}}),
+      e=>e.codigo==='CANCELADO' && e.name==='AbortError' && e.cause===causa)
+  } finally {
+    espia.mock.restore()
+    syncBuiltinESMExports()
+  }
+})
+
+test('diagnósticos de herramientas',async()=>{
+  await assert.rejects(entorno({ffmpeg:'missing-tool'}),{codigo:'PROGRAMA_AUSENTE',
+    ingles:'Could not find missing-tool. Install version 9.1 or check its path.'})
+  await assert.rejects(proceso('sondeo',['-e','setInterval(()=>{},1000)'],{bin:process.execPath,plazo:200}),
+    {codigo:'PLAZO_VENCIDO',ingles:process.execPath+' made no progress for 200 ms during file inspection. Close other applications or increase the timeout.'})
+  await assert.rejects(proceso('CODIFICADOR',['-invalid-option-test']),e=>{
+    assert.equal(e.codigo,'PROCESO_FALLIDO')
+    assert.match(e.detalle,/invalid-option-test/)
+    assert.equal(e.ingles,'ffmpeg failed during video encoding. Check the installation and available disk space, then retry.')
+    return true
+  })
+})
+
+const cortes=['EPIPE','ECONNRESET','EOF','ERR_STREAM_DESTROYED']
+for(const origen of ['dibujar','catálogo','EACCES','EMFILE','stdin','prioridad','write','abortar','plazo'])
+for(const code of ['stdin','write'].includes(origen)?['EIO',...cortes]:[origen])
+test('contexto de proceso '+origen+' '+code,async t=>{
+  const causa=origen==='catálogo'?error('FUENTE_FALTA'):Object.assign(Error('falló'),{code})
+  const lanzar=()=>{throw causa}
+  const inicio=['EACCES','EMFILE'].includes(origen)
+  const hijo=Object.assign(new EventEmitter(),{pid:inicio?undefined:42,exitCode:null,kill(){},
+    stdin:Object.assign(new EventEmitter(),{end(){},write(){if(origen==='write') lanzar(); return true}}),
+    stdout:new EventEmitter(),stderr:new EventEmitter()})
+  const spawn=t.mock.method(cp,'spawn',()=>hijo)
+  const prioridad=t.mock.method(os,'setPriority',origen==='prioridad'?lanzar:()=>{})
+  syncBuiltinESMExports()
+  try {
+    const control=new AbortController()
+    const cuadros=!inicio && {total:2,dibujar:i=>i && ['dibujar','catálogo'].includes(origen)?lanzar():Buffer.alloc(1)}
+    const tarea=proceso('CODIFICADOR',[],{cuadros,signal:control.signal,plazo:origen==='plazo'?1:30000})
+    hijo.stderr.emit('data','informe')
+    if(inicio) hijo.emit('error',causa)
+    if(origen==='abortar') {
+      hijo.stdin.emit('error',Object.assign(Error('pipe'),{code:'EPIPE'}))
+      control.abort()
+    }
+    if(origen==='plazo') await new Promise(r=>setTimeout(r,20))
+    if(['abortar','plazo'].includes(origen)) hijo.stdin.emit('error',Object.assign(Error('pipe'),{code:'EPIPE'}))
+    if(origen==='stdin') hijo.stdin.emit('error',causa)
+    hijo.emit('close',1)
+    await assert.rejects(tarea,e=>{
+      if(origen==='abortar') return e.codigo==='CANCELADO' && e.cause===control.signal.reason
+      if(origen==='plazo') return e.codigo==='PLAZO_VENCIDO'
+      assert.equal(e.codigo,cortes.includes(code)?'PROCESO_FALLIDO':origen==='catálogo'?'FUENTE_FALTA':'INESPERADO')
+      if(e.codigo==='INESPERADO') assert.equal(e.cause,causa)
+      const f=inicio || ['prioridad','write'].includes(origen)?-1:origen==='stdin'?1:0
+      assert.equal(e.message,'CODIFICADOR PID '+hijo.pid+' último cuadro '+f+' '+causa.message+'\ninforme')
+      assert.equal(e.detalle,'informe')
+      assert.equal(e.errores[0].etapa,'CODIFICADOR')
+      assert.equal(salidaDemo(e),2)
+      return true
+    })
+  } finally {
+    spawn.mock.restore()
+    prioridad.mock.restore()
+    syncBuiltinESMExports()
+  }
+})
+
+test('el hijo termina mientras se escribe en stdin',async()=>{
+  const buffer=Buffer.alloc(1024*1024)
+  const script="process.stderr.write('informe',()=>{process.stdin.destroy();process.exit(1)})"
+  for(let i=0;i<3;i++) await assert.rejects(proceso('CODIFICADOR',['-e',script],
+    {bin:process.execPath,cuadros:{total:32,dibujar:()=>buffer}}),
+    {codigo:'PROCESO_FALLIDO',detalle:'informe'})
 })

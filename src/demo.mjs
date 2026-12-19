@@ -1,3 +1,4 @@
+import { salidaDemo } from './errores.mjs'
 import { trabajo } from './trabajo.mjs'
 import { leer } from './leer.mjs'
 import { componer } from './componer.mjs'
@@ -6,7 +7,7 @@ import { marcasDemo } from './formatos.mjs'
 import { setPriority } from 'node:os'
 
 const control=new AbortController()
-const abortar=()=>control.abort(Error('cancelado'))
+const abortar=()=>control.abort('cancelado')
 try {
   const datos=leer()
   setPriority(10)
@@ -27,7 +28,7 @@ try {
 }
 catch(e) {
   console.error(e.message)
-  process.exitCode=e.message.startsWith('PC ')?3:/ENTORNO|CODIFICADOR/.test(e.message)?2:1
+  process.exitCode=salidaDemo(e)
 } finally {
   if(control.signal.aborted) process.exitCode=130
   process.off('SIGINT',abortar)

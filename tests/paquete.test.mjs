@@ -128,11 +128,14 @@ test('chequeo en memoria, cancelación y limpieza',async t=>{
   const indicador=join(trabajo,'aprobado.json'), lock=join(trabajo,'render.lock')
   writeFileSync(indicador,'anterior')
   mkdirSync(lock)
-  await assert.rejects(motor.renderizar(escenas,{...config,alAvisar(...args){
+  const aviso=Error('aviso')
+  const rechazo=motor.renderizar(escenas,{...config,alAvisar(...args){
     assert.equal(args.length,1)
     assert.equal(args[0].codigo,'CANDADO_RECUPERADO')
-    throw Error('aviso')
-  }}),/aviso/)
+    throw aviso
+  }})
+  await assert.rejects(rechazo,/aviso/)
+  await assert.rejects(rechazo,e=>e===aviso)
   assert.ok(!existsSync(lock))
   for(const modo of ['cancelar','fallar','segunda']) {
     const control=new AbortController()
@@ -195,6 +198,57 @@ test('la limpieza termina antes del aviso y conserva el resultado publicado',asy
     comprobar(aprobadas.map(({id,corrida})=>
       JSON.parse(readFileSync(join(dir,id,'corridas',corrida,'linea.json')))),huella)
     assert.ok(!existsSync(join(dir,'render.lock')))
+  } finally {
+    espia.mock.restore()
+    syncBuiltinESMExports()
+  }
+})
+
+for(const etapa of ['chequeo','ENTORNO ffmpeg','ENTORNO ffprobe','salida','medición',
+  'normalización','loudnorm','CODIFICADOR','sondeo','volumen','mezcla','firmas'])
+test('cancelación en '+etapa,async t=>{
+  const c=new AbortController(), motivo=Error('stop')
+  await assert.rejects(motor.renderizar(escenas,{palabras,trabajo:temporal(t),signal:c.signal,
+    alAvanzar(p) { if(p.etapa===etapa) c.abort(motivo) }
+  }),e=>{
+    assert.equal(e.name,'AbortError')
+    assert.equal(e.codigo,'CANCELADO')
+    assert.equal(e.errores[0].codigo,'CANCELADO')
+    assert.equal(e.cause,motivo)
+    assert.match(e.ingles,/The operation was canceled. Start again when ready./)
+    return true
+  })
+})
+
+test('la API distingue errores ajenos de fallas internas',async()=>{
+  const causa=Object.freeze(Error('test'))
+  for(const fn of [motor.chequear,motor.renderizar,motor.entorno]) {
+    const signal=AbortSignal.abort(causa)
+    await assert.rejects(fn===motor.entorno?fn({signal}):fn(escenas,{signal}),
+      e=>e.codigo==='CANCELADO' && e.name==='AbortError' && e.cause===causa)
+  }
+  await assert.rejects(motor.entorno({async alAvanzar(){throw causa}}),e=>e===causa)
+  await assert.rejects(motor.chequear({get version(){throw causa}}),e=>{
+    assert.equal(e.codigo,'INESPERADO')
+    assert.equal(e.cause,causa)
+    assert.equal(e.message,'test')
+    assert.equal(e.ingles,'The engine stopped unexpectedly. Check free disk space and folder permissions, then retry. If it happens again, report the error.')
+    return true
+  })
+})
+
+for(const code of ['ENOSPC','EACCES']) test('fallo de carpeta '+code,async t=>{
+  const causa=Object.assign(Error('disk'),{code,codigo:'CANDADO_OCUPADO'})
+  const espia=t.mock.method(fs,'mkdirSync',()=>{throw causa})
+  syncBuiltinESMExports()
+  try {
+    await assert.rejects(motor.renderizar(escenas,{trabajo:'build',palabras}),e=>{
+      assert.equal(e.codigo,'INESPERADO')
+      assert.equal(e.errores[0].codigo,'INESPERADO')
+      assert.equal(e.cause,causa)
+      assert.equal(e.message,'disk')
+      return true
+    })
   } finally {
     espia.mock.restore()
     syncBuiltinESMExports()

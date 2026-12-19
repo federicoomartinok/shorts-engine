@@ -1,4 +1,50 @@
 export const catalogo = Object.freeze({
+  VIDEO_FPS:'Found {fps} fps. Choose one of {lista} fps. Render again.',
+  PISTAS_INVALIDAS:'Expected one audio and one video track. Found {n} tracks. Render again.',
+  VIDEO_FORMATO:'Expected H.264 at {ancho} × {alto}, {fps} fps in yuv420p. Found {formato}. Render again.',
+  VIDEO_ASPECTO:'Pixel aspect ratio is {aspecto}. Use square pixels (1:1). Render again.',
+  VIDEO_RECORTADO:'Remove rotation, cropping or 3D metadata. Render again.',
+  AUDIO_FORMATO:'Expected mono AAC at 48000 Hz. Found {formato}. Render again.',
+  VIDEO_COLOR:'Use limited range BT.709 video. Render again.',
+  PISTA_TIEMPO:'The {pista} track starts at {inicio} ticks and lasts {duracion} ticks. Expected 0 and {fin}. Render again.',
+  VIDEO_CUADROS:'Found {n} frames, expected {cuadros}. Render again.',
+  PISTA_PTS:'The {pista} timestamp is {pts} ticks, expected {esperado}. Render again.',
+  PISTA_FIN:'Decoded {n} samples of {pista}, expected {total} plus up to {extra} padding samples. Render again.',
+  VOLUMEN_INVALIDO:'Loudness is {lufs} LUFS. Adjust the mix to {objetivo} ± {margen} LUFS. Render again.',
+  PICO_ALTO:'Audio peaks at {pico} dBTP. Reduce it to {max} dBTP or lower. Render again.',
+  RAFAGA_AMBIGUA:'Sync sound {k} needs a unique match above 0.75. Best correlation was {mejor}. Render again.',
+  LUMINANCIA_INCOMPLETA:'Read brightness for {n} frames, expected {cuadros}. Render again.',
+  MARCAS_INVALIDAS:'Found {n} visual sync marks, expected {total}. Render again.',
+  SINCRONIA_INVALIDA:'Expected a mark at frame {f}, found frame {marca}. Audio offset is {delta} samples, limit {max}. Render again.',
+  LINEA_AJENA:'The timeline belongs to another run. Render again.',
+  FIRMAS_AJENAS:'The image references do not match this timeline. Render again.',
+  MEZCLA_AJENA:'The audio mix does not match this timeline. Render again.',
+  AUDIO_MUESTRAS:'Read {muestra} audio samples, expected {total}. Render again.',
+  VIDEO_AJENO:'The video belongs to another run. Render again.',
+  VIDEO_MODIFICADO:'The video changed during verification. Stop other programs editing it. Render again.',
+  MEMORIA_INSUFICIENTE:'Only {bytes} bytes are free. Close applications to free at least 1 GiB of memory.',
+  CANDADO_OCUPADO:'Process {pid} is using this render lock. Wait for it to finish before retrying.',
+  ARCHIVO_MODIFICADO:'{archivo} changed after verification. Stop other programs editing this output and render again.',
+  CANDIDATO_AUSENTE:'The encoder produced no video. Check disk space and render again.',
+  INDICADOR_INCOMPLETO:'The approval record is incomplete. Render again to replace it.',
+  FIRMA_INCOMPLETA:'The image reference ends early. Render again.',
+  FIRMA_LARGO:'The compressed image block has {n} bytes, above the {max} byte limit. Render again.',
+  FIRMA_INVALIDA:'The image reference has the wrong size. Render again.',
+  IMAGEN_CANTIDAD:'Read {n} frames, expected {cuadros}. Render again.',
+  IMAGEN_DETALLE:'Channel {k} differs from the reference by {rms} RMS, above {max}. Check the picture and render again.',
+  IMAGEN_ORDEN:'The picture matches frame {j} as well as or better than its reference. Check frame order and render again.',
+  AUDIO_BANDA:'Audio band {i} differs by {rms} RMS, above {max}. Check the mix and render again.',
+  FRASE_AMBIGUA:'The phrase has multiple possible positions. Check repeated sounds and render again.',
+  FRASE_CORRIDA:'The phrase is shifted by {desfase} samples. Keep the shift within {tope} samples.',
+  FRASE_INCOMPLETA:'The phrase ends early. Check its duration and render again.',
+  CANCELADO:'The operation was canceled. Start again when ready.',
+  INESPERADO:'The engine stopped unexpectedly. Check free disk space and folder permissions, then retry. If it happens again, report the error.',
+  PLAZO_INVALIDO:'The timeout is {ms} ms. Choose a whole number from 1 to 2147483647 ms.',
+  BLOQUE_INVALIDO:'The read buffer size is invalid. Report this engine error.',
+  PROGRAMA_AUSENTE:'Could not find {programa}. Install version 9.1 or check its path.',
+  ENCODER_AUSENTE:'FFmpeg lacks the libx264 video encoder. Install a build with libx264.',
+  PLAZO_VENCIDO:'{programa} made no progress for {ms} ms during {paso}. Close other applications or increase the timeout.',
+  PROCESO_FALLIDO:'{programa} failed during {paso}. Check the installation and available disk space, then retry.',
   ENTRADA_NO_COPIABLE:'Could not copy {campo}. Use plain JSON data without functions.',
   TRABAJO_FALTA:'The output folder is missing. Set trabajo to a folder path.',
   FUENTE_FALTA:'The bundled font is missing. Reinstall the engine.',
@@ -60,6 +106,7 @@ export const catalogo = Object.freeze({
   TEXTO_NO_DIBUJADO:'Declared text was not drawn. Draw it during its declared frames.',
   TEXTO_NO_SE_VE:'Only {porcentaje}% of the text is visible. Increase contrast or move covering elements.',
   BLOQUE_LEJOS_DE_LA_VOZ:'The caption misses the spoken words. Adjust its start and end times.',
+  VERSION_NO_PROBADA:'{programa} version: {version}. The engine is tested with version 9.1. If rendering fails, install version 9.1.',
   CANDADO_RECUPERADO:'An abandoned render lock was recovered. No action is needed.',
   INDICADOR_ILEGIBLE:'Cleanup stopped because the approval file is unreadable. Check aprobado.json.',
   CORRIDA_AUSENTE:'Cleanup stopped because an approved run is missing. Check the output folder.',
@@ -119,6 +166,8 @@ const mensajes={
   RESTORE_SIN_SAVE:()=>'restore sin save',
   SAVE_SIN_RESTORE:()=>'save sin restore',
   BLOQUE_LEJOS_DE_LA_VOZ:d=>d.escena+' bloque '+d.bloque+' BLOQUE_LEJOS_DE_LA_VOZ '+d.toma,
+  VERSION_NO_PROBADA:d=>d.programa+' versión '+(d.version==='unknown'?'desconocida':d.version)+
+    '. El motor se prueba con 9.1. Si falla el render, instalá 9.1.',
   INDICADOR_ILEGIBLE:d=>'No se limpia: indicador ilegible '+d.ruta+' '+d.motivo,
   CORRIDA_AUSENTE:d=>'No se limpia: el indicador no nombra una corrida de '+d.ruta,
   LIMPIEZA_FALLIDA:d=>'No se pudo limpiar '+d.ruta+' '+d.motivo,
@@ -130,6 +179,10 @@ const etiquetas={salida:'Output',escena:'Scene',campo:'Field',toma:'Take',bloque
 const instante=(f,fps)=>f+' ('+(f/fps).toFixed(3)+' s)'
 const citar=v=>v===undefined?'the end of the text':'“'+v+'”'
 function guia(codigo,d) {
+  if(codigo==='VOLUMEN_INVALIDO' && !Number.isFinite(d.lufs))
+    return 'Could not measure loudness. Check the audio track and render again.'
+  if(codigo==='PICO_ALTO' && !Number.isFinite(d.pico))
+    return 'Could not measure the audio peak. Check the audio track and render again.'
   if (d.motivo && /^[A-Z][A-Z0-9_]+$/.test(d.motivo)) return '('+d.motivo+') '+catalogo[codigo]
   if (d.puntuacion) return 'An anchor cannot contain punctuation alone. Choose a spoken word.'
   if (codigo==='PALABRA_SIN_CUADRO' && d.cuadro===undefined)
@@ -165,10 +218,13 @@ export function aviso(...args) {
   return {codigo,mensaje,ingles}
 }
 
+const propios=new WeakSet()
 export function conjunto(errores,message=errores.map(e=>e.mensaje).join('\n')) {
   const {codigo,ingles}=errores[0]
-  return Object.assign(Error(message),{codigo,ingles:errores.length===1 ? ingles :
+  const e=Object.assign(Error(message),{codigo,ingles:errores.length===1 ? ingles :
     '('+errores.length+' errors) '+ingles,errores})
+  propios.add(e)
+  return e
 }
 
 export function error(...args) {
@@ -176,19 +232,24 @@ export function error(...args) {
 }
 
 export function esquema(e,mensaje,datos) {
-  const {missingProperty,additionalProperty,allowedValues,allowedValue,type,comparison,limit}=e.params
+  const {missingProperty,additionalProperty,allowedValues,allowedValue,type,limit}=e.params
   const clave=missingProperty??additionalProperty??e.propertyName??e.params.propertyName
   const campo=(datos.campo+e.instancePath+(clave===undefined?'':'/'+clave)).replace(/^\//,'')
-  const codigo=({required:'CAMPO_FALTA',additionalProperties:'CAMPO_DESCONOCIDO',type:'TIPO_INVALIDO',
-    enum:'VALOR_INVALIDO',const:'VALOR_INVALIDO',pattern:'PATRON_INVALIDO',ancla:'ANCLA_INVALIDA',
-    minimum:'LIMITE_INVALIDO',maximum:'LIMITE_INVALIDO',minItems:'LIMITE_INVALIDO'})[e.keyword]??'ESTRUCTURA_INVALIDA'
+  const limites={minimum:'at least',maximum:'at most',exclusiveMinimum:'more than',exclusiveMaximum:'less than',
+    minItems:'at least',maxItems:'at most',minLength:'at least',maxLength:'at most',
+    minProperties:'at least',maxProperties:'at most',multipleOf:'a multiple of'}
+  const codigo=Object.hasOwn(limites,e.keyword)?'LIMITE_INVALIDO':({required:'CAMPO_FALTA',additionalProperties:'CAMPO_DESCONOCIDO',type:'TIPO_INVALIDO',
+    enum:'VALOR_INVALIDO',const:'VALOR_INVALIDO',pattern:'PATRON_INVALIDO',ancla:'ANCLA_INVALIDA'})[e.keyword]??'ESTRUCTURA_INVALIDA'
   const info={...datos,campo:campo||'escenas',...e.params}
   if (e.keyword==='minItems') info.minItems=limit
   if (/^\/escenas\/\d+\/subtitulos$/.test(e.instancePath) && ['anyOf','required'].includes(e.keyword))
     info.alternativas=true
   if (type) info.tipo=type
   if (codigo==='VALOR_INVALIDO') info.opciones=(allowedValues??[allowedValue]).join(', ')
-  if (limit!==undefined) info.limite=({'>=':'at least','<=':'at most'}[comparison]??comparison??'at least')+' '+limit
+  if (codigo==='LIMITE_INVALIDO') {
+    const unidad={Length:' characters',Items:' items',Properties:' properties'}[e.keyword.slice(3)]??''
+    info.limite=limites[e.keyword]+' '+(limit??e.params.multipleOf)+unidad
+  }
   return diagnostico(codigo,info,mensaje)
 }
 
@@ -202,5 +263,69 @@ export function errorTexto(l,e,id,f,codigo,d={}) {
   }[codigo]??''
   const origen=codigo==='TEXTO_POR_OTRO_CAMINO'?{texto:id}:{id}
   return error(codigo,{salida:l.salida,escena:e.id,...origen,cuadro:f,fps:l.fps,...d},
-    l.salida+' '+e.id+' '+id+' cuadro '+f+' '+codigo+detalle)
+    l.salida+' '+e.id+' '+(origen.texto===undefined?id:'"'+id+'"')+' cuadro '+f+' '+codigo+detalle)
+}
+
+export function inesperado(cause,message=cause?.message??String(cause)) {
+  return Object.assign(error('INESPERADO',{},message),{cause})
+}
+
+export function cancelado(signal,message=signal.reason?.message??String(signal.reason)) {
+  return Object.assign(error('CANCELADO',{},message),{name:'AbortError',cause:signal.reason})
+}
+
+export function comprobar(signal) {
+  if(signal?.aborted) throw cancelado(signal)
+}
+
+class DeCallback extends Error {}
+export async function ejecutar(fn,opciones,...args) {
+  const proteger=cb=>cb && (async valor=>{
+    try { return await cb(valor) }
+    catch(cause) { throw new DeCallback('callback',{cause}) }
+  })
+  try {
+    const {signal,alAvanzar,alAvisar}=opciones
+    comprobar(signal)
+    return await fn(...args,{...opciones,alAvanzar:proteger(alAvanzar),alAvisar:proteger(alAvisar)})
+  } catch(e) {
+    if(e instanceof DeCallback) throw e.cause
+    throw propios.has(e)?e:inesperado(e)
+  }
+}
+
+export function enSalida(e,salida,publico=false) {
+  if(e instanceof DeCallback) return e
+  if(!propios.has(e)) {
+    if(!publico) return e
+    e=inesperado(e)
+  }
+  for(const d of e.errores) if(d.salida===undefined) {
+    d.salida=salida
+    d.ingles='Output '+salida+' — '+d.ingles
+  }
+  if(e.errores.length===1) e.ingles=e.errores[0].ingles
+  return e
+}
+
+export function falloHijo(cause,datos,pid,ultimo,detalle) {
+  const mensaje=datos.etapa+' PID '+pid+' último cuadro '+ultimo+' '+(cause?.message??String(cause))+'\n'+detalle
+  const e=propios.has(cause)
+    ? conjunto(cause.errores.map(d=>({...d,etapa:datos.etapa,mensaje})),mensaje)
+    : inesperado(cause,mensaje)
+  if(propios.has(cause) && 'cause' in cause) e.cause=cause.cause
+  Object.assign(e.errores[0],datos)
+  return Object.assign(e,{pid,detalle})
+}
+
+export function salidaDemo(e) {
+  const pc=['CANDADO_OCUPADO','MEMORIA_INSUFICIENTE']
+  const entorno=['FUENTE_FALTA','FUENTE_INCOMPATIBLE','FUENTE_REGISTRO',
+    'ENCODER_AUSENTE','CANDIDATO_AUSENTE',
+    'PLAZO_INVALIDO','BLOQUE_INVALIDO']
+  const etapa=e.errores?.[0].etapa
+  if(e.codigo==='CANCELADO') return 130
+  if(['ENTORNO ffmpeg','ENTORNO ffprobe','CODIFICADOR'].includes(etapa)) return 2
+  if(pc.includes(e.codigo) || (!etapa && e.cause?.code==='ENOSPC')) return 3
+  return entorno.includes(e.codigo)?2:1
 }

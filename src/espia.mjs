@@ -1,3 +1,4 @@
+import { comprobar } from './errores.mjs'
 import { errorTexto } from './errores.mjs'
 import { createCanvas } from '@napi-rs/canvas'
 import { caja, escribir, escribiendo, filtrando, trozos, visible } from './texto.mjs'
@@ -37,7 +38,7 @@ export function comparar(l,lienzo,declarados) {
     const error = (id,...args)=>errorTexto(l,e,id,f,...args)
     espiar((ctx,texto,x,y)=>{
       const id = escribiendo()
-      if (id===undefined || ctx!==lienzo.ctx) throw error('"'+texto+'"','TEXTO_POR_OTRO_CAMINO')
+      if (id===undefined || ctx!==lienzo.ctx) throw error(texto,'TEXTO_POR_OTRO_CAMINO')
       const fallo = (...args)=>{ throw error(id,...args) }
       const propios = declarados[f].filter(d=>d.id===id && d.texto===texto)
       if (!propios.length) fallo('TEXTO_SIN_DECLARAR',{texto})
@@ -146,7 +147,7 @@ export async function comprobarVisibles(l,lienzo,disposiciones,signal) {
       }
       // El canvas libera la memoria nativa de getImageData al ceder el turno.
       await new Promise(setImmediate)
-      signal?.throwIfAborted()
+      comprobar(signal)
     }
   }
 }

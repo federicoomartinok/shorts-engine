@@ -1,10 +1,14 @@
-import { error } from './errores.mjs'
+import { error, ejecutar } from './errores.mjs'
 import { cargar } from './leer.mjs'
 import { revisar, trabajo } from './trabajo.mjs'
 import { VERSION } from './compilar.mjs'
 
 export { VERSION }
-export { entorno } from './proceso.mjs'
+import { entorno as herramientas } from './proceso.mjs'
+
+export const entorno=(opciones={})=>ejecutar(herramientas,opciones)
+export const chequear=(escenas,opciones={})=>ejecutar(chequeo,opciones,escenas)
+export const renderizar=(escenas,opciones={})=>ejecutar(render,opciones,escenas)
 
 function copiar(valor,campo) {
   try { return structuredClone(valor) }
@@ -14,17 +18,15 @@ function copiar(valor,campo) {
   }
 }
 
-export async function chequear(escenas,{palabras,modulos,signal,alAvanzar,alAvisar}={}) {
-  signal?.throwIfAborted()
+async function chequeo(escenas,{palabras,modulos,signal,alAvanzar,alAvisar}={}) {
   escenas=copiar(escenas,'escenas')
   palabras=copiar(palabras,'palabras')
   return revisar(cargar(escenas,palabras,modulos),{modulos,signal,alAvanzar,alAvisar})
 }
 
-export async function renderizar(escenas,{palabras,trabajo:dir,modulos,ffmpeg,ffprobe,plazo,
+async function render(escenas,{palabras,trabajo:dir,modulos,ffmpeg,ffprobe,plazo,
   signal,alAvanzar,alAvisar,candado}={}) {
   if(typeof dir!=='string' || !dir.trim()) throw error('TRABAJO_FALTA',{campo:'trabajo'})
-  signal?.throwIfAborted()
   escenas=copiar(escenas,'escenas')
   palabras=copiar(palabras,'palabras')
   const datos=cargar(escenas,palabras,modulos)

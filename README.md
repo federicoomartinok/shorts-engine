@@ -24,7 +24,7 @@ The bundled demo is two cards (`ejemplos/demo/`) rendered in both formats: 12 s,
 
 ## Quick start
 
-Needs [Node.js](https://nodejs.org) 22+, plus FFmpeg and FFprobe with `libx264`, on your `PATH` or named in `MOTOR_FFMPEG` and `MOTOR_FFPROBE`. It is tested with FFmpeg 9.1 on Windows x64 and Linux x64 (CI runs both). The engine does not ship or install FFmpeg.
+Needs [Node.js](https://nodejs.org) 22+, plus FFmpeg with `libx264` and FFprobe, on your `PATH` or named in `MOTOR_FFMPEG` and `MOTOR_FFPROBE`. It is tested with FFmpeg 9.1 on Windows x64 and Linux x64 (CI runs both). The engine does not ship or install FFmpeg.
 
 ```sh
 git clone https://github.com/federicoomartinok/shorts-engine
@@ -43,7 +43,7 @@ npm run demo
 
 During the initial checks, Ctrl+C stops the demo immediately, before it holds a lock. After the checks, the demo cancels work, releases its lock and exits with code 130. CI sends SIGINT on Linux. On Windows, Node cannot send a console Ctrl+C with `process.kill`, so the test emits the SIGINT event in the demo process.
 
-Each process has an inactivity timeout of 30 s; change it in milliseconds with `MOTOR_PLAZO_MS`. The render runs at low priority and needs about 1 GB of free memory. If the demo stops, the exit code says why: `2` for a missing FFmpeg or encoder (`ENTORNO`, `CODIFICADOR`), `3` for a PC problem such as low memory, `1` for anything else.
+Each process has an inactivity timeout of 30 s; change it in milliseconds with `MOTOR_PLAZO_MS`. The render runs at low priority and needs about 1 GB of free memory. If the demo stops, the exit code says why: `2` for a missing FFmpeg or encoder (`ENTORNO`, `CODIFICADOR`), `3` for a PC problem such as low memory, `130` for cancellation, `1` for anything else.
 
 ## How a render works
 
@@ -116,7 +116,7 @@ const { version, salidas } = await renderizar(escenas, {
 
 Both calls copy `escenas` and `palabras` before validating them. You can edit either as soon as the call returns a promise. Use plain JSON data. A function in either input causes an `ENTRADA_NO_COPIABLE` error with an English explanation in `ingles`.
 
-Script validation and layout checks reject with an Error. Use [the stable codes](ERRORS.md) in `codigo` and show `ingles` to the reader. The original `message` stays intact. For multiple problems, inspect `errores` in order. Each entry includes `codigo`, `mensaje`, `ingles` and relevant fields. All warnings reach `alAvisar` as one object with `codigo`, `mensaje` and `ingles`. Timeline warnings in `linea.avisos` remain strings.
+Engine failures in `chequear`, `renderizar` and `entorno` reject with an Error. Cancellation uses `CANCELADO` and `AbortError`. Unexpected failures use `INESPERADO`. Both expose `cause`. Callback exceptions pass through unchanged except during cleanup. Keep process diagnostics (`detalle`) for troubleshooting. Use [the stable codes](ERRORS.md) in `codigo` and show `ingles` to the reader. The original `message` stays intact. For multiple problems, inspect `errores` in order. Each entry includes `codigo`, `mensaje`, `ingles` and relevant fields. All warnings reach `alAvisar` as one object with `codigo`, `mensaje` and `ingles`. Timeline warnings in `linea.avisos` remain strings.
 
 Both calls take `palabras` (temporary until voice resources arrive), optional `modulos`, an AbortSignal in `signal` and optional callbacks. Progress includes `etapa` and, where applicable, an output `id` or child `pid`. Rendering requires `trabajo` and defaults to a lock at `trabajo/render.lock`. Use `candado` to share a lock across projects. Pass executable names or paths as `ffmpeg` and `ffprobe` to `entorno` or `renderizar`, and set `plazo` in milliseconds to override the 30 s inactivity timeout. The timeout stops when the child closes, even if the engine is still waiting for `alAvanzar`. Only the demo reads the `MOTOR_*` settings.
 
@@ -135,7 +135,7 @@ Both calls take `palabras` (temporary until voice resources arrive), optional `m
 | Linux x64 | tested in CI, FFmpeg 9.1 |
 | Graphics card | not needed: software encoding with `libx264` |
 
-Node 22 or newer; CI uses 26. Other FFmpeg versions are not tried.
+Node 22 or newer; CI uses 26. The engine is tested with FFmpeg and FFprobe 9.1. For other or unreadable versions, `entorno` and `renderizar` send `VERSION_NO_PROBADA` to `alAvisar` and continue.
 
 ## How changes are made
 

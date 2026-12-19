@@ -1,21 +1,21 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync, readdirSync } from 'node:fs'
+import { revisarParametros } from '../src/registro.mjs'
 import { catalogo } from '../src/errores.mjs'
 import { chequear, renderizar } from '../src/index.mjs'
 import { MODULOS } from '../src/modulos.mjs'
 import { minimo } from './minimo.mjs'
 import { dosTomas } from './comun.mjs'
 
-test('solo el catálogo crea errores salvo los pendientes de ejecución',()=>{
-  const pendientes={demo:1,firma:8,guardia:1,proceso:5,trabajo:4,verificar:2,voz:4}
+test('solo el catálogo crea errores',()=>{
   const encontrados={}
   for (const f of readdirSync('src',{recursive:true})) {
     if (!f.endsWith('.mjs') || f==='errores.mjs') continue
     const usos=readFileSync('src/'+f,'utf8').match(/\b(?:[A-Z]\w*)?Error\s*\(|\bnew\s+(?:\w*Error|DOMException)\b/g)
     if (usos) encontrados[f.slice(0,-4)]=usos.length
   }
-  assert.deepEqual(encontrados,pendientes)
+  assert.deepEqual(encontrados,{})
 })
 
 test('ERRORS.md enumera el catálogo una sola vez',()=>{
@@ -171,5 +171,21 @@ for (const [codigo,alterar] of [
       alterar(ctx,textos)
       tarjeta.dibujar(ctx,f,textos,config)
     }}
-  }),ingles[codigo]?{codigo,ingles:ingles[codigo]}:{codigo})
+  }),codigo==='TEXTO_POR_OTRO_CAMINO'?e=>{
+    assert.equal(e.errores[0].texto,'X')
+    assert.match(e.message,/"X" cuadro 0 TEXTO_POR_OTRO_CAMINO/)
+    return e.codigo===codigo
+  }:ingles[codigo]?{codigo,ingles:ingles[codigo]}:{codigo})
+})
+
+for(const [keyword,type,x,esperado] of [
+  ['minLength','string','a','at least 2 characters'],['maxLength','string','abc','at most 2 characters'],
+  ['maxItems','array',[1,2,3],'at most 2 items'],['multipleOf','number',3,'a multiple of 2'],
+  ['exclusiveMinimum','number',2,'more than 2'],['exclusiveMaximum','number',2,'less than 2'],
+  ['minProperties','object',{},'at least 2 properties'],['maxProperties','object',{a:1,b:2,c:3},'at most 2 properties']
+]) test('límite de módulo '+keyword,()=>{
+  const esquema={type:'object',additionalProperties:false,properties:{x:{type,[keyword]:2}}}
+  const [d]=revisarParametros('a',{...minimo,esquema},{x})
+  assert.equal(d.codigo,'LIMITE_INVALIDO')
+  assert.equal(d.ingles,'Scene a, Field parametros/x — The value is outside the allowed range. Use '+esperado+'.')
 })

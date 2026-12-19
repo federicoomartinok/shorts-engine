@@ -1,4 +1,4 @@
-# Script errors and warnings
+# Engine errors and warnings
 
 Use `codigo` for decisions and `ingles` for display. The original message is in
 `message` on an Error and `mensaje` on each entry of its ordered `errores` list.
@@ -35,4 +35,36 @@ The first entry sets the error code. Multiple errors also show a count in Englis
 
 ## Warnings
 
+`VERSION_NO_PROBADA` warns about an untested or unreadable FFmpeg or FFprobe version. The engine continues after the warning callback completes.
+
 `BLOQUE_LEJOS_DE_LA_VOZ`, `CANDADO_RECUPERADO`, `INDICADOR_ILEGIBLE`, `CORRIDA_AUSENTE`, `LIMPIEZA_FALLIDA`
+
+## Cancellation and unexpected failures
+
+Cancellation gives `CANCELADO` with name `AbortError` and the signal reason in `cause`.
+For `INESPERADO`, `cause` holds the original failure. Errors thrown by callers in
+progress or warning callbacks pass through unchanged. Cleanup warnings cannot
+change an already decided result.
+
+## Tools and processes
+
+`PLAZO_INVALIDO`, `BLOQUE_INVALIDO`, `PROGRAMA_AUSENTE`, `ENCODER_AUSENTE`, `PLAZO_VENCIDO`, `PROCESO_FALLIDO`
+
+Process failures can include `pid` and `detalle` (the last lines of tool diagnostics).
+Keep this technical output separate from the English guidance.
+
+## Lock, memory and publication
+
+`MEMORIA_INSUFICIENTE`, `CANDADO_OCUPADO`, `ARCHIVO_MODIFICADO`, `CANDIDATO_AUSENTE`, `INDICADOR_INCOMPLETO`
+
+## Picture and sound references
+
+`FIRMA_INCOMPLETA`, `FIRMA_LARGO`, `FIRMA_INVALIDA`, `IMAGEN_CANTIDAD`, `IMAGEN_DETALLE`, `IMAGEN_ORDEN`, `AUDIO_BANDA`, `FRASE_AMBIGUA`, `FRASE_CORRIDA`, `FRASE_INCOMPLETA`
+
+## Output verification
+
+`VIDEO_FPS`, `PISTAS_INVALIDAS`, `VIDEO_FORMATO`, `VIDEO_ASPECTO`, `VIDEO_RECORTADO`, `AUDIO_FORMATO`, `VIDEO_COLOR`, `PISTA_TIEMPO`, `VIDEO_CUADROS`, `PISTA_PTS`, `PISTA_FIN`
+
+`VOLUMEN_INVALIDO`, `PICO_ALTO`, `RAFAGA_AMBIGUA`, `LUMINANCIA_INCOMPLETA`, `MARCAS_INVALIDAS`, `SINCRONIA_INVALIDA`
+
+`LINEA_AJENA`, `FIRMAS_AJENAS`, `MEZCLA_AJENA`, `AUDIO_MUESTRAS`, `VIDEO_AJENO`, `VIDEO_MODIFICADO`

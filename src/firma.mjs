@@ -1,3 +1,4 @@
+import { error, inesperado } from './errores.mjs'
 import {deflateRawSync,inflateRawSync} from 'node:zlib'
 import {openSync,closeSync,readSync,writeFileSync} from 'node:fs'
 
@@ -38,7 +39,7 @@ export function escritor(ruta) {
         writeFileSync(fd,largo)
         if(datos.length) writeFileSync(fd,datos)
       } catch(e) {
-        if(e.code==='ENOSPC') throw Error('PC sin espacio para las firmas de imagen')
+        if(e.code==='ENOSPC') throw inesperado(e,'PC sin espacio para las firmas de imagen')
         throw e
       }
       anterior=firma
@@ -52,15 +53,15 @@ export function lector(ruta) {
   let anterior
   function leer(n) {
     const b=Buffer.alloc(n)
-    if(readSync(fd,b)!==n) throw Error('QA IMAGEN firma incompleta')
+    if(readSync(fd,b)!==n) throw error('FIRMA_INCOMPLETA',{},'QA IMAGEN firma incompleta')
     return b
   }
   return {
     siguiente() {
       const n=leer(4).readUInt32LE()
-      if(n>TAM+1024) throw Error("QA IMAGEN largo inválido")
+      if(n>TAM+1024) throw error('FIRMA_LARGO',{n,max:TAM+1024},"QA IMAGEN largo inválido")
       if(n) anterior=inflateRawSync(leer(n),{maxOutputLength:TAM})
-      if(anterior?.length!==TAM) throw Error('QA IMAGEN firma inválida')
+      if(anterior?.length!==TAM) throw error('FIRMA_INVALIDA',{},'QA IMAGEN firma inválida')
       return anterior
     },
     cerrar:()=>closeSync(fd)
@@ -113,7 +114,7 @@ export function comparar(referencia,cuadros,columnas=240,fps=30) {
   const maximos=[0,0,0]
   return {
     recibir(vista) {
-      if(f>=cuadros) throw Error('QA IMAGEN cantidad de cuadros')
+      if(f>=cuadros) throw error('IMAGEN_CANTIDAD',{n:f+1,cuadros},'QA IMAGEN cantidad de cuadros')
       for(let j=f;j<=Math.min(f+lado,cuadros-1);j++) {
         if(!buffer.has(j)) buffer.set(j,referencia.siguiente())
       }
@@ -121,20 +122,20 @@ export function comparar(referencia,cuadros,columnas=240,fps=30) {
       const valores=diferencias(propia,vista,columnas)
       for(const [k,v] of valores.entries()) {
         if(!(v<=TOLERANCIA[k]))
-          throw Error('QA IMAGEN detalle cuadro '+f+' canal '+k+' difiere RMS '+v.toFixed(4))
+          throw error('IMAGEN_DETALLE',{cuadro:f,fps,k,rms:v,max:TOLERANCIA[k]},'QA IMAGEN detalle cuadro '+f+' canal '+k+' difiere RMS '+v.toFixed(4))
       }
       const costo=distancia(propia,vista).suma
       for(const [j,otra] of buffer) {
         if(otra===propia || distancia(propia,otra).peor<=DISTINTO) continue
         if(distancia(otra,vista).suma<=costo)
-          throw Error('QA IMAGEN cuadro '+f+' se parece al '+j)
+          throw error('IMAGEN_ORDEN',{cuadro:f,fps,j},'QA IMAGEN cuadro '+f+' se parece al '+j)
       }
       buffer.delete(f-lado)
       valores.forEach((v,k)=>{ maximos[k]=Math.max(maximos[k],v) })
       f++
     },
     terminar() {
-      if(f!==cuadros) throw Error('QA IMAGEN cantidad de cuadros')
+      if(f!==cuadros) throw error('IMAGEN_CANTIDAD',{n:f,cuadros},'QA IMAGEN cantidad de cuadros')
       return maximos
     }
   }

@@ -1,5 +1,5 @@
-import { aviso as advertencia } from './errores.mjs'
-import { existsSync,mkdirSync,rmSync,readdirSync,readFileSync,renameSync,writeFileSync } from 'node:fs'
+import { comprobar, error, enSalida, aviso as advertencia } from './errores.mjs'
+import { statSync,mkdirSync,rmSync,readdirSync,readFileSync,renameSync,writeFileSync } from 'node:fs'
 import { randomUUID } from 'node:crypto'
 import { tomar } from './guardia.mjs'
 import { freemem } from 'node:os'
@@ -14,14 +14,15 @@ export async function revisar(datos,{marcas,modulos,signal,alAvisar,alAvanzar}={
   const lineas=[]
   for (const salida of datos.salidas) {
     await alAvanzar?.({etapa:'chequeo',id:salida.id})
-    signal?.throwIfAborted()
+    comprobar(signal)
     const linea=await compilar(datos,{salida,marcas,modulos,signal,alAvisar})
     lineas.push(linea)
     // La memoria nativa del chequeo se libera recién al ceder el turno.
     await new Promise(setImmediate)
   }
-  if (freemem()<1024**3) throw Error('PC sin memoria libre')
-  signal?.throwIfAborted()
+  const bytes=freemem()
+  if (bytes<1024**3) throw error('MEMORIA_INSUFICIENTE',{bytes},'PC sin memoria libre')
+  comprobar(signal)
   return lineas
 }
 
@@ -43,21 +44,26 @@ export async function trabajo(dir,datos=leer(),render=componer,config={}) {
     try {
       for(const l of lineas) {
         await alAvanzar?.({etapa:'salida',id:l.salida})
-        signal?.throwIfAborted()
+        comprobar(signal)
         const corrida=randomUUID()
         const carpeta=dir+'/'+l.salida+'/corridas/'+corrida
-        mkdirSync(carpeta,{recursive:true})
-        const item={id:l.salida,corrida}
-        lote.push(item)
-        Object.assign(item,await preparar(carpeta,l,render,corrida,config))
+        try {
+          mkdirSync(carpeta,{recursive:true})
+          const item={id:l.salida,corrida}
+          lote.push(item)
+          Object.assign(item,await preparar(carpeta,l,render,corrida,config))
+        } catch(e) { throw enSalida(e,l.salida,config.devolverLote) }
       }
       // Lo verificado antes pudo cambiar mientras se hacían las otras salidas.
       for(const {id,corrida,sha256} of lote) for(const [nombre,verificada] of Object.entries(sha256)) {
-        const actual=await huella(dir+'/'+id+'/corridas/'+corrida+'/'+nombre).catch(()=>null)
-        if(actual!==verificada) throw Error('PUBLICACION '+id+' '+nombre+' cambió después de verificado')
+        const actual=await huella(dir+'/'+id+'/corridas/'+corrida+'/'+nombre).catch(e=>{
+          if(e.code!=='ENOENT') throw e
+          return null
+        })
+        if(actual!==verificada) throw error('ARCHIVO_MODIFICADO',{salida:id,archivo:nombre},'PUBLICACION '+id+' '+nombre+' cambió después de verificado')
       }
       const salidas=lote.map(({id,corrida,sha256})=>({id,corrida,sha256}))
-      signal?.throwIfAborted()
+      comprobar(signal)
       writeFileSync(temporal,JSON.stringify({salidas},null,2))
       renameSync(temporal,dir+'/aprobado.json')
       return config.devolverLote ? lote : lote.map(item=>item.informe)
@@ -80,7 +86,7 @@ function* limpiar(dir,lote) {
   let vigentes
   try {
     vigentes=JSON.parse(readFileSync(dir+'/aprobado.json')).salidas.map(({id,corrida})=>{
-      if (typeof id!=='string' || typeof corrida!=='string') throw Error('indicador incompleto')
+      if (typeof id!=='string' || typeof corrida!=='string') throw error('INDICADOR_INCOMPLETO',{},'indicador incompleto')
       return {id,corrida}
     })
   } catch(e) {
@@ -109,7 +115,7 @@ async function preparar(dir,l,render,corrida,config) {
   try {
     await render({...l,corrida},dir,config)
     segundos=(performance.now()-inicio)/1000
-    if (!existsSync(dir+'/salida.part.mp4')) throw Error('CODIFICADOR no escribió el candidato')
+    if (!statSync(dir+'/salida.part.mp4',{throwIfNoEntry:false})) throw error('CANDIDATO_AUSENTE',{},'CODIFICADOR no escribió el candidato')
     resultado=await publicar(dir,corrida,config)
   } finally {
     for(const nombre of readdirSync(dir)) {
