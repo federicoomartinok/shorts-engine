@@ -31,10 +31,11 @@ function real(ctx,texto,x,y,fallo) {
 
 // Dibuja cada cuadro y exige que lo pintado sea, texto por texto, lo declarado:
 // declarados[f] lista los trozos que el chequeo midió para ese cuadro.
-export function comparar(l,lienzo,declarados) {
+export async function comparar(l,lienzo,declarados) {
   const {x0,y0,x1,y1} = l.zona
   const desbordes=[]
   for (const e of l.escenas) for (let f=e.inicio;f<e.fin;f++) {
+    if (l.imagenes && f===e.inicio) await lienzo.preparar(e)
     const faltan = new Set(declarados[f])
     const error = (id,...args)=>errorTexto(l,e,id,f,...args)
     espiar((ctx,texto,x,y)=>{
@@ -57,6 +58,7 @@ export function comparar(l,lienzo,declarados) {
     },()=>lienzo.dibujar(f))
     const [falta] = faltan
     if (falta) throw error(falta.id,'TEXTO_NO_DIBUJADO')
+    if (l.imagenes && f===e.fin-1) await new Promise(setImmediate)
   }
   if (desbordes.length) throw conjunto(desbordes)
 }
@@ -142,6 +144,7 @@ export async function comprobarVisibles(l,lienzo,disposiciones,signal) {
     // las letras a la vez manteniendo los fondos y las demás capas.
     for (const [f,grupo] of cuadros) {
       if (!grupo.length) continue
+      if (l.imagenes) await lienzo.preparar(e)
       lienzo.dibujar(f)
       const lecturas = grupo.map(({t,parte})=>{
         const medida = lectura(mascara,e,t,f,parte)

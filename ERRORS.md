@@ -9,6 +9,13 @@ The first entry sets the error code. Multiple errors also show a count in Englis
 
 `CARPETA_FALTA`, `ARCHIVO_FALTA`, `JSON_INVALIDO`, `DESTINO_ES_ARCHIVO`
 
+## Image files
+
+`IMAGEN_FALTA`, `IMAGEN_REPETIDA` (command only), `IMAGEN_ILEGIBLE`, `IMAGEN_GRANDE`
+
+The engine accepts complete PNG, JPEG and WebP files up to 64 megapixels.
+Each error identifies the scene and image. For duplicate names keep one supported file.
+
 ## Voice recordings
 
 `GRABACION_FALTA`, `GRABACION_REPETIDA` (command only), `GRABACION_ILEGIBLE`, `GRABACION_MUDA`, `GRABACION_LARGA`, `GRABACION_MODIFICADA`

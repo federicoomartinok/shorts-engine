@@ -37,6 +37,27 @@ test('el plazo termina al cerrar el hijo aunque siga el aviso',async()=>{
   assert.ok(listo)
 })
 
+for (const cancelar of [false,true])
+test('preparación pendiente al '+(cancelar?'cancelar':'salir el hijo'),async()=>{
+  const control=new AbortController()
+  const args=['-e',cancelar?'process.stdin.resume()':'process.exit(1)']
+  const opciones={bin:process.execPath,signal:control.signal}
+  const esperado=cancelar?{name:'AbortError'}:{codigo:'PROCESO_FALLIDO'}
+  if (!cancelar) await assert.rejects(proceso('CODIFICADOR',args,opciones),esperado)
+  let liberar, dibujos=0
+  const cuadros={total:1,
+    preparar:()=>new Promise(resolve=>{ liberar=resolve }),
+    dibujar(){ dibujos++; throw Error('dibujo después del cierre') }
+  }
+  const tarea=proceso('CODIFICADOR',args,{...opciones,cuadros})
+  assert.equal(typeof liberar,'function')
+  if (cancelar) control.abort()
+  await assert.rejects(tarea,esperado)
+  liberar()
+  await new Promise(setImmediate)
+  assert.equal(dibujos,0)
+})
+
 test('entorno ausente',async()=>{
   assert.throws(()=>exigirX264('libx264rgb'),/ENTORNO falta libx264/)
   await assert.rejects(entorno({ffmpeg:'binario-inexistente'}),/ENTORNO ffmpeg/)

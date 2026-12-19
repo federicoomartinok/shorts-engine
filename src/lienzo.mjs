@@ -4,6 +4,7 @@ import { FORMATOS, MARCA, colores } from './formatos.mjs'
 import { recursos, caja, trozos, visible } from './texto.mjs'
 import { espiar, comparar, comprobarVisibles } from './espia.mjs'
 import { MODULOS } from './modulos.mjs'
+import { imagenDe } from './imagenes.mjs'
 
 function disponer(l,e,rec,modulos) {
   const componer = modulos[e.anim]?.componer[l.formato]
@@ -45,7 +46,7 @@ export async function comprobar(l,modulos=MODULOS,signal,originales) {
     }
   })
   if (errores.length) throw conjunto(errores)
-  comparar(l,lienzo,declarados)
+  await comparar(l,lienzo,declarados)
   await comprobarVisibles(l,lienzo,disposiciones,signal)
 
   function validar(e,textos,declarados,desde=e.inicio,hasta=e.fin) {
@@ -123,7 +124,15 @@ export function dibujante(l,modulos=MODULOS) {
   const rec = recursos(l.fuente)
   const {ancho,alto} = FORMATOS[l.formato], marca = FORMATOS[l.formato].marca(l.zona)
   const canvas = createCanvas(ancho,alto), ctx = canvas.getContext('2d')
-  let actual, disposicion, profundidad=0
+  let actual, disposicion, imagen, preparada, profundidad=0
+  // Las dimensiones previas a decode() pueden ignorar la orientación EXIF.
+  // Esperar fuera del espía, incluso al volver a muestrear el último cuadro.
+  async function preparar(e) {
+    if (preparada===e) return
+    imagen=undefined
+    imagen=await imagenDe(l,modulos[e.anim],e)
+    preparada=e
+  }
   const save = ctx.save.bind(ctx), restore = ctx.restore.bind(ctx)
   ctx.save = ()=>{ profundidad++; save() }
   ctx.restore = ()=>{
@@ -142,10 +151,10 @@ export function dibujante(l,modulos=MODULOS) {
     ctx.fillRect(0,0,ancho,alto)
     ctx.fillStyle = colores.tinta
     if (l.marcas.includes(f)) ctx.fillRect(marca.x,marca.y,MARCA,MARCA)
-    modulos[e.anim].dibujar(ctx,f,disposicion,{escena:e,rec})
+    modulos[e.anim].dibujar(ctx,f,disposicion,{escena:e,rec,imagen})
     if (profundidad) throw error('SAVE_SIN_RESTORE',{salida:l.salida,escena:actual.id})
     if (f===e.fin-1) disposicion = actual = undefined
     return canvas
   }
-  return {dibujar,ctx}
+  return {dibujar,ctx,preparar}
 }
