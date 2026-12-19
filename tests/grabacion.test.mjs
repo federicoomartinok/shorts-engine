@@ -179,7 +179,7 @@ test('errores y avisos de las grabaciones',async t=>{
   writeFileSync(join(carpeta,'uno.mp3'),readFileSync(voces.tres))
   r=correr()
   assert.equal(r.status,1)
-  assert.match(r.stderr,/GRABACION_REPETIDA: Take uno — .*uno\.mp3, uno\.wav/)
+  assert.match(r.stderr,/GRABACION_REPETIDA: Take uno, Phrase 1 — .*uno\.mp3, uno\.wav/)
 })
 
 const frases=guion.escenas.flatMap(e=>e.voz)
@@ -290,7 +290,7 @@ test('diagnóstico de unión, pausa interna, repetición y omisión',()=>{
   const juntas=probar([a,voz(FRASES.dos+' '+FRASES.tres)])
   assert.equal(juntas.codigo,'FRASES_JUNTAS')
   assert.deepEqual([juntas.numero,juntas.numeroSiguiente],[2,3])
-  assert.match(juntas.ingles,/phrases 2 and 3/)
+  assert.match(juntas.ingles,/^Take dos, Phrases 2 and 3 — At /)
   assert.match(juntas.mensaje,/frases 2 y 3/)
   assert.equal(juntas.toma,'dos')
   assert.equal(juntas.siguiente,'tres')

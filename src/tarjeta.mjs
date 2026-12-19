@@ -19,7 +19,7 @@ function horizontal(p,zona,rec) {
   const {parametros,escena:e,fps} = p
   const {uno,cx,cy,marcador,subtitulos,sello} = capas.horizontal(p,zona,rec)
   const dx=preparar(e,fps)
-  // El rebote s?lo avanza a la derecha. Respetar la tinta asim?trica del original.
+  // El rebote sólo avanza a la derecha. Respetar la tinta asimétrica del original.
   const m=rec.medir(parametros.texto,174)
   const avance=dx.reduce((a,b)=>Math.max(a,b),0)
   const cabe=m.actualBoundingBoxLeft<=cx-zona.x0 && m.actualBoundingBoxRight+avance<=zona.x1-cx

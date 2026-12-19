@@ -23,11 +23,13 @@ test('el título horizontal comparte la tarjeta con todas las capas',async()=>{
     palabras[v.toma][0].palabra=palabra
     v.frase=palabra
   }
-  for(const texto of ['¿Siempre es felicidad?','Una casa azul '.repeat(5).slice(0,58)]) {
+  for(const texto of ['¿Siempre es felicidad?','Una charla con mamá']) {
     e.parametros.texto=texto
     await chequear(datos,{palabras})
-    datos.salidas=datos.salidas.filter(s=>s.formato==='horizontal')
   }
+  datos.salidas=datos.salidas.filter(s=>s.formato==='horizontal')
+  e.parametros.texto='Una casa azul '.repeat(5).slice(0,58)
+  await chequear(datos,{palabras})
   e.parametros.texto='Una casa azul '.repeat(5).slice(0,59)
   await assert.rejects(chequear(datos,{palabras}),err=>
     err.errores.some(d=>d.salida==='horizontal' && d.entran===58))

@@ -272,13 +272,16 @@ function guia(codigo,d) {
 }
 
 export function diagnostico(codigo,datos={},mensaje=mensajes[codigo](datos)) {
-  const donde=Object.entries(etiquetas).filter(([k])=>datos[k]!==undefined && codigo!=='ENTRADA_NO_COPIABLE')
-    .map(([k,n])=>n+' '+(k==='cuadro'?instante(datos[k],datos.fps):datos[k])).join(', ')
+  const ubicacion=Object.entries(etiquetas).filter(([k])=>datos[k]!==undefined && codigo!=='ENTRADA_NO_COPIABLE')
+    .map(([k,n])=>n+' '+(k==='cuadro'?instante(datos[k],datos.fps):datos[k]))
   const numeros=datos.numeros??[datos.numero,datos.numeroSiguiente].filter(Boolean)
-  const prefijo=(nombre,y)=>numeros.length ? nombre+(numeros.length>1?'s ':' ')+
-    (numeros.length>1?numeros.slice(0,-1).join(', ')+y:'')+numeros.at(-1)+', ' : ''
-  mensaje=prefijo('frase',' y ')+mensaje
-  const texto=prefijo('phrase',' and ')+guia(codigo,datos)
+  if(numeros.length) {
+    const frases=(nombre,y)=>nombre+(numeros.length>1?'s '+numeros.slice(0,-1).join(', ')+y:' ')+numeros.at(-1)
+    mensaje=frases('frase',' y ')+', '+mensaje
+    ubicacion.push(frases('Phrase',' and '))
+  }
+  const donde=ubicacion.join(', ')
+  const texto=guia(codigo,datos)
   return {codigo,mensaje,ingles:(donde ? donde+' — ' : '')+texto,...datos}
 }
 
