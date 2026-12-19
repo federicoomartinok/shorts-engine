@@ -79,7 +79,12 @@ export function validar(datos, palabras, modulos=MODULOS) {
   for (const [test,entrada,campo] of [[guionDe(modulos),datos,'escenas'],[tomas,palabras,'palabras']]) {
     if (!test(entrada)) {
       mensajes.push(ajv.errorsText(test.errors))
-      for (const e of test.errors) errores.push(esquema(e,ajv.errorsText([e]),{campo}))
+      for (const e of test.errors) {
+        const [,lista,i]=e.instancePath.split('/')
+        const id=campo==='escenas' ? entrada?.[lista]?.[i]?.id : undefined
+        const contexto=lista==='escenas'?{escena:id}:lista==='salidas'?{salida:id}:{}
+        errores.push(esquema(e,ajv.errorsText([e]),{campo:campo==='escenas'?'':campo,...contexto}))
+      }
       if (test.errors.some(e=>e.instancePath.endsWith('/veredicto/en'))) mensajes.push(ayudaAncla)
     }
   }
@@ -95,11 +100,11 @@ export function validar(datos, palabras, modulos=MODULOS) {
     }
   }
   for (const id of repetidos(datos.escenas.map(e=>e.id))) errores.push(diagnostico('ESCENA_REPETIDA',{escena:id}))
-  const dicho = texto=>separar(texto.normalize('NFC')).join(' ')
+  const dicho = texto=>separar(texto.normalize('NFC'))
   const tiene = glifoDeArchivo()
-  const sinGlifo = texto=>[...texto].some(c=>!/\s/.test(c) && !tiene(c))
   function revisar(escena,campo,texto,toma) {
-    if (sinGlifo(texto)) errores.push(diagnostico('GLIFO_FALTA',{escena,campo,toma}))
+    const faltan=[...new Set(texto)].filter(c=>!/\s/.test(c) && !tiene(c))
+    if (faltan.length) errores.push(diagnostico('GLIFO_FALTA',{escena,campo,toma,faltan}))
   }
   for (const e of datos.escenas) {
     const modulo = modulos[e.anim]
@@ -121,8 +126,11 @@ export function validar(datos, palabras, modulos=MODULOS) {
         errores.push(diagnostico('TOMA_DESCONOCIDA',{escena:e.id,toma}))
         continue
       }
-      if (dicho(palabras[toma].map(p=>p.palabra).join(' ')) !== dicho(frase))
-        errores.push(diagnostico('FRASE_EQUIVOCADA',{escena:e.id,toma}))
+      const esperada=dicho(palabras[toma].map(p=>p.palabra).join(' ')), actual=dicho(frase)
+      const i=esperada.findIndex((v,i)=>v!==actual[i])
+      const n=i<0?esperada.length:i
+      if (i>=0 || actual.length!==esperada.length)
+        errores.push(diagnostico('FRASE_EQUIVOCADA',{escena:e.id,toma,palabra:n+1,esperada:esperada[n],actual:actual[n]}))
       largo += palabras[toma].at(-1).fin+pausa
     }
     if (e.ventana<largo && !e.recortarVoz)

@@ -21,7 +21,7 @@ function real(ctx,texto,x,y,fallo) {
   const t = ctx.getTransform()
   const sx = Math.hypot(t.a,t.b), sy = Math.hypot(t.c,t.d)
   if (!(Math.abs(sx-sy)<=1e-6*sx && Math.abs(t.a*t.c+t.b*t.d)<=1e-6*sx*sy && t.a*t.d-t.b*t.c>0))
-    fallo('ESCALA_DESPAREJA',' '+sx.toFixed(3)+' por '+sy.toFixed(3))
+    fallo('ESCALA_DESPAREJA',{sx:sx.toFixed(3),sy:sy.toFixed(3)})
   const {a,b,c,d} = caja(ctx.measureText(texto),x,y)
   const puntos = [[a,c],[b,c],[a,d],[b,d]].map(([px,py])=>[t.a*px+t.c*py+t.e,t.b*px+t.d*py+t.f])
   const xs = puntos.map(p=>p[0]), ys = puntos.map(p=>p[1])
@@ -40,7 +40,7 @@ export function comparar(l,lienzo,declarados) {
       if (id===undefined || ctx!==lienzo.ctx) throw error('"'+texto+'"','TEXTO_POR_OTRO_CAMINO')
       const fallo = (...args)=>{ throw error(id,...args) }
       const propios = declarados[f].filter(d=>d.id===id && d.texto===texto)
-      if (!propios.length) fallo('TEXTO_SIN_DECLARAR',' "'+texto+'"')
+      if (!propios.length) fallo('TEXTO_SIN_DECLARAR',{texto})
       const r = real(ctx,texto,x,y,fallo)
       if (r.a<x0 || r.b>x1 || r.c<y0 || r.d>y1) fallo('TEXTO_DESBORDA')
       const igual = propios.find(d=>['a','b','c','d']
@@ -142,7 +142,7 @@ export async function comprobarVisibles(l,lienzo,disposiciones,signal) {
       filtrando(()=>false,()=>lienzo.dibujar(f))
       for (const {id,tinta,con,leer} of lecturas) {
         const vista = visibilidad(tinta,con,leer(lienzo.ctx))
-        if (!(vista>=PARTE)) throw errorTexto(l,e,id,f,'TEXTO_NO_SE_VE',' cambia el '+Math.floor(vista*100)+' % de su tinta')
+        if (!(vista>=PARTE)) throw errorTexto(l,e,id,f,'TEXTO_NO_SE_VE',{porcentaje:Math.floor(vista*100)})
       }
       // El canvas libera la memoria nativa de getImageData al ceder el turno.
       await new Promise(setImmediate)
