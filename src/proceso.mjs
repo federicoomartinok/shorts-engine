@@ -19,7 +19,6 @@ export function proceso(etapa,args,{
   return new Promise((resolve,reject)=>{
     if (!Number.isInteger(plazo) || plazo<1 || plazo>2147483647) throw error('PLAZO_INVALIDO',{ms:plazo},'ENTORNO plazo')
     if(recibir && (!Number.isSafeInteger(bloque) || bloque<1)) throw error('BLOQUE_INVALIDO',{},'ENTORNO bloque')
-    signal=signal?AbortSignal.any([signal,AbortSignal.timeout(60000)]):AbortSignal.timeout(60000)
     comprobar(signal)
     const datos={programa:bin,paso:pasos[etapa]??etapa,ms:plazo,etapa}
     let hijo
