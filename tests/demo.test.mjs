@@ -40,13 +40,6 @@ for (const formato of EN_PRUEBA) test(formato+': máster, fallos de pistas y can
   const datos=await inspeccionar(master)
   const linea=JSON.parse(readFileSync(dir+'/linea.json'))
   pistas(datos,linea)
-  const {verificar}=await import('../src/verificar.mjs')
-  console.log('HASH',formato,linea.hashAudio,linea.hashFirmas)
-  for(const kb of [0,192,96]){
-    if(kb) await proceso('copia',['-y','-i',master,'-c:v','copy','-af','atrim=end_sample=576000','-c:a','aac','-b:a',kb+'k',dir+'/otro.mp4'])
-    const {lufs,pico,bandas}=await verificar(kb?dir+'/otro.mp4':master,dir,linea.corrida)
-    console.log('METRIC',formato,kb,...bandas,lufs,pico)
-  }
   for (const [cambiar,error] of [
     [d=>d.streams.pop(),/dos pistas/],
     [d=>d.streams[0].width=10,/video/],
