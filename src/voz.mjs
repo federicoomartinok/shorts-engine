@@ -80,6 +80,7 @@ export function bandas() {
     },
     maximos,
     terminar() {
+      console.log('RMS bands',maximos.join(' '))
       for(const [i,rms] of maximos.entries()) {
         if(!(rms<=LIMITE_AUDIO)) throw error('AUDIO_BANDA',{i,rms,max:LIMITE_AUDIO},'QA AUDIO banda '+i+' RMS '+rms.toFixed(6))
       }
