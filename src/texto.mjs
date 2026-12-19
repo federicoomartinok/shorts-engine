@@ -1,6 +1,7 @@
 import { createCanvas, GlobalFonts, setTextRenderer } from '@napi-rs/canvas'
 import { readFileSync } from 'node:fs'
-import { resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
+export const rutaPaquete = ruta=>fileURLToPath(new URL('../'+ruta,import.meta.url))
 import { recurso } from '../scripts/reglas.mjs'
 
 setTextRenderer('portable')
@@ -30,7 +31,7 @@ function mapa(b) {
 }
 
 function cargar(fuente) {
-  const b = readFileSync(fuente.ruta)
+  const b = readFileSync(rutaPaquete(fuente.ruta))
   recurso(fuente,b)
   return b
 }
@@ -43,7 +44,7 @@ let glifo
 function registrar(fuente) {
   const b = cargar(fuente)
   if (!glifo) {
-    if (!GlobalFonts.registerFromPath(resolve(fuente.ruta),'MotorBold')) throw Error('ENTORNO fuente')
+    if (!GlobalFonts.registerFromPath(rutaPaquete(fuente.ruta),'MotorBold')) throw Error('ENTORNO fuente')
     glifo = mapa(b)
   }
 }

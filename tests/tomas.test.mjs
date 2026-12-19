@@ -97,10 +97,10 @@ test('los grupos y las palabras breves respetan el cambio de toma',async ()=>{
 
 test('el aviso requiere alineación y ninguna intersección',async t=>{
   const d=dosTomas(), e=d.escenas[0]
-  const aviso=t.mock.method(console,'warn',()=>{})
+  const aviso=t.mock.fn()
   const b={texto:'dos',inicio:32000,fin:48000}
   e.subtitulos={bloques:[{texto:'uno',inicio:0,fin:24000},b]}
-  const mensajes=async ()=>(await compilar(revisar(d))).avisos
+  const mensajes=async ()=>(await compilar(revisar(d),{alAvisar:aviso})).avisos
   assert.deepEqual(await mensajes(),['primera bloque 2 BLOQUE_LEJOS_DE_LA_VOZ b'])
   assert.deepEqual(aviso.mock.calls[0].arguments,['primera bloque 2 BLOQUE_LEJOS_DE_LA_VOZ b'])
   b.fin++

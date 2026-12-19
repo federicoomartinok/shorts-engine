@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- The unpublished package exposes `chequear`, `renderizar`, `entorno` and `VERSION` from any working directory. Library calls accept progress and warning callbacks, cancellation and per-call tool settings. The demo handles console output and process signals.
+
 - Peak memory during visibility checks no longer grows with the total volume of pixel data read across all scenes. `compilar` is now asynchronous.
 - The format of `escenas.json` changed (version 1). `rotulo` and `texto` move to `parametros`, required in every scene and validated by the schema of the animation named by `anim`. `linea.json` holds the resolved parameters and the module version.
 - Animations are registered in `src/modulos.mjs`. A module marks its instants with `ancla: true`; `veredicto.en` uses the same type and also accepts seconds and `fin`.
