@@ -34,11 +34,12 @@ test('64 millones de píxeles inclusive',async t=>{
   })
 })
 
-function pico(dir,n,retener=false) {
+function pico(dir,n,retener=false,real=false) {
   const codigo=`
     import { setPriority } from 'node:os'
     import { join } from 'node:path'
     import { chequear } from './src/index.mjs'
+    import { imagen } from './src/imagen.mjs'
     import { foto, guion } from './tests/foto.mjs'
     setPriority(10)
     const nombres=Array.from({length:${n}},(_,i)=>'foto'+i)
@@ -48,7 +49,12 @@ function pico(dir,n,retener=false) {
       if (${retener}) retenidas.add(o.imagen)
       foto.dibujar(ctx,f,d,o)
     }}
-    const [l]=await chequear(guion(nombres),{palabras:{},imagenes,modulos:{foto:modulo}})
+    const datos=guion(nombres)
+    if (${real}) for (const e of datos.escenas) {
+      e.anim='imagen'
+      e.parametros={imagen:e.parametros.archivo}
+    }
+    const [l]=await chequear(datos,{palabras:{},imagenes,modulos:{foto:modulo,imagen}})
     console.log(JSON.stringify({pico:process.resourceUsage().maxRSS/1024,
       distintas:new Set(Object.values(l.imagenes).map(i=>i.sha256)).size,retenidas:retenidas.size}))
   `
@@ -74,4 +80,7 @@ test('el chequeo libera las fotos de 12 MP entre escenas',t=>{
   t.diagnostic('Fotos 12 MP, maxRSS MiB: 5='+corto+' 40='+largo+' 20 retenidas='+control+' archivos extra='+extra)
   assert.ok(largo-corto-extra<150)
   assert.ok(control-corto>=150)
+  const cinco=pico(dir,5,false,true), cuarenta=pico(dir,40,false,true)
+  t.diagnostic('imagen maxRSS MiB: 5='+cinco+' 40='+cuarenta)
+  assert.ok(cuarenta-cinco-extra<150)
 })
