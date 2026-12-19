@@ -38,7 +38,7 @@ export function comparar(l,lienzo,declarados) {
     const error = (id,...args)=>errorTexto(l,e,id,f,...args)
     espiar((ctx,texto,x,y)=>{
       const id = escribiendo()
-      if (id===undefined || ctx!==lienzo.ctx) throw error('"'+texto+'"','TEXTO_POR_OTRO_CAMINO')
+      if (id===undefined || ctx!==lienzo.ctx) throw error(texto,'TEXTO_POR_OTRO_CAMINO')
       const fallo = (...args)=>{ throw error(id,...args) }
       const propios = declarados[f].filter(d=>d.id===id && d.texto===texto)
       if (!propios.length) fallo('TEXTO_SIN_DECLARAR',{texto})

@@ -226,19 +226,24 @@ export function error(...args) {
 }
 
 export function esquema(e,mensaje,datos) {
-  const {missingProperty,additionalProperty,allowedValues,allowedValue,type,comparison,limit}=e.params
+  const {missingProperty,additionalProperty,allowedValues,allowedValue,type,limit}=e.params
   const clave=missingProperty??additionalProperty??e.propertyName??e.params.propertyName
   const campo=(datos.campo+e.instancePath+(clave===undefined?'':'/'+clave)).replace(/^\//,'')
-  const codigo=({required:'CAMPO_FALTA',additionalProperties:'CAMPO_DESCONOCIDO',type:'TIPO_INVALIDO',
-    enum:'VALOR_INVALIDO',const:'VALOR_INVALIDO',pattern:'PATRON_INVALIDO',ancla:'ANCLA_INVALIDA',
-    minimum:'LIMITE_INVALIDO',maximum:'LIMITE_INVALIDO',minItems:'LIMITE_INVALIDO'})[e.keyword]??'ESTRUCTURA_INVALIDA'
+  const limites={minimum:'at least',maximum:'at most',exclusiveMinimum:'more than',exclusiveMaximum:'less than',
+    minItems:'at least',maxItems:'at most',minLength:'at least',maxLength:'at most',
+    minProperties:'at least',maxProperties:'at most',multipleOf:'a multiple of'}
+  const codigo=Object.hasOwn(limites,e.keyword)?'LIMITE_INVALIDO':({required:'CAMPO_FALTA',additionalProperties:'CAMPO_DESCONOCIDO',type:'TIPO_INVALIDO',
+    enum:'VALOR_INVALIDO',const:'VALOR_INVALIDO',pattern:'PATRON_INVALIDO',ancla:'ANCLA_INVALIDA'})[e.keyword]??'ESTRUCTURA_INVALIDA'
   const info={...datos,campo:campo||'escenas',...e.params}
   if (e.keyword==='minItems') info.minItems=limit
   if (/^\/escenas\/\d+\/subtitulos$/.test(e.instancePath) && ['anyOf','required'].includes(e.keyword))
     info.alternativas=true
   if (type) info.tipo=type
   if (codigo==='VALOR_INVALIDO') info.opciones=(allowedValues??[allowedValue]).join(', ')
-  if (limit!==undefined) info.limite=({'>=':'at least','<=':'at most'}[comparison]??comparison??'at least')+' '+limit
+  if (codigo==='LIMITE_INVALIDO') {
+    const unidad={Length:' characters',Items:' items',Properties:' properties'}[e.keyword.slice(3)]??''
+    info.limite=limites[e.keyword]+' '+(limit??e.params.multipleOf)+unidad
+  }
   return diagnostico(codigo,info,mensaje)
 }
 
@@ -252,7 +257,7 @@ export function errorTexto(l,e,id,f,codigo,d={}) {
   }[codigo]??''
   const origen=codigo==='TEXTO_POR_OTRO_CAMINO'?{texto:id}:{id}
   return error(codigo,{salida:l.salida,escena:e.id,...origen,cuadro:f,fps:l.fps,...d},
-    l.salida+' '+e.id+' '+id+' cuadro '+f+' '+codigo+detalle)
+    l.salida+' '+e.id+' '+(origen.texto===undefined?id:'"'+id+'"')+' cuadro '+f+' '+codigo+detalle)
 }
 
 export function inesperado(cause,message=cause?.message??String(cause)) {

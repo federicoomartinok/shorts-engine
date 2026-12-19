@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync, readdirSync } from 'node:fs'
-import { catalogo } from '../src/errores.mjs'
+import { catalogo, esquema } from '../src/errores.mjs'
 import { chequear, renderizar } from '../src/index.mjs'
 import { MODULOS } from '../src/modulos.mjs'
 import { minimo } from './minimo.mjs'
@@ -170,5 +170,21 @@ for (const [codigo,alterar] of [
       alterar(ctx,textos)
       tarjeta.dibujar(ctx,f,textos,config)
     }}
-  }),ingles[codigo]?{codigo,ingles:ingles[codigo]}:{codigo})
+  }),codigo==='TEXTO_POR_OTRO_CAMINO'?e=>{
+    assert.equal(e.errores[0].texto,'X')
+    assert.match(e.message,/"X" cuadro 0 TEXTO_POR_OTRO_CAMINO/)
+    return e.codigo===codigo
+  }:ingles[codigo]?{codigo,ingles:ingles[codigo]}:{codigo})
+})
+
+for(const [keyword,esperado] of [
+  ['minLength','at least 2 characters'],['maxLength','at most 2 characters'],
+  ['maxItems','at most 2 items'],['multipleOf','a multiple of 2'],
+  ['exclusiveMinimum','more than 2'],['exclusiveMaximum','less than 2'],
+  ['minProperties','at least 2 properties'],['maxProperties','at most 2 properties']
+]) test('límite de módulo '+keyword,()=>{
+  const params=keyword==='multipleOf'?{multipleOf:2}:{limit:2}
+  const d=esquema({keyword,params,instancePath:'/x'},'test',{campo:'parametros'})
+  assert.equal(d.codigo,'LIMITE_INVALIDO')
+  assert.equal(d.ingles,'Field parametros/x — The value is outside the allowed range. Use '+esperado+'.')
 })
