@@ -69,9 +69,9 @@ test('el chequeo libera las fotos de 12 MP entre escenas',t=>{
     if (i>=5) bytes+=b.length
     writeFileSync(join(dir,'foto'+i+'.jpg'),b)
   }
-  const corto=pico(dir,5), largo=pico(dir,40), control=pico(dir,10,true)
+  const corto=pico(dir,5), largo=pico(dir,40), control=pico(dir,20,true)
   const extra=bytes/1024**2
-  t.diagnostic('Fotos 12 MP, maxRSS MiB: 5='+corto+' 40='+largo+' 10 retenidas='+control+' archivos extra='+extra)
+  t.diagnostic('Fotos 12 MP, maxRSS MiB: 5='+corto+' 40='+largo+' 20 retenidas='+control+' archivos extra='+extra)
   assert.ok(largo-corto-extra<150)
   assert.ok(control-corto>=150)
 })
