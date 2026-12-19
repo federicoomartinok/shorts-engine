@@ -10,9 +10,7 @@ const control=new AbortController()
 const abortar=()=>control.abort('cancelado')
 try {
   const datos=leer()
-  // Bajar la prioridad ayuda, no es un requisito.
-  try { setPriority(10) }
-  catch(e) { if(!['EACCES','EPERM'].includes(e.info?.code)) throw e }
+  setPriority(10)
   const config={
     alTerminarChequeo() {
       process.on('SIGINT',abortar)
