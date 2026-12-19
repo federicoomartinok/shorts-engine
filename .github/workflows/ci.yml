@@ -110,6 +110,9 @@ jobs:
         run: echo "${{ matrix.parte }}=$(cat lista.json)" >> "$GITHUB_OUTPUT"
       - if: matrix.parte == 'salidas'
         run: npm run demo
+      - if: matrix.parte == 'salidas'
+        shell: bash
+        run: sha256sum build/demo/*/corridas/*/{firmas.bin,mezcla.wav}
 
   windows:
     outputs: *listas
