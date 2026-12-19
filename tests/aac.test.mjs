@@ -20,7 +20,7 @@ test('AAC tras '+silencio+' ceros: '+tipo,async()=>{
   assert.match(log,/audio:\s*[1-9]\d*KiB/)
 })
 
-for(const etapa of ['medicion','CODIFICADOR'])
+for(const etapa of ['audio','CODIFICADOR'])
 test(etapa+': la CPU y los cuadros no renuevan el plazo sin avance de audio',async()=>{
   const hijo=`
     process.stdin.resume()
@@ -39,8 +39,21 @@ test(etapa+': la CPU y los cuadros no renuevan el plazo sin avance de audio',asy
     cuadros:{total:1,dibujar:()=>Buffer.alloc(1024)}
   }),e=>{
     assert.equal(e.codigo,'PLAZO_VENCIDO')
-    assert.match(e.detalle,/frame=2 /)
+    const frames=Array.from(e.detalle.matchAll(/frame=(\d+)/g),m=>Number(m[1]))
+    assert.ok(frames.at(-1)>frames[0],e.detalle)
     assert.throws(()=>process.kill(e.pid,0),{code:'ESRCH'})
     return true
+  })
+})
+
+test('CODIFICADOR: el tiempo de salida creciente renueva el plazo',async()=>{
+  const hijo=`
+    let t=0
+    const id=setInterval(()=>{
+      console.error('frame=1 time=00:00:00.'+(10+t++))
+      if(t===20) clearInterval(id)
+    },100)`
+  await proceso('CODIFICADOR',['-e',hijo],{
+    bin:process.execPath,plazo:1200,signal:AbortSignal.timeout(8000)
   })
 })
