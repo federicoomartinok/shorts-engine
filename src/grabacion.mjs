@@ -143,7 +143,7 @@ export const ritmo=(frase,{inicio,fin,pausas})=>
 
 const MIN_PAUSA=0.8*TASA, PROPORCION=0.8, ANTICIPO=0.2*TASA
 const FACTOR=1.8, FACTOR_BREVE=3, BREVE=2
-const VENTAJA=1.2
+const VENTAJA=4, DESVIO_MAXIMO=0.20
 const duracion=([a,b])=>b-a
 const hablado=o=>o.fin-o.inicio-o.pausas.reduce((s,p)=>s+duracion(p),0)
 
@@ -170,7 +170,7 @@ function partir({inicio,fin,muestras,pausas},elegidas) {
 // Comparar duraciones en escala logarítmica para pesar igual ambos sentidos.
 function localizar(pesos,tiempos) {
   const diferencia=tiempos.length-pesos.length
-  if(Math.abs(diferencia)!==1) return
+  if(Math.abs(diferencia)!==1) return {indices:[]}
   const opciones=[]
   for(let i=0;i<Math.min(tiempos.length,pesos.length);i++) {
     for(const repetir of diferencia>0?[false,true]:[false]) {
@@ -184,8 +184,9 @@ function localizar(pesos,tiempos) {
     }
   }
   opciones.sort((a,b)=>a.error-b.error)
-  const mejor=opciones[0], otra=opciones.find(o=>o.i!==mejor.i)
-  if(!otra || otra.error>mejor.error*VENTAJA) return mejor.i
+  const indices=[...new Set(opciones.map(o=>o.i))].slice(0,3)
+  const otra=opciones.find(o=>o.i!==indices[0])
+  return {indices,segura:!otra || otra.error>opciones[0].error*VENTAJA}
 }
 
 // frases: [{toma,frase}, ...] en orden. Cada oido es relativo a desde.
@@ -194,14 +195,11 @@ export function separarGrabacion(frases,oido) {
   const largas=orden.filter(p=>duracion(p)>=MIN_PAUSA)
   const palabras=frases.map(f=>separar(f.frase.normalize('NFC')))
   const pesos=palabras.map(ps=>ps.reduce((s,p)=>s+letras(p),0))
-  const dudosa=encontradas=>({falla:diagnostico('CORTES_DUDOSOS',{esperadas:n,encontradas})})
-  const revisar=(i,cortes,juntas)=>{
-    const inicio=j=>palabras[j].slice(0,4).join(' ')
-    const segundo=((cortes[i].desde+cortes[i].oido.inicio)/TASA).toFixed(2)
-    const datos={toma:frases[i].toma,comienzo:inicio(i),segundo}
-    return {falla:juntas?diagnostico('FRASES_JUNTAS',{...datos,siguiente:frases[i+1].toma,otra:inicio(i+1)})
-      :diagnostico('FRASE_PARTIDA',datos)}
-  }
+  const dudosa=(encontradas,lugares=[])=>({
+    falla:diagnostico('CORTES_DUDOSOS',{esperadas:n,encontradas,lugares})})
+  const inicio=i=>palabras[i].slice(0,4).join(' ')
+  const lugar=(i,cortes)=>({toma:frases[i].toma,comienzo:inicio(i),
+    segundo:((cortes[i].desde+cortes[i].oido.inicio)/TASA).toFixed(2)})
   if(!n) return dudosa(largas.length+1)
   if(n===1) return {cortes:partir(oido,new Set())}
   const ultima=orden[n-2], siguiente=orden[n-1]
@@ -209,25 +207,30 @@ export function separarGrabacion(frases,oido) {
     // Si la pausa competidora apenas baja de 0,8 s también hay que revisarla.
     if(largas.length===n-1) largas.push(siguiente)
     const cortes=partir(oido,new Set(largas))
-    const i=localizar(pesos,cortes.map(c=>hablado(c.oido)))
-    return i===undefined?dudosa(cortes.length):revisar(i,cortes,cortes.length<n)
+    const {indices,segura}=localizar(pesos,cortes.map(c=>hablado(c.oido)))
+    const lugares=indices.map(i=>lugar(i,cortes))
+    if(!segura) return dudosa(cortes.length,lugares)
+    const j=indices[0]+1
+    return {falla:cortes.length<n
+      ?diagnostico('FRASES_JUNTAS',{...lugares[0],siguiente:frases[j].toma,otra:inicio(j)})
+      :diagnostico('FRASE_PARTIDA',lugares[0])}
   }
   const cortes=partir(oido,new Set(orden.slice(0,n-1)))
   const porLetra=hablado(oido)/pesos.reduce((a,b)=>a+b)
-  const fuera=[]
-  let minimo=Infinity, maximo=0
-  cortes.forEach((c,i)=>{
+  const locales=cortes.map((c,i)=>hablado(c.oido)/pesos[i])
+  const fuera=locales.some((local,i)=>{
     const factor=palabras[i].length<=BREVE?FACTOR_BREVE:FACTOR
-    const local=hablado(c.oido)/pesos[i]
-    if(local>porLetra*factor || local*factor<porLetra) fuera.push(i)
-    if(palabras[i].length>BREVE) {
-      minimo=Math.min(minimo,local)
-      maximo=Math.max(maximo,local)
-    }
+    return local>porLetra*factor || local*factor<porLetra
   })
-  if(fuera.length===1) return revisar(fuera[0],cortes,false)
-  // Si media frase ocupa dos cortes, la media global también se desplaza.
-  return fuera.length || maximo>minimo*FACTOR?dudosa(n):{cortes}
+  const largasLog=locales.filter((_,i)=>palabras[i].length>BREVE).map(Math.log)
+  const promedio=xs=>xs.length?xs.reduce((a,b)=>a+b)/xs.length:0
+  const media=promedio(largasLog)
+  const desvio=Math.sqrt(promedio(largasLog.map(x=>(x-media)**2)))
+  if(!fuera && desvio<=DESVIO_MAXIMO) return {cortes}
+  const indices=locales.map((_,i)=>i).filter(i=>fuera || palabras[i].length>BREVE)
+  indices.sort((a,b)=>locales[a]-locales[b])
+  return {falla:diagnostico('RITMOS_DISTINTOS',{
+    lenta:lugar(indices.at(-1),cortes),rapida:lugar(indices[0],cortes)})}
 }
 
 async function escucharArchivo(toma,ruta,config) {

@@ -236,7 +236,9 @@ test('diagnóstico de unión, pausa interna, repetición y omisión',()=>{
   }
   // Dos y tres tienen las mismas 53 letras. No se puede atribuir la repetición.
   assert.equal(probar([a,b,b,c]).codigo,'CORTES_DUDOSOS')
-  assert.equal(probar([a,primera,resto]).codigo,'FRASE_PARTIDA')
+  assert.equal(probar([a,primera,resto]).codigo,'RITMOS_DISTINTOS')
+  assert.match(juntas.ingles,/said both phrases with a one-second pause/)
+  assert.deepEqual(probar([a]).lugares,[])
   assert.equal(probar([a]).codigo,'CORTES_DUDOSOS')
 })
 
@@ -263,15 +265,38 @@ test('límites de pausa, separación, ritmo y ambigüedad',()=>{
     assert.ok(probar(limite-1).falla)
   }
   // Una omisión y una frase partida al medio pueden sesgar la media.
-  assert.ok(medir([...par,larga],[45000,25000,25000]).cortes)
-  assert.equal(medir([...par,larga],[45001,25000,25000]).falla.codigo,'CORTES_DUDOSOS')
+  for(const n of [45000,45001])
+    assert.equal(medir([...par,larga],[n,25000,25000]).falla.codigo,'RITMOS_DISTINTOS')
   const dudosa=medir([...par,larga],[48000,48000]).falla
   assert.equal(dudosa.codigo,'CORTES_DUDOSOS')
   assert.equal(dudosa.toma,undefined)
   assert.match(dudosa.ingles,/Expected 3 phrases and found 2/)
-  // Las dos alineaciones quedan a ambos lados de la ventaja mínima del 20 %.
-  assert.equal(medir([...par,larga],[49500,48000]).falla.codigo,'CORTES_DUDOSOS')
-  assert.equal(medir([...par,larga],[49600,48000]).falla.codigo,'FRASES_JUNTAS')
+  assert.match(dudosa.ingles,/uncertain.*0.00 s.*uno dos tres.*2.00 s/)
+  assert.deepEqual(dudosa.lugares.map(l=>l.toma),['0','1'])
+  // Para dos duraciones, el cociente de errores cruza 4 en 48000 * 2^(1/3).
+  assert.equal(medir([...par,larga],[60476,48000]).falla.codigo,'CORTES_DUDOSOS')
+  assert.equal(medir([...par,larga],[60477,48000]).falla.codigo,'FRASES_JUNTAS')
+  const repetidas=medir(Array(5).fill(larga),Array(6).fill(48000)).falla
+  assert.deepEqual(repetidas.lugares.map(l=>l.segundo),['0.00','2.00','4.00'])
+})
+
+test('dispersión del ritmo y extremos para revisar',()=>{
+  const larga='uno dos tres', par=[larga,larga]
+  // Para dos frases, el desvío es la mitad del logaritmo del cociente.
+  assert.ok(medir(par,[25000,37295]).cortes)
+  const d=medir(par,[25000,37296]).falla
+  assert.equal(d.codigo,'RITMOS_DISTINTOS')
+  assert.deepEqual([d.rapida.toma,d.lenta.toma],['0','1'])
+  assert.match(d.ingles,/1\.52 s.*uno dos tres.*0\.00 s.*Listen/)
+  assert.match(d.mensaje,/Escuchá si cada una/)
+  const tiempos=Array(40).fill(48000)
+  tiempos[4]=32000
+  tiempos[25]=64000
+  assert.ok(medir(Array(40).fill(larga),tiempos).cortes)
+  tiempos[4]=20000
+  tiempos[25]=100000
+  const varias=medir(Array(40).fill(larga),tiempos).falla
+  assert.deepEqual([varias.rapida.toma,varias.lenta.toma],['4','25'])
 })
 
 test('una decodificación inicial y una por MP4, con cada frase en su lugar',async t=>{

@@ -138,7 +138,7 @@ npx --no-install shorts-engine check my-video
 npx --no-install shorts-engine render my-video
 ```
 
-**How the cuts work.** The engine listens for pauses and compares speech rates. It cannot recognize words. If a cut is unclear, check the phrase and time in the error message or use separate files. Each take starts up to 0.2 seconds before speech in a full recording, or at the start of a separate file. It ends at the last word. Use `pausa` to set the gap in the video. The long recording pauses are removed.
+**How the cuts work.** The engine listens for pauses and compares speech rates. It cannot recognize words. If you swap two phrases of similar length, it will miss the swap. If a cut is unclear, check the phrase and time in the error message or use separate files. Each take starts up to 0.2 seconds before speech in a full recording, or at the start of a separate file. It ends at the last word. Use `pausa` to set the gap in the video. The long recording pauses are removed.
 
 A scene without `ventana` lasts as long as its takes and pauses. With `ventana`, the takes must fit. Use `recortarVoz` to trim on purpose. The engine never edits your files. Without recordings, you need `palabras.json` and the sound is test tones.
 

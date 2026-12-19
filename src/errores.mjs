@@ -2,9 +2,10 @@ export const catalogo = Object.freeze({
   FUENTES_DE_VOZ:'Keep one voice source and remove the others from this list: {archivos}.',
   TIEMPOS_SIN_ORIGEN:'Remove palabras.json or switch to one recording per take in voz/.',
   TIEMPOS_GRABACION:'The last word cuts off speech or extends past the recording. Remove this entry from palabras.json or correct its times.',
-  FRASES_JUNTAS:'At {segundo} s, check “{comienzo}” and take {siguiente} “{otra}”. Leave a one-second pause between them or use one file per take in voz/.',
+  FRASES_JUNTAS:'At {segundo} s, check “{comienzo}” and take {siguiente} “{otra}”. Check that you said both phrases with a one-second pause between them or use one file per take in voz/.',
   FRASE_PARTIDA:'At {segundo} s, check “{comienzo}”. Record it without a long pause or remove extra speech. Or use one file per take in voz/.',
-  CORTES_DUDOSOS:'Cannot tell which phrase to check. Expected {esperadas} phrases and found {encontradas}. Check pauses and repeats or use one file per take in voz/.',
+  RITMOS_DISTINTOS:'Slowest for its text: {lenta}. Fastest: {rapida}. Listen to both and check that each matches the script, or use one file per take in voz/.',
+  CORTES_DUDOSOS:'Cannot tell which phrase to check. Expected {esperadas} phrases and found {encontradas}.{pistas} Check pauses and repeats or use one file per take in voz/.',
   GRABACION_FALTA:'No recording for these takes: {faltan}. Add one .wav, .m4a or .mp3 file per take, named after the take.',
   GRABACION_REPETIDA:'More than one file records this take: {archivos}. Keep only one.',
   GRABACION_ILEGIBLE:'Could not read audio from this recording. Export it again as WAV, M4A or MP3 and check that it has sound.',
@@ -136,13 +137,16 @@ export const catalogo = Object.freeze({
 export const ayudaAncla = "Usá @cierto o comillas simples para signos y números, como @'C++'#2+0.3"
 const camposEvento={subtitulos:'subtitulo','subtitulos/enfasis':'enfasis','veredicto/en':'veredicto'}
 const evento=d=>d.valor===undefined?d.campo:camposEvento[d.campo]+' '+d.valor
+const ubicar=d=>d.segundo+' s ('+d.toma+' “'+d.comienzo+'”)'
+const pistas=(d,texto)=>d.lugares.length?' '+texto+d.lugares.map(ubicar).join(', ')+'.':''
 const mensajes={
   FUENTES_DE_VOZ:d=>'Dejá una sola fuente y sacá las demás de esta lista: '+d.archivos,
   TIEMPOS_SIN_ORIGEN:d=>d.toma+' sacá palabras.json o usá voz/',
   TIEMPOS_GRABACION:d=>d.toma+' borrá esa entrada de palabras.json o corregí sus tiempos',
-  FRASES_JUNTAS:d=>d.segundo+' s, '+d.toma+' “'+d.comienzo+'” y '+d.siguiente+' “'+d.otra+'”: dejá una pausa de un segundo entre estas dos o usá un archivo por frase en voz/',
+  FRASES_JUNTAS:d=>d.segundo+' s, '+d.toma+' “'+d.comienzo+'” y '+d.siguiente+' “'+d.otra+'”: revisá que dijiste las dos con una pausa de un segundo entre ellas o usá un archivo por frase en voz/',
   FRASE_PARTIDA:d=>d.segundo+' s, '+d.toma+' “'+d.comienzo+'”: grabala de corrido o sacá lo que sobra, o usá un archivo por frase en voz/',
-  CORTES_DUDOSOS:d=>'No sé qué frase revisar. Esperaba '+d.esperadas+' y encontré '+d.encontradas+'. Podés usar un archivo por frase en voz/.',
+  RITMOS_DISTINTOS:d=>'Más lenta para su texto: '+ubicar(d.lenta)+'. Más rápida: '+ubicar(d.rapida)+'. Escuchá si cada una dice lo que corresponde o usá un archivo por frase en voz/.',
+  CORTES_DUDOSOS:d=>'No sé qué frase revisar. Esperaba '+d.esperadas+' y encontré '+d.encontradas+'.'+pistas(d,'Primeros lugares para revisar, sin certeza: ')+' Podés usar un archivo por frase en voz/.',
   GRABACION_FALTA:d=>'Faltan grabaciones: '+d.faltan.join(', '),
   GRABACION_REPETIDA:d=>d.toma+' GRABACION_REPETIDA '+d.archivos,
   GRABACION_ILEGIBLE:d=>d.toma+' GRABACION_ILEGIBLE',
@@ -228,6 +232,11 @@ function guia(codigo,d) {
   if (d.alternativas) return 'Choose one caption format. Set either palabras or bloques in subtitulos.'
   if (d.minItems) return 'The list is too short. Add at least '+d.minItems+(d.minItems===1?' item.':' items.')
   const valores={...d}
+  if(codigo==='CORTES_DUDOSOS') valores.pistas=pistas(d,'Check these possible locations first. They are uncertain: ')
+  if(codigo==='RITMOS_DISTINTOS') {
+    valores.lenta=ubicar(d.lenta)
+    valores.rapida=ubicar(d.rapida)
+  }
   if (codigo==='JSON_INVALIDO') valores.posicion=d.linea?' at line '+d.linea+', column '+d.columna:''
   if (codigo==='VOZ_NO_ENTRA') {
     const voz=(d.largo??d.voz)/48000, escena=(d.ventana??d.limite)/48000
