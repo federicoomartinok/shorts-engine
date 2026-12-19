@@ -17,7 +17,7 @@ try {
     },
     marcas:marcasDemo(datos.fps),candado:'build/render.lock',signal:control.signal,
     ffmpeg:process.env.MOTOR_FFMPEG || 'ffmpeg',ffprobe:process.env.MOTOR_FFPROBE || 'ffprobe',
-    plazo:Number(process.env.MOTOR_PLAZO_MS??30000),alAvisar:console.warn,
+    plazo:Number(process.env.MOTOR_PLAZO_MS??30000),alAvisar:({mensaje})=>console.warn(mensaje),
     alAvanzar({etapa,tipo,tp}) { if(etapa==='loudnorm') console.log(etapa,tipo,'TP',tp) }
   }
   for(const informe of await trabajo('build/demo',datos,componer,config)) {

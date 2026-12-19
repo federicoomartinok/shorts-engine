@@ -1,3 +1,4 @@
+import { error, errorTexto } from './errores.mjs'
 import { createCanvas } from '@napi-rs/canvas'
 import { FORMATOS, MARCA, colores } from './formatos.mjs'
 import { recursos, caja, trozos, visible } from './texto.mjs'
@@ -6,7 +7,7 @@ import { MODULOS } from './modulos.mjs'
 
 function disponer(l,e,rec,modulos) {
   const componer = modulos[e.anim]?.componer[l.formato]
-  if (!componer) throw Error(l.salida+' '+e.id+' COMPOSICION_FALTA '+e.anim+' '+l.formato)
+  if (!componer) throw error('COMPOSICION_FALTA',{salida:l.salida,escena:e.id,modulo:e.anim,formato:l.formato})
   return componer({parametros:e.parametros,escena:e,fps:l.fps,linea:l},l.zona,rec)
 }
 
@@ -19,27 +20,28 @@ export async function comprobar(l,modulos=MODULOS,signal) {
   const rec = recursos(l.fuente)
   const {minimo} = FORMATOS[l.formato], {x0,y0,x1,y1} = l.zona
   const lienzo = dibujante(l,modulos)
-  const ajeno = (ctx,texto)=>{ throw Error(l.salida+' "'+texto+'" TEXTO_POR_OTRO_CAMINO') }
+  const ajeno = (ctx,texto)=>{ throw error('TEXTO_POR_OTRO_CAMINO',{salida:l.salida,texto}) }
   // Primero que todas las escenas tengan composición.
   const disposiciones = espiar(ajeno,()=>l.escenas.map(e=>disponer(l,e,rec,modulos)))
   const declarados = []
   l.escenas.forEach((e,i)=>{
     const ids = disposiciones[i].map(t=>t.id)
     const mal = ids.findIndex((id,n)=>!id || ids.indexOf(id)!==n)
-    if (mal>=0) throw Error(l.salida+' '+e.id+' '+ids[mal]+' ID_DE_TEXTO ausente o repetido')
+    if (mal>=0) throw error('ID_DE_TEXTO',{salida:l.salida,escena:e.id,id:ids[mal]})
     const vistos = new Set()
     for (let f=e.inicio;f<e.fin;f++) {
       const cajas = []
       declarados[f] = []
       for (const t of disposiciones[i]) {
         if (!visible(t,f)) continue
-        const fallo = motivo=>{ throw Error(l.salida+' '+e.id+' '+t.id+' cuadro '+f+' '+motivo) }
+        const fallo = (...args)=>{ throw errorTexto(l,e,t.id,f,...args) }
         if (!vistos.has(t)) {
           vistos.add(t)
-          if (!(t.size>=minimo)) fallo('TEXTO_CHICO '+t.size+' px, mínimo '+minimo)
-          if (!t.renglones.every(r=>rec.glifo(r.texto))) fallo('GLIFO_FALTA')
+          if (!(t.size>=minimo)) fallo('TEXTO_CHICO',{size:t.size,minimo})
+          if (!t.renglones.every(r=>rec.glifo(r.texto))) fallo('GLIFO_FALTA',
+            {faltan:[...new Set(t.renglones.map(r=>r.texto).join(''))].filter(c=>!rec.glifo(c))})
           if (t.renglones.length>t.maximo)
-            fallo('BLOQUE_NO_ENTRA '+t.renglones.length+' renglones, máximo '+t.maximo)
+            fallo('BLOQUE_NO_ENTRA',{lineas:t.renglones.length,maximo:t.maximo})
         }
         const propias = trozos(t,f,e).map(p=>{
           const medida = caja(rec.medir(p.texto,t.size),p.x,p.y)
@@ -69,7 +71,7 @@ export function dibujante(l,modulos=MODULOS) {
   const save = ctx.save.bind(ctx), restore = ctx.restore.bind(ctx)
   ctx.save = ()=>{ profundidad++; save() }
   ctx.restore = ()=>{
-    if (!profundidad) throw Error('restore sin save')
+    if (!profundidad) throw error('RESTORE_SIN_SAVE',{salida:l.salida,escena:actual.id})
     profundidad--
     restore()
   }
@@ -85,7 +87,7 @@ export function dibujante(l,modulos=MODULOS) {
     ctx.fillStyle = colores.tinta
     if (l.marcas.includes(f)) ctx.fillRect(marca.x,marca.y,MARCA,MARCA)
     modulos[e.anim].dibujar(ctx,f,disposicion,{escena:e,rec})
-    if (profundidad) throw Error('save sin restore')
+    if (profundidad) throw error('SAVE_SIN_RESTORE',{salida:l.salida,escena:actual.id})
     if (f===e.fin-1) disposicion = actual = undefined
     return canvas
   }

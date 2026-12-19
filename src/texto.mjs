@@ -1,3 +1,4 @@
+import { error } from './errores.mjs'
 import { createCanvas, GlobalFonts, setTextRenderer } from '@napi-rs/canvas'
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
@@ -14,7 +15,7 @@ function mapa(b) {
   const u = p=>b.readUInt16BE(p)
   const tabla = b.readUInt32BE(b.indexOf('cmap')+8)
   const p = tabla+b.readUInt32BE(tabla+8)
-  if (u(p)!==4) throw Error('ENTORNO cmap incompatible')
+  if (u(p)!==4) throw error('FUENTE_INCOMPATIBLE')
   const n = u(p+6)
   return letra=>{
     const c = letra.codePointAt(0)
@@ -44,7 +45,7 @@ let glifo
 function registrar(fuente) {
   const b = cargar(fuente)
   if (!glifo) {
-    if (!GlobalFonts.registerFromPath(rutaPaquete(fuente.ruta),'MotorBold')) throw Error('ENTORNO fuente')
+    if (!GlobalFonts.registerFromPath(rutaPaquete(fuente.ruta),'MotorBold')) throw error('FUENTE_REGISTRO')
     glifo = mapa(b)
   }
 }

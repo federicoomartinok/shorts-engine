@@ -1,3 +1,4 @@
+import { aviso as advertencia } from './errores.mjs'
 import { existsSync,mkdirSync,rmSync,readdirSync,readFileSync,renameSync,writeFileSync } from 'node:fs'
 import { randomUUID } from 'node:crypto'
 import { tomar } from './guardia.mjs'
@@ -36,7 +37,7 @@ export async function trabajo(dir,datos=leer(),render=componer,config={}) {
   let aviso
   const liberar=tomar(candado,m=>{ aviso=m })
   try {
-    if(aviso) await alAvisar?.(aviso)
+    if(aviso) await alAvisar?.(advertencia('CANDADO_RECUPERADO',{ruta:candado},aviso))
     await entorno(config)
     const lote=[], temporal=dir+'/'+randomUUID()+'.tmp'
     try {
@@ -63,9 +64,9 @@ export async function trabajo(dir,datos=leer(),render=componer,config={}) {
     } finally {
       rmSync(temporal,{force:true})
       const avisos=[...limpiar(dir,lote)]
-      for(const args of avisos) {
+      for(const mensaje of avisos) {
         // La publicación o el error original ya decidieron el resultado.
-        try { await alAvisar?.(...args) } catch {}
+        try { await alAvisar?.(mensaje) } catch {}
       }
     }
   } finally { liberar() }
@@ -83,7 +84,7 @@ function* limpiar(dir,lote) {
       return {id,corrida}
     })
   } catch(e) {
-    yield ['No se limpia: indicador ilegible',dir,e.code??e.message]
+    yield advertencia('INDICADOR_ILEGIBLE',{ruta:dir,motivo:e.code??e.message})
     return
   }
   for(const {id,corrida} of lote) {
@@ -92,13 +93,13 @@ function* limpiar(dir,lote) {
       const nombradas=vigentes.filter(v=>v.id===id).map(v=>v.corrida)
       const carpetas=readdirSync(raiz,{withFileTypes:true})
       if(!carpetas.some(c=>c.isDirectory() && nombradas.includes(c.name))) {
-        yield ['No se limpia: el indicador no nombra una corrida de',dir+'/'+id]
+        yield advertencia('CORRIDA_AUSENTE',{ruta:dir+'/'+id})
         continue
       }
       for(const {name} of carpetas) {
         if(name!==corrida && !nombradas.includes(name)) rmSync(raiz+'/'+name,{recursive:true,force:true})
       }
-    } catch(e) { yield ['No se pudo limpiar',dir+'/'+id,e.code] }
+    } catch(e) { yield advertencia('LIMPIEZA_FALLIDA',{ruta:dir+'/'+id,motivo:e.code}) }
   }
 }
 

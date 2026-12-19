@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Script and layout errors now carry stable codes, English guidance and ordered diagnostics. `alAvisar` now receives a single `{codigo, mensaje, ingles}` object.
+
 - Checks and renders now copy both inputs before validation. Uncopyable values such as functions raise `ENTRADA_NO_COPIABLE`.
 - A slow progress callback can finish after the child exits without triggering the inactivity timeout.
 - Ctrl+C stops the demo immediately during checks. After checks it cancels with cleanup and exit code 130.

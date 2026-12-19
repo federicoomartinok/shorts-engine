@@ -102,7 +102,10 @@ test('el aviso requiere alineación y ninguna intersección',async t=>{
   e.subtitulos={bloques:[{texto:'uno',inicio:0,fin:24000},b]}
   const mensajes=async ()=>(await compilar(revisar(d),{alAvisar:aviso})).avisos
   assert.deepEqual(await mensajes(),['primera bloque 2 BLOQUE_LEJOS_DE_LA_VOZ b'])
-  assert.deepEqual(aviso.mock.calls[0].arguments,['primera bloque 2 BLOQUE_LEJOS_DE_LA_VOZ b'])
+  assert.deepEqual(aviso.mock.calls[0].arguments,[{
+    codigo:'BLOQUE_LEJOS_DE_LA_VOZ',mensaje:'primera bloque 2 BLOQUE_LEJOS_DE_LA_VOZ b',
+    ingles:'Scene primera, Take b, Block 2 — The caption misses the spoken words. Adjust its start and end times.'
+  }])
   b.fin++
   assert.deepEqual(await mensajes(),[])
   b.fin--

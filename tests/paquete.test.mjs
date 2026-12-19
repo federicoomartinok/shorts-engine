@@ -68,7 +68,7 @@ test('paquete instalado desde otra carpeta',t=>{
   const npm=process.env.npm_execpath??join(dirname(process.execPath),'node_modules/npm/bin/npm-cli.js')
   const run=(args,dir=cwd)=>execFileSync(process.execPath,args,{cwd:dir,windowsHide:true,encoding:'utf8'})
   const [pack]=JSON.parse(run([npm,'pack','--ignore-scripts','--json','--pack-destination',cwd],'.'))
-  const archivos=['package.json','README.md','LICENSE','NOTICE','THIRD_PARTY_NOTICES.md','assets.json',
+  const archivos=['package.json','ERRORS.md','README.md','LICENSE','NOTICE','THIRD_PARTY_NOTICES.md','assets.json',
     'assets/archivo/ArchivoSemiCondensed-Bold.ttf','assets/archivo/OFL.txt','scripts/reglas.mjs',
     ...readdirSync('src').filter(n=>n.endsWith('.mjs') && n!=='demo.mjs').map(n=>'src/'+n)]
   assert.deepEqual(pack.files.map(f=>f.path).sort(),archivos.sort())
@@ -128,7 +128,11 @@ test('chequeo en memoria, cancelación y limpieza',async t=>{
   const indicador=join(trabajo,'aprobado.json'), lock=join(trabajo,'render.lock')
   writeFileSync(indicador,'anterior')
   mkdirSync(lock)
-  await assert.rejects(motor.renderizar(escenas,{...config,alAvisar(){throw Error('aviso')}}),/aviso/)
+  await assert.rejects(motor.renderizar(escenas,{...config,alAvisar(...args){
+    assert.equal(args.length,1)
+    assert.equal(args[0].codigo,'CANDADO_RECUPERADO')
+    throw Error('aviso')
+  }}),/aviso/)
   assert.ok(!existsSync(lock))
   for(const modo of ['cancelar','fallar','segunda']) {
     const control=new AbortController()
@@ -162,6 +166,7 @@ test('un aviso de limpieza no oculta el error del render',async t=>{
   await assert.rejects(trabajo(dir,cargar(escenas,palabras),()=>{ throw error },
     {candado,alAvisar}),e=>e===error)
   assert.equal(alAvisar.mock.callCount(),1)
+  assert.equal(alAvisar.mock.calls[0].arguments[0].codigo,'INDICADOR_ILEGIBLE')
   assert.ok(!existsSync(candado))
   assert.ok(!existsSync(join(dir,'aprobado.json')))
 })
@@ -178,12 +183,12 @@ test('la limpieza termina antes del aviso y conserva el resultado publicado',asy
   syncBuiltinESMExports()
   const avisos=[]
   try {
-    const {promesa,huella}=iniciar(motor.renderizar,{trabajo:dir,async alAvisar(m,ruta,codigo) {
-      avisos.push([codigo,existsSync(vieja('dos'))])
+    const {promesa,huella}=iniciar(motor.renderizar,{trabajo:dir,async alAvisar({codigo,mensaje}) {
+      avisos.push([codigo,mensaje.split(' ').at(-1),existsSync(vieja('dos'))])
       throw Error('aviso fallido')
     }})
     const {salidas}=await promesa
-    assert.deepEqual(avisos,[['EBUSY',false]])
+    assert.deepEqual(avisos,[['LIMPIEZA_FALLIDA','EBUSY',false]])
     const aprobadas=JSON.parse(readFileSync(join(dir,'aprobado.json'))).salidas
     assert.deepEqual(salidas.map(s=>s.sha256),aprobadas.map(s=>s.sha256['salida.mp4']))
     assert.equal(salidas.length,2)
