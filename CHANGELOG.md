@@ -2,8 +2,6 @@
 
 ## Unreleased
 
-- Fixed a hang in FFmpeg 9.1 when encoding mono AAC at 192 kbit/s after digital silence.
-
 - Runtime errors include stable codes and English guidance. Cancellation consistently reports `CANCELADO` with the original reason. The engine is tested with FFmpeg and FFprobe 9.1. Other or unreadable versions trigger a warning and execution continues.
 
 - Script and layout errors now carry stable codes, English guidance and ordered diagnostics. `alAvisar` now receives a single `{codigo, mensaje, ingles}` object.

@@ -25,8 +25,6 @@ export function proceso(etapa,args,{
     try { hijo=spawn(bin,args,{windowsHide:true}) }
     catch(e) { throw falloHijo(e,datos,undefined,-1,'') }
     let ultimo=-1, diagnostico='', fallo, timer, terminado=!cuadros
-    // Los cuadros pueden seguir entrando mientras AAC sigue trabado.
-    const codificando=etapa==='CODIFICADOR'
     let codificados=0, tiempo=''
     const salida=[]
     function cancelar(motivo) {
@@ -65,7 +63,7 @@ export function proceso(etapa,args,{
         } catch(e) { cancelar(e) }
         return
       }
-      if (!progreso) { salida.push(b); if(!codificando) avance(); return }
+      if (!progreso) { salida.push(b); avance(); return }
       const lineas=(pendiente+b).split(/\r?\n/)
       pendiente=lineas.pop()
       for(const linea of lineas) {
@@ -75,10 +73,9 @@ export function proceso(etapa,args,{
     })
     hijo.stderr.on('data',b=>{
       diagnostico=(diagnostico+b).slice(-12000)
-      if (progreso) return
       const frame=Number(b.toString().match(/frame=\s*(\d+)/)?.[1])
       const pts=b.toString().match(/time=(\d+:\d+:\d+\.\d+)/)?.[1]
-      if (!codificando && frame>codificados) { codificados=frame; avance() }
+      if (frame>codificados) { codificados=frame; avance() }
       if (pts>tiempo) { tiempo=pts; avance() }
     })
     let aviso, falloAviso
@@ -122,7 +119,7 @@ export function proceso(etapa,args,{
           let libre
           try { libre=hijo.stdin.write(buffer) } catch(e) { return falloEntrada(e) }
           ultimo++
-          if (!codificando && !progreso) avance()
+          avance()
           if (!libre) {
             hijo.stdin.once('drain',enviar)
             return
@@ -130,7 +127,7 @@ export function proceso(etapa,args,{
         }
         terminado=true
         try { hijo.stdin.end() } catch(e) { return falloEntrada(e) }
-        if (!codificando && !progreso) avance()
+        avance()
       } catch(e) { fallar(e) }
     }
     enviar()
