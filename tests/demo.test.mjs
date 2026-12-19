@@ -53,13 +53,6 @@ for (const formato of EN_PRUEBA) test(formato+': máster, fallos de pistas y can
     assert.ok(linea.hashFirmas.startsWith(formato==='horizontal'?'5f53c6c1':'e97ebb77'))
   }
   pistas(datos,linea)
-  const {verificar}=await import('../src/verificar.mjs')
-  console.log('HASH',formato,linea.hashAudio,linea.hashFirmas)
-  for(const kb of [0,192,96]){
-    if(kb) await proceso('copia',['-y','-i',master,'-c:v','copy','-af','atrim=end_sample=576000','-c:a','aac','-b:a',kb+'k',dir+'/otro.mp4'])
-    const {bandas}=await verificar(kb?dir+'/otro.mp4':master,dir,linea.corrida)
-    console.log('METRIC',formato,kb,...bandas)
-  }
   for (const [cambiar,error] of [
     [d=>d.streams.pop(),/dos pistas/],
     [d=>d.streams[0].width=10,/video/],
