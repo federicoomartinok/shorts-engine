@@ -61,12 +61,12 @@ function temporal(t) {
   t.after(()=>rmSync(dir,{recursive:true,force:true}))
   return dir
 }
-// Las tres tomas en wav estéreo de 44,1 kHz, m4a y mp3 de 22,05 kHz.
+// Las tres tomas en wav estéreo de 44,1 kHz, m4a de 48 kHz y mp3 de 44,1 kHz.
 async function grabar(dir) {
   const rutas={uno:join(dir,'uno.wav'),dos:join(dir,'dos.m4a'),tres:join(dir,'tres.mp3')}
   wav(rutas.uno,VOCES.uno.audio,{hz:44100,canales:2})
   // El AAC predeterminado de FFmpeg 9.1 puede colgarse tras el silencio.
-  for(const [toma,extra] of [['dos',['-aac_coder','fast']],['tres',['-ar','22050']]]) {
+  for(const [toma,extra] of [['dos',['-aac_coder','fast']],['tres',['-ar','44100']]]) {
     wav(join(dir,'origen.wav'),VOCES[toma].audio)
     await proceso('copia',['-y','-i',join(dir,'origen.wav'),...extra,rutas[toma]])
   }
