@@ -79,6 +79,7 @@ export async function mezclar(l,dir,config={},senal=sintetizar(l)) {
     'measured_TP='+a.input_tp,'measured_LRA='+a.input_lra,'measured_thresh='+a.input_thresh,
     'offset='+a.target_offset,'linear=true'].join(':')
   const b=await medir('normalización',opciones,['-c:a','pcm_f32le',mezcla])
+  await corregir(mezcla,l.lufs,config)
   await config.alAvanzar?.({etapa:'loudnorm',tipo:b.normalization_type,tp:b.output_tp})
   return mezcla
 }
