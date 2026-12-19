@@ -114,9 +114,13 @@ The package is private and has not been published. Run `npm pack --ignore-script
 }
 ```
 
-Record each take of `voz` in its own file, named after the take: `my-video/voz/shape.wav` (or `.m4a`, or `.mp3`), saying "A square". Any phone or computer recorder works. Stereo and any sample rate are fine; the engine converts to mono at 48 kHz. Start and stop the recording close to your words, without music or loud noise.
+**Record the whole script once.** Say "A square" for this example. For a longer script, read each `frase` in order. If you reuse a take name in another scene, say it only the first time. Pause for one second between phrases. Avoid long pauses inside a phrase. If you make a mistake, cut out the extra speech or switch to separate files so you can record just that phrase again.
 
-With recordings, that is all. The engine estimates when each word is said. To set the times yourself, or to try the engine without recording, add `my-video/palabras.json`:
+Save **one** file named `voz.wav`, `voz.m4a` or `voz.mp3` next to `escenas.json`. Remove any old `voz/` folder and `palabras.json` from the project first. A phone or computer recorder works. Choose a quiet place without music. The engine converts your audio to mono at 48 kHz.
+
+**Or record one file per take.** Move the full recording out of the project. Create `my-video/voz/` and save each phrase under its `toma` name, for example `my-video/voz/shape.wav`. You can also use `.m4a` or `.mp3`. Start and stop close to your words.
+
+**Optional word times.** The engine estimates them for you. Only if you use separate files or want to try the engine without recording, you can add `my-video/palabras.json`:
 
 ```json
 {
@@ -134,9 +138,11 @@ npx --no-install shorts-engine check my-video
 npx --no-install shorts-engine render my-video
 ```
 
-**Recordings.** With a `voz` folder, every take used in `escenas.json` needs its recording, and the sound of the video is your recordings. Each starts where its file starts and ends at its last word; a few milliseconds of fade avoid clicks. A scene without `ventana` lasts its takes plus their `pausa`; with `ventana`, the takes must fit, or use `recortarVoz`. The engine never edits your files. Without a `voz` folder, `palabras.json` is required and the sound is test tones.
+**How the cuts work.** The engine listens for pauses and compares speech rates. It cannot recognize words. If a cut is unclear, check the phrase and time in the error message or use separate files. Each take starts up to 0.2 seconds before speech in a full recording, or at the start of a separate file. It ends at the last word. Use `pausa` to set the gap in the video. The long recording pauses are removed.
 
-**Estimated times are approximate.** The engine finds the pauses, shares the spoken time by the letters of each word and gives each punctuation mark of the `frase` the closest pause, so punctuate as you speak. Measured on 1163 synthetic narrations of one sentence with known times, the typical error was 0.10 s, 90 % were below 0.27 s and 2.3 % were above 0.5 s. That is enough for captions of a few words. It was measured with synthetic voices; if you need exact times, write `palabras.json`. Times written there win over estimated ones, take by take.
+A scene without `ventana` lasts as long as its takes and pauses. With `ventana`, the takes must fit. Use `recortarVoz` to trim on purpose. The engine never edits your files. Without recordings, you need `palabras.json` and the sound is test tones.
+
+**Estimated times are approximate.** The engine finds the pauses, shares the spoken time by the letters of each word and gives each punctuation mark of the `frase` the closest pause, so punctuate as you speak. Measured on 1163 synthetic narrations of one sentence with known times, the typical error was 0.10 s, 90 % were below 0.27 s and 2.3 % were above 0.5 s. That is enough for captions of a few words. These figures cover timing within a sentence only. With separate files, you can override estimates per take in `palabras.json`. Delete or correct any entry that cuts off speech or goes past the file.
 
 `palabras.json` maps a take name to its words, in order and without overlap. `inicio` and `fin` are whole numbers of samples at 48 kHz, counted from the start of the take, and the words joined must match the `frase` of that take.
 
@@ -151,26 +157,26 @@ The same package has an API. You can run this module from any directory.
 ```js
 import { chequear, renderizar, entorno, VERSION } from 'shorts-engine'
 import escenas from './escenas.json' with { type: 'json' }
-import palabras from './palabras.json' with { type: 'json' }
+const grabacion = './voz.wav'
 
 await entorno({})
-const lineas = await chequear(escenas, { palabras })
+const lineas = await chequear(escenas, { grabacion })
 const { version, salidas } = await renderizar(escenas, {
-  palabras, trabajo: 'build/my-project',
+  grabacion, trabajo: 'build/my-project',
   alAvanzar: evento => console.log(evento),
   alAvisar: ({codigo, ingles}) => console.warn(codigo, ingles)
 })
 ```
 
-`chequear` draws in memory and returns one timeline per output without writing files. Without `voces` it starts no process; with them it runs FFmpeg to decode the recordings. `renderizar` repeats these checks, checks the tools and returns `version` (equal to `VERSION`) and one `{ id, mp4, sha256, informe }` per approved output. The hash covers the MP4. Relative output paths start at the caller's working directory. The approval record is `trabajo/aprobado.json`.
+`chequear` draws in memory and returns one timeline per output without writing files. It runs FFmpeg only when you supply recordings. `renderizar` repeats these checks, checks the tools and returns `version` (equal to `VERSION`) and one `{ id, mp4, sha256, informe }` per approved output. The hash covers the MP4. Relative output paths start at the caller's working directory. The approval record is `trabajo/aprobado.json`.
 
-To use recordings, pass `voces`, an object from take name to file path, such as `{ shape: 'my-video/voz/shape.wav' }`; then `palabras` is optional. The API never reads folders by itself.
+Pass `grabacion` for one file or `voces` for separate files. Never pass both. `voces` is an object from take name to file path, such as `{ shape: 'my-video/voz/shape.wav' }`; then `palabras` is optional. The API never reads folders by itself.
 
 Both calls copy `escenas`, `palabras` and `voces` before validating them. You can edit either as soon as the call returns a promise. Use plain JSON data. A function in either input causes an `ENTRADA_NO_COPIABLE` error with an English explanation in `ingles`.
 
 Engine failures in `chequear`, `renderizar` and `entorno` reject with an Error. Cancellation uses `CANCELADO` and `AbortError`. Unexpected failures use `INESPERADO`. Both expose `cause`. Callback exceptions pass through unchanged except during cleanup. Keep process diagnostics (`detalle`) for troubleshooting. Use [the stable codes](ERRORS.md) in `codigo` and show `ingles` to the reader. The original `message` stays intact. For multiple problems, inspect `errores` in order. Each entry includes `codigo`, `mensaje`, `ingles` and relevant fields. All warnings reach `alAvisar` as one object with `codigo`, `mensaje` and `ingles`. Timeline warnings in `linea.avisos` remain strings.
 
-Both calls take `palabras`, `voces`, optional `modulos`, an AbortSignal in `signal` and optional callbacks. Progress includes `etapa` and, where applicable, an output `id` or child `pid`. Rendering requires `trabajo` and defaults to a lock at `trabajo/render.lock`. Use `candado` to share a lock across projects. Pass executable names or paths as `ffmpeg` and `ffprobe` to `entorno`, `renderizar` or (FFmpeg only) `chequear`, and set `plazo` in milliseconds to override the 30 s inactivity timeout. The timeout stops when the child closes, even if the engine is still waiting for `alAvanzar`. Of the library and its entry points, only the demo and the command read the `MOTOR_*` settings.
+Both calls take `palabras`, `grabacion` or `voces`, optional `modulos`, an AbortSignal in `signal` and optional callbacks. Progress includes `etapa` and, where applicable, an output `id` or child `pid`. Rendering requires `trabajo` and defaults to a lock at `trabajo/render.lock`. Use `candado` to share a lock across projects. Pass executable names or paths as `ffmpeg` and `ffprobe` to `entorno`, `renderizar` or (FFmpeg only) `chequear`, and set `plazo` in milliseconds to override the 30 s inactivity timeout. The timeout stops when the child closes, even if the engine is still waiting for `alAvanzar`. Of the library and its entry points, only the demo and the command read the `MOTOR_*` settings.
 
 ## What is checked before a render
 
