@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Existing projects using `subtitulos.palabras` may see different subtitle breaks to avoid leaving short words at the end of a block.
+
 - Use `anim: "imagen"` to show a whole photo or drawing with an optional title and readable subtitles in either format.
 
 - Record your script in one `voz.wav`, `voz.m4a` or `voz.mp3` beside `escenas.json`, or pass `grabacion` to the API. Leave a second between phrases. Unclear cuts stop the render. With separate recordings, written timings that cut off speech or run past the file now raise an error.

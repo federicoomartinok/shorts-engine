@@ -21,13 +21,42 @@ export { ayudaAncla } from './errores.mjs'
 // Las palabras de una entrada de la toma, que puede traer varias.
 const partes = p => separar(p.palabra).map(palabra=>({...p,palabra,entrada:p.palabra}))
 
-// Corta al llegar al máximo de palabras o después de una pausa.
+// Costo mínimo de cada sufijo en décimas. En empate gana el primer
+// bloque más largo y se aplica el mismo criterio al resto.
+function repartir(tramo,maximo,grupos) {
+  const n=tramo.length
+  const signos=tramo.map(p=>/\p{P}$/u.test(p.palabra.trimEnd()))
+  const cortes=tramo.map(({palabra},i)=>{
+    const letras=palabra.match(/\p{L}/gu)?.length ?? 0
+    return i<n-1 && !signos[i] && letras>0 && letras<=3 ? 15 : 0
+  })
+  const costo=[], siguiente=[]
+  costo[n]=0
+  for (let i=n-1;i>=0;i--) {
+    costo[i]=Infinity
+    let interior=0
+    for (let j=i;j<n && j<i+maximo;j++) {
+      const solo=i===j && n>1 ? 3 : 0
+      const total=10+solo+interior+cortes[j]+costo[j+1]
+      if (total<=costo[i]) {
+        costo[i]=total
+        siguiente[i]=j+1
+      }
+      if (signos[j]) interior=6
+    }
+  }
+  for (let i=0;i<n;i=siguiente[i]) grupos.push(tramo.slice(i,siguiente[i]))
+}
+
 export function agrupar(palabras,{palabras:maximo,pausa=PAUSA}) {
+  if (maximo===1) return palabras.map(p=>[p])
   const grupos = []
-  for (const p of palabras) {
-    const g = grupos.at(-1)
-    if (g && g[0].toma===p.toma && g.length<maximo && p.inicio-g.at(-1).fin<pausa) g.push(p)
-    else grupos.push([p])
+  let inicio=0
+  for (let i=1;i<=palabras.length;i++) {
+    const p=palabras[i], anterior=palabras[i-1]
+    if (p && p.toma===anterior.toma && p.inicio-anterior.fin<pausa) continue
+    repartir(palabras.slice(inicio,i),maximo,grupos)
+    inicio=i
   }
   return grupos
 }
