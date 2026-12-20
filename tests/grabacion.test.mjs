@@ -130,6 +130,19 @@ test('el mp4 lleva cada grabación en su lugar',async t=>{
     alAvanzar({etapa}) { if(etapa==='decodificación') c2.abort() }}),{codigo:'CANCELADO'})
 })
 
+test('una toma reutilizada no cambia el número de una grabación repetida',t=>{
+  const dir=temporal(t)
+  const escenas=[['a','b'],['a','c']].map((tomas,i)=>({...guion.escenas[i],
+    voz:tomas.map(toma=>({toma,frase:toma}))}))
+  writeFileSync(join(dir,'escenas.json'),JSON.stringify({...guion,escenas}))
+  mkdirSync(join(dir,'voz'))
+  for(const nombre of ['c.wav','c.mp3']) writeFileSync(join(dir,'voz',nombre),'')
+  const comando=fileURLToPath(new URL('../src/comando.mjs',import.meta.url))
+  const r=spawnSync(process.execPath,[comando,'check',dir],{encoding:'utf8',windowsHide:true})
+  assert.equal(r.status,1)
+  assert.match(r.stderr,/GRABACION_REPETIDA: Take c, Phrase 3 — .*c\.mp3, c\.wav/)
+})
+
 test('errores y avisos de las grabaciones',async t=>{
   const dir=temporal(t), voces=await grabar(dir)
   await assert.rejects(chequear(guion,{voces:{dos:voces.dos}}),e=>{

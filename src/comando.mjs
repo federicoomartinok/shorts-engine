@@ -61,7 +61,7 @@ function leerVoces(ruta,guion) {
     if(toma) tomas.set(toma,[...tomas.get(toma)??[],nombre])
   }
   const orden=Array.isArray(guion?.escenas)
-    ? guion.escenas.flatMap(e=>Array.isArray(e?.voz)?e.voz.map(v=>v?.toma):[]) : []
+    ? [...new Set(guion.escenas.flatMap(e=>Array.isArray(e?.voz)?e.voz.map(v=>v?.toma):[]))] : []
   const repetidas=[...tomas].filter(([,n])=>n.length>1)
   if(repetidas.length) throw conjunto(repetidas.map(([toma,n])=>
     diagnostico('GRABACION_REPETIDA',{toma,numero:orden.indexOf(toma)+1||undefined,archivos:n.join(', ')})))
