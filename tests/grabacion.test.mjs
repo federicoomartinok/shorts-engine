@@ -130,9 +130,23 @@ test('el mp4 lleva cada grabación en su lugar',async t=>{
     alAvanzar({etapa}) { if(etapa==='decodificación') c2.abort() }}),{codigo:'CANCELADO'})
 })
 
+test('una toma reutilizada no cambia el número de una grabación repetida',t=>{
+  const dir=temporal(t)
+  const escenas=[['a','b'],['a','c']].map((tomas,i)=>({...guion.escenas[i],
+    voz:tomas.map(toma=>({toma,frase:toma}))}))
+  writeFileSync(join(dir,'escenas.json'),JSON.stringify({...guion,escenas}))
+  mkdirSync(join(dir,'voz'))
+  for(const nombre of ['c.wav','c.mp3']) writeFileSync(join(dir,'voz',nombre),'')
+  const comando=fileURLToPath(new URL('../src/comando.mjs',import.meta.url))
+  const r=spawnSync(process.execPath,[comando,'check',dir],{encoding:'utf8',windowsHide:true})
+  assert.equal(r.status,1)
+  assert.match(r.stderr,/GRABACION_REPETIDA: Take c, Phrase 3 — .*c\.mp3, c\.wav/)
+})
+
 test('errores y avisos de las grabaciones',async t=>{
   const dir=temporal(t), voces=await grabar(dir)
   await assert.rejects(chequear(guion,{voces:{dos:voces.dos}}),e=>{
+    assert.deepEqual(e.errores[0].numeros,[1,3])
     assert.equal(e.codigo,'GRABACION_FALTA')
     assert.match(e.ingles,/“uno”, “tres”/)
     return true
@@ -142,6 +156,7 @@ test('errores y avisos de las grabaciones',async t=>{
   wav(malas.dos,new Float32Array(48000))
   await proceso('copia',['-y','-f','lavfi','-i','color=d=1','-c:v','libx264',malas.tres])
   await assert.rejects(chequear(guion,{voces:malas}),e=>{
+    assert.deepEqual(e.errores.map(x=>x.numero),[1,2,3])
     assert.deepEqual(e.errores.map(x=>[x.codigo,x.toma]),
       [['GRABACION_ILEGIBLE','uno'],['GRABACION_MUDA','dos'],['GRABACION_ILEGIBLE','tres']])
     return true
@@ -155,6 +170,7 @@ test('errores y avisos de las grabaciones',async t=>{
   const corto={...guion,escenas:[{...guion.escenas[0],voz:[{toma:'uno',frase:'Sí'}]}]}
   await chequear(corto,{voces:{uno:voces.uno,sobra:voces.dos},alAvisar:a=>avisos.push(a)})
   assert.deepEqual(avisos.map(a=>a.codigo),['GRABACION_SIN_USO','RITMO_DUDOSO'])
+  assert.equal(avisos[1].numero,1)
   assert.match(avisos[1].ingles,/has \d+\.\d letters per second of speech, outside 4 to 28/)
 
   // El comando: arma voces desde voz/, no escribe y sin FFmpeg sale con 2.
@@ -176,7 +192,7 @@ test('errores y avisos de las grabaciones',async t=>{
   writeFileSync(join(carpeta,'uno.mp3'),readFileSync(voces.tres))
   r=correr()
   assert.equal(r.status,1)
-  assert.match(r.stderr,/GRABACION_REPETIDA: Take uno — .*uno\.mp3, uno\.wav/)
+  assert.match(r.stderr,/GRABACION_REPETIDA: Take uno, Phrase 1 — .*uno\.mp3, uno\.wav/)
 })
 
 const frases=guion.escenas.flatMap(e=>e.voz)
@@ -286,6 +302,9 @@ test('diagnóstico de unión, pausa interna, repetición y omisión',()=>{
   const probar=partes=>separarGrabacion(frases,oir(unir(partes))).falla
   const juntas=probar([a,voz(FRASES.dos+' '+FRASES.tres)])
   assert.equal(juntas.codigo,'FRASES_JUNTAS')
+  assert.deepEqual([juntas.numero,juntas.numeroSiguiente],[2,3])
+  assert.match(juntas.ingles,/^Take dos, Phrases 2 and 3 — At /)
+  assert.match(juntas.mensaje,/frases 2 y 3/)
   assert.equal(juntas.toma,'dos')
   assert.equal(juntas.siguiente,'tres')
   assert.match(juntas.ingles,/El rayo llega antes.*Los pulpos tienen tres.*voz\//)

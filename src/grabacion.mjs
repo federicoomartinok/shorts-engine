@@ -227,7 +227,7 @@ export function separarGrabacion(frases,oido) {
   const dudosa=(encontradas,lugares=[])=>({
     falla:diagnostico('CORTES_DUDOSOS',{esperadas:n,encontradas,lugares})})
   const inicio=i=>palabras[i].slice(0,4).join(' ')
-  const lugar=(i,cortes)=>({toma:frases[i].toma,comienzo:inicio(i),
+  const lugar=(i,cortes)=>({numero:i+1,toma:frases[i].toma,comienzo:inicio(i),
     segundo:((cortes[i].desde+cortes[i].oido.inicio)/TASA).toFixed(2)})
   if(!n) return {falla:diagnostico('GRABACION_SIN_FRASES')}
   if(n===1) return {cortes:partir(oido,new Set())}
@@ -241,7 +241,7 @@ export function separarGrabacion(frases,oido) {
     if(!segura) return dudosa(cortes.length,lugares)
     const j=indices[0]+1
     return {falla:cortes.length<n
-      ?diagnostico('FRASES_JUNTAS',{...lugares[0],siguiente:frases[j].toma,otra:inicio(j)})
+      ?diagnostico('FRASES_JUNTAS',{...lugares[0],numeroSiguiente:j+1,siguiente:frases[j].toma,otra:inicio(j)})
       :diagnostico('FRASE_PARTIDA',lugares[0])}
   }
   const cortes=partir(oido,new Set(orden.slice(0,n-1)))
@@ -262,8 +262,8 @@ export function separarGrabacion(frases,oido) {
     lenta:lugar(indices.at(-1),cortes),rapida:lugar(indices[0],cortes)})}
 }
 
-async function escucharArchivo(toma,ruta,config) {
-  const ilegible=()=>diagnostico('GRABACION_ILEGIBLE',{toma})
+async function escucharArchivo(toma,ruta,config,numero) {
+  const ilegible=()=>diagnostico('GRABACION_ILEGIBLE',{toma,numero})
   let sha256
   try { sha256=await huella(ruta) }
   catch(e) {
@@ -279,13 +279,13 @@ async function escucharArchivo(toma,ruta,config) {
     })
   } catch(e) {
     if(e.codigo==='PROCESO_FALLIDO') return {falla:ilegible()}
-    if(e.codigo==='GRABACION_LARGA') return {falla:diagnostico('GRABACION_LARGA',{toma})}
+    if(e.codigo==='GRABACION_LARGA') return {falla:diagnostico('GRABACION_LARGA',{toma,numero})}
     throw e
   }
   const {niveles,muestras}=medida.terminar()
   if(!muestras || !finita) return {falla:ilegible()}
   const oido=escuchar({niveles,muestras})
-  return oido ? {sha256,oido} : {falla:diagnostico('GRABACION_MUDA',{toma})}
+  return oido ? {sha256,oido} : {falla:diagnostico('GRABACION_MUDA',{toma,numero})}
 }
 
 // Comprueba las grabaciones de un guion ya validado contra su esquema y completa
@@ -293,10 +293,11 @@ async function escucharArchivo(toma,ruta,config) {
 export async function preparar(guion,palabras,voces,{alAvisar,grabacion,...config}) {
   const frases=new Map()
   for(const e of guion.escenas) for(const {toma,frase} of e.voz) if(!frases.has(toma)) frases.set(toma,frase)
+  const numeros=new Map([...frases.keys()].map((t,i)=>[t,i+1]))
   let unica
   if(grabacion!==undefined) {
     for(const toma of frases.keys())
-      if(Object.hasOwn(palabras,toma)) throw error('TIEMPOS_SIN_ORIGEN',{toma})
+      if(Object.hasOwn(palabras,toma)) throw error('TIEMPOS_SIN_ORIGEN',{toma,numero:numeros.get(toma)})
     const ruta=resolve(grabacion)
     const {falla,sha256,oido}=await escucharArchivo('voz',ruta,config)
     if(falla) throw conjunto([falla])
@@ -306,27 +307,28 @@ export async function preparar(guion,palabras,voces,{alAvisar,grabacion,...confi
     unica=new Map(lista.map(({toma},i)=>[toma,{...resultado.cortes[i],sha256,ruta}]))
   } else {
     const faltan=[...frases.keys()].filter(t=>!Object.hasOwn(voces,t))
-    if(faltan.length) throw conjunto([diagnostico('GRABACION_FALTA',{faltan})])
+    if(faltan.length) throw conjunto([diagnostico('GRABACION_FALTA',{faltan,numeros:faltan.map(t=>numeros.get(t))})])
     for(const toma of Object.keys(voces))
       if(!frases.has(toma)) await alAvisar?.(aviso('GRABACION_SIN_USO',{toma}))
   }
   const errores=[], estimadas={}, grabadas={}
   for(const [toma,frase] of frases) {
     comprobar(config.signal)
+    const numero=numeros.get(toma)
     const corte=unica?.get(toma)
     const ruta=corte?.ruta??resolve(voces[toma])
-    const {falla,sha256,oido,desde}=corte??await escucharArchivo(toma,ruta,config)
+    const {falla,sha256,oido,desde}=corte??await escucharArchivo(toma,ruta,config,numero)
     if(falla) { errores.push(falla); continue }
-    grabadas[toma]={ruta,sha256,muestras:oido.hastaVoz??oido.muestras,desde,omitir:oido.desdeVoz}
+    grabadas[toma]={numero,ruta,sha256,muestras:oido.hastaVoz??oido.muestras,desde,omitir:oido.desdeVoz}
     if(!Object.hasOwn(palabras,toma)) estimadas[toma]=estimar(frase,oido)
     else {
       const fin=palabras[toma].at(-1).fin
       if(fin<oido.fin-MARGEN || fin>oido.muestras)
-        errores.push(diagnostico('TIEMPOS_GRABACION',{toma}))
+        errores.push(diagnostico('TIEMPOS_GRABACION',{toma,numero}))
     }
     const letrasPorSegundo=ritmo(frase,oido)
     if(!(letrasPorSegundo>=RITMO.minimo && letrasPorSegundo<=RITMO.maximo))
-      await alAvisar?.(aviso('RITMO_DUDOSO',{toma,ritmo:letrasPorSegundo.toFixed(1),...RITMO}))
+      await alAvisar?.(aviso('RITMO_DUDOSO',{toma,numero,ritmo:letrasPorSegundo.toFixed(1),...RITMO}))
   }
   if(errores.length) throw conjunto(errores)
   return {palabras:{...palabras,...estimadas},grabadas}
@@ -347,7 +349,7 @@ export async function senal(l,grabadas,config) {
     const intacta=async()=>{
       const actual=await huella(ruta).catch(()=>null)
       for(const {toma,sha256} of usos)
-        if(actual!==sha256) throw error('GRABACION_MODIFICADA',{toma})
+        if(actual!==sha256) throw error('GRABACION_MODIFICADA',{toma,numero:grabadas[toma].numero})
     }
     await intacta()
     let i=0, primero=0

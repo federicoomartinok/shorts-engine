@@ -22,6 +22,18 @@ The bundled demo is two cards (`ejemplos/demo/`) rendered in both formats: 12 s,
 
 ![Second card of the demo](tests/oro/win32-x64/330.png)
 
+## Making a video with someone
+
+- Ask in one message for any missing details about the idea, audience, tone, duration and platforms.
+- Show the script in chat and wait for approval before asking for a recording. Cite sources for factual claims.
+- For each scene, ask for a photo or drawing, or offer to draw it in code.
+- Ask where their images are and copy them into `imagenes/`. Before downloading an image, ask permission with its name, source, license and size.
+- Ask where they left the audio, under any name. Copy WAV, M4A or MP3 into the project as `voz` with the same extension. Convert other formats to `voz.wav` with FFmpeg. Always keep the original and handle all commands yourself.
+- Explain errors in their language and give the phrase number.
+- Inspect video frames before delivery. Check that cards move on in time and viewers can see what the voice points out.
+- Deliver both formats unless they request one. Report the actual duration, usually shorter than requested because the engine trims pauses.
+- For the full workflow, use [ShortForge](https://github.com/federicoomartinok/shortforge).
+
 ## Quick start
 
 Needs [Node.js](https://nodejs.org) 22+, plus FFmpeg with `libx264` and FFprobe, on your `PATH` or named in `MOTOR_FFMPEG` and `MOTOR_FFPROBE`. It is tested with FFmpeg 9.1 on Windows x64 and Linux x64 (CI runs both). The audio is AAC at 192 kbit/s in ABR mode (`-aac_rc abr`). In FFmpeg 9.1 the default mode can hang after digital silence in mono audio, and the fast coder clips loud low voices; ABR did neither in our measurements. If your FFmpeg does not list `aac_rc`, the engine uses its normal AAC coder; those versions were not measured, and the verification and the timeout still apply. The engine does not ship or install FFmpeg.
@@ -90,7 +102,7 @@ Among the marked fields of one object, `en` is an instant inside the scene, `des
 
 With the demo margins and font, repeating "Una casa azul" without a score gives these approximate character counts, including spaces. Width depends on the letters.
 
-- Horizontal: about 19 in `parametros.texto` and 111 in `parametros.rotulo`.
+- Horizontal: about 58 in `parametros.texto` (up to two lines) and 111 in `parametros.rotulo`.
 - Vertical: about 58 in `parametros.texto` and 50 in `parametros.rotulo`.
 
 The score appears from the start if any verdict awards a point.

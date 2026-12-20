@@ -52,7 +52,7 @@ function lugar(mensaje,texto) {
 const hayCarpeta=ruta=>statSync(ruta,{throwIfNoEntry:false})?.isDirectory()===true
 
 // De cada toma, su archivo en voz/.
-function leerVoces(ruta) {
+function leerVoces(ruta,guion) {
   const dir=join(ruta,'voz')
   if(!hayCarpeta(dir)) return
   const tomas=new Map()
@@ -60,9 +60,11 @@ function leerVoces(ruta) {
     const toma=/^([^.].*)\.(?:wav|m4a|mp3)$/i.exec(nombre)?.[1]
     if(toma) tomas.set(toma,[...tomas.get(toma)??[],nombre])
   }
+  const orden=Array.isArray(guion?.escenas)
+    ? [...new Set(guion.escenas.flatMap(e=>Array.isArray(e?.voz)?e.voz.map(v=>v?.toma):[]))] : []
   const repetidas=[...tomas].filter(([,n])=>n.length>1)
   if(repetidas.length) throw conjunto(repetidas.map(([toma,n])=>
-    diagnostico('GRABACION_REPETIDA',{toma,archivos:n.join(', ')})))
+    diagnostico('GRABACION_REPETIDA',{toma,numero:orden.indexOf(toma)+1||undefined,archivos:n.join(', ')})))
   return Object.fromEntries([...tomas].map(([toma,[n]])=>[toma,join(dir,n)]))
 }
 
@@ -90,7 +92,7 @@ function leerProyecto(ruta) {
     catch(e) { errores.push(diagnostico('JSON_INVALIDO',{ruta,archivo,...lugar(e.message,texto)})) }
   })
   if(errores.length) throw conjunto(errores)
-  return {escenas,palabras,voces:leerVoces(ruta),grabacion}
+  return {escenas,palabras,voces:leerVoces(ruta,escenas),grabacion}
 }
 
 const linea=texto=>process.stderr.write(texto+'\n')
