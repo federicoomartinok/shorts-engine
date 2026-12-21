@@ -93,9 +93,11 @@ function resolver(en, lista, muestras, limite, id, campo='veredicto.en') {
   const coincidencia = ancla.exec(en)
   if (!coincidencia) throw error('ANCLA_INVALIDA',{donde,escena:id,campo,ancla:en})
   const [,toma,nombre,orden,ajuste='0'] = coincidencia
-  const texto = clave(nombre.startsWith("'") ? nombre.slice(1,-1) : nombre)
+  // En un ancla, el apóstrofo recto y el tipográfico son el mismo.
+  const comparable = palabra=>clave(palabra).replaceAll('’',"'")
+  const texto = comparable(nombre.startsWith("'") ? nombre.slice(1,-1) : nombre)
   if (!texto) throw error('ANCLA_INVALIDA',{donde,escena:id,campo,ancla:en,puntuacion:true})
-  const opciones = lista.filter(p=>(!toma || p.toma===toma) && clave(p.palabra)===texto)
+  const opciones = lista.filter(p=>(!toma || p.toma===toma) && comparable(p.palabra)===texto)
   const p = opciones.at(orden==='$' ? -1 : orden ? Number(orden.slice(1))-1 : 0)
   if (p && p.inicio>=limite) throw error('ANCLA_RECORTADA',{donde,escena:id,campo,ancla:en})
   return p ? p.inicio + Math.round(Number(ajuste)*48000) : NaN
