@@ -95,6 +95,9 @@ export function comparar(esperado,resultado) {
     throw Error('esperado.json mal formado')
   if(invalido) return resultado.error ? claves.filter(k=>resultado.error[k]!==esperado[k]) : ['error']
   if(resultado.error) return ['error']
+  // Un hecho que el caso no declara quedaría sin comparar.
+  if(resultado.salidas.some(s=>HECHOS.some(k=>!claves.includes(k) && [s[k]].flat().some(v=>v!=null))))
+    throw Error('esperado.json mal formado: falta un hecho que el resultado trae')
   return claves.filter(k=>!resultado.salidas.every(s=>isDeepStrictEqual(s[k],esperado[k])))
 }
 
@@ -110,6 +113,8 @@ export async function revisarCorpus(dir,ejecutar=correr) {
     for(const k of ['motivo','parte','issue'])
       if(!f[k]?.trim()) problemas.push(f.caso+': falta '+k+' en fallas.json')
     if(f.parte==='error' && !f.codigo) problemas.push(f.caso+': falta el codigo que sale hoy')
+    if(f.parte?.split(',').includes('campo') && f.campo===undefined)
+      problemas.push(f.caso+': falta el campo que sale hoy')
     conocidas.set(f.caso,f)
   }
   for(const caso of casos) {
@@ -129,7 +134,8 @@ export async function revisarCorpus(dir,ejecutar=correr) {
       if(falla) problemas.push(caso+': ya pasa, sacalo de fallas.json')
       else pasan++
     } else if(!falla) problemas.push(caso+': no cumple '+partes+'; salió '+salio)
-    else if(String(partes)!==falla.parte || (falla.codigo && resultado.error?.codigo!==falla.codigo))
+    else if(String(partes)!==falla.parte || (falla.codigo && resultado.error?.codigo!==falla.codigo) ||
+      (falla.campo!==undefined && resultado.error?.campo!==falla.campo))
       problemas.push(caso+': falla por otra cosa que la anotada ('+partes+'); salió '+salio)
   }
   return {problemas,resumen:casos.length+' casos, '+pasan+' pasan, '+lista.length+' fallas conocidas'}
