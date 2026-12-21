@@ -23,7 +23,7 @@ If the engine differs from a reference, treat it as an engine bug. Ask if refere
 ## Rules
 
 - Merge pull requests with a merge commit, not squash or rebase. Why: each commit of the branch stays in `main`, so one topic can be bisected or reverted alone.
-- Explain any intended change to the images in `tests/oro/` in the pull request. Why: a reference regenerated to make a test pass hides a change in the video.
+- The images in `tests/oro/` are the references for what the engine draws. Change them only when the new picture is intended, and explain it in the pull request. Why: a reference regenerated to make a test pass hides a change in the video.
 - A pull request that touches `tests/` needs a "Test changes" section in its description. Why: a weakened test looks like a green run; `npm run check` fails in CI without the section.
 - No AI co-author or "generated with" lines in commits or pull request descriptions. Why: authorship stays with the people who answer for the change; `npm run check` rejects them.
 
