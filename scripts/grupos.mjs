@@ -15,20 +15,22 @@ import lista from './lista.mjs'
 // Render de lado a lado en los 4 núcleos de cada máquina. En una PC, npm test
 // sigue de a una.
 const A_LA_VEZ=4
-// Medido en CI: con 4 archivos a la vez una máquina avanza como 3,3 a la vez
-// (entre 2,4 y 4,3), y nunca termina antes que su archivo más largo.
-const AVANCE=3.3
+// Medido en CI: con 4 archivos a la vez, una máquina tarda la suma de sus
+// archivos dividida por 3,65 (entre 3,6 y 3,9 en las 11 máquinas de una corrida),
+// y nunca termina antes que su archivo más largo.
+const AVANCE=3.65
 
 // Miden plazos cortos: corren aparte, sin renders alrededor.
 export const SOLAS=['tests/comando.test.mjs','tests/guardia.test.mjs','tests/interrumpir.test.mjs','tests/mezcla.test.mjs',
   'tests/proceso.test.mjs']
 
-// Segundos de cada archivo en CI, [Linux, Windows]. Solo sirven para equilibrar.
+// Lo que pesa cada archivo en CI, [Linux, Windows]: segundos de CPU en Linux y
+// de reloj en Windows. Solo sirven para equilibrar.
 const RUTA=new URL('tiempos.json',import.meta.url)
 export const TIEMPOS=JSON.parse(readFileSync(RUTA,'utf8'))
 const SISTEMAS=['Linux','Windows']
 const COLUMNA=process.platform==='win32' ? 1 : 0
-const COMUN=3
+export const COMUN=3
 // La parte 1 corre además npm run demo.
 const DEMO=17
 // Hasta cuántos segundos se resignan para dejar juntos los archivos que
@@ -43,7 +45,10 @@ export const descubrir=()=>globSync('**/*.test.{js,cjs,mjs}',{exclude:['node_mod
 // plazos después, de a dos.
 export function estimar(archivos,columna=COLUMNA,demo=false) {
   const t=a=>(TIEMPOS[a]??[COMUN,COMUN])[columna]
-  const tanda=(lista,avance)=>lista.length ? Math.max(lista.reduce((s,a)=>s+t(a),0)/avance,...lista.map(t)) : 0
+  // El piso es el archivo más largo. En Linux el peso es CPU, y un archivo solo
+  // usa algo más de un núcleo: su reloj es menor.
+  const piso=columna===0 ? 0.85 : 1
+  const tanda=(lista,avance)=>lista.length ? Math.max(lista.reduce((s,a)=>s+t(a),0)/avance,...lista.map(a=>t(a)*(avance===2 ? 1 : piso))) : 0
   return tanda(archivos.filter(a=>!SOLAS.includes(a)),AVANCE)+tanda(archivos.filter(a=>SOLAS.includes(a)),2)+(demo ? DEMO : 0)
 }
 
@@ -145,12 +150,14 @@ if(import.meta.main && process.argv[2]==='tiempos') {
   for(const t of tandas) resultados.push(await correr(...t))
   const pruebas=resultados.flatMap(r=>r.pruebas)
   const {GITHUB_OUTPUT,GITHUB_STEP_SUMMARY,RUNNER_OS}=process.env
-  // Lo que tardó cada archivo en esta máquina, para rehacer scripts/tiempos.json.
-  for(const [a,s] of resultados.flatMap(r=>r.segundos).sort()) console.log('TIEMPO '+SISTEMAS[COLUMNA]+' '+a+' '+s)
-  if(existsSync(cpu)) for(const [ruta,segundos] of readFileSync(cpu,'utf8').trim().split('\n').map(l=>JSON.parse(l))) {
-    const a=relative(process.cwd(),ruta??'').replaceAll('\\','/')
-    if(archivos.includes(a)) console.log('CPU '+a+' '+Math.round(segundos))
-  }
+  // Lo que pesó cada archivo en esta máquina, para rehacer scripts/tiempos.json.
+  // En Linux son segundos de CPU (scripts/cpu.mjs), que no dependen de con qué
+  // otros archivos le tocó correr. Los de plazos casi no usan CPU: de ellos vale
+  // el reloj, igual que de todos en Windows, donde no hay cómo medir la CPU.
+  const usados=new Map(existsSync(cpu) ? readFileSync(cpu,'utf8').trim().split('\n').map(l=>JSON.parse(l))
+    .map(([ruta,s])=>[relative(process.cwd(),ruta??'').replaceAll('\\','/'),Math.round(s)]) : [])
+  for(const [a,reloj] of resultados.flatMap(r=>r.segundos).sort())
+    console.log('TIEMPO '+SISTEMAS[COLUMNA]+' '+a+' '+(SOLAS.includes(a) ? reloj : usados.get(a)??reloj))
   // Comprimida: una variable de entorno de Linux no puede pasar de 128 KiB.
   if(GITHUB_OUTPUT) appendFileSync(GITHUB_OUTPUT,'g'+parte+'='+gzipSync(JSON.stringify({parte,total,pruebas})).toString('base64')+'\n')
   if(GITHUB_STEP_SUMMARY) appendFileSync(GITHUB_STEP_SUMMARY,

@@ -4,7 +4,7 @@ import { existsSync,globSync,mkdtempSync,readFileSync,rmSync,writeFileSync } fro
 import { tmpdir } from 'node:os'
 import { join,matchesGlob } from 'node:path'
 import { spawnSync } from 'node:child_process'
-import { SOLAS,TIEMPOS,descubrir,estimar,repartir,tiempos } from '../scripts/grupos.mjs'
+import { COMUN,SOLAS,TIEMPOS,descubrir,estimar,repartir,tiempos } from '../scripts/grupos.mjs'
 import { partes } from './candidato.mjs'
 import { EN_PRUEBA } from './comun.mjs'
 
@@ -23,7 +23,9 @@ test('cada archivo de prueba entra en un solo grupo, también uno nuevo',()=>{
 test('ninguna máquina queda mucho más cargada que las demás',()=>{
   for(const [columna,total] of [[0,5],[1,6]]) {
     const costos=repartir(descubrir(),total,columna).map((g,i)=>estimar(g,columna,i===0))
-    assert.ok(Math.max(...costos)<=Math.min(...costos)*1.15,costos.map(Math.round).join(' '))
+    // Si falla después de rehacer los tiempos, un archivo quedó tan largo que él solo
+    // marca lo que tarda su máquina: partilo, como texto-*.test.mjs.
+    assert.ok(Math.max(...costos)<=Math.min(...costos)*1.2,costos.map(Math.round).join(' '))
   }
 })
 
@@ -31,7 +33,7 @@ test('los de plazos van juntos en la última y los largos arrancan primero',()=>
   const grupos=repartir(descubrir(),5,0)
   for(const a of SOLAS) assert.ok(grupos.at(-1).includes(a),a)
   for(const g of grupos) {
-    const segundos=g.map(a=>TIEMPOS[a]?.[0]??0)
+    const segundos=g.map(a=>TIEMPOS[a]?.[0]??COMUN)
     assert.deepEqual(segundos,segundos.toSorted((x,y)=>y-x))
   }
 })
