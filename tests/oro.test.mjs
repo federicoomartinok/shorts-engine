@@ -1,10 +1,13 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { setPriority } from 'node:os'
+import { mkdtempSync,writeFileSync,rmSync } from 'node:fs'
+import { setPriority,tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { createCanvas,loadImage,getTextRenderer } from '@napi-rs/canvas'
 import { hash } from '../scripts/reglas.mjs'
 import { leer } from '../src/leer.mjs'
 import { compilar } from '../src/compilar.mjs'
+import { chequear } from '../src/index.mjs'
 import { dibujante } from '../src/lienzo.mjs'
 import { FORMATOS } from '../src/formatos.mjs'
 import { EN_PRUEBA, salidaDe, MARCAS_DEMO } from './comun.mjs'
@@ -73,3 +76,97 @@ for (const formato of EN_PRUEBA) test(formato+': estado sucio y orden arbitrario
   ctx.save()
   assert.throws(()=>dibujar(10),/save sin restore/)
 })
+
+function paisaje(w,h,dibujo=false) {
+  const c=createCanvas(w,h), ctx=c.getContext('2d'), p=ctx.createImageData(w,h)
+  // El sol y el grano crecen con las imágenes de más de 960 px de ancho.
+  const escala=Math.max(1,w/960), columnas=Math.ceil(w/escala)
+  let semilla=421
+  const ruido=Array.from({length:columnas*Math.ceil(h/escala)},()=>{
+    semilla=(Math.imul(1664525,semilla)+1013904223)>>>0
+    return semilla>>>24===0?12:0
+  })
+  for(let y=0;y<h;y++) for(let x=0;x<w;x++) {
+    const u=Math.floor(x*256/w), v=Math.floor(y*256/h)
+    const grano=ruido[Math.floor(y/escala)*columnas+Math.floor(x/escala)]
+    const sol=(x-(w*3>>2))**2+(y-(h*3>>3))**2<(72*escala)**2
+    const onda=n=>Math.abs((n&31)-16)
+    const cresta=dibujo?0:onda(u*3)>>2
+    const cerro=v>110+(Math.abs(u-82)>>1)+cresta
+    const fondo=!dibujo && v>119+(Math.abs(u-208)>>2)+onda(u)
+    const reflejo=!dibujo && Math.abs(u-192)<onda(y*7)
+    const agua=v>178, luz=agua?((255-v)>>3)*6:(v>>3)*4
+    const i=(y*w+x)*4
+    const rgb=agua?(reflejo?[165,127,87]:[12,45+luz,73+luz]):
+      cerro?[22,57,64]:fondo?[61,77,99]:sol?[253,181,70]:[15+luz,22+luz,52+luz]
+    p.data[i]=rgb[0]+grano
+    p.data[i+1]=rgb[1]+grano
+    p.data[i+2]=rgb[2]+grano
+    p.data[i+3]=dibujo && !sol && !cerro && !agua?0:255
+  }
+  ctx.putImageData(p,0,0)
+  return c.encodeSync('png')
+}
+
+test('imagen: paisajes y transparencia',async t=>{
+  const dir=mkdtempSync(join(tmpdir(),'oro-'))
+  t.after(()=>rmSync(dir,{recursive:true,force:true}))
+  const imagenes={}
+  for(const [id,...args] of [['ancha',2400,1350],['alta',540,960],['dibujo',640,640,true]]) {
+    imagenes[id]=join(dir,id+'.png')
+    writeFileSync(imagenes[id],paisaje(...args))
+  }
+  const escenas=[{imagen:'ancha',titulo:'El lago'},{imagen:'alta',titulo:'La cima',placa:false},
+    {imagen:'dibujo'}].map((parametros,i)=>({id:'e'+i,anim:'imagen',voz:[],ventana:3200,parametros}))
+  escenas[2].veredicto={valor:'CIERTO',en:0}
+  const datos={version:1,fps:30,salidas:leer().salidas,total:1,escenas}
+  for(const l of await chequear(datos,{imagenes,palabras:{}})) {
+    const d=dibujante(l), {ancho,alto}=FORMATOS[l.formato]
+    for(const e of l.escenas) {
+      const {inicio,fin}=e
+      if(e.parametros.imagen==='dibujo') e.subtitulos=[{inicio,fin,texto:'Luz de tarde',enfasis:[{palabra:0,inicio,fin}]}]
+      await d.preparar(e)
+      const ruta='tests/oro/win32-x64/imagen/'+l.formato+'-'+e.parametros.imagen+'.png'
+      const actual=d.dibujar(inicio)
+      const ref=createCanvas(ancho,alto)
+      ref.getContext('2d').drawImage(await loadImage(ruta),0,0)
+      try {
+        comparar(ref.data(),actual.data(),process.platform==='win32' && process.arch==='x64')
+      } catch(err) {
+        // Conservar las cifras exactas en el log si falla la tolerancia.
+        console.error(ruta,err.message)
+        comparar(ref.data(),actual.data(),true)
+        throw err
+      }
+      if(l.formato==='horizontal' && e.parametros.imagen==='alta')
+        await variantes(t,l,e,Buffer.from(actual.data()))
+    }
+  }
+})
+
+async function variantes(t,l,e,original) {
+  const proto=Object.getPrototypeOf(createCanvas(1,1).getContext('2d'))
+  for(const caso of ['fillStyle','filter','drawImage','otra']) {
+    const d=dibujante(l)
+    await d.preparar(caso==='otra'?l.escenas[0]:e)
+    if(caso==='drawImage') {
+      const dibujar=proto.drawImage
+      t.mock.method(proto,caso,function(foto,x,...args) {
+        const mover=this.canvas.width===1920 && foto.width===540
+        return dibujar.call(this,foto,x+Number(mover),...args)
+      })
+    } else if(caso!=='otra') {
+      const {set}=Object.getOwnPropertyDescriptor(proto,caso)
+      const [antes,despues]=caso==='filter'?['blur(4px)','blur(3px)']:
+        ['rgba(0,0,0,0.45)','rgba(0,0,0,0.40)']
+      t.mock.setter(proto,caso,function(v){ set.call(this,v===antes?despues:v) })
+    }
+    try {
+      const cambio=d.dibujar(e.inicio).data()
+      assert.throws(()=>comparar(original,cambio),/niveles|píxeles/,caso)
+      assert.throws(()=>comparar(original,cambio,true),/píxeles/,caso)
+    } finally {
+      t.mock.restoreAll()
+    }
+  }
+}
