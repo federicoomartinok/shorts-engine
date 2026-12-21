@@ -15,7 +15,10 @@ npm run demo    # renders and verifies the demo
 
 Rendering needs FFmpeg and FFprobe 9.1 with `libx264`. For a short local check run one file, such as `node --test tests/oro.test.mjs`. Why: the whole suite renders and loads the machine; CI runs all of it on Linux and Windows.
 
-To confirm that a change works, follow the `verify` skill (`.claude/skills/verify/SKILL.md`).
+## Testing
+
+Use [test-design](.agents/skills/test-design/SKILL.md) to choose a test and [verify](.agents/skills/verify/SKILL.md) to confirm a change.
+If the engine differs from a reference, treat it as an engine bug. Ask if references conflict or one needs to change.
 
 ## Rules
 
