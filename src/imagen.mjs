@@ -164,16 +164,15 @@ function cuadro(foto,{width:w,height:h},{x,y,ancho,alto}) {
   return lienzo
 }
 
-// Una foto mucho más grande que el cuadro parpadea al moverse. Se achica una vez,
-// a mitades, sin llegar a la medida justa: ahí la nitidez cambia con cada
-// fracción de píxel.
+// La foto lista para moverse sin parpadear. Pasa siempre a un lienzo: una foto
+// recién abierta se dibuja sin hacer caso de imageSmoothingQuality. Si es mucho
+// más grande que ancho se achica a mitades, sin llegar a la medida justa: ahí la
+// nitidez cambia con cada fracción de píxel.
 function achicar(foto,ancho) {
-  while (foto.width>=2.8*ancho) {
-    const mitad=createCanvas(Math.ceil(foto.width/2),Math.ceil(foto.height/2))
-    mitad.getContext('2d').drawImage(foto,0,0,mitad.width,mitad.height)
-    foto=mitad
-  }
-  return foto
+  const k=foto.width>=2.8*ancho?2:1
+  const lienzo=createCanvas(Math.ceil(foto.width/k),Math.ceil(foto.height/k))
+  lienzo.getContext('2d').drawImage(foto,0,0,lienzo.width,lienzo.height)
+  return k===1?lienzo:achicar(lienzo,ancho)
 }
 
 const encuadres={

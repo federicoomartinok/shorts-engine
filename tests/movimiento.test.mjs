@@ -174,25 +174,29 @@ test('la ampliación se mide en el cuadro más ampliado',async t=>{
   }
 })
 
-test('una foto mucho más grande que el cuadro no parpadea',async t=>{
+test('una foto más grande que el cuadro no parpadea',async t=>{
   const {foto,revisar,imagenes}=proyecto(t)
-  const p=foto('foto',7000,3940,[3400,1900,200,140])
-  // Un tablero de un píxel: achicado bien, es gris parejo en todos los cuadros.
-  const c=createCanvas(7000,3940), ctx=c.getContext('2d'), celda=createCanvas(2,2), k=celda.getContext('2d')
+  const celda=createCanvas(2,2), k=celda.getContext('2d')
   k.fillStyle='#fff'
   k.fillRect(0,0,2,2)
   k.fillStyle='#000'
   k.fillRect(0,0,1,1)
   k.fillRect(1,1,1,1)
-  ctx.fillStyle=ctx.createPattern(celda,'repeat')
-  ctx.fillRect(0,0,7000,3940)
-  writeFileSync(imagenes.foto,c.encodeSync('png'))
-  for (const tipo of ['acercar','derecha']) {
-    const [l]=await revisar({...p,movimiento:{tipo}},de('horizontal'))
-    const ver=await lienzo(l)
-    for (const f of [0,1,2,N-1]) {
-      const datos=ver(f,200,200,400,400).filter((_,i)=>i%4===0).sort()
-      assert.ok(datos.at(-1)-datos[0]<=8,tipo+' '+f+': de '+datos[0]+' a '+datos.at(-1))
+  // Un tablero de un píxel, el peor caso. Mal achicado va de 0 a 255. Bien, es gris
+  // parejo si sobra mucho y pierde contraste si sobra poco.
+  for (const [a,b,rango] of [[7000,3940,8],[3264,1836,220]]) {
+    const p=foto('foto',a,b,[a/2-100,b/2-70,200,140])
+    const c=createCanvas(a,b), ctx=c.getContext('2d')
+    ctx.fillStyle=ctx.createPattern(celda,'repeat')
+    ctx.fillRect(0,0,a,b)
+    writeFileSync(imagenes.foto,c.encodeSync('png'))
+    for (const tipo of ['acercar','derecha']) {
+      const [l]=await revisar({...p,movimiento:{tipo}},de('horizontal'))
+      const ver=await lienzo(l)
+      for (const f of [0,1,N-1]) {
+        const datos=ver(f,200,200,400,400).filter((_,i)=>i%4===0).sort()
+        assert.ok(datos.at(-1)-datos[0]<=rango,[a,tipo,f,datos[0],datos.at(-1)].join(' '))
+      }
     }
   }
 })
