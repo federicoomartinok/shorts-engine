@@ -8,7 +8,7 @@ import { createCanvas } from '@napi-rs/canvas'
 import { chequear } from '../src/index.mjs'
 import { componer } from '../src/componer.mjs'
 import { verificar,vistas } from '../src/verificar.mjs'
-import { comparar,lector,CELDAS,DISTINTO,MOVIDO,TAM,TOLERANCIA } from '../src/firma.mjs'
+import { comparar,lector,CELDAS,DISTINTO,TAM,TOLERANCIA } from '../src/firma.mjs'
 import { FORMATOS } from '../src/formatos.mjs'
 import { imagen } from '../src/imagen.mjs'
 import { salidaDe } from './comun.mjs'
@@ -40,12 +40,18 @@ test('sin movimiento el control es el de siempre',()=>{
   assert.throws(()=>revisar([a,b],[a,vista]),/cuadro 1 se parece al 0/)
 })
 
-test('con movimiento, un par ordena si alguna celda cambia más de '+MOVIDO,()=>{
-  const [justo,pasa]=[MOVIDO,MOVIDO+1].map(n=>serie([0,n]))
+test('con movimiento, un par ordena si alguna celda cambia más de 13 niveles',()=>{
+  const [justo,pasa]=[13,14].map(n=>serie([0,n]))
   assert.deepEqual(revisar(justo,[justo[0],justo[0]],[escena(0,2)]),
     [{escena:'e0',comparados:0,sinComparar:1,verificado:false}])
   assert.deepEqual(revisar(pasa,pasa,[escena(0,2)]),[{escena:'e0',comparados:1,sinComparar:0,verificado:true}])
   assert.throws(()=>revisar(pasa,[pasa[0],pasa[0]],[escena(0,2)]),/cuadro 1 se parece al 0/)
+  // Donde el vecino cambia dos niveles o menos pesa la compresión: no ordena.
+  const a=serie([0])[0], b=Buffer.from(a).fill(52,0,CELDAS), vista=Buffer.from(a).fill(51,0,CELDAS)
+  b[0]=64
+  vista[0]=50
+  vista.fill(52,1,80)
+  revisar([a,b],[vista,b],[escena(0,2)])
   // El corte con otra escena no cuenta como orden verificado.
   const corte=serie([0,0,20,20])
   assert.deepEqual(revisar(corte,corte,[escena(0,2),escena(2,4)]).map(o=>o.comparados),[0,0])
@@ -64,9 +70,19 @@ test('un congelado se nota contra el cuadro más cercano que cambió lo suficien
   // Hacia adelante, un cuadro que se adelanta.
   assert.throws(()=>revisar(cuadros,cuadros.with(1,cuadros[4]),todo),/cuadro 1 se parece al 6/)
   // La búsqueda llega a un segundo, no más.
-  const lenta=n=>serie([...Array(n).fill(0),MOVIDO+1])
+  const lenta=n=>serie([...Array(n).fill(0),14])
   assert.equal(revisar(lenta(30),lenta(30),[escena(0,31)])[0].comparados,30)
   assert.equal(revisar(lenta(31),lenta(31),[escena(0,32)])[0].comparados,30)
+})
+
+test('la búsqueda lejana no sale de la escena con movimiento',()=>{
+  const una=[escena(0,10)]
+  // El primer cuadro es igual a los de la escena siguiente, a diez de distancia.
+  const sigue=serie([...Array(10).fill(0),...Array(5).fill(20)])
+  revisar(sigue,sigue.with(0,sigue[10]),una)
+  // Y el primero de la siguiente, quieta o con movimiento, igual al que abrió esta.
+  const antes=serie([20,...Array(14).fill(0)])
+  for (const e of [una,[...una,escena(10,15)]]) revisar(antes,antes.with(10,antes[0]),e)
 })
 
 test('IMAGEN_DETALLE con movimiento dice qué cambiar',()=>{
