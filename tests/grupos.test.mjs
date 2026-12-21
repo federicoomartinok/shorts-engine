@@ -19,9 +19,9 @@ test('cada archivo de prueba entra en un solo grupo, también uno nuevo',()=>{
   }
 })
 
-// El reparto que usa CI hoy: 5 máquinas de Linux y 6 de Windows.
+// El reparto que usa CI hoy: 5 máquinas de Linux y 7 de Windows.
 test('ninguna máquina queda mucho más cargada que las demás',()=>{
-  for(const [columna,total] of [[0,5],[1,6]]) {
+  for(const [columna,total] of [[0,5],[1,7]]) {
     const costos=repartir(descubrir(),total,columna).map((g,i)=>estimar(g,columna,i===0))
     // Si falla después de rehacer los tiempos, un archivo quedó tan largo que él solo
     // marca lo que tarda su máquina: partilo, como texto-*.test.mjs.
@@ -43,7 +43,9 @@ test('los tiempos se rehacen desde el registro de una corrida',()=>{
     'windows (3)\tpaso\t2026-12-21T21:24:42.4Z TIEMPO Windows tests/a.test.mjs 20\n'+
     'TIEMPO Linux tests/b.test.mjs 0\nTIEMPO Linux tests/c.test.mjs 7 de más\nTIEMPO Mac tests/d.test.mjs 7\n'
   assert.deepEqual(tiempos(registro,{'tests/a.test.mjs':[1,1],'tests/z.test.mjs':[5,6]}),
-    {'tests/a.test.mjs':[12,20],'tests/z.test.mjs':[5,6],'tests/b.test.mjs':[1,3]})
+    {'tests/a.test.mjs':[7,11],'tests/z.test.mjs':[5,6],'tests/b.test.mjs':[1,3]})
+  // Lo medido se promedia con lo anterior; un archivo nuevo entra con lo medido.
+  assert.deepEqual(tiempos('TIEMPO Windows tests/n.test.mjs 40\n',{}),{'tests/n.test.mjs':[3,40]})
 })
 
 test('cada tiempo guardado es de un archivo de prueba que existe',()=>{

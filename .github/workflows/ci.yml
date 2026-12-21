@@ -195,10 +195,11 @@ jobs:
       g4: ${{ steps.pruebas.outputs.g4 || steps.modo.outputs.g4 }}
       g5: ${{ steps.pruebas.outputs.g5 || steps.modo.outputs.g5 }}
       g6: ${{ steps.pruebas.outputs.g6 || steps.modo.outputs.g6 }}
+      g7: ${{ steps.pruebas.outputs.g7 || steps.modo.outputs.g7 }}
     strategy:
       fail-fast: false
       matrix:
-        parte: [1, 2, 3, 4, 5, 6]
+        parte: [1, 2, 3, 4, 5, 6, 7]
     runs-on: windows-latest
     timeout-minutes: 20
     steps: *pasos

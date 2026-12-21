@@ -99,8 +99,14 @@ export function repartir(archivos,total,columna=COLUMNA) {
 // Las líneas "TIEMPO <sistema> <archivo> <segundos>" que deja cada máquina.
 export function tiempos(registro,antes=TIEMPOS) {
   const nuevos=structuredClone(antes)
-  for(const [,sistema,archivo,segundos] of registro.matchAll(/\bTIEMPO (Linux|Windows) (\S+) (\d+)\s*$/gm))
-    (nuevos[archivo]??=[COMUN,COMUN])[SISTEMAS.indexOf(sistema)]=Math.max(1,+segundos)
+  // Una misma carga tarda hasta un 30 % distinto según la máquina que toque: cada
+  // medida nueva se promedia con lo que había, para no perseguir ese ruido.
+  for(const [,sistema,archivo,segundos] of registro.matchAll(/\bTIEMPO (Linux|Windows) (\S+) (\d+)\s*$/gm)) {
+    const i=SISTEMAS.indexOf(sistema)
+    nuevos[archivo]??=[]
+    nuevos[archivo][i]=Math.max(1,Math.round(antes[archivo] ? (antes[archivo][i]+Number(segundos))/2 : +segundos))
+    nuevos[archivo][1-i]??=COMUN
+  }
   return nuevos
 }
 
