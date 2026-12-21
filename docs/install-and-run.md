@@ -14,7 +14,13 @@ winget install --id Gyan.FFmpeg --exact
 
 It installs the full build from [gyan.dev](https://www.gyan.dev/ffmpeg/builds/), version 9.1.
 
-**Linux x64.** From [BtbN's releases](https://github.com/BtbN/FFmpeg-Builds/releases), download `ffmpeg-n9.1-latest-linux64-gpl-9.1.tar.xz`, extract it and add its `bin` folder to your `PATH`. It needs glibc 2.28 or newer. Take a `gpl` file: the `lgpl` ones lack `libx264`.
+**Linux x64.** From [BtbN's releases](https://github.com/BtbN/FFmpeg-Builds/releases), download `ffmpeg-n9.1-latest-linux64-gpl-9.1.tar.xz`. It needs glibc 2.28 or newer. Take a `gpl` file: the `lgpl` ones lack `libx264`. In the folder with the download, run these, then open a new terminal:
+
+```sh
+mkdir -p "$HOME/ffmpeg"
+tar -xf ffmpeg-n9.1-latest-linux64-gpl-9.1.tar.xz -C "$HOME/ffmpeg" --strip-components=1
+echo 'export PATH="$HOME/ffmpeg/bin:$PATH"' >> "$HOME/.bashrc"
+```
 
 `sudo apt install ffmpeg` also includes `libx264`, but gives an older version: 7.1 on Debian 13, 6.1 on Ubuntu 24.04 and 8.0 on Ubuntu 26.04. Those were not tested with the engine.
 
@@ -37,6 +43,8 @@ npm ci
 npm test
 npm run demo
 ```
+
+If PowerShell says `running scripts is disabled on this system`, type `npm.cmd` instead of `npm` (`npm.cmd ci`, `npm.cmd run demo`) and `npx.cmd` instead of `npx`.
 
 | Script | What it does |
 |---|---|

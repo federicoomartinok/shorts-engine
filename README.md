@@ -26,7 +26,7 @@ npm ci
 npm run demo
 ```
 
-The demo prints where the approved MP4 files are.
+The demo prints where the approved MP4 files are. If PowerShell says running scripts is disabled, see [Run from a clone](docs/install-and-run.md#run-from-a-clone).
 
 ## Your own video
 
