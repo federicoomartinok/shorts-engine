@@ -13,7 +13,7 @@ npm test        # whole suite, one file at a time; it renders video
 npm run demo    # renders and verifies the demo
 ```
 
-Rendering needs FFmpeg and FFprobe 9.1 with `libx264`. For a short local check run one file, such as `node --test tests/oro.test.mjs`. Why: the whole suite renders and loads the machine; CI runs all of it on Linux and Windows.
+Rendering needs FFmpeg with `libx264` and FFprobe; [Compatibility](docs/compatibility.md) has the tested version. For a short local check run one file, such as `node --test tests/oro.test.mjs`. Why: the whole suite renders and loads the machine; CI runs all of it on Linux and Windows.
 
 ## Testing
 
