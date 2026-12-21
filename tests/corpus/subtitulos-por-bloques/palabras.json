@@ -1,0 +1,9 @@
+{
+  "a": [
+    {"palabra": "Las", "inicio": 0, "fin": 24000},
+    {"palabra": "hormigas", "inicio": 24000, "fin": 72000},
+    {"palabra": "cargan", "inicio": 72000, "fin": 96000},
+    {"palabra": "hojas", "inicio": 100800, "fin": 120000},
+    {"palabra": "enormes", "inicio": 124800, "fin": 192000}
+  ]
+}

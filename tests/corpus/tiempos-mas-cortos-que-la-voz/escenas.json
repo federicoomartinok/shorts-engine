@@ -1,0 +1,9 @@
+{
+  "version": 1, "fps": 30, "total": 0,
+  "salidas": [
+    {"id": "horizontal", "formato": "horizontal", "zonas": [{"nombre": "general", "arriba": 54, "derecha": 96, "abajo": 54, "izquierda": 96}]}
+  ],
+  "escenas": [
+    {"id": "pulpo", "anim": "tarjeta", "parametros": {"rotulo": "Pulpo", "texto": "Tres corazones"}, "voz": [{"toma": "pulpo", "frase": "El pulpo tiene tres corazones y sangre azul"}]}
+  ]
+}

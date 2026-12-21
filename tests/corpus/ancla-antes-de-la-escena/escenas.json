@@ -1,0 +1,10 @@
+{
+  "version": 1, "fps": 30, "total": 1,
+  "salidas": [
+    {"id": "horizontal", "formato": "horizontal", "zonas": [{"nombre": "general", "arriba": 54, "derecha": 96, "abajo": 54, "izquierda": 96}]}
+  ],
+  "escenas": [
+    {"id": "pregunta", "anim": "tarjeta", "parametros": {"rotulo": "Pregunta", "texto": "¿Es así?"}, "voz": [], "ventana": 288000},
+    {"id": "respuesta", "anim": "tarjeta", "parametros": {"rotulo": "Respuesta", "texto": "Es así"}, "voz": [{"toma": "si", "frase": "Es cierto"}], "veredicto": {"valor": "CIERTO", "en": "fin-2.001"}}
+  ]
+}

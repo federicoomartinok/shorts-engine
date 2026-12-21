@@ -1,0 +1,15 @@
+[
+  {
+    "caso": "solapa-con-el-marcador",
+    "parte": "campo",
+    "motivo": "SOLAPE no dice qué texto acortar: nombra el marcador y ningún campo del guion.",
+    "issue": "https://github.com/federicoomartinok/shorts-engine/issues/2"
+  },
+  {
+    "caso": "ancla-con-apostrofo",
+    "parte": "error",
+    "codigo": "ANCLA_INVALIDA",
+    "motivo": "Una palabra con apóstrofo, como isn't, no se puede usar de ancla ni entre comillas.",
+    "issue": "https://github.com/federicoomartinok/shorts-engine/issues/2"
+  }
+]
