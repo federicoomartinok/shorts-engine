@@ -112,8 +112,9 @@ export function validar(datos, palabras, modulos=MODULOS) {
   for (const id of repetidos(datos.escenas.map(e=>e.id))) errores.push(diagnostico('ESCENA_REPETIDA',{escena:id}))
   const dicho = texto=>separar(texto.normalize('NFC'))
   const tiene = glifoDeArchivo()
-  function revisar(escena,campo,texto,toma) {
-    const faltan=[...new Set(texto)].filter(c=>!/\s/.test(c) && !tiene(c))
+  // Los textos se parten por separadores; otro espacio llega a la fuente.
+  function revisar(escena,campo,texto,toma,separadores=/[ \t\r\n]/) {
+    const faltan=[...new Set(texto)].filter(c=>!separadores.test(c) && !tiene(c))
     if (faltan.length) errores.push(diagnostico('GLIFO_FALTA',{escena,campo,toma,faltan}))
   }
   for (const [indice,e] of datos.escenas.entries()) {
@@ -121,7 +122,7 @@ export function validar(datos, palabras, modulos=MODULOS) {
     errores.push(...revisarParametros(e.id,modulo,e.parametros,indice),...capasSinDibujo(e,modulo))
     for (const [ruta,texto] of textos(e.parametros,'parametros')) revisar(e.id,ruta,texto)
     for (const b of e.subtitulos?.bloques ?? []) revisar(e.id,'subtitulos.bloques',b.texto)
-    for (const v of e.subtitulos?.enfasis ?? []) revisar(e.id,'enfasis',v)
+    for (const v of e.subtitulos?.enfasis ?? []) revisar(e.id,'enfasis',v,undefined,/\s/)
     for (const {toma} of e.voz) if (Object.hasOwn(palabras,toma))
       for (const p of palabras[toma]) revisar(e.id,undefined,p.palabra,toma)
     if (e.ventana<porCuadro(datos.fps)) errores.push(diagnostico('VENTANA_CORTA',{escena:e.id}))
