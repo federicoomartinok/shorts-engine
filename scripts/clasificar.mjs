@@ -2,17 +2,27 @@
 // separados por NUL. CI ejecuta la copia de la rama base: este archivo no puede
 // importar otros.
 
-// Lista cerrada: lo que no esté acá corre todas las pruebas. ERRORS.md, LICENSE,
-// NOTICE y THIRD_PARTY_NOTICES.md quedan afuera porque viajan en el paquete.
+// Lista cerrada: lo que no esté acá corre todas las pruebas. Son documentos que
+// no viajan en el paquete y que el motor no lee: la guía, las reglas para
+// personas y agentes, y las skills.
 export const DOCUMENTOS=[
-  'CHANGELOG.md','CONTRIBUTING.md','README.md','SECURITY.md','VERIFICACION.md',
+  '.agents/skills/test-design/SKILL.md','.agents/skills/verify/SKILL.md',
+  '.claude/skills/test-design/SKILL.md','.claude/skills/verify/SKILL.md','.github/pull_request_template.md',
+  'AGENTS.md','CHANGELOG.md','CLAUDE.md','CONTRIBUTING.md','README.md','REVIEW.md','SECURITY.md','VERIFICACION.md',
   'docs/about.md','docs/checks-before-a-render.md','docs/compatibility.md','docs/from-code.md',
   'docs/how-a-render-works.md','docs/how-changes-are-made.md','docs/install-and-run.md',
   'docs/making-a-video.md','docs/script-format.md','docs/your-own-project.md'
 ]
 
+// Los demás .md versionados, con el motivo por el que corren todo. Un .md nuevo
+// va a una de las dos listas: tests/clasificar.test.mjs falla si no está en ninguna.
+export const EXCLUIDOS={
+  'ERRORS.md':'Viaja en el paquete, y tests/errores.test.mjs lo compara con los errores del motor.',
+  'THIRD_PARTY_NOTICES.md':'Viaja en el paquete, junto con las licencias.'
+}
+
 // Las pruebas que leen esos documentos corren también en el camino corto.
-export const PRUEBAS=['tests/clasificar.test.mjs','tests/control.test.mjs','tests/paquete-instalado.test.mjs']
+export const PRUEBAS=['tests/clasificar.test.mjs','tests/control.test.mjs','tests/paquete-instalado.test.mjs','tests/skills.test.mjs']
 
 export const modo=archivos=>archivos.length && archivos.every(a=>DOCUMENTOS.includes(a)) ? 'corto' : 'completo'
 
