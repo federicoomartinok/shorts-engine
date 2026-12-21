@@ -1,0 +1,16 @@
+{
+  "a": [
+    {"palabra": "Primero", "inicio": 0, "fin": 24000},
+    {"palabra": "llueve", "inicio": 28800, "fin": 72000}
+  ],
+  "b": [
+    {"palabra": "Luego", "inicio": 0, "fin": 24000},
+    {"palabra": "sale", "inicio": 28800, "fin": 48000},
+    {"palabra": "el", "inicio": 52800, "fin": 62400},
+    {"palabra": "sol", "inicio": 67200, "fin": 96000}
+  ],
+  "c": [
+    {"palabra": "Es", "inicio": 0, "fin": 19200},
+    {"palabra": "cierto", "inicio": 24000, "fin": 96000}
+  ]
+}

@@ -1,0 +1,22 @@
+{
+  "duracion": 5,
+  "bloques": [
+    [
+      "El",
+      "mar",
+      "es",
+      "salado"
+    ],
+    [
+      "Es",
+      "cierto"
+    ]
+  ],
+  "veredictos": [
+    {
+      "escena": "respuesta",
+      "valor": "CIERTO",
+      "segundo": 4
+    }
+  ]
+}

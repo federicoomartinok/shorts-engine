@@ -1,0 +1,17 @@
+{
+  "duracion": 5,
+  "bloques": [
+    [
+      "Honey never spoils.",
+      "Sealed jars survive.",
+      "That is true"
+    ]
+  ],
+  "veredictos": [
+    {
+      "escena": "honey",
+      "valor": "CIERTO",
+      "segundo": 4.5
+    }
+  ]
+}

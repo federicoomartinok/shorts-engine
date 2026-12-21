@@ -1,0 +1,11 @@
+{
+  "version": 1, "fps": 30, "total": 0,
+  "salidas": [
+    {"id": "horizontal", "formato": "horizontal", "zonas": [{"nombre": "general", "arriba": 54, "derecha": 96, "abajo": 54, "izquierda": 96}]},
+    {"id": "vertical", "formato": "vertical", "zonas": [{"nombre": "general", "arriba": 200, "derecha": 140, "abajo": 400, "izquierda": 60}]}
+  ],
+  "escenas": [
+    {"id": "faro", "anim": "imagen", "parametros": {"imagen": "faro", "titulo": "El faro", "lugar": "arriba"}, "voz": [], "ventana": 96000},
+    {"id": "barco", "anim": "imagen", "parametros": {"imagen": "barco", "titulo": "Un barco al atardecer", "lugar": "abajo"}, "voz": [{"toma": "barco", "frase": "Un barco pasa"}], "ventana": 144000}
+  ]
+}
