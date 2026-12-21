@@ -20,6 +20,11 @@ Rendering needs FFmpeg with `libx264` and FFprobe; [Compatibility](docs/compatib
 Use [test-design](.agents/skills/test-design/SKILL.md) to choose a test and [verify](.agents/skills/verify/SKILL.md) to confirm a change.
 If the engine differs from a reference, treat it as an engine bug. Ask if references conflict or one needs to change.
 
+- Test what you changed once. The whole suite runs once, at the end, and CI is what runs it.
+- Do not rerun or measure again what already passed, unless asked.
+- Do what was asked and list anything else separately.
+- For a bug that is hard to reproduce or a risky change, check everything you need to.
+
 ## Rules
 
 - Merge pull requests with a merge commit, not squash or rebase. Why: each commit of the branch stays in `main`, so one topic can be bisected or reverted alone.
