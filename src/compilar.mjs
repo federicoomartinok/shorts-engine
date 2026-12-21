@@ -192,7 +192,8 @@ export async function compilar({escenas,total,fps,audio,palabras,salidas,huella,
     }
     const parametros = resolverParametros(escena.parametros,modulo.esquema,{fps,id,lista,muestras,
       limite:recortarVoz ? limite : Infinity,inicio,fin,instante,errores})
-    linea.escenas.push({...tramo,muestras,id,anim,version:modulo.version,parametros,voz,subtitulos})
+    linea.escenas.push({...tramo,muestras,id,anim,version:modulo.version,parametros,voz,subtitulos,
+      ...(modulo.mueve?.(parametros,salida.formato) && {movimiento:true})})
   })
   const veredictos=linea.eventos.filter(e=>e.valor!=='?').length
   if (veredictos!==total) errores.push(diagnostico('TOTAL_INCORRECTO',{campo:'total',total,veredictos}))

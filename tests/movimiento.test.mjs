@@ -130,10 +130,13 @@ test('límites de velocidad, modo entera y herencia por formato',async t=>{
     for (const mal of [{...p,...mover(v)},{...p,vertical:mover(v)}])
       await assert.rejects(revisar(mal),e=>e.codigo==='LIMITE_INVALIDO' && e.ingles.endsWith(limite))
 
+  let mueven
   // Cuánto mide la región al final en cada formato: quieta, 200 px por 0,96.
   async function final(extra) {
     const largos={}
+    mueven={}
     for (const l of await revisar({...p,...extra},libre)) {
+      mueven[l.formato]=l.escenas[0].movimiento
       const [W,H]=MEDIDAS[l.formato]
       largos[l.formato]=medir((await lienzo(l))(N-1,0,H/2,W,1)).largo/192
     }
@@ -151,6 +154,8 @@ test('límites de velocidad, modo entera y herencia por formato',async t=>{
   ]) {
     const v=await final(extra)
     assert.ok(cerca(v.horizontal,horizontal) && cerca(v.vertical,vertical),JSON.stringify([extra,v]))
+    // La marca que elige el control de orden, solo en el formato que se mueve.
+    assert.deepEqual(mueven,{horizontal:horizontal>1||undefined,vertical:vertical>1||undefined})
   }
   for (const [extra,formatos] of [[{modo:'entera',movimiento},['horizontal','vertical']],
     [{movimiento,vertical:{modo:'entera'}},['vertical']]])

@@ -126,6 +126,8 @@ async function preparar(dir,l,render,corrida,config) {
     segundos=(performance.now()-inicio)/1000
     if (!statSync(dir+'/salida.part.mp4',{throwIfNoEntry:false})) throw error('CANDIDATO_AUSENTE',{},'CODIFICADOR no escribió el candidato')
     resultado=await publicar(dir,corrida,config)
+    for(const {escena,verificado} of resultado.orden)
+      if(!verificado) await config.alAvisar?.(advertencia('ORDEN_SIN_VERIFICAR',{salida:l.salida,escena}))
   } finally {
     for(const nombre of readdirSync(dir)) {
       if(!['salida.part.mp4','salida.mp4','linea.json','firmas.bin','mezcla.wav'].includes(nombre))

@@ -95,14 +95,28 @@ export function diferencias(a,b,columnas=240) {
 // dentro del margen espacial. Se cubre una décima de segundo a cada lado.
 export const vecinos = fps => Math.max(3,Math.round(fps/10))
 export const DISTINTO=3
-// Donde los dos cuadros casi no difieren pesa más la compresión que el orden.
-export const CAMBIA=2
-export function parecido(propia,otra,vista,cambia=CAMBIA) {
+function distancia(a,b) {
+  let suma=0,peor=0
+  for(let i=0;i<CELDAS;i++) {
+    const d=Math.abs(a[i]-b[i])
+    suma+=d*d
+    peor=Math.max(peor,d)
+  }
+  return {suma,peor}
+}
+
+// En una escena con movimiento, x264 deja los bordes nítidos hasta medio píxel
+// corridos: un cuadro bueno puede parecerse más al vecino. Solo ordenan los pares
+// con una celda que cambia más de MOVIDO, y en ellos las celdas que cambian más de
+// CAMBIA. Donde no cambian pesa más la compresión.
+export const MOVIDO=13
+const CAMBIA=2
+export function parecido(propia,otra,vista) {
   let peor=0,costo=0,ajeno=0
   for(let i=0;i<CELDAS;i++) {
     const d=Math.abs(propia[i]-otra[i])
     if(d>peor) peor=d
-    if(d<=cambia) continue
+    if(d<=CAMBIA) continue
     costo+=(propia[i]-vista[i])**2
     ajeno+=(otra[i]-vista[i])**2
   }
@@ -111,42 +125,68 @@ export function parecido(propia,otra,vista,cambia=CAMBIA) {
 
 export const TOLERANCIA=[1.55,3.6,3.6]
 
-export function comparar(referencia,cuadros,columnas=240,fps=30) {
+// escenas son las que tienen movimiento. Las demás se comparan como siempre.
+export function comparar(referencia,cuadros,columnas=240,fps=30,escenas=[]) {
   const lado=vecinos(fps)
-  const buffer=new Map()
-  let f=0, sinOrden=0
+  // Si ningún vecino cambió lo suficiente se busca más lejos, hasta un segundo a
+  // cada lado: alcanza para un congelado de un segundo y son, como mucho, 121
+  // firmas en memoria (12 MB a 60 fps).
+  const lejos=fps
+  const buffer=new Map(), orden=escenas.map(e=>({escena:e.id,comparados:0,sinComparar:0}))
+  let f=0
+  function ordenar(escena,cuenta,propia,vista) {
+    for(const sentido of [-1,1]) {
+      let visto=false
+      for(let d=1;d<=lejos && (d<=lado || !visto);d++) {
+        const j=f+sentido*d, otra=buffer.get(j), propio=escena.inicio<=j && j<escena.fin
+        if(!otra || d>lado && !propio) break
+        const {peor,costo,ajeno}=parecido(propia,otra,vista)
+        // Cada par de la escena se cuenta una vez, hacia adelante.
+        if(sentido>0 && propio) {
+          if(peor>MOVIDO) cuenta.comparados++
+          else if(d<=lado) cuenta.sinComparar++
+        }
+        if(peor<=MOVIDO) continue
+        visto=true
+        if(ajeno<=costo) rechazar(j)
+      }
+    }
+  }
+  function rechazar(j) { throw error('IMAGEN_ORDEN',{cuadro:f,fps,j},'QA IMAGEN cuadro '+f+' se parece al '+j) }
   const maximos=[0,0,0]
   return {
-    // Pares de vecinos distintos que se parecen demasiado para saber su orden.
-    get sinOrden() { return sinOrden },
     recibir(vista) {
       if(f>=cuadros) throw error('IMAGEN_CANTIDAD',{n:f+1,cuadros},'QA IMAGEN cantidad de cuadros')
-      for(let j=f;j<=Math.min(f+lado,cuadros-1);j++) {
+      const n=escenas.findIndex(e=>e.inicio<=f && f<e.fin), escena=escenas[n]
+      const hasta=Math.max(f+lado,escena ? Math.min(f+lejos,escena.fin-1) : 0)
+      for(let j=f;j<=Math.min(hasta,cuadros-1);j++) {
         if(!buffer.has(j)) buffer.set(j,referencia.siguiente())
       }
       const propia=buffer.get(f)
       const valores=diferencias(propia,vista,columnas)
       for(const [k,v] of valores.entries()) {
         if(!(v<=TOLERANCIA[k]))
-          throw error('IMAGEN_DETALLE',{cuadro:f,fps,k,rms:v,max:TOLERANCIA[k]},'QA IMAGEN detalle cuadro '+f+' canal '+k+' difiere RMS '+v.toFixed(4))
+          throw error('IMAGEN_DETALLE',{cuadro:f,fps,k,rms:v,max:TOLERANCIA[k],...(escena && {escena:escena.id,movimiento:true})},
+            'QA IMAGEN detalle cuadro '+f+' canal '+k+' difiere RMS '+v.toFixed(4)+
+            (escena ? '. Probá otra velocidad, otro tipo de movimiento u otra imagen' : ''))
       }
-      for(const [j,otra] of buffer) {
-        if(otra===propia) continue
-        const {peor,costo,ajeno}=parecido(propia,otra,vista)
-        if(peor<=DISTINTO) {
-          if(peor && j>f) sinOrden++
-          continue
+      if(escena) ordenar(escena,orden[n],propia,vista)
+      else {
+        const costo=distancia(propia,vista).suma
+        for(const [j,otra] of buffer) {
+          if(Math.abs(j-f)>lado || otra===propia || distancia(propia,otra).peor<=DISTINTO) continue
+          if(distancia(otra,vista).suma<=costo) rechazar(j)
         }
-        if(ajeno<=costo)
-          throw error('IMAGEN_ORDEN',{cuadro:f,fps,j},'QA IMAGEN cuadro '+f+' se parece al '+j)
       }
-      buffer.delete(f-lado)
+      for(const j of buffer.keys()) if(j<=f-(escena ? lejos : lado)) buffer.delete(j)
       valores.forEach((v,k)=>{ maximos[k]=Math.max(maximos[k],v) })
       f++
     },
     terminar() {
       if(f!==cuadros) throw error('IMAGEN_CANTIDAD',{n:f,cuadros},'QA IMAGEN cantidad de cuadros')
       return maximos
-    }
+    },
+    // De cada escena con movimiento, cuántos pares de cuadros se pudieron ordenar.
+    orden:()=>orden.map(o=>({...o,verificado:o.comparados>0}))
   }
 }

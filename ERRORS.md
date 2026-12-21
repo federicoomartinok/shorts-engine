@@ -63,7 +63,9 @@ Two of these are warnings: `GRABACION_SIN_USO` (a recording no take uses) and
 
 `VERSION_NO_PROBADA` warns about an untested or unreadable FFmpeg or FFprobe version. The engine continues after the warning callback completes.
 
-`BLOQUE_LEJOS_DE_LA_VOZ`, `CANDADO_RECUPERADO`, `INDICADOR_ILEGIBLE`, `CORRIDA_AUSENTE`, `LIMPIEZA_FALLIDA`
+`BLOQUE_LEJOS_DE_LA_VOZ`, `CANDADO_RECUPERADO`, `INDICADOR_ILEGIBLE`, `CORRIDA_AUSENTE`, `LIMPIEZA_FALLIDA`, `ORDEN_SIN_VERIFICAR`
+
+The last one means a scene with movement changes too little between frames to check their order. Watch it before publishing.
 
 ## Cancellation and unexpected failures
 

@@ -188,6 +188,7 @@ componer.campos={titulo:'titulo',subtitulos:true}
 
 export const imagen=Object.freeze({
   nombre:'imagen',version:1,dibujaCapas:true,imagen:(p,formato)=>eleccion(p,formato).imagen,ejemplo:{imagen:'foto'},
+  mueve:(p,formato)=>!!eleccion(p,formato).movimiento,
   esquema:{type:'object',additionalProperties:false,required:['imagen'],properties:{
     ...encuadres,vertical:propio,horizontal:propio,titulo:{type:'string',pattern:VISIBLE},
     lugar:{enum:['arriba','centro','abajo']},placa:{type:'boolean'}
