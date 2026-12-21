@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- `SOLAPE` now says which text to shorten, what it overlaps and about how many characters fit.
+- `SOLAPE` now says which text to shorten, what it overlaps and about how many characters fit, when there is one you can change.
 
 - MP3 recordings below 32 kHz written by FFmpeg are no longer placed up to 66 ms late. An `--out` that runs through a file now says which file. `check` rejects spaces the font cannot draw, such as U+3000. The first failed render of a new folder no longer warns about the approval file. The `loudnorm` event reports the peak of the final mix.
 
