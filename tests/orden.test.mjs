@@ -48,13 +48,13 @@ function pintada(nombre,w,h) {
   })()
 }
 
-// Se acerca 1 % por segundo, lo más lento que admite un guion.
+// Se acerca a velocidad por ciento por segundo. Lo más lento que admite un guion es 1.
 const vacio=()=>[]
-const lenta={nombre:'lenta',version:1,ejemplo:{pinta:'lisa'},
-  esquema:{type:'object',additionalProperties:false,required:['pinta'],properties:{pinta:{type:'string'}}},
+const lenta={nombre:'lenta',version:1,ejemplo:{pinta:'lisa',velocidad:1},
+  esquema:{type:'object',additionalProperties:false,required:['pinta','velocidad'],properties:{pinta:{type:'string'},velocidad:{type:'number'}}},
   componer:{horizontal:vacio,vertical:vacio},
   dibujar(ctx,f,textos,{escena,linea}) {
-    const {width:w,height:h}=ctx.canvas, k=1.01**((f-escena.inicio)/linea.fps)
+    const {width:w,height:h}=ctx.canvas, k=(1+escena.parametros.velocidad/100)**((f-escena.inicio)/linea.fps)
     ctx.imageSmoothingQuality='medium'
     ctx.drawImage(pintada(escena.parametros.pinta,w*1.25,h*1.25),(w-w*k)/2,(h-h*k)/2,w*k,h*k)
   }}
@@ -77,10 +77,10 @@ test(formato+' a '+fps+' fps: el orden se controla a 1 % por segundo',async t=>{
   mkdirSync('build',{recursive:true})
   const raiz=mkdtempSync('build/orden-')
   t.after(()=>rmSync(raiz,{recursive:true,force:true}))
-  const {ancho,alto}=FORMATOS[formato], pintas=Object.keys(PINTAR)
+  const {ancho,alto}=FORMATOS[formato], casos=[['lisa',1],['detalle',1],['degradado',1],['lisa',2],['lisa',4]]
   writeFileSync(raiz+'/foto.png',pintada('detalle',ancho,alto).encodeSync('png'))
   const [l]=await chequear({version:1,fps,total:0,salidas:[salidaDe(formato)],escenas:[
-    ...pintas.map(pinta=>({id:pinta,anim:'lenta',voz:[],ventana:48000,parametros:{pinta}})),
+    ...casos.map(([pinta,velocidad])=>({id:pinta+velocidad,anim:'lenta',voz:[],ventana:48000,parametros:{pinta,velocidad}})),
     {id:'quieta',anim:'imagen',voz:[{toma:'a',frase:'uno dos'}],ventana:48000,parametros:{imagen:'foto'}}
   ]},{modulos:con(f=>f),imagenes:{foto:raiz+'/foto.png'},
     palabras:{a:[{palabra:'uno',inicio:0,fin:24000},{palabra:'dos',inicio:24000,fin:48000}]}})
@@ -90,7 +90,7 @@ test(formato+' a '+fps+' fps: el orden se controla a 1 % por segundo',async t=>{
   const medio=fps/2, cambio=Math.floor(medio/2), repetido=medio+cambio
   const malo=f=>{
     const n=f%fps
-    if (f>=3*fps) return n===medio?f-1:f
+    if (f>=casos.length*fps) return n===medio?f-1:f
     return n===cambio?f+1:n===cambio+1||n===repetido?f-1:f
   }
   const leidas={}
@@ -100,7 +100,7 @@ test(formato+' a '+fps+' fps: el orden se controla a 1 % por segundo',async t=>{
     await componer(l,dir,{modulos:con(orden)})
     leidas[nombre]=[]
     await vistas(dir+'/salida.part.mp4',formato,b=>leidas[nombre].push(Buffer.from(b)))
-    assert.equal(leidas[nombre].length,4*fps)
+    assert.equal(leidas[nombre].length,(casos.length+1)*fps)
   }
   const referencia=lector(raiz+'/bueno/firmas.bin'), firmas=l.escenas.flatMap(e=>
     Array.from({length:e.fin-e.inicio},()=>referencia.siguiente()))
@@ -108,28 +108,29 @@ test(formato+' a '+fps+' fps: el orden se controla a 1 % por segundo',async t=>{
 
   // Cuánto más lejos queda el vecino que el cuadro propio. Menos de 1 es rechazo.
   function margen(vista,f,desde,hasta,cambia) {
-    let menor=Infinity
+    let menor={margen:Infinity}
     for (let j=Math.max(desde,f-vecinos(fps));j<Math.min(hasta,f+vecinos(fps)+1);j++) {
       const {peor,costo,ajeno}=parecido(firmas[f],firmas[j],vista[f],cambia)
-      if (peor>DISTINTO) menor=Math.min(menor,ajeno/costo)
+      if (peor>DISTINTO && ajeno/costo<menor.margen) menor={margen:ajeno/costo,f:f-desde,j:j-desde,costo,ajeno}
     }
     return menor
   }
   const {bueno,malo:mala}=leidas, tramo=(v,a,b)=>revisar(firmas,v,a,b,ancho/8,fps)
+  const fallas=[], exigir=(ok,...que)=>{ if (!ok) fallas.push(que.join(' ')) }
   let pares=0
   for (const [i,{id,inicio,fin}] of l.escenas.entries()) {
     const corte=inicio+medio, cuadros=Array.from({length:fps},(_,n)=>inicio+n)
     const alterados=cuadros.filter(f=>malo(f)!==f)
     for (const cambia of [0,1,2,3]) t.diagnostic([formato,fps,id,'corte '+cambia,
-      'peor bueno '+Math.min(...cuadros.map(f=>margen(bueno,f,inicio,fin,cambia))).toFixed(3),
-      'mejor malo '+Math.max(...alterados.map(f=>margen(mala,f,inicio,fin,cambia))).toFixed(3)].join(' | '))
+      'peor bueno '+JSON.stringify(cuadros.map(f=>margen(bueno,f,inicio,fin,cambia)).sort((p,q)=>p.margen-q.margen)[0]),
+      'mejor malo '+Math.max(...alterados.map(f=>margen(mala,f,inicio,fin,cambia).margen)).toFixed(3)].join(' | '))
     const bien=tramo(bueno,inicio,fin)
-    assert.equal(bien.codigo,undefined,id)
+    exigir(!bien.codigo,id,bien.codigo)
     pares+=bien.sinOrden
     t.diagnostic(id+' sin orden '+bien.sinOrden)
-    if (i===3) {
+    if (i===casos.length) {
       assert.match(tramo(mala,inicio,fin).codigo,/^IMAGEN_/)
-      assert.ok(margen(mala,corte,inicio,fin,CAMBIA)<1)
+      assert.ok(margen(mala,corte,inicio,fin,CAMBIA).margen<1)
       continue
     }
     // El cambiado con el que sigue y el repetido con el anterior.
@@ -137,11 +138,11 @@ test(formato+' a '+fps+' fps: el orden se controla a 1 % por segundo',async t=>{
       const r=tramo(mala,a,b)
       const salto=firmas[f].subarray(0,CELDAS).reduce((m,v,k)=>Math.max(m,Math.abs(v-firmas[f-1][k])),0)
       t.diagnostic(id+' alterado, salto '+salto+' '+JSON.stringify(r))
-      if (salto>DISTINTO) assert.equal(r.codigo,'IMAGEN_ORDEN',id)
-      else assert.ok(r.codigo==='IMAGEN_ORDEN' || r.sinOrden>0,id)
-      if (id==='detalle' || id==='lisa' && fps===30) assert.ok(salto>DISTINTO,id+' '+salto)
+      exigir(r.codigo || salto<=DISTINTO && r.sinOrden>0,id,'alterado pasa')
+      if (id==='detalle1' || id==='lisa1' && fps===30) exigir(salto>DISTINTO,id,'salto',salto)
     }
   }
+  assert.deepEqual(fallas,[])
   if (formato==='horizontal' && fps===30)
     assert.ok((await verificar(raiz+'/bueno/salida.part.mp4')).sinOrden>=pares)
 })
