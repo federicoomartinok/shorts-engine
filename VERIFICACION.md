@@ -8,6 +8,8 @@ The engine detects accidental changes to its files while it works, but it does n
 
 ## Image
 
+While it draws, the engine takes the CRC-32 of each frame. FFmpeg writes the CRC-32 of each raw frame it receives (`framehash`), before converting and compressing it. Both lists must match, in order and in number, or the render fails with `ENTRADA_DISTINTA`. This covers every frame, even when it is almost equal to its neighbor. It does not cover what the engine draws or what happens during compression; the checks below compare the compressed video with the drawing.
+
 In each frame, the R, G and B values of each 8×8 pixel cell are averaged. The engine computes Y, Cb and Cr with limited-range BT.709, rounding once per channel. Luma uses 0.2126 R + 0.7152 G + 0.0722 B. Y codes go from 16 to 235 and chroma codes from 16 to 240. The result is compared with the decoded plane, downscaled by area to 240×135 or 135×240, with the three components at the same resolution.
 
 The root mean square (RMS) of the errors is taken in each region of 16×16 cells (128×128 pixels). The last region is shifted inward to include the bottom or right edge without reducing the evaluated area. A single region of a single channel of one frame above the limit is enough to block. The temporal luma comparison with neighboring frames is also kept when they differ by more than three levels in some cell. Up to three per side are considered at 24, 25 and 30 fps, five at 50 fps and six at 60 fps. A still frame repeated in place of an identical one cannot be told apart by content.

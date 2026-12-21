@@ -61,6 +61,7 @@ export const catalogo = Object.freeze({
   FIRMA_INCOMPLETA:'The image reference ends early. Render again.',
   FIRMA_LARGO:'The compressed image block has {n} bytes, above the {max} byte limit. Render again.',
   FIRMA_INVALIDA:'The image reference has the wrong size. Render again.',
+  ENTRADA_DISTINTA:'A frame changed between drawing and compression. Render again. If it happens again, report this error.',
   IMAGEN_CANTIDAD:'Read {n} frames, expected {cuadros}. Render again.',
   IMAGEN_DETALLE:'Channel {k} differs from the reference by {rms} RMS, above {max}. Check the picture and render again.',
   IMAGEN_ORDEN:'The picture matches frame {j} as well as or better than its reference. Check frame order and render again.',
