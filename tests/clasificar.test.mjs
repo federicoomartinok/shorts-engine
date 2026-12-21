@@ -50,6 +50,6 @@ test('toda prueba que lee un documento de la lista corre en el camino corto',()=
   for(const p of PRUEBAS) assert.ok(existsSync(p),p)
   assert.deepEqual(faltan(DOCUMENTOS,PRUEBAS),[],'Sumalas a PRUEBAS en scripts/clasificar.mjs')
   // Controles: sacar una prueba de la lista, o sumar un documento que otra lee, se nota.
-  assert.deepEqual(faltan(DOCUMENTOS,PRUEBAS.filter(p=>p!=='tests/paquete.test.mjs')),['tests/paquete.test.mjs'])
+  assert.deepEqual(faltan(DOCUMENTOS,PRUEBAS.filter(p=>p!=='tests/paquete-instalado.test.mjs')),['tests/paquete-instalado.test.mjs'])
   assert.deepEqual(faltan([...DOCUMENTOS,'ERRORS.md'],PRUEBAS),['tests/errores.test.mjs'])
 })

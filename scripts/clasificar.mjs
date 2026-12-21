@@ -12,7 +12,7 @@ export const DOCUMENTOS=[
 ]
 
 // Las pruebas que leen esos documentos corren también en el camino corto.
-export const PRUEBAS=['tests/clasificar.test.mjs','tests/control.test.mjs','tests/paquete.test.mjs']
+export const PRUEBAS=['tests/clasificar.test.mjs','tests/control.test.mjs','tests/paquete-instalado.test.mjs']
 
 export const modo=archivos=>archivos.length && archivos.every(a=>DOCUMENTOS.includes(a)) ? 'corto' : 'completo'
 
