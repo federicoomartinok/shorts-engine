@@ -42,13 +42,45 @@ export function comparar(linux,windows,resumir=()=>{}) {
   if(errores.length) throw Error(errores.join('\n'))
 }
 
+// Lo que dejó una máquina: "corto:<parte>:<total>" si el PR cambia solo
+// documentos, o su lista de pruebas comprimida.
+function parte(salida) {
+  const corto=/^corto:(\d+):(\d+)$/.exec(salida)
+  if(corto) return {modo:'corto',parte:+corto[1],total:+corto[2]}
+  return {modo:'completo',...JSON.parse(gunzipSync(Buffer.from(salida,'base64')))}
+}
+
 // Cada máquina informa su parte y el total: si falta una, queda una lista vacía.
 export function abrir(salidas) {
-  const partes=Object.values(salidas).filter(Boolean).map(s=>JSON.parse(gunzipSync(Buffer.from(s,'base64'))))
+  const partes=Object.values(salidas).filter(Boolean).map(parte)
   const total=Math.max(0,...partes.map(p=>p.total))
   return Object.fromEntries(Array.from({length:total},(_,i)=>
     ['g'+(i+1),JSON.stringify(partes.find(p=>p.parte===i+1)?.pruebas??[])]))
 }
 
-if(import.meta.main) comparar(abrir(JSON.parse(process.env.LINUX)),abrir(JSON.parse(process.env.WINDOWS)),
+// Qué clasificaron las máquinas de un sistema. Vale solo si todas lo dijeron y
+// dijeron lo mismo: una máquina cancelada o salteada no deja nada.
+export function clasificado(sistema,salidas) {
+  const mudas=Object.keys(salidas).filter(g=>!salidas[g])
+  if(mudas.length) throw Error(sistema+' sin clasificación de '+mudas.join(', '))
+  const partes=Object.values(salidas).map(parte)
+  const total=partes[0]?.total
+  if(!Number.isInteger(total) || total<1) throw Error(sistema+' sin grupos')
+  for(let i=1;i<=total;i++)
+    if(partes.filter(p=>p.parte===i && p.total===total).length!==1) throw Error(sistema+' sin clasificación del grupo '+i+' de '+total)
+  if(partes.length!==total) throw Error(sistema+' con '+partes.length+' clasificaciones para '+total+' grupos')
+  const modos=[...new Set(partes.map(p=>p.modo))]
+  if(modos.length!==1) throw Error(sistema+' con clasificaciones distintas')
+  return modos[0]
+}
+
+// El cierre de CI: "node scripts/comparar.mjs linux" mira solo Linux.
+export function cerrar(linux,windows,resumir=()=>{}) {
+  const modos=[clasificado('Linux',linux),...(windows ? [clasificado('Windows',windows)] : [])]
+  if(new Set(modos).size!==1) throw Error('Linux y Windows clasificaron distinto: '+modos.join(' y '))
+  if(modos[0]==='corto') return resumir('Camino corto: el cambio toca solo documentos.')
+  if(windows) comparar(abrir(linux),abrir(windows),resumir)
+}
+
+if(import.meta.main) cerrar(JSON.parse(process.env.LINUX),process.argv[2]==='linux' ? undefined : JSON.parse(process.env.WINDOWS),
   linea=>appendFileSync(process.env.GITHUB_STEP_SUMMARY,linea+'\n\n'))

@@ -11,7 +11,8 @@ export default async function* lista(eventos) {
     const nombre=[...padres.slice(0,d.nesting),d.name]
     const resultado=d.skip!==undefined ? 'skip' : d.todo!==undefined ? 'todo' :
       type==='test:pass' ? 'pass' : d.details.error?.failureType==='cancelledByParent' ? 'cancelada' : 'fail'
-    pruebas.push({archivo,nombre,resultado})
+    // La duración de las pruebas de primer nivel sirve para repartir los archivos.
+    pruebas.push({archivo,nombre,resultado,...(d.nesting===0 && {ms:d.details.duration_ms})})
   }
   yield JSON.stringify(pruebas)
 }

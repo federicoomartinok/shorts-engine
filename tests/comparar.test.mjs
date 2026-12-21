@@ -4,7 +4,7 @@ import { mkdtempSync,writeFileSync,rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { gzipSync } from 'node:zlib'
-import { abrir,comparar } from '../scripts/comparar.mjs'
+import { abrir,cerrar,clasificado,comparar } from '../scripts/comparar.mjs'
 import { verificar } from '../scripts/archivo.mjs'
 import { hash } from '../scripts/reglas.mjs'
 
@@ -24,6 +24,48 @@ test('la parte que no llegó queda como grupo sin lista',()=>{
   assert.deepEqual(Object.keys(incompleta),['g1','g2','g3'])
   assert.throws(()=>comparar(incompleta,incompleta),/Linux sin lista de g1\nLinux sin lista de g3/)
   assert.deepEqual(abrir({}),{})
+})
+// El cierre de CI: cada máquina deja dicho qué clasificó.
+const completa=(parte,total,pruebas=[caso])=>gzipSync(JSON.stringify({parte,total,pruebas})).toString('base64')
+const cortas=n=>Object.fromEntries(Array.from({length:n},(_,i)=>['g'+(i+1),'corto:'+(i+1)+':'+n]))
+const completas=n=>Object.fromEntries(Array.from({length:n},(_,i)=>['g'+(i+1),completa(i+1,n)]))
+test('todas las máquinas dicen lo mismo',()=>{
+  assert.equal(clasificado('Linux',cortas(5)),'corto')
+  assert.equal(clasificado('Windows',completas(6)),'completo')
+  const lineas=[]
+  cerrar(cortas(5),cortas(6),l=>lineas.push(l))
+  assert.deepEqual(lineas,['Camino corto: el cambio toca solo documentos.'])
+  cerrar(cortas(5))
+  cerrar(completas(2),completas(2))
+  cerrar(completas(5))
+})
+test('una máquina cancelada o salteada no deja nada, y el cierre falla',()=>{
+  assert.throws(()=>clasificado('Linux',{...cortas(5),g3:''}),/Linux sin clasificación de g3/)
+  assert.throws(()=>clasificado('Windows',{...completas(6),g6:''}),/Windows sin clasificación de g6/)
+  assert.throws(()=>clasificado('Linux',{}),/Linux sin grupos/)
+  // La salida vacía puede no llegar siquiera con su nombre.
+  const {g2,...sinUna}=cortas(5)
+  assert.throws(()=>clasificado('Linux',sinUna),/sin clasificación del grupo 2 de 5/)
+  const {g4,...sinOtra}=completas(4)
+  assert.throws(()=>clasificado('Linux',sinOtra),/sin clasificación del grupo 4 de 4/)
+  assert.throws(()=>cerrar(cortas(5),{...cortas(6),g1:''}),/Windows sin clasificación de g1/)
+})
+test('clasificaciones repetidas, de otro reparto o mezcladas',()=>{
+  assert.throws(()=>clasificado('Linux',{...cortas(3),g3:'corto:2:3'}),/sin clasificación del grupo 2 de 3/)
+  assert.throws(()=>clasificado('Linux',{...cortas(3),g3:'corto:3:4'}),/sin clasificación del grupo 3 de 3/)
+  assert.throws(()=>clasificado('Linux',{...cortas(3),g4:'corto:3:3'}),/sin clasificación del grupo 3 de 3/)
+  assert.throws(()=>clasificado('Linux',{...cortas(3),g2:completa(2,3)}),/Linux con clasificaciones distintas/)
+  assert.throws(()=>clasificado('Linux',{g1:'corto'}),/./)
+  assert.throws(()=>clasificado('Linux',{g1:'corto:1:0'}),/Linux sin grupos/)
+})
+test('Linux y Windows tienen que clasificar igual',()=>{
+  assert.throws(()=>cerrar(cortas(5),completas(6)),/clasificaron distinto: corto y completo/)
+  assert.throws(()=>cerrar(completas(5),cortas(6)),/clasificaron distinto: completo y corto/)
+})
+test('con todo clasificado completo, el cierre compara las listas',()=>{
+  const doble={...completas(2),g2:completa(2,2,[caso,caso])}
+  assert.throws(()=>cerrar(doble,completas(2)),/Linux 3 Windows 2/)
+  assert.throws(()=>cerrar(completas(2),{...completas(2),g1:completa(1,2,[])}),/Windows sin lista de g1/)
 })
 test('entrada sin archivo ni nombre',()=>{
   const resto=JSON.stringify([{resultado:'pass'}])

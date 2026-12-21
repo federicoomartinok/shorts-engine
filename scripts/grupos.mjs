@@ -1,7 +1,9 @@
 // Reparte los archivos de prueba entre las máquinas de CI y corre un grupo:
 //   npm run grupo -- <parte> <total>
-// Un archivo nuevo entra solo, con el peso común.
-import { appendFileSync,globSync } from 'node:fs'
+// Un archivo nuevo entra solo, con el peso común. Para rehacer los tiempos
+// desde una corrida completa:
+//   gh run view <corrida> --log | npm run grupo -- tiempos
+import { appendFileSync,existsSync,globSync,readFileSync,writeFileSync } from 'node:fs'
 import { cpus } from 'node:os'
 import { resolve } from 'node:path'
 import { finished } from 'node:stream/promises'
@@ -13,77 +15,88 @@ import lista from './lista.mjs'
 // Render de lado a lado en los 4 núcleos de cada máquina. En una PC, npm test
 // sigue de a una.
 const A_LA_VEZ=4
+// Medido en CI: con 4 archivos a la vez una máquina avanza como 3,3 a la vez
+// (entre 2,4 y 4,3), y nunca termina antes que su archivo más largo.
+const AVANCE=3.3
 
 // Miden plazos cortos: corren aparte, sin renders alrededor.
 export const SOLAS=['tests/comando.test.mjs','tests/guardia.test.mjs','tests/interrumpir.test.mjs','tests/mezcla.test.mjs',
   'tests/proceso.test.mjs']
 
-// Segundos de los archivos lentos con las máquinas cargadas, promedio de Linux y
-// Windows. Solo sirven para equilibrar.
-const PESOS={
-  'tests/texto.test.mjs':97,
-  'tests/candidato-vertical-lineas.test.mjs':93,
-  'tests/candidato-horizontal-imagen.test.mjs':90,
-  'tests/candidato-horizontal-lineas.test.mjs':84,
-  'tests/salidas-indicador.test.mjs':81,
-  'tests/candidato-vertical-color.test.mjs':81,
-  'tests/grabacion.test.mjs':79,
-  'tests/salidas.test.mjs':79,
-  'tests/candidato-horizontal-tonos.test.mjs':77,
-  'tests/candidato-vertical-imagen.test.mjs':75,
-  'tests/publicado-horizontal.test.mjs':74,
-  'tests/candidato-horizontal-color.test.mjs':70,
-  'tests/fps.test.mjs':67,
-  'tests/paquete-instalado.test.mjs':67,
-  'tests/candidato-vertical-tonos.test.mjs':65,
-  'tests/fps-clips.test.mjs':65,
-  'tests/publicado-vertical.test.mjs':62,
-  'tests/candidato-vertical-audio.test.mjs':58,
-  'tests/candidato-horizontal-audio.test.mjs':57,
-  'tests/master-horizontal.test.mjs':56,
-  'tests/candidato-horizontal-corridas.test.mjs':54,
-  'tests/master-vertical.test.mjs':51,
-  'tests/candidato-vertical-corridas.test.mjs':50,
-  'tests/fotos-grandes.test.mjs':48,
-  'tests/salidas-huellas.test.mjs':46,
-  'tests/candidato-vertical-copias.test.mjs':43,
-  'tests/candidato-horizontal-copias.test.mjs':38,
-  'tests/paquete.test.mjs':29,
-  'tests/linea.test.mjs':28,
-  'tests/registro.test.mjs':28,
-  'tests/salidas-clips.test.mjs':27,
-  'tests/encuadre.test.mjs':26,
-  'tests/material.test.mjs':25,
-  'tests/volumen.test.mjs':19,
-  'tests/frases.test.mjs':16,
-  'tests/recorte.test.mjs':12,
-  'tests/cuadros.test.mjs':11,
-  'tests/memoria.test.mjs':11,
-  'tests/oro.test.mjs':8,
-  'tests/imagen.test.mjs':7
-}
+// Segundos de cada archivo en CI, [Linux, Windows]. Solo sirven para equilibrar.
+const RUTA=new URL('tiempos.json',import.meta.url)
+export const TIEMPOS=JSON.parse(readFileSync(RUTA,'utf8'))
+const SISTEMAS=['Linux','Windows']
+const COLUMNA=process.platform==='win32' ? 1 : 0
 const COMUN=3
-// La parte 1 corre además npm run demo. Los de plazos van juntos en la última.
-const DEMO=80
-const PLAZOS=140
+// La parte 1 corre además npm run demo.
+const DEMO=17
+// Hasta cuántos segundos se resignan para dejar juntos los archivos que
+// comparten máster (tests/comun.mjs): juntos lo renderizan una sola vez.
+const HOLGURA=10
+const familia=a=>/^tests\/candidato-([a-z]+)-/.exec(a)?.[1]
 
 export const descubrir=()=>globSync('**/*.test.{js,cjs,mjs}',{exclude:['node_modules/**','build/**']})
   .map(a=>a.replaceAll('\\','/')).sort()
 
-export function repartir(archivos,total) {
-  const costo=a=>PESOS[a]??COMUN
-  const grupos=Array.from({length:total},()=>({archivos:[],costo:0}))
-  grupos[0].costo=DEMO
-  const solas=archivos.filter(a=>SOLAS.includes(a))
-  grupos.at(-1).archivos.push(...solas)
-  if(solas.length) grupos.at(-1).costo+=PLAZOS
-  // De mayor a menor, cada uno al grupo menos cargado.
-  for(const a of archivos.filter(a=>!SOLAS.includes(a)).sort((x,y)=>costo(y)-costo(x))) {
-    const g=grupos.reduce((m,g)=>g.costo<m.costo ? g : m)
-    g.archivos.push(a)
-    g.costo+=costo(a)
+// Cuánto tarda una máquina con estos archivos: los renders primero, los de
+// plazos después, de a dos.
+export function estimar(archivos,columna=COLUMNA,demo=false) {
+  const t=a=>(TIEMPOS[a]??[COMUN,COMUN])[columna]
+  const tanda=(lista,avance)=>lista.length ? Math.max(lista.reduce((s,a)=>s+t(a),0)/avance,...lista.map(t)) : 0
+  return tanda(archivos.filter(a=>!SOLAS.includes(a)),AVANCE)+tanda(archivos.filter(a=>SOLAS.includes(a)),2)+(demo ? DEMO : 0)
+}
+
+export function repartir(archivos,total,columna=COLUMNA) {
+  const t=a=>(TIEMPOS[a]??[COMUN,COMUN])[columna]
+  const grupos=Array.from({length:total},()=>[])
+  const costo=i=>estimar(grupos[i],columna,i===0)
+  // Los de plazos van juntos en la última.
+  grupos.at(-1).push(...archivos.filter(a=>SOLAS.includes(a)))
+  // De mayor a menor, cada uno a la máquina que termina antes con él. Entre las
+  // que quedan a menos de HOLGURA de esa, la que ya tiene más de su familia.
+  for(const a of archivos.filter(a=>!SOLAS.includes(a)).sort((x,y)=>t(y)-t(x) || x.localeCompare(y))) {
+    const con=grupos.map((g,i)=>{
+      g.push(a)
+      const c=costo(i)
+      g.pop()
+      return c
+    })
+    const menor=Math.min(...con)
+    const juntos=i=>familia(a) ? grupos[i].filter(b=>familia(b)===familia(a)).length : 0
+    let mejor=con.indexOf(menor)
+    for(let i=0;i<total;i++) if(con[i]<=menor+HOLGURA && juntos(i)>juntos(mejor)) mejor=i
+    grupos[mejor].push(a)
   }
-  return grupos.map(g=>g.archivos)
+  // Mientras mejore, un archivo de la máquina más lenta pasa a otra.
+  for(let vuelta=0;vuelta<100;vuelta++) {
+    const costos=grupos.map((_,i)=>costo(i))
+    const peor=costos.indexOf(Math.max(...costos))
+    let cambio
+    for(const a of grupos[peor].filter(a=>!SOLAS.includes(a))) for(let i=0;i<total;i++) {
+      if(i===peor) continue
+      const origen=grupos[peor]
+      grupos[peor]=origen.filter(b=>b!==a)
+      grupos[i].push(a)
+      const maximo=Math.max(costo(peor),costo(i))
+      grupos[i].pop()
+      grupos[peor]=origen
+      if(maximo<(cambio?.maximo??costos[peor])-0.5) cambio={a,i,maximo}
+    }
+    if(!cambio) break
+    grupos[peor]=grupos[peor].filter(b=>b!==cambio.a)
+    grupos[cambio.i].push(cambio.a)
+  }
+  // Los largos arrancan primero: ninguno queda solo al final.
+  return grupos.map(g=>g.sort((x,y)=>t(y)-t(x) || x.localeCompare(y)))
+}
+
+// Las líneas "TIEMPO <sistema> <archivo> <segundos>" que deja cada máquina.
+export function tiempos(registro,antes=TIEMPOS) {
+  const nuevos=structuredClone(antes)
+  for(const [,sistema,archivo,segundos] of registro.matchAll(/\bTIEMPO (Linux|Windows) (\S+) (\d+)\s*$/gm))
+    (nuevos[archivo]??=[COMUN,COMUN])[SISTEMAS.indexOf(sistema)]=Math.max(1,+segundos)
+  return nuevos
 }
 
 // La orden node --test ordena los archivos por nombre. run() respeta el orden:
@@ -107,7 +120,12 @@ export async function correr(archivos,juntas,salida=process.stdout) {
   return {bien:bien && resultados.length>0,pruebas:resultados}
 }
 
-if(import.meta.main) {
+if(import.meta.main && process.argv[2]==='tiempos') {
+  const nuevos=tiempos(readFileSync(0,'utf8'))
+  const vivos=Object.keys(nuevos).filter(a=>existsSync(a)).sort()
+  writeFileSync(RUTA,'{\n'+vivos.map(a=>'  '+JSON.stringify(a)+': ['+nuevos[a].join(', ')+']').join(',\n')+'\n}\n')
+  console.log(vivos.length+' archivos con tiempo')
+} else if(import.meta.main) {
   const [parte,total]=process.argv.slice(2).map(Number)
   if(!(Number.isInteger(parte) && Number.isInteger(total) && parte>=1 && parte<=total)) throw Error('Uso: grupos.mjs <parte> <total>')
   const archivos=repartir(descubrir(),total)[parte-1]
@@ -119,8 +137,13 @@ if(import.meta.main) {
   for(const t of tandas) resultados.push(await correr(...t))
   const pruebas=resultados.flatMap(r=>r.pruebas)
   const {GITHUB_OUTPUT,GITHUB_STEP_SUMMARY,RUNNER_OS}=process.env
+  // Lo que tardó cada archivo en esta máquina, para rehacer scripts/tiempos.json.
+  const ms=Object.groupBy(pruebas.filter(p=>p.ms!==undefined),p=>p.archivo)
+  for(const a of Object.keys(ms).sort())
+    console.log('TIEMPO '+SISTEMAS[COLUMNA]+' '+a+' '+Math.round(ms[a].reduce((s,p)=>s+p.ms,0)/1000))
   // Comprimida: una variable de entorno de Linux no puede pasar de 128 KiB.
-  if(GITHUB_OUTPUT) appendFileSync(GITHUB_OUTPUT,'g'+parte+'='+gzipSync(JSON.stringify({parte,total,pruebas})).toString('base64')+'\n')
+  if(GITHUB_OUTPUT) appendFileSync(GITHUB_OUTPUT,'g'+parte+'='+gzipSync(JSON.stringify({parte,total,
+    pruebas:pruebas.map(({ms,...p})=>p)})).toString('base64')+'\n')
   if(GITHUB_STEP_SUMMARY) appendFileSync(GITHUB_STEP_SUMMARY,
     RUNNER_OS+' '+parte+'/'+total+' tardó '+Math.round((performance.now()-inicio)/1000)+' s en '+cpus()[0].model.trim()+'\n')
   if(resultados.some(r=>!r.bien)) process.exitCode=1

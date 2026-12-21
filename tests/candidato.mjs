@@ -1,12 +1,13 @@
 // Candidatos alterados que la verificación tiene que rechazar, partidos en
-// archivos que pueden correr a la vez. Cada parte arma su propio máster.
+// archivos que pueden correr a la vez. Cada parte trabaja sobre su copia del
+// máster que comparten los archivos de una misma corrida.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import fs,{ readFileSync,copyFileSync,mkdirSync,mkdtempSync,rmSync } from 'node:fs'
 import { syncBuiltinESMExports } from 'node:module'
 import { setPriority } from 'node:os'
 import { proceso } from '../src/proceso.mjs'
-import { solo, demo, otraImagen, copia } from './comun.mjs'
+import { demoCompartida, otraImagen, copia } from './comun.mjs'
 import { publicar,inspeccionar } from '../src/verificar.mjs'
 
 setPriority(10)
@@ -197,7 +198,7 @@ test(formato+': la imagen y el audio del candidato se comparan con lo compuesto'
   mkdirSync('build',{recursive:true})
   const raiz=mkdtempSync('build/verificacion-')
   t.after(()=>rmSync(raiz,{recursive:true,force:true}))
-  console.log(await demo(raiz,solo(formato)))
+  console.log(await demoCompartida(t,raiz,formato))
   const dir=copia(raiz+'/'+formato)
   const master=dir+'/salida.mp4', part=dir+'/salida.part.mp4'
 

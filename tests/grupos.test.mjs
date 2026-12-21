@@ -1,22 +1,68 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { existsSync,mkdtempSync,readFileSync,rmSync,writeFileSync } from 'node:fs'
+import { existsSync,globSync,mkdtempSync,readFileSync,rmSync,writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { join,matchesGlob } from 'node:path'
 import { spawnSync } from 'node:child_process'
-import { SOLAS,descubrir,repartir } from '../scripts/grupos.mjs'
+import { SOLAS,TIEMPOS,descubrir,estimar,repartir,tiempos } from '../scripts/grupos.mjs'
 import { partes } from './candidato.mjs'
 import { EN_PRUEBA } from './comun.mjs'
 
 test('cada archivo de prueba entra en un solo grupo, también uno nuevo',()=>{
   const archivos=[...descubrir(),'tests/recien-agregada.test.mjs']
   assert.ok(archivos.includes('tests/grupos.test.mjs'))
-  for(const total of [1,4,6]) {
-    const grupos=repartir(archivos,total)
+  for(const columna of [0,1]) for(const total of [1,4,5,6,8]) {
+    const grupos=repartir(archivos,total,columna)
     assert.equal(grupos.length,total)
     assert.ok(grupos.every(g=>g.length))
     assert.deepEqual(grupos.flat().sort(),archivos.toSorted())
   }
+})
+
+// El reparto que usa CI hoy: 5 máquinas de Linux y 6 de Windows.
+test('ninguna máquina queda mucho más cargada que las demás',()=>{
+  for(const [columna,total] of [[0,5],[1,6]]) {
+    const costos=repartir(descubrir(),total,columna).map((g,i)=>estimar(g,columna,i===0))
+    assert.ok(Math.max(...costos)<=Math.min(...costos)*1.15,costos.map(Math.round).join(' '))
+  }
+})
+
+test('los de plazos van juntos en la última y los largos arrancan primero',()=>{
+  const grupos=repartir(descubrir(),5,0)
+  for(const a of SOLAS) assert.ok(grupos.at(-1).includes(a),a)
+  for(const g of grupos) {
+    const segundos=g.map(a=>TIEMPOS[a]?.[0]??0)
+    assert.deepEqual(segundos,segundos.toSorted((x,y)=>y-x))
+  }
+})
+
+test('los tiempos se rehacen desde el registro de una corrida',()=>{
+  const registro='grupo (1)\tpaso\t2026-12-21T21:24:42.4Z TIEMPO Linux tests/a.test.mjs 12\r\n'+
+    'windows (3)\tpaso\t2026-12-21T21:24:42.4Z TIEMPO Windows tests/a.test.mjs 20\n'+
+    'TIEMPO Linux tests/b.test.mjs 0\nTIEMPO Linux tests/c.test.mjs 7 de más\nTIEMPO Mac tests/d.test.mjs 7\n'
+  assert.deepEqual(tiempos(registro,{'tests/a.test.mjs':[1,1],'tests/z.test.mjs':[5,6]}),
+    {'tests/a.test.mjs':[12,20],'tests/z.test.mjs':[5,6],'tests/b.test.mjs':[1,3]})
+})
+
+test('cada tiempo guardado es de un archivo de prueba que existe',()=>{
+  const archivos=descubrir()
+  for(const [a,segundos] of Object.entries(TIEMPOS)) {
+    assert.ok(archivos.includes(a),a)
+    assert.ok(segundos.length===2 && segundos.every(s=>Number.isFinite(s) && s>0),a)
+  }
+})
+
+// CI corre solo lo que descubrir() encuentra. node --test, sin argumentos, también
+// toma otros nombres (algo-test.mjs, test-algo.mjs, una carpeta test/): un archivo
+// así correría en la PC y en CI no entraría en ningún grupo.
+test('todo archivo que node --test correría por su nombre está en algún grupo',()=>{
+  const deNode=globSync(['**/*.test.{js,cjs,mjs}','**/*-test.{js,cjs,mjs}','**/*_test.{js,cjs,mjs}','**/test-*.{js,cjs,mjs}',
+    '**/test.{js,cjs,mjs}','**/test/**/*.{js,cjs,mjs}'],{exclude:['node_modules/**','build/**']}).map(a=>a.replaceAll('\\','/')).sort()
+  assert.deepEqual(deNode,descubrir(),'Renombralo a <nombre>.test.mjs')
+  // El control ve cada forma de nombre.
+  const lo=nombre=>['**/*-test.mjs','**/*_test.mjs','**/test-*.mjs','**/test.mjs','**/test/**/*.mjs'].some(p=>matchesGlob(nombre,p))
+  for(const nombre of ['tests/algo-test.mjs','tests/algo_test.mjs','tests/test-algo.mjs','tests/test.mjs','tests/test/algo.mjs']) assert.ok(lo(nombre),nombre)
+  assert.ok(!lo('tests/comun.mjs'))
 })
 
 test('los archivos que corren solos existen',()=>{
