@@ -56,21 +56,21 @@ export async function comprobar(l,modulos=MODULOS,signal,originales) {
   // La región que el módulo protege, cuadro por cuadro: entera en la zona segura
   // y sin textos ni placas encima. Cada problema sale una vez, en su primer cuadro.
   function revisarRegion(modulo,e,textos) {
-    const problemas=new Map()
+    const problemas=new Map(), cache={}
     for (let f=e.inicio;f<e.fin;f++) {
-      const r=modulo.region(f,textos,{linea:l,escena:e,rec})
+      const r=modulo.region(f,textos,{linea:l,escena:e,rec,cache})
       if (!r) continue
       if (!problemas.has(r.imagen) && (r.a<x0 || r.b>x1 || r.c<y0 || r.d>y1)) {
         const largo=(a,b,desde,hasta)=>Math.max(0,Math.min(b,hasta)-Math.max(a,desde))/(b-a)
         problemas.set(r.imagen,diagnostico('REGION_FUERA',{salida:l.salida,escena:e.id,imagen:r.imagen,
-          cuadro:f,fps:l.fps,formato:l.formato,modo:r.modo,
+          cuadro:f,fps:l.fps,formato:l.formato,modo:r.modo,movimiento:r.movimiento,
           porcentaje:Math.min(99,Math.floor(100*largo(r.a,r.b,x0,x1)*largo(r.c,r.d,y0,y1)))}))
       }
       for (const t of textos) {
         if (problemas.has(t) || !visible(t,f)) continue
         const cajas=trozos(t,f,e).map(p=>caja(rec.medir(p.texto,t.size),p.x,p.y))
         if (t.rect) cajas.push(t.rect)
-        if (cajas.some(p=>pisa(p,r))) problemas.set(t,errorTexto(l,e,t.id,f,'REGION_TAPADA').errores[0])
+        if (cajas.some(p=>pisa(p,r))) problemas.set(t,errorTexto(l,e,t.id,f,'REGION_TAPADA',{movimiento:r.movimiento}).errores[0])
       }
     }
     return problemas.values()

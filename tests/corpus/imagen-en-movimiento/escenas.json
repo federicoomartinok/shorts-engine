@@ -1,0 +1,13 @@
+{
+  "version": 1, "fps": 30, "total": 0,
+  "salidas": [
+    {"id": "horizontal", "formato": "horizontal", "zonas": [{"nombre": "general", "arriba": 54, "derecha": 96, "abajo": 54, "izquierda": 96}]},
+    {"id": "vertical", "formato": "vertical", "zonas": [{"nombre": "general", "arriba": 200, "derecha": 140, "abajo": 400, "izquierda": 60}]}
+  ],
+  "escenas": [
+    {"id": "faro", "anim": "imagen", "voz": [], "ventana": 96000, "parametros": {"imagen": "faro", "titulo": "El faro", "modo": "llena",
+      "proteger": {"x": 0.4, "y": 0.4, "ancho": 0.2, "alto": 0.15}, "movimiento": {"tipo": "acercar"}}},
+    {"id": "barco", "anim": "imagen", "voz": [{"toma": "barco", "frase": "Un barco pasa"}], "ventana": 144000, "parametros": {"imagen": "barco", "modo": "llena",
+      "proteger": {"x": 0.35, "y": 0.4, "ancho": 0.3, "alto": 0.15}, "movimiento": {"tipo": "derecha", "velocidad": 3}, "horizontal": {"movimiento": {"tipo": "alejar"}}}}
+  ]
+}

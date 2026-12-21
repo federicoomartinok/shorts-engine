@@ -11,12 +11,13 @@ The first entry sets the error code. Multiple errors also show a count in Englis
 
 ## Image files
 
-`IMAGEN_FALTA`, `IMAGEN_REPETIDA` (command only), `IMAGEN_ILEGIBLE`, `IMAGEN_GRANDE`, `IMAGEN_CHICA`, `REGION_FALTA`, `REGION_INVALIDA`, `REGION_FUERA`, `REGION_TAPADA`
+`IMAGEN_FALTA`, `IMAGEN_REPETIDA` (command only), `IMAGEN_ILEGIBLE`, `IMAGEN_GRANDE`, `IMAGEN_CHICA`, `REGION_FALTA`, `REGION_INVALIDA`, `REGION_FUERA`, `REGION_TAPADA`, `MOVIMIENTO_SIN_LLENA`
 
 The engine accepts complete PNG, JPEG and WebP files up to 64 megapixels.
 The size error gives the minimum size at the same aspect ratio when fitting or filling the frame would require more than 2× enlargement.
 Each error identifies the scene and image. For duplicate names keep one supported file.
 The four region codes are about `proteger`: missing with `llena`, outside the image or without size, partly outside the safe area, or covered by the text the error names.
+The last code means a format that shows the whole image has `movimiento`, which needs `llena`.
 
 ## Voice recordings
 

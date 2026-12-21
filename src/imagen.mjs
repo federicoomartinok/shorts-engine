@@ -4,7 +4,7 @@ import { colores, FORMATOS } from './formatos.mjs'
 import { diagnostico } from './errores.mjs'
 import * as capas from './capas.mjs'
 
-// Otra foto no hereda modo ni proteger: eran de la primera.
+// Otra foto no hereda modo, proteger ni movimiento: eran de la primera.
 function eleccion(p,formato) {
   const propia=p[formato]??{}
   const otra=propia.imagen!==undefined && propia.imagen!==p.imagen
@@ -34,38 +34,63 @@ function franjas(textos,{y0,y1},e,rec) {
   return lista.sort((p,q)=>q.d-q.c-p.d+p.c)
 }
 
+// Hacia dónde va la vista en cada recorrido.
+const HACIA={izquierda:[-1,0],derecha:[1,0],arriba:[0,-1],abajo:[0,1]}
+
 // Dónde cae la foto en el cuadro y dónde la región, en píxeles. Es la única
-// cuenta: la usan el dibujo y el chequeo.
-function encuadre({formato,zona,imagenes},e,textos,rec) {
+// cuenta: la usan el dibujo y el chequeo. Lo fijo de la escena se calcula una vez
+// y en(f) da el lugar en cada cuadro. mayor es la escala más grande.
+function encuadre({formato,zona,imagenes,fps},e,textos,rec) {
   const {ancho:w,alto:h}=FORMATOS[formato]
-  const {imagen,modo,proteger:r}=eleccion(e.parametros,formato)
-  const {ancho:a,alto:b}=imagenes[imagen]
-  const llena=modo==='llena', escala=(llena?Math.max:Math.min)(w/a,h/b)
+  const {imagen,modo,proteger:r,movimiento}=eleccion(e.parametros,formato)
+  const {ancho:a,alto:b}=imagenes[imagen], llena=modo==='llena'
+  const {tipo,velocidad=2}=(llena && movimiento) || {}
+  const ultimo=e.fin-e.inicio-1, [hx,hy]=HACIA[tipo]??[0,0]
+  // Lo que se corre la vista en toda la escena.
+  const dx=hx*w*velocidad/100*ultimo/fps, dy=hy*h*velocidad/100*ultimo/fps
+  const mx=Math.abs(dx)/2, my=Math.abs(dy)/2
+  const escala=llena?Math.max((w+2*mx)/a,(h+2*my)/b):Math.min(w/a,h/b)
   let ancho=a*escala, alto=b*escala, x=(w-ancho)/2, y=(h-alto)/2
   const vertical=y=>({c:y+r.y*alto,d:y+(r.y+r.alto)*alto})
   if (!llena && Math.max(x,y)<=1) [x,y,ancho,alto]=[0,0,w,h]
   if (llena && r) {
-    // Centrar la región sin despegar la foto de los bordes del cuadro.
-    const correr=(centro,parte,largo,total)=>Math.min(0,Math.max(total-largo,centro-parte*largo))
-    x=correr((zona.x0+zona.x1)/2,r.x+r.ancho/2,ancho,w)
+    // Centrar la región, a mitad del recorrido, sin despegar la foto de los
+    // bordes del cuadro en ninguna punta.
+    const correr=(centro,parte,largo,total,m)=>Math.min(0-m,Math.max(total-largo+m,centro-parte*largo))
+    x=correr((zona.x0+zona.x1)/2,r.x+r.ancho/2,ancho,w,mx)
     // La franja más grande donde entra. Si no entra en ninguna, la más grande.
-    const lugares=franjas(textos,zona,e,rec).map(({c,d})=>({c,d,y:correr((c+d)/2,r.y+r.alto/2,alto,h)}))
-    const entra=l=>vertical(l.y).c>=l.c-1e-6 && vertical(l.y).d<=l.d+1e-6
+    const lugares=franjas(textos,zona,e,rec).map(({c,d})=>({c,d,y:correr((c+d)/2,r.y+r.alto/2,alto,h,my)}))
+    const entra=l=>vertical(l.y).c-my>=l.c-1e-6 && vertical(l.y).d+my<=l.d+1e-6
     y=(lugares.find(entra)??lugares[0]).y
   }
-  const region=r && valida(r) ? {a:px(x+r.x*ancho),b:px(x+(r.x+r.ancho)*ancho),
-    c:px(vertical(y).c),d:px(vertical(y).d),imagen,modo} : undefined
-  return {x,y,ancho,alto,escala,region}
+  // El zoom deja quieto el centro de la región.
+  const cx=r?(r.x+r.ancho/2)*ancho:ancho/2, cy=r?(r.y+r.alto/2)*alto:alto/2
+  const zoom=n=>(1+velocidad/100)**(n/fps)
+  const mayor=escala*(tipo==='acercar' || tipo==='alejar'?zoom(ultimo):1)
+  function en(f) {
+    const n=f-e.inicio, avance=ultimo?n/ultimo-.5:0
+    const k=tipo==='acercar'?zoom(n):tipo==='alejar'?zoom(ultimo-n):1
+    const lugar={x:x-cx*(k-1)-dx*avance,y:y-cy*(k-1)-dy*avance,ancho:ancho*k,alto:alto*k}
+    const punto=(u,v)=>[px(lugar.x+u*lugar.ancho),px(lugar.y+v*lugar.alto)]
+    if (r && valida(r)) {
+      const [a,c]=punto(r.x,r.y), [b,d]=punto(r.x+r.ancho,r.y+r.alto)
+      lugar.region={a,b,c,d,imagen,modo,movimiento:tipo}
+    }
+    return lugar
+  }
+  return {en,mayor,tipo}
 }
 
 function ajuste(linea,e,textos,rec) {
-  const {formato,salida,imagenes}=linea, {imagen,modo,proteger}=eleccion(e.parametros,formato)
+  const {formato,salida,imagenes}=linea
+  const {imagen,modo,proteger,movimiento}=eleccion(e.parametros,formato)
   const datos={salida,escena:e.id,imagen,formato}, {ancho,alto}=imagenes[imagen], problemas=[]
-  const minimo=encuadre(linea,e,textos,rec).escala/2
+  const minimo=encuadre(linea,e,textos,rec).mayor/2
   if (minimo>1) problemas.push(diagnostico('IMAGEN_CHICA',{...datos,ancho,alto,
     minAncho:Math.ceil(px(ancho*minimo)),minAlto:Math.ceil(px(alto*minimo))}))
   if (proteger ? !valida(proteger) : modo==='llena')
     problemas.push(diagnostico(proteger?'REGION_INVALIDA':'REGION_FALTA',datos))
+  if (movimiento && modo!=='llena') problemas.push(diagnostico('MOVIMIENTO_SIN_LLENA',datos))
   return problemas
 }
 
@@ -139,10 +164,24 @@ function cuadro(foto,{width:w,height:h},{x,y,ancho,alto}) {
   return lienzo
 }
 
+// Una foto mucho más grande que el cuadro parpadea al moverse. Se achica una vez,
+// a mitades, sin llegar a la medida justa: ahí la nitidez cambia con cada
+// fracción de píxel.
+function achicar(foto,ancho) {
+  while (foto.width>=2.8*ancho) {
+    const mitad=createCanvas(Math.ceil(foto.width/2),Math.ceil(foto.height/2))
+    mitad.getContext('2d').drawImage(foto,0,0,mitad.width,mitad.height)
+    foto=mitad
+  }
+  return foto
+}
+
 const encuadres={
   imagen:{type:'string',pattern:VISIBLE},modo:{enum:['entera','llena']},
   proteger:{type:'object',additionalProperties:false,required:['x','y','ancho','alto'],properties:{
-    x:{type:'number'},y:{type:'number'},ancho:{type:'number'},alto:{type:'number'}}}
+    x:{type:'number'},y:{type:'number'},ancho:{type:'number'},alto:{type:'number'}}},
+  movimiento:{type:'object',additionalProperties:false,required:['tipo'],properties:{
+    tipo:{enum:['acercar','alejar',...Object.keys(HACIA)]},velocidad:{type:'number',minimum:1,maximum:10}}}
 }
 const propio={type:'object',additionalProperties:false,properties:encuadres}
 
@@ -155,12 +194,16 @@ export const imagen=Object.freeze({
     lugar:{enum:['arriba','centro','abajo']},placa:{type:'boolean'}
   }},
   ajuste,
-  // Por ahora la foto está quieta y todos los cuadros dan lo mismo.
-  region:(f,textos,{linea,escena,rec})=>encuadre(linea,escena,textos,rec).region,
+  region:(f,textos,{linea,escena,rec,cache})=>(cache.encuadre??=encuadre(linea,escena,textos,rec)).en(f).region,
   componer:{horizontal:componer,vertical:componer},
   dibujar(ctx,f,textos,{escena,linea,rec,imagen,cache}) {
-    cache.cuadro??=cuadro(imagen,ctx.canvas,encuadre(linea,escena,textos,rec))
-    ctx.drawImage(cache.cuadro,0,0)
+    const {en,mayor,tipo}=cache.encuadre??=encuadre(linea,escena,textos,rec)
+    if (tipo) {
+      const {x,y,ancho,alto}=en(f)
+      cache.foto??=achicar(imagen,imagen.width*mayor)
+      ctx.imageSmoothingQuality='high'
+      ctx.drawImage(cache.foto,x,y,ancho,alto)
+    } else ctx.drawImage(cache.cuadro??=cuadro(imagen,ctx.canvas,en(f)),0,0)
     for (const t of textos) escribir(ctx,t,f,escena)
   }
 })

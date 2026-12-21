@@ -41,7 +41,11 @@ To fill the frame, crop the image with `"modo": "llena"`:
 
 - `modo`: `entera` (default) shows the whole image. Use it for diagrams, text or anything that matters up to the edges. `llena` covers the frame without distortion. Use it when what matters is in one part of the image.
 - `proteger`: the part that must stay visible, in fractions from 0 to 1 of the upright image (after EXIF rotation). Required with `llena`. The crop centers it in the free space between the texts. `check` fails if it leaves the safe area or a text covers it, in either mode.
-- `vertical` and `horizontal` replace `imagen`, `modo` and `proteger` in that format. With another `imagen`, `modo` and `proteger` start over. Otherwise the format inherits what it does not name.
+- `movimiento`: slow, even motion for the whole scene, such as `{ "tipo": "acercar", "velocidad": 2 }`. Needs `llena`. Without it the image stays still, which is often the right choice: move an image only if it helps.
+  - `tipo`: `acercar` (zoom in) leads the eye to the protected part, `alejar` (zoom out) reveals what surrounds it. `izquierda`, `derecha`, `arriba` and `abajo` say where the view goes: use them to travel along a wide or tall image.
+  - `velocidad`: percent per second, from 1 to 10 (default 2). Of the image size in a zoom, of the frame side in a travel.
+  - `proteger` must stay visible and free of text the whole time, so long or fast scenes need a smaller region and a larger image.
+- `vertical` and `horizontal` replace `imagen`, `modo`, `proteger` and `movimiento` in that format. With another `imagen`, the other three start over. Otherwise the format inherits what it does not name.
 
 `src/modulos.mjs` exports the registry. A module is `{nombre, version, esquema, ejemplo, componer: {horizontal, vertical}, dibujar}`: to add one, create its file and add one line there. The JSON never loads code. The `esquema` (JSON Schema) needs `additionalProperties: false` at the root, and a field that is a point in time is marked with `ancla: true`, only inside `properties` and `items`. The module receives the absolute frame, already resolved; `linea.json` keeps those parameters and the module `version`.
 

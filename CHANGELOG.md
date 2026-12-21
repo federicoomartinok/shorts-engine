@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- `anim: "imagen"` with `"modo": "llena"` can zoom in, zoom out or travel across the image with `movimiento`. New code `MOVIMIENTO_SIN_LLENA`.
+
 - Slow motion over smooth areas no longer fails with a false `IMAGEN_ORDEN`. The render report adds `sinOrden`, the pairs of nearby frames too similar to check their order.
 
 - `anim: "imagen"` can fill the frame with `"modo": "llena"`, keep the part marked in `proteger` visible and use another image per format with `vertical` and `horizontal`.
