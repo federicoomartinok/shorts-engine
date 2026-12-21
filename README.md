@@ -28,50 +28,12 @@ The demo prints where the approved MP4 files are.
 
 ## Your own video
 
-One folder, one script, one recording. Save your voice as `voz.wav` beside the script. First [install the package](docs/your-own-project.md).
-
-`my-video/escenas.json`:
-
-```json
-{
-  "version": 1,
-  "fps": 30,
-  "total": 0,
-  "salidas": [
-    {"id": "horizontal", "formato": "horizontal", "zonas": [
-      {"nombre": "general", "arriba": 54, "derecha": 96, "abajo": 54, "izquierda": 96}
-    ]},
-    {"id": "vertical", "formato": "vertical", "zonas": [
-      {"nombre": "general", "arriba": 200, "derecha": 140, "abajo": 400, "izquierda": 60}
-    ]}
-  ],
-  "escenas": [
-    {"id": "intro", "anim": "tarjeta",
-      "parametros": {"rotulo": "01", "texto": "A square"},
-      "voz": [{"toma": "shape", "frase": "A square"}]}
-  ]
-}
-```
-
-Word times are optional. This is the format of `my-video/palabras.json`:
-
-```json
-{
-  "shape": [
-    {"palabra": "A", "inicio": 24000, "fin": 36000},
-    {"palabra": "square", "inicio": 43200, "fin": 72000}
-  ]
-}
-```
-
-Then check and render:
+You need one folder, such as `my-video`, with an `escenas.json` and a `voz.wav`. Install the package and see example files in [Your own project](docs/your-own-project.md). Then check and render:
 
 ```sh
 npx --no-install shorts-engine check my-video
 npx --no-install shorts-engine render my-video
 ```
-
-Recording tips and the full steps are in [Your own project](docs/your-own-project.md).
 
 ## Learn more
 

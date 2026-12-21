@@ -5,7 +5,42 @@ A project is one folder with a script and your recordings. You do not need to wr
 Install the package first. It is private and has not been published. Run `npm pack --ignore-scripts` in the repository, then install the resulting tarball in your own folder with `npm install --ignore-scripts /path/to/shorts-engine-0.1.0.tgz`. That installs the `shorts-engine` command.
 
 
-The example files `my-video/escenas.json` and `my-video/palabras.json` are in the [README](../README.md#your-own-video).
+## Example files
+
+`my-video/escenas.json`:
+
+```json
+{
+  "version": 1,
+  "fps": 30,
+  "total": 0,
+  "salidas": [
+    {"id": "horizontal", "formato": "horizontal", "zonas": [
+      {"nombre": "general", "arriba": 54, "derecha": 96, "abajo": 54, "izquierda": 96}
+    ]},
+    {"id": "vertical", "formato": "vertical", "zonas": [
+      {"nombre": "general", "arriba": 200, "derecha": 140, "abajo": 400, "izquierda": 60}
+    ]}
+  ],
+  "escenas": [
+    {"id": "intro", "anim": "tarjeta",
+      "parametros": {"rotulo": "01", "texto": "A square"},
+      "voz": [{"toma": "shape", "frase": "A square"}]}
+  ]
+}
+```
+
+Word times are optional. This is the format of `my-video/palabras.json`:
+
+```json
+{
+  "shape": [
+    {"palabra": "A", "inicio": 24000, "fin": 36000},
+    {"palabra": "square", "inicio": 43200, "fin": 72000}
+  ]
+}
+```
+
 
 **Record the whole script once.** Say "A square" for this example. For a longer script, read each `frase` in order. If you reuse a take name in another scene, say it only the first time. Pause for one second between phrases. For more than 10 phrases, pause for a second and a half instead. Avoid long pauses inside a phrase. If you make a mistake, cut out the extra speech or switch to separate files so you can record just that phrase again.
 
