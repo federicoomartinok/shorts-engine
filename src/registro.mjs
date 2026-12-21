@@ -17,8 +17,8 @@ export function conAnclas(ajv) {
 
 // Solo recorre properties e items: un ancla en otro lado no se convertiría. Lo
 // que sigue a estas palabras son datos, no esquemas.
-const DATOS = new Set(['const','enum','default','examples'])
-const NOMBRADOS = new Set(['properties','patternProperties','$defs','definitions','dependentSchemas'])
+const DATOS = new Set(['const','enum','default','examples','dependentRequired'])
+const NOMBRADOS = new Set(['properties','patternProperties','$defs','definitions','dependentSchemas','dependencies'])
 function revisarAnclas(nombre,raiz) {
   let marcas = 0, referencia
   function recorrer(esquema,ruta,alcanzable) {

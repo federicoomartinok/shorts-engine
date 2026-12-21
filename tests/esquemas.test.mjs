@@ -14,3 +14,13 @@ test('dos esquemas distintos con el mismo $id conviven',()=>{
   assert.equal(revisarParametros('a',uno,{numero:1}).length,1)
   assert.equal(revisarParametros('a',dos,{texto:'sí'}).length,1)
 })
+
+// Las claves de estas palabras son nombres de campos, no palabras de esquema.
+for (const palabra of ['dependentRequired','dependencies'])
+  test('un campo llamado ancla en '+palabra+' no es una marca',()=>{
+    const m=modulo('m',{properties:{ancla:{type:'string'},texto:{type:'string'},sale:{ancla:true}},
+      [palabra]:{ancla:['texto']}})
+    assert.doesNotThrow(()=>registrar({m}))
+    assert.equal(revisarParametros('a',m,{ancla:'x'}).length,1)
+    assert.deepEqual(revisarParametros('a',m,{ancla:'x',texto:'y',sale:'fin'}),[])
+  })
