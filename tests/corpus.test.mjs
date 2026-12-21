@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -44,4 +44,17 @@ test('el corpus señala lo que no coincide con la lista',async t=>{
   const señalados=Object.keys(casos).concat('sin-carpeta').filter(c=>problemas.some(p=>p.startsWith(c+':')))
   assert.deepEqual(señalados,['rota','arreglada','otra-parte','otro-codigo','sin-codigo','sin-motivo',
     'sin-esperado','sin-resultado','esperado-vacio','hecho-distinto','sin-carpeta'])
+})
+
+// El lector de hechos, con el motor de verdad: las imágenes cambiadas de escena.
+test('el corpus nota las imágenes en la escena equivocada',async t=>{
+  const dir=mkdtempSync(join(tmpdir(),'cambiadas-'))
+  t.after(()=>rmSync(dir,{recursive:true,force:true}))
+  const caso=join(dir,'cambiadas')
+  cpSync(new URL('corpus/imagenes-por-escena',import.meta.url),caso,{recursive:true})
+  const esperado=JSON.parse(readFileSync(join(caso,'esperado.json'),'utf8'))
+  writeFileSync(join(caso,'esperado.json'),JSON.stringify({...esperado,imagenes:esperado.imagenes.toReversed()}))
+  writeFileSync(join(dir,'fallas.json'),'[]')
+  const {problemas}=await revisarCorpus(dir)
+  assert.match(problemas.join(),/^cambiadas: no cumple imagenes;/)
 })

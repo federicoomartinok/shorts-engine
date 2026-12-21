@@ -10,6 +10,6 @@
     "parte": "error",
     "codigo": "ANCLA_INVALIDA",
     "motivo": "Una palabra con apóstrofo, como isn't, no se puede usar de ancla ni entre comillas.",
-    "issue": "https://github.com/federicoomartinok/shorts-engine/issues/2"
+    "issue": "https://github.com/federicoomartinok/shorts-engine/issues/2#issuecomment-7925277267"
   }
 ]
