@@ -16,6 +16,7 @@
     "prepare": "node scripts/prepare.mjs",
     "check": "node scripts/control.mjs",
     "test": "node --test --test-concurrency=1",
+    "grupo": "node scripts/grupos.mjs",
     "demo": "node src/demo.mjs",
     "diagrama": "node scripts/diagrama.mjs"
   },

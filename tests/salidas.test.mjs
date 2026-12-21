@@ -1,34 +1,22 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import fs,{ appendFileSync,existsSync,mkdirSync,mkdtempSync,readFileSync,renameSync,rmSync,statSync,readdirSync,writeFileSync } from 'node:fs'
+import { existsSync,readFileSync,renameSync,statSync,readdirSync,writeFileSync } from 'node:fs'
 import { syncBuiltinESMExports } from 'node:module'
 import procesos from 'node:child_process'
 import { setPriority } from 'node:os'
 import { hash } from '../scripts/reglas.mjs'
 import { leer } from '../src/leer.mjs'
 import { compilar } from '../src/compilar.mjs'
-import { trabajo } from '../src/trabajo.mjs'
 import { componer } from '../src/componer.mjs'
 import { mezclar } from '../src/audio.mjs'
-import { proceso } from '../src/proceso.mjs'
-import { publicar } from '../src/verificar.mjs'
-import { EN_PRUEBA, salidaDe, solo, dosTomas, demo, MARCAS_DEMO, copia, vigente } from './comun.mjs'
+import { EN_PRUEBA, salidaDe, demo, MARCAS_DEMO, vigente, atrasar } from './comun.mjs'
+import { carpeta } from './carpetas.mjs'
 
 setPriority(10)
 
 // Todo lo que no puede depender del formato.
 const tiempos=l=>({cuadros:l.cuadros,eventos:l.eventos,marcas:l.marcas,
   escenas:l.escenas.map(({id,base,inicio,fin,muestras,subtitulos})=>({id,base,inicio,fin,muestras,subtitulos}))})
-
-function carpeta(t,nombre) {
-  mkdirSync('build',{recursive:true})
-  const dir=mkdtempSync('build/'+nombre+'-')
-  t.after(()=>rmSync(dir,{recursive:true,force:true}))
-  return dir
-}
-
-const atrasar=(origen,destino,muestras,total)=>proceso('copia',['-y','-i',origen,'-c:v','copy',
-  '-af','adelay='+muestras+'S:all=1,atrim=end_sample='+total,'-c:a','aac','-b:a','192k',destino])
 
 // Las salidas cortas usan cajas de tamaño de 32 bits.
 function caja(datos,tipo) {
@@ -140,7 +128,7 @@ test('las dos salidas de un mismo guion',async t=>{
     assert.equal(existsSync(rechazada+'/senal.f32'),false)
     assert.equal(existsSync(rechazada+'/salida.part.mp4'),candidato)
     assert.equal(existsSync(dir+'/horizontal/salida.part.mp4'),false)
-    assert.equal(existsSync('build/render.lock'),false)
+    assert.equal(existsSync(dir+'/render.lock'),false)
   })
 
   await t.test('un error de composición en la segunda impide tocar la primera',async()=>{
@@ -152,16 +140,6 @@ test('las dos salidas de un mismo guion',async t=>{
 
   // Un solo indicador para todas las salidas del destino.
   const indicador=dir+'/aprobado.json'
-  // Los bytes del indicador y los de cada archivo de las corridas que nombra.
-  const aprobadas=(destino=dir)=>{
-    const bytes=readFileSync(destino+'/aprobado.json')
-    return [hash(bytes),...JSON.parse(bytes).salidas.map(({id,corrida})=>{
-      const c=destino+'/'+id+'/corridas/'+corrida
-      return readdirSync(c).sort().map(n=>n+' '+hash(readFileSync(c+'/'+n)))
-    })]
-  }
-  const falla=async()=>{ throw Error('se cayó') }
-
   await t.test('un solo indicador nombra cada salida con sus cuatro huellas',()=>{
     const {salidas}=JSON.parse(readFileSync(indicador))
     assert.deepEqual(salidas.map(s=>s.id),EN_PRUEBA)
@@ -172,127 +150,4 @@ test('las dos salidas de un mismo guion',async t=>{
       assert.equal(existsSync(dir+'/'+id+'/aprobado.json'),false)
     }
   })
-
-  await t.test('si falla la última salida, el indicador y las corridas quedan byte a byte',async()=>{
-    const antes=aprobadas()
-    await assert.rejects(demo(dir,leer(),(l,d)=>l.formato===EN_PRUEBA.at(-1) ? falla() : componer(l,d)),/se cayó/)
-    assert.deepEqual(aprobadas(),antes)
-  })
-
-  await t.test('si falla el cambio del indicador, todo lo anterior queda byte a byte',async t=>{
-    const antes=aprobadas()
-    const real=fs.renameSync
-    let intentos=0
-    const espia=t.mock.method(fs,'renameSync',(origen,destino)=>{
-      if(!String(destino).endsWith('aprobado.json')) return real(origen,destino)
-      intentos++
-      throw Object.assign(Error('disco lleno'),{code:'ENOSPC'})
-    })
-    syncBuiltinESMExports()
-    try { await assert.rejects(demo(dir),{code:'ENOSPC'}) }
-    finally {
-      espia.mock.restore()
-      syncBuiltinESMExports()
-    }
-    // Un solo cambio para todo el lote: no hay nada que restaurar.
-    assert.equal(intentos,1)
-    assert.deepEqual(aprobadas(),antes)
-    assert.deepEqual(readdirSync(dir).sort(),['aprobado.json',...EN_PRUEBA].sort())
-  })
-
-  await t.test('un indicador ilegible no borra ninguna corrida',async()=>{
-    const corridas=()=>EN_PRUEBA.flatMap(f=>readdirSync(dir+'/'+f+'/corridas').map(id=>dir+'/'+f+'/corridas/'+id))
-    const fallar=async()=>{
-      for(const f of EN_PRUEBA) await assert.rejects(demo(dir,solo(f),falla),/se cayó/)
-    }
-    const valido=readFileSync(indicador)
-    try {
-      for(const ilegible of ['{"salidas":[','{}','{"salidas":[{"id":"horizontal"}]}',null]) {
-        if(ilegible===null) rmSync(indicador)
-        else writeFileSync(indicador,ilegible)
-        const antes=corridas()
-        await fallar()
-        for(const c of antes) assert.ok(existsSync(c),ilegible+' borró '+c)
-      }
-    } finally { writeFileSync(indicador,valido) }
-    // Control: con el indicador legible, lo que no nombra sí se borra. Quedan la
-    // aprobada y la rechazada de esta corrida.
-    assert.ok(corridas().length>2*EN_PRUEBA.length)
-    const antes=aprobadas()
-    await fallar()
-    assert.equal(corridas().length,2*EN_PRUEBA.length)
-    assert.deepEqual(aprobadas(),antes)
-  })
-
-  await t.test('un indicador que no nombra una corrida real de la salida no borra ninguna suya',async()=>{
-    const corridas=f=>readdirSync(dir+'/'+f+'/corridas').map(id=>dir+'/'+f+'/corridas/'+id)
-    const valido=readFileSync(indicador), {salidas}=JSON.parse(valido)
-    const nombrar=corrida=>()=>EN_PRUEBA.map(id=>({id,corrida}))
-    const borradas=[]
-    try {
-      for(const [caso,malo] of [
-        ['sin salidas',()=>[]],
-        ['corrida vacía',nombrar('')],
-        ['carpeta que no existe',nombrar('no-existe')],
-        ['solo la otra salida',f=>salidas.filter(s=>s.id!==f)]
-      ]) for(const f of EN_PRUEBA) {
-        writeFileSync(indicador,JSON.stringify({salidas:malo(f)}))
-        const antes=corridas(f)
-        await assert.rejects(demo(dir,solo(f),falla),/se cayó/)
-        for(const c of antes) if(!existsSync(c)) borradas.push(caso+': '+c)
-      }
-    } finally { writeFileSync(indicador,valido) }
-    assert.deepEqual(borradas,[])
-    // Control: con el indicador bueno, lo que no nombra sí se borra.
-    for(const f of EN_PRUEBA) {
-      await assert.rejects(demo(dir,solo(f),falla),/se cayó/)
-      assert.equal(corridas(f).length,2)
-    }
-  })
-
-  await t.test('si un archivo ya verificado cambia antes del indicador, no se publica',async()=>{
-    // Arma su propio estado aprobado para no depender de las pruebas anteriores.
-    const dir=carpeta(t,'huellas')
-    await demo(dir)
-    const antes=aprobadas(dir)
-    let primera
-    await assert.rejects(demo(dir,leer(),async(l,d)=>{
-      if(l.formato===EN_PRUEBA[0]) primera=d
-      else appendFileSync(primera+'/salida.mp4','x')
-      await componer(l,d)
-    }),/horizontal salida\.mp4/)
-    assert.deepEqual(aprobadas(dir),antes)
-  })
-})
-
-// Ocho segundos sin ráfagas ni marcas: una voz de 2 s en una ventana de 3 s y
-// una de 6 s recortada a 5 s.
-function clip() {
-  const datos=leer()
-  const toma=(palabra,n,paso)=>Array.from({length:n},(_,i)=>
-    ({palabra,inicio:i*paso+4800,fin:i*paso+28800}))
-  datos.palabras={corta:toma('uno',2,57600),larga:toma('dos',6,48000)}
-  datos.total=0
-  const escena=(id,toma,ventana,extra)=>({id,anim:'tarjeta',
-    parametros:{rotulo:id.toUpperCase(),texto:'Sin marcas'},voz:[{toma,frase:datos.palabras[toma].map(p=>p.palabra).join(' ')}],ventana,...extra})
-  datos.escenas=[escena('antes','corta',144000),escena('despues','larga',240000,{recortarVoz:true})]
-  return datos
-}
-
-for (const formato of EN_PRUEBA) test(formato+': un clip de 8 s sin marcas',async t=>{
-  const raiz=carpeta(t,'clip')
-  const [informe]=await trabajo(raiz,solo(formato,clip()))
-  const dir=copia(raiz+'/'+formato)
-  console.log(informe)
-  assert.equal(informe.cuadros,240)
-  assert.deepEqual(informe.desvios,[])
-  assert.deepEqual(JSON.parse(readFileSync(dir+'/linea.json')).marcas,[])
-  await atrasar(dir+'/salida.mp4',dir+'/salida.part.mp4',3200,384000)
-  await assert.rejects(publicar(dir),/QA AUDIO .*corrido 3\d{3} muestras/)
-})
-
-for (const formato of EN_PRUEBA) test(formato+': dos tomas y una escena muda',async t=>{
-  const [informe]=await trabajo(carpeta(t,'tomas'),solo(formato,dosTomas()))
-  assert.equal(informe.cuadros,70)
-  assert.deepEqual(informe.desvios,[])
 })

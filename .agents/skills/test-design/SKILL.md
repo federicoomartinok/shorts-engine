@@ -17,7 +17,7 @@ Use the highest-level interface that exposes the failure.
 
 ## Check coverage
 
-Read the existing assertions. Deliberately break the rule and see which tests
+Read the existing assertions. Deliberately break the rule, in a clone, and see which tests
 fail for the intended reason. Undo just that change and rerun.
 Add a case only if it catches a distinct failure. Watch it fail without
 the fix and pass with it.

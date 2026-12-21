@@ -5,8 +5,7 @@ import { setPriority } from 'node:os'
 import { mezclar } from '../src/audio.mjs'
 import { componer } from '../src/componer.mjs'
 import { etapaAudio } from '../src/proceso.mjs'
-import { trabajo } from '../src/trabajo.mjs'
-import { solo } from './comun.mjs'
+import { solo, trabajo } from './comun.mjs'
 
 setPriority(10)
 const n=96000

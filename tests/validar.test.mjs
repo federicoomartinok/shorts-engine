@@ -35,6 +35,25 @@ test('validar revisa el glifo en los énfasis',()=>{
   assert.throws(()=>validar(datos,palabras),/pregunta enfasis GLIFO_FALTA/)
 })
 
+// Ni el chequeo ni el dibujo parten por estos espacios: llegan a la fuente.
+for (const [nombre,espacio] of [['U+000B','\u000b'],['U+2003','\u2003'],['U+2028','\u2028'],['U+3000','\u3000']])
+  test('validar rechaza el espacio '+nombre+' que la fuente no tiene',()=>{
+    for (const cambiar of [
+      datos=>{datos.escenas[0].parametros.texto='Una'+espacio+'nube'},
+      datos=>{datos.escenas[0].subtitulos={bloques:[{texto:'Una'+espacio+'nube',inicio:0,fin:24000}]}}
+    ]) {
+      const {datos,palabras}=guion()
+      cambiar(datos)
+      assert.throws(()=>validar(datos,palabras),/GLIFO_FALTA/)
+    }
+  })
+
+test('validar acepta los separadores de palabras y el espacio duro',()=>{
+  const {datos,palabras}=guion()
+  datos.escenas[0].subtitulos={bloques:[{texto:'una \t\r\nnube\u00a0gris',inicio:0,fin:24000}]}
+  assert.doesNotThrow(()=>validar(datos,palabras))
+})
+
 test('validar acepta texto con acentos',()=>{
   const {datos,palabras}=guion()
   datos.escenas[0].parametros={texto:'Árbol, canción y pingüino.',rotulo:'Lección'}

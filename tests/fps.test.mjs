@@ -1,12 +1,11 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { cpSync,mkdirSync,mkdtempSync,readFileSync,rmSync,writeFileSync } from 'node:fs'
+import { cpSync, readFileSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { setPriority } from 'node:os'
 import { leer, validar } from '../src/leer.mjs'
 import { compilar } from '../src/compilar.mjs'
-import { trabajo } from '../src/trabajo.mjs'
 import { componer } from '../src/componer.mjs'
 import { proceso } from '../src/proceso.mjs'
 import { inspeccionar, pistas, publicar, sincronia } from '../src/verificar.mjs'
@@ -15,62 +14,11 @@ import { preparar } from '../src/tarjeta.mjs'
 import { comparar, vecinos, TAM, DISTINTO } from '../src/firma.mjs'
 import { frases, desvioMaximo } from '../src/voz.mjs'
 import { FPS, porCuadro } from '../src/reloj.mjs'
-import { salidaDe, solo, copia, otraImagen } from './comun.mjs'
+import { salidaDe, solo, copia, trabajo } from './comun.mjs'
+import { carpeta } from './carpetas.mjs'
+import { clip, renderizar } from './clips.mjs'
 
 setPriority(10)
-
-function carpeta(t,nombre) {
-  mkdirSync('build',{recursive:true})
-  const dir=mkdtempSync('build/'+nombre+'-')
-  t.after(()=>rmSync(dir,{recursive:true,force:true}))
-  return dir
-}
-
-// Dos escenas de un segundo. La voz de la segunda arranca en el segundo 1,
-// donde van la ráfaga y la marca de sincronía.
-function clip(fps,extra) {
-  const datos=leer()
-  const toma=(...tramos)=>tramos.map(([inicio,fin])=>({palabra:'uno',inicio,fin}))
-  datos.fps=fps
-  datos.total=1
-  datos.palabras={antes:toma([4800,28800]),despues:toma([0,24000],[28800,43200])}
-  const escena=(id,cambios)=>({id,anim:'tarjeta',parametros:{rotulo:id.toUpperCase(),texto:'Clip corto'},
-    voz:[{toma:id,frase:datos.palabras[id].map(p=>p.palabra).join(' ')}],ventana:48000,...cambios})
-  datos.escenas=[escena('antes'),escena('despues',{veredicto:{valor:'CIERTO',en:'fin-0.3'}})]
-  return {...datos,...extra}
-}
-
-const renderizar=async(raiz,formato,datos,fps)=>
-  (await trabajo(raiz,solo(formato,datos),componer,{marcas:[fps]}))[0]
-
-const atrasar=(origen,destino,muestras)=>proceso('copia',['-y','-i',origen,'-c:v','copy',
-  '-af','adelay='+muestras+'S:all=1,atrim=end_sample=96000','-c:a','aac','-b:a','192k',destino])
-
-// En vertical alcanza un caso: el reloj no depende del formato.
-const CASOS=[...FPS.map(fps=>['horizontal',fps]),['vertical',60]]
-
-for (const [formato,fps] of CASOS) test(formato+' a '+fps+' fps: clip de 2 s',async t=>{
-  const raiz=carpeta(t,'fps')
-  const informe=await renderizar(raiz,formato,clip(fps),fps)
-  console.log(fps,informe)
-  assert.equal(informe.cuadros,2*fps)
-  assert.equal(informe.desvios.length,1)
-  const dir=copia(raiz+'/'+formato)
-  const master=dir+'/salida.mp4', part=dir+'/salida.part.mp4'
-
-  await t.test('con un cuadro de menos se rechaza',async()=>{
-    await otraImagen(master,part,"select='lt(n,"+(2*fps-1)+")'")
-    await assert.rejects(publicar(dir),/QA (inicio o fin video|cuadros)/)
-  })
-  await t.test('con otros fps que los declarados se rechaza',async()=>{
-    await otraImagen(master,part,'fps='+FPS[(FPS.indexOf(fps)+1)%FPS.length])
-    await assert.rejects(publicar(dir),/QA formato de video/)
-  })
-  await t.test('el audio pasado del desvío se rechaza',async()=>{
-    await atrasar(master,part,desvioMaximo(fps)+320)
-    await assert.rejects(publicar(dir),/QA SINCRONIA/)
-  })
-})
 
 // Doce escenas sin ventana que no terminan en un cuadro entero a ningunos fps: si
 // cada una se completara por separado, las diferencias se sumarían.

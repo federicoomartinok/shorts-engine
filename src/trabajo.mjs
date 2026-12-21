@@ -97,6 +97,8 @@ function* limpiar(dir,lote) {
       return {id,corrida}
     })
   } catch(e) {
+    // Una carpeta sin nada aprobado todavía no tiene indicador.
+    if(e.code==='ENOENT') return
     yield advertencia('INDICADOR_ILEGIBLE',{ruta:dir,motivo:e.code??e.message})
     return
   }

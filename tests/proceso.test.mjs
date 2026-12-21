@@ -93,7 +93,7 @@ test(formato+': '+nombre,async t=>{
     })
   assert.ok(performance.now()-inicio<6000)
   assert.equal(hash(readFileSync(master)),original)
-  assert.equal(existsSync('build/render.lock'),false)
+  assert.equal(existsSync(dir+'/render.lock'),false)
   await assert.rejects(demo(dir,solo(formato),async()=>{
     await proceso('siguiente',['-e','process.stdin.resume()'],{bin})
     throw Error('siguiente iniciado')
