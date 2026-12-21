@@ -170,3 +170,5 @@ async function variantes(t,l,e,original) {
     }
   }
 }
+
+test('prueba rota a propósito: tiene que bloquear',()=>assert.fail('rota a propósito'))
