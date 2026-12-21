@@ -111,8 +111,19 @@ test('chequeo en memoria, cancelación y limpieza',async t=>{
   }
 })
 
+test('el primer render fallido de una carpeta nueva no avisa del indicador',async t=>{
+  const dir=temporal(t), candado=join(dir,'render.lock')
+  const error=Error('render fallido')
+  const alAvisar=t.mock.fn()
+  await assert.rejects(trabajo(dir,cargar(escenas,palabras),()=>{ throw error },
+    {candado,alAvisar}),e=>e===error)
+  assert.equal(alAvisar.mock.callCount(),0)
+  assert.ok(!existsSync(candado))
+})
+
 test('un aviso de limpieza no oculta el error del render',async t=>{
   const dir=temporal(t), candado=join(dir,'render.lock')
+  writeFileSync(join(dir,'aprobado.json'),'{')
   const error=Error('render fallido')
   const alAvisar=t.mock.fn(()=>{ throw Error('aviso fallido') })
   await assert.rejects(trabajo(dir,cargar(escenas,palabras),()=>{ throw error },
@@ -120,7 +131,7 @@ test('un aviso de limpieza no oculta el error del render',async t=>{
   assert.equal(alAvisar.mock.callCount(),1)
   assert.equal(alAvisar.mock.calls[0].arguments[0].codigo,'INDICADOR_ILEGIBLE')
   assert.ok(!existsSync(candado))
-  assert.ok(!existsSync(join(dir,'aprobado.json')))
+  assert.equal(readFileSync(join(dir,'aprobado.json'),'utf8'),'{')
 })
 
 test('la limpieza termina antes del aviso y conserva el resultado publicado',async t=>{

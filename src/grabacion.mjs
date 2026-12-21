@@ -2,6 +2,7 @@
 // sus palabras y se ubica en la señal que se mezcla.
 // El método de los tiempos (pausas, reparto por letras, signos) es el de
 // ShortForge (cli/lib/cuts.mjs y engine/captions.mjs, Apache-2.0), reescrito.
+import { closeSync, openSync, readSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { error, diagnostico, conjunto, aviso, comprobar } from './errores.mjs'
 import { proceso } from './proceso.mjs'
@@ -20,11 +21,46 @@ export const FUNDIDO=TASA/200
 // Letras por segundo de habla, sin las pausas.
 export const RITMO=Object.freeze({minimo:4,maximo:28})
 
+const RETARDO=529 // muestras que agrega un decodificador de MP3
+
+// Lo que FFmpeg deja sin descartar al principio de un MP3 que él mismo escribió
+// por debajo de 32 kHz: su etiqueta Info declara RETARDO muestras de menos, 47 en
+// lugar de 576. Se reconoce por esa cifra, así que un MP3 de otro programa, o de
+// un FFmpeg que la escriba bien, queda como está.
+function sobranteMP3(ruta) {
+  let fd
+  const leer=(desde,largo)=>{
+    const b=Buffer.alloc(largo)
+    return b.subarray(0,readSync(fd,b,0,largo,desde))
+  }
+  try {
+    fd=openSync(ruta,'r')
+    const id3=leer(0,10)
+    const salto=id3.length===10 && id3.toString('latin1',0,3)==='ID3'
+      ? 10+id3.subarray(6).reduce((n,v)=>n*128+v,0) : 0
+    const b=leer(salto,200)
+    // Capa III de MPEG-2 o 2.5: las frecuencias de menos de 32 kHz.
+    if(b.length<200 || b[0]!==0xff || (b[1]&0xe6)!==0xe2 || (b[1]&0x18)===0x18) return 0
+    const mono=b[3]>>6===3
+    let i=4+(b[1]&1?0:2)+(mono?9:17)
+    if(!['Info','Xing'].includes(b.toString('latin1',i,i+4))) return 0
+    const campos=b.readUInt32BE(i+4)
+    i+=8+[4,4,100,4].reduce((n,largo,bit)=>n+(campos&1<<bit?largo:0),0)
+    return /^Lav[cf]/.test(b.toString('latin1',i,i+4)) && b.readUIntBE(i+21,3)>>12===576-RETARDO ? RETARDO : 0
+  } catch {
+    // Si no se puede leer, lo informa la decodificación.
+    return 0
+  } finally {
+    if(fd!==undefined) closeSync(fd)
+  }
+}
+
 // Entrega el audio de un archivo en mono, 48 kHz y coma flotante, de a partes.
 export async function decodificar(ruta,config,recibir) {
   let muestras=0
+  const sobra=sobranteMP3(ruta)
   await proceso('decodificación',['-v','error','-i','file:'+resolve(ruta),'-map','0:a:0',
-    '-t','3601','-ac','1','-ar',String(TASA),'-c:a','pcm_f32le','-f','f32le','-'],
+    ...(sobra?['-af','atrim=start_sample='+sobra+',asetpts=PTS-STARTPTS']:[]),'-t','3601','-ac','1','-ar',String(TASA),'-c:a','pcm_f32le','-f','f32le','-'],
   {...config,bloque:TRAMO*4,cola:null,recibir(b) {
     const x=new Float32Array(b.buffer,b.byteOffset,b.length/4)
     muestras+=x.length

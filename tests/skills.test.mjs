@@ -25,3 +25,10 @@ for (const entry of readdirSync(new URL('../.agents/skills/', import.meta.url), 
     assert.ok(pointer.body.includes('(../../../.agents/' + file + ')'), 'link')
   })
 }
+
+const carpetas = base => readdirSync(new URL(base, import.meta.url), { withFileTypes: true })
+  .filter(entry => entry.isDirectory()).map(entry => entry.name).sort()
+
+test('every Claude pointer has a shared skill', () => {
+  assert.deepEqual(carpetas('../.claude/skills/'), carpetas('../.agents/skills/'))
+})
