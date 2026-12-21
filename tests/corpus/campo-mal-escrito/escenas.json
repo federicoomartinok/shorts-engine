@@ -1,0 +1,9 @@
+{
+  "version": 1, "fps": 30, "total": 0,
+  "salidas": [
+    {"id": "vertical", "formato": "vertical", "zonas": [{"nombre": "general", "arriba": 200, "derecha": 140, "abajo": 400, "izquierda": 60}]}
+  ],
+  "escenas": [
+    {"id": "faro", "anim": "imagen", "parametros": {"imagen": "faro", "titlo": "El faro"}, "voz": [], "ventana": 96000}
+  ]
+}

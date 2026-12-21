@@ -1,0 +1,15 @@
+{
+  "duracion": 5,
+  "bloques": [
+    [],
+    [
+      "Un",
+      "barco",
+      "pasa"
+    ]
+  ],
+  "imagenes": [
+    "faro",
+    "barco"
+  ]
+}

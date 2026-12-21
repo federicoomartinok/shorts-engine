@@ -1,0 +1,16 @@
+{
+  "duracion": 4,
+  "bloques": [
+    [
+      "Las hormigas",
+      "cargan hojas enormes"
+    ]
+  ],
+  "veredictos": [
+    {
+      "escena": "hormigas",
+      "valor": "?",
+      "segundo": 1.5
+    }
+  ]
+}

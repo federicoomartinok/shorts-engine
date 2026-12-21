@@ -1,0 +1,9 @@
+{
+  "version": 1, "fps": 30, "total": 1,
+  "salidas": [
+    {"id": "horizontal", "formato": "horizontal", "zonas": [{"nombre": "general", "arriba": 54, "derecha": 96, "abajo": 54, "izquierda": 96}]}
+  ],
+  "escenas": [
+    {"id": "sun", "anim": "tarjeta", "parametros": {"rotulo": "True or false", "texto": "A yellow sun"}, "voz": [{"toma": "sun", "frase": "The sun isn't yellow"}], "veredicto": {"valor": "FALSO", "en": "@'isn't'"}}
+  ]
+}

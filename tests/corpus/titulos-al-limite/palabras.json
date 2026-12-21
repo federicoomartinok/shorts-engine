@@ -1,0 +1,12 @@
+{
+  "mar": [
+    {"palabra": "El", "inicio": 0, "fin": 24000},
+    {"palabra": "mar", "inicio": 28800, "fin": 52800},
+    {"palabra": "es", "inicio": 57600, "fin": 72000},
+    {"palabra": "salado", "inicio": 76800, "fin": 120000}
+  ],
+  "si": [
+    {"palabra": "Es", "inicio": 0, "fin": 24000},
+    {"palabra": "cierto", "inicio": 48000, "fin": 96000}
+  ]
+}

@@ -1,0 +1,11 @@
+{
+  "version": 1, "fps": 30, "total": 1,
+  "salidas": [
+    {"id": "horizontal", "formato": "horizontal", "zonas": [{"nombre": "general", "arriba": 54, "derecha": 96, "abajo": 54, "izquierda": 96}]},
+    {"id": "vertical", "formato": "vertical", "zonas": [{"nombre": "general", "arriba": 200, "derecha": 140, "abajo": 400, "izquierda": 60}]}
+  ],
+  "escenas": [
+    {"id": "pregunta", "anim": "tarjeta", "parametros": {"rotulo": "Una casa azul Una casa azul Una casa azul Una casa", "texto": "Una casa azul Una casa azul Una casa azul Una casa azul"}, "voz": [{"toma": "mar", "frase": "El mar es salado"}], "ventana": 144000},
+    {"id": "respuesta", "anim": "tarjeta", "parametros": {"rotulo": "Respuesta", "texto": "Es cierto."}, "voz": [{"toma": "si", "frase": "Es cierto"}], "veredicto": {"valor": "CIERTO", "en": "@cierto"}}
+  ]
+}
