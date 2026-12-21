@@ -95,14 +95,18 @@ export function diferencias(a,b,columnas=240) {
 // dentro del margen espacial. Se cubre una décima de segundo a cada lado.
 export const vecinos = fps => Math.max(3,Math.round(fps/10))
 export const DISTINTO=3
-function distancia(a,b) {
-  let suma=0,peor=0
+// Donde los dos cuadros casi no difieren pesa más la compresión que el orden.
+export const CAMBIA=2
+export function parecido(propia,otra,vista,cambia=CAMBIA) {
+  let peor=0,costo=0,ajeno=0
   for(let i=0;i<CELDAS;i++) {
-    const d=Math.abs(a[i]-b[i])
-    suma+=d*d
-    peor=Math.max(peor,d)
+    const d=Math.abs(propia[i]-otra[i])
+    if(d>peor) peor=d
+    if(d<=cambia) continue
+    costo+=(propia[i]-vista[i])**2
+    ajeno+=(otra[i]-vista[i])**2
   }
-  return {suma,peor}
+  return {peor,costo,ajeno}
 }
 
 export const TOLERANCIA=[1.55,3.6,3.6]
@@ -110,9 +114,11 @@ export const TOLERANCIA=[1.55,3.6,3.6]
 export function comparar(referencia,cuadros,columnas=240,fps=30) {
   const lado=vecinos(fps)
   const buffer=new Map()
-  let f=0
+  let f=0, sinOrden=0
   const maximos=[0,0,0]
   return {
+    // Pares de vecinos distintos que se parecen demasiado para saber su orden.
+    get sinOrden() { return sinOrden },
     recibir(vista) {
       if(f>=cuadros) throw error('IMAGEN_CANTIDAD',{n:f+1,cuadros},'QA IMAGEN cantidad de cuadros')
       for(let j=f;j<=Math.min(f+lado,cuadros-1);j++) {
@@ -124,10 +130,14 @@ export function comparar(referencia,cuadros,columnas=240,fps=30) {
         if(!(v<=TOLERANCIA[k]))
           throw error('IMAGEN_DETALLE',{cuadro:f,fps,k,rms:v,max:TOLERANCIA[k]},'QA IMAGEN detalle cuadro '+f+' canal '+k+' difiere RMS '+v.toFixed(4))
       }
-      const costo=distancia(propia,vista).suma
       for(const [j,otra] of buffer) {
-        if(otra===propia || distancia(propia,otra).peor<=DISTINTO) continue
-        if(distancia(otra,vista).suma<=costo)
+        if(otra===propia) continue
+        const {peor,costo,ajeno}=parecido(propia,otra,vista)
+        if(peor<=DISTINTO) {
+          if(peor && j>f) sinOrden++
+          continue
+        }
+        if(ajeno<=costo)
           throw error('IMAGEN_ORDEN',{cuadro:f,fps,j},'QA IMAGEN cuadro '+f+' se parece al '+j)
       }
       buffer.delete(f-lado)
