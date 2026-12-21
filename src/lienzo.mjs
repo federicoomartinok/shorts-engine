@@ -119,7 +119,7 @@ export async function comprobar(l,modulos=MODULOS,signal,originales) {
 }
 
 // De los dos textos encimados, el que haya que recortar menos. Sin ninguno que
-// salga del guion y alcance, el error queda como estaba.
+// salga del guion, alcance y deje al menos cinco letras, el error queda general.
 function acortar(modulos,campos,err,l,e,textos,original,rec,validar) {
   const [{id,con,cuadro}] = err.errores
   if (!campos || !con) return err
@@ -127,8 +127,8 @@ function acortar(modulos,campos,err,l,e,textos,original,rec,validar) {
     const pista=orientar(modulos,campos,uno,l,e,original,rec,validar,otro)
     // Un subtítulo sale de lo que se dice: solo se puede cambiar su bloque escrito
     // o la cantidad de palabras por grupo.
-    const cambiable=!uno.startsWith('subtitulo-') || pista?.bajar || original?.subtitulos?.bloques
-    return cambiable && pista?.entran>0 && pista.entran<pista.letras && {id:uno,con:otro,pista}
+    const cambiable=!uno.startsWith('subtitulo-') || pista?.bajar || pista?.partible
+    return cambiable && pista?.entran>=5 && pista.entran<pista.letras && {id:uno,con:otro,pista}
   }).filter(Boolean).sort((a,b)=>b.pista.entran/b.pista.letras-a.pista.entran/a.pista.letras)
   if (!opciones.length) return err
   const [{id:uno,con:otro,pista}] = opciones
@@ -169,7 +169,9 @@ function orientar(modulos,campos,id,l,e,original,rec,validar,otro) {
   const entran=[...letras.slice(0,a).join('').trimEnd()].length
   const larga=entran<[...letras.join('').match(/^\s*\S+/)[0]].length
   const bajar=!!sub && original?.subtitulos?.palabras>1 && !larga
-  return {campo,letras:letras.length,entran,larga,bajar}
+  // Partir un bloque sirve si trae más de una palabra y la primera entra.
+  const partible=!!sub && !!original?.subtitulos?.bloques && !larga && /\S\s+\S/.test(sub.texto)
+  return {campo,letras:letras.length,entran,larga,bajar,partible}
 }
 
 export function dibujante(l,modulos=MODULOS) {

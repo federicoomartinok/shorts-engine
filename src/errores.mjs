@@ -240,15 +240,20 @@ const etiquetas={salida:'Output',escena:'Scene',imagen:'Image',campo:'Field',tom
 
 const instante=(f,fps)=>f+' ('+(f/fps).toFixed(3)+' s)'
 const citar=v=>v===undefined?'the end of the text':'“'+v+'”'
-const PARTES={etiqueta:'the label',texto:'the title',sello:'the verdict stamp'}
+const PARTES={etiqueta:'the label',texto:'the title',titulo:'the title',sello:'the verdict stamp'}
 const parte=id=>PARTES[id]??(id.startsWith('marcador-')?'the score counter':
   id.startsWith('subtitulo-')?'a caption':id)
 
 function guia(codigo,d) {
-  if (d.entran!==undefined)
-    return (d.con?'It overlaps '+parte(d.con)+'. ':'')+d.letras+' characters, about '+d.entran+' fit depending on the letters.'+
+  const choque=d.con?'It overlaps '+parte(d.con)+'. ':''
+  // Un bloque escrito repite lo que se dice: no se acorta, se parte. Si no se
+  // puede partir, va el mensaje general.
+  const bloque=d.campo?.startsWith('subtitulos.bloques')
+  if (d.entran!==undefined && (!bloque || d.partible))
+    return choque+d.letras+' characters, about '+d.entran+' fit depending on the letters.'+
       (d.larga?' The first word is too long.':'')+
-      (d.bajar?' Lower subtitulos.palabras.':' Shorten the text.')
+      (bloque?' Split this block into two or more blocks.':d.bajar?' Lower subtitulos.palabras.':' Shorten the text.')
+  if (codigo==='SOLAPE' && d.con) return choque+'Move the elements apart or shorten the text.'
   if(codigo==='VOLUMEN_INVALIDO' && !Number.isFinite(d.lufs))
     return 'Could not measure loudness. Check the audio track and render again.'
   if(codigo==='PICO_ALTO' && !Number.isFinite(d.pico))
