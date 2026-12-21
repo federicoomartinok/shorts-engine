@@ -1,0 +1,9 @@
+{
+  "version": 1, "fps": 30, "total": 0,
+  "salidas": [
+    {"id": "horizontal", "formato": "horizontal", "zonas": [{"nombre": "general", "arriba": 54, "derecha": 96, "abajo": 54, "izquierda": 96}]}
+  ],
+  "escenas": [
+    {"id": "hormigas", "anim": "tarjeta", "parametros": {"rotulo": "Hormigas", "texto": "Mucha carga"}, "voz": [{"toma": "a", "frase": "Las hormigas cargan hojas enormes"}], "subtitulos": {"bloques": [{"texto": "Las hormigas", "inicio": 0, "fin": 72000}, {"texto": "cargan hojas enormes", "inicio": 72000, "fin": 192000}]}, "veredicto": {"valor": "?", "en": 1.5}}
+  ]
+}

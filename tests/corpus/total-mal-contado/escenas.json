@@ -1,0 +1,9 @@
+{
+  "version": 1, "fps": 30, "total": 2,
+  "salidas": [
+    {"id": "horizontal", "formato": "horizontal", "zonas": [{"nombre": "general", "arriba": 54, "derecha": 96, "abajo": 54, "izquierda": 96}]}
+  ],
+  "escenas": [
+    {"id": "respuesta", "anim": "tarjeta", "parametros": {"rotulo": "Respuesta", "texto": "Es así"}, "voz": [{"toma": "si", "frase": "Es cierto"}], "veredicto": {"valor": "CIERTO", "en": "@cierto"}}
+  ]
+}

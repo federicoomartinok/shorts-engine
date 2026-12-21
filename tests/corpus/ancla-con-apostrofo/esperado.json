@@ -1,0 +1,18 @@
+{
+  "duracion": 2,
+  "bloques": [
+    [
+      "The",
+      "sun",
+      "isn't",
+      "yellow"
+    ]
+  ],
+  "veredictos": [
+    {
+      "escena": "sun",
+      "valor": "FALSO",
+      "segundo": 1
+    }
+  ]
+}

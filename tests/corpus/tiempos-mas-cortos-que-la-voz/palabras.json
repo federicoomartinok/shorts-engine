@@ -1,0 +1,12 @@
+{
+  "pulpo": [
+    {"palabra": "El", "inicio": 0, "fin": 6000},
+    {"palabra": "pulpo", "inicio": 6000, "fin": 12000},
+    {"palabra": "tiene", "inicio": 12000, "fin": 18000},
+    {"palabra": "tres", "inicio": 18000, "fin": 24000},
+    {"palabra": "corazones", "inicio": 24000, "fin": 30000},
+    {"palabra": "y", "inicio": 30000, "fin": 36000},
+    {"palabra": "sangre", "inicio": 36000, "fin": 42000},
+    {"palabra": "azul", "inicio": 42000, "fin": 48000}
+  ]
+}
