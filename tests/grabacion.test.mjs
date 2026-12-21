@@ -6,7 +6,7 @@ import { tmpdir,setPriority } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { chequear,renderizar } from '../src/index.mjs'
-import { medidor,escuchar,estimar,ritmo,RITMO,separarGrabacion,preparar,senal } from '../src/grabacion.mjs'
+import { decodificar,medidor,escuchar,estimar,ritmo,RITMO,separarGrabacion,preparar,senal } from '../src/grabacion.mjs'
 import { proceso } from '../src/proceso.mjs'
 import { voz,wav } from './voces.mjs'
 
@@ -456,5 +456,29 @@ test('tiempos escritos y fuentes incompatibles',async t=>{
     assert.match(r.stderr,/FUENTES_DE_VOZ/)
     assert.ok(r.stderr.includes(nombre==='voz'?'voz/':nombre) && r.stderr.includes('voz.wav'))
     rmSync(ruta,{recursive:true})
+  }
+})
+
+// El MP3 lo escribe FFmpeg con su etiqueta Info. Bajo 32 kHz declara 529
+// muestras de retardo de menos.
+test('un mp3 de cada frecuencia queda en hora',async t=>{
+  const dir=temporal(t), original=new Float32Array(96000)
+  // Un barrido grave: entra entero hasta en la banda de 8 kHz.
+  for(let i=24000;i<72000;i++) {
+    const t=(i-24000)/48000
+    original[i]=.3*Math.sin(2*Math.PI*(200*t+900*t*t))
+  }
+  wav(join(dir,'origen.wav'),original)
+  for(const hz of [8000,11025,16000,22050,24000,44100,48000]) {
+    const mp3=join(dir,hz+'.mp3'), partes=[]
+    await proceso('copia',['-y','-i',join(dir,'origen.wav'),'-ar',String(hz),mp3])
+    const muestras=await decodificar(mp3,{},x=>partes.push(x.slice()))
+    const audio=new Float32Array(muestras)
+    let i=0
+    for(const p of partes) { audio.set(p,i); i+=p.length }
+    const {r,lugar}=parecido(audio,original.subarray(24000,30000),24000,6000,2400)
+    t.diagnostic(hz+' Hz: corrido '+lugar+' muestras, r='+r.toFixed(3)+', largo '+muestras)
+    assert.ok(Math.abs(lugar)<=4,hz+' Hz corrido '+lugar)
+    assert.ok(r>0.9,hz+' Hz r='+r)
   }
 })
