@@ -8,7 +8,7 @@ import { EN_PRUEBA } from './comun.mjs'
 test('cada archivo de prueba entra en un solo grupo, también uno nuevo',()=>{
   const archivos=[...descubrir(),'tests/recien-agregada.test.mjs']
   assert.ok(archivos.includes('tests/grupos.test.mjs'))
-  for(const total of [1,4,6]) {
+  for(const total of [1,6,8]) {
     const grupos=repartir(archivos,total)
     assert.equal(grupos.length,total)
     assert.ok(grupos.every(g=>g.length))

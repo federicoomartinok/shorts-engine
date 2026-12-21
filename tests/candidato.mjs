@@ -65,7 +65,9 @@ async color(t,{formato,dir,master,part,base,corrida}) {
     await assert.rejects(publicar(dir,corrida),/QA IMAGEN detalle/)
     assert.deepEqual(readFileSync(master),readFileSync(base))
   })
+},
 
+async copias(t,{dir,master,part,base,corrida}) {
   const sinRecodificar=(opciones,entrada=[])=>proceso('copia',['-y',...entrada,'-i',base,'-c','copy',...opciones,part])
   await t.test('una copia sin recodificar pasa',async()=>{
     await sinRecodificar([])
