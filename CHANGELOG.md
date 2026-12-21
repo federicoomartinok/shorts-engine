@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- `anim: "imagen"` can fill the frame with `"modo": "llena"`, keep the part marked in `proteger` visible and use another image per format with `vertical` and `horizontal`.
+
 - Existing projects using `subtitulos.palabras` may see different subtitle breaks to avoid leaving short words at the end of a block.
 
 - Use `anim: "imagen"` to show a whole photo or drawing with an optional title and readable subtitles in either format.
