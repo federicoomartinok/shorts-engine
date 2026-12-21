@@ -125,7 +125,10 @@ function acortar(modulos,campos,err,l,e,textos,original,rec,validar) {
   if (!campos || !con) return err
   const opciones = [[id,con],[con,id]].map(([uno,otro])=>{
     const pista=orientar(modulos,campos,uno,l,e,original,rec,validar,otro)
-    return pista?.entran>0 && pista.entran<pista.letras && {id:uno,con:otro,pista}
+    // Un subtítulo sale de lo que se dice: solo se puede cambiar su bloque escrito
+    // o la cantidad de palabras por grupo.
+    const cambiable=!uno.startsWith('subtitulo-') || pista?.bajar || original?.subtitulos?.bloques
+    return cambiable && pista?.entran>0 && pista.entran<pista.letras && {id:uno,con:otro,pista}
   }).filter(Boolean).sort((a,b)=>b.pista.entran/b.pista.letras-a.pista.entran/a.pista.letras)
   if (!opciones.length) return err
   const [{id:uno,con:otro,pista}] = opciones
