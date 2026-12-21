@@ -48,7 +48,7 @@
 - All text is drawn with a single function and with its id. Before rendering, the engine checks that what is painted is what is declared, at the same scale on both axes, and that each text is visible in the composed image (`TEXTO_NO_SE_VE`).
 - Each scene can request `subtitulos`: groups by number of words and pauses, or hand-written blocks with their times, with highlighted words (`enfasis`). Without that, they stay word by word.
 - A trailing stretch of digital silence no longer produces a false offset or hides the offset of the audible part.
-- An offset that the four-sample search cannot see is reported with its real value: the skipped candidate is recomputed with every sample and, if it does not explain the signal, the whole phrase is measured one sample at a time. Two equal impulses do not give a false match at zero that hides the real offset.
+- An offset that the four-sample search cannot see is reported with its real value in this way: the candidate is always recomputed with every sample and, if it then correlates at 0.9 or less, the whole phrase is measured one sample at a time. Two equal impulses do not give a false match at zero; a long run of evenly spaced equal impulses still can.
 - Nothing is published if an already-verified file changed before the indicator is replaced.
 - If the indicator does not name an existing run of an output, no run of that output is deleted.
 

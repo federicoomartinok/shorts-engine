@@ -17,8 +17,8 @@ export function conAnclas(ajv) {
 
 // Solo recorre properties e items: un ancla en otro lado no se convertiría. Lo
 // que sigue a estas palabras son datos, no esquemas.
-const DATOS = new Set(['const','enum','default','examples'])
-const NOMBRADOS = new Set(['properties','patternProperties','$defs','definitions','dependentSchemas'])
+const DATOS = new Set(['const','enum','default','examples','dependentRequired'])
+const NOMBRADOS = new Set(['properties','patternProperties','$defs','definitions','dependentSchemas','dependencies'])
 function revisarAnclas(nombre,raiz) {
   let marcas = 0, referencia
   function recorrer(esquema,ruta,alcanzable) {
@@ -42,7 +42,6 @@ function revisarAnclas(nombre,raiz) {
   if (marcas && referencia) throw error('ANCLA_FUERA_DE_LUGAR',{modulo:nombre,campo:referencia})
 }
 
-const ajv = conAnclas(new Ajv({allErrors:true,strict:true}))
 const validadores = new WeakMap()
 function validador(nombre,{esquema}) {
   let test = validadores.get(esquema)
@@ -50,7 +49,8 @@ function validador(nombre,{esquema}) {
     if (esquema?.type!=='object' || esquema.additionalProperties!==false)
       throw error('ESQUEMA_ABIERTO',{modulo:nombre})
     revisarAnclas(nombre,esquema)
-    test = ajv.compile(esquema)
+    // Una instancia por esquema: dos módulos pueden usar el mismo $id.
+    test = conAnclas(new Ajv({allErrors:true,strict:true})).compile(esquema)
     validadores.set(esquema,test)
   }
   return test
