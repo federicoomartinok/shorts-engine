@@ -102,9 +102,10 @@ test('paquete instalado desde otra carpeta',t=>{
   assert.equal(linea.fuente.ruta,'assets/archivo/ArchivoSemiCondensed-Bold.ttf')
   assert.ok(!JSON.stringify(linea).includes(JSON.stringify(cwd).slice(1,-1)))
 
-  // El ejemplo y los comandos del README, con el paquete instalado.
+  // El ejemplo (docs/your-own-project.md) y los comandos (README), con el paquete instalado.
   const readme=readFileSync('README.md','utf8')
-  const ejemplos=[...readme.matchAll(/`my-video\/(\w+\.json)`:\n\n```json\n([\s\S]*?)```/g)]
+  const proyecto=readFileSync('docs/your-own-project.md','utf8')
+  const ejemplos=[...proyecto.matchAll(/`my-video\/(\w+\.json)`:\n\n```json\n([\s\S]*?)```/g)]
   assert.deepEqual(ejemplos.map(e=>e[1]),['escenas.json','palabras.json'])
   const propio=join(cwd,'otra carpeta á')
   mkdirSync(propio)
