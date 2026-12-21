@@ -70,11 +70,14 @@ test('los archivos que corren solos existen',()=>{
 })
 
 test('cada formato tiene un archivo por cada prueba partida',()=>{
+  // Lo de texto que no depende del formato corre una sola vez, en su archivo.
+  assert.ok(readFileSync('tests/texto.test.mjs','utf8').includes('texto([],true)'))
   for(const formato of EN_PRUEBA) {
     for(const parte of Object.keys(partes))
       assert.ok(readFileSync(`tests/candidato-${formato}-${parte}.test.mjs`,'utf8').includes(`candidato('${formato}','${parte}')`))
     for(const nombre of ['master','publicado'])
       assert.ok(readFileSync(`tests/${nombre}-${formato}.test.mjs`,'utf8').includes(`${nombre}('${formato}')`))
+    assert.ok(readFileSync(`tests/texto-${formato}.test.mjs`,'utf8').includes(`texto(['${formato}'])`))
   }
 })
 
