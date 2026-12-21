@@ -1,6 +1,6 @@
 import { appendFileSync } from 'node:fs'
+import { gunzipSync } from 'node:zlib'
 
-const grupos=['vertical','horizontal','salidas','resto']
 const excepciones=[] // Windows: {archivo,nombre (array con padres),motivo}
 const clave=p=>JSON.stringify([p.archivo,p.nombre])
 
@@ -9,7 +9,8 @@ export function comparar(linux,windows,resumir=()=>{}) {
   function contar(sistema,listas) {
     let ejecutadas=0
     const cantidades=new Map()
-    for(const grupo of grupos) {
+    if(!Object.keys(listas).length) errores.push(sistema+' sin grupos')
+    for(const grupo of Object.keys(listas)) {
       const lista=listas[grupo] && JSON.parse(listas[grupo])
       if(!Array.isArray(lista) || !lista.length) {
         errores.push(sistema+' sin lista de '+grupo)
@@ -41,5 +42,13 @@ export function comparar(linux,windows,resumir=()=>{}) {
   if(errores.length) throw Error(errores.join('\n'))
 }
 
-if(import.meta.main) comparar(JSON.parse(process.env.LINUX),JSON.parse(process.env.WINDOWS),
+// Cada máquina informa su parte y el total: si falta una, queda una lista vacía.
+export function abrir(salidas) {
+  const partes=Object.values(salidas).filter(Boolean).map(s=>JSON.parse(gunzipSync(Buffer.from(s,'base64'))))
+  const total=Math.max(0,...partes.map(p=>p.total))
+  return Object.fromEntries(Array.from({length:total},(_,i)=>
+    ['g'+(i+1),JSON.stringify(partes.find(p=>p.parte===i+1)?.pruebas??[])]))
+}
+
+if(import.meta.main) comparar(abrir(JSON.parse(process.env.LINUX)),abrir(JSON.parse(process.env.WINDOWS)),
   linea=>appendFileSync(process.env.GITHUB_STEP_SUMMARY,linea+'\n\n'))

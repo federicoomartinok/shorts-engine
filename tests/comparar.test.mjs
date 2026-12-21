@@ -3,7 +3,8 @@ import assert from 'node:assert/strict'
 import { mkdtempSync,writeFileSync,rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { comparar } from '../scripts/comparar.mjs'
+import { gzipSync } from 'node:zlib'
+import { abrir,comparar } from '../scripts/comparar.mjs'
 import { verificar } from '../scripts/archivo.mjs'
 import { hash } from '../scripts/reglas.mjs'
 
@@ -15,6 +16,15 @@ test('listas iguales con nombres repetidos',()=>comparar(base,base))
 test('falta una prueba',()=>assert.throws(()=>comparar(doble,base),/Linux 5 Windows 4/))
 test('sobra una prueba',()=>assert.throws(()=>comparar(base,doble),/Linux 4 Windows 5/))
 test('grupo sin lista',()=>assert.throws(()=>comparar(base,{...base,resto:''}),/sin lista/))
+test('sin grupos',()=>assert.throws(()=>comparar(base,{}),/Windows sin grupos/))
+test('la parte que no llegó queda como grupo sin lista',()=>{
+  const cerrar=(parte,total)=>gzipSync(JSON.stringify({parte,total,pruebas:[caso]})).toString('base64')
+  assert.deepEqual(abrir({g1:cerrar(1,2),g2:cerrar(2,2)}),{g1:lista,g2:lista})
+  const incompleta=abrir({g2:cerrar(2,3),g3:''})
+  assert.deepEqual(Object.keys(incompleta),['g1','g2','g3'])
+  assert.throws(()=>comparar(incompleta,incompleta),/Linux sin lista de g1\nLinux sin lista de g3/)
+  assert.deepEqual(abrir({}),{})
+})
 test('entrada sin archivo ni nombre',()=>{
   const resto=JSON.stringify([{resultado:'pass'}])
   assert.throws(()=>comparar({...base,resto},{...base,resto}),/sin archivo o nombre/)
