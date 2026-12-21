@@ -4,7 +4,9 @@
 
 - `anim: "imagen"` with `"modo": "llena"` can zoom in, zoom out or travel across the image with `movimiento`. New code `MOVIMIENTO_SIN_LLENA`.
 
-- Slow motion over smooth areas no longer fails with a false `IMAGEN_ORDEN`. The render report adds `sinOrden`, the pairs of nearby frames too similar to check their order.
+- Slow motion over smooth areas fails less often with a false `IMAGEN_ORDEN`. The render report adds `sinOrden`, the pairs of nearby frames too similar to check their order.
+
+- MP3 recordings below 32 kHz written by FFmpeg are no longer placed up to 66 ms late. An `--out` that runs through a file now says which file. `check` rejects spaces the font cannot draw, such as U+3000. The first failed render of a new folder no longer warns about the approval file. The `loudnorm` event reports the peak of the final mix.
 
 - `anim: "imagen"` can fill the frame with `"modo": "llena"`, keep the part marked in `proteger` visible and use another image per format with `vertical` and `horizontal`.
 
@@ -50,7 +52,7 @@
 - All text is drawn with a single function and with its id. Before rendering, the engine checks that what is painted is what is declared, at the same scale on both axes, and that each text is visible in the composed image (`TEXTO_NO_SE_VE`).
 - Each scene can request `subtitulos`: groups by number of words and pauses, or hand-written blocks with their times, with highlighted words (`enfasis`). Without that, they stay word by word.
 - A trailing stretch of digital silence no longer produces a false offset or hides the offset of the audible part.
-- An offset that the four-sample search cannot see is reported with its real value: the skipped candidate is recomputed with every sample and, if it does not explain the signal, the whole phrase is measured one sample at a time. Two equal impulses do not give a false match at zero that hides the real offset.
+- An offset that the four-sample search cannot see is reported with its real value in this way: the candidate is always recomputed with every sample and, if it then correlates at 0.9 or less, the whole phrase is measured one sample at a time. Two equal impulses do not give a false match at zero; a long run of evenly spaced equal impulses still can.
 - Nothing is published if an already-verified file changed before the indicator is replaced.
 - If the indicator does not name an existing run of an output, no run of that output is deleted.
 

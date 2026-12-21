@@ -3,6 +3,7 @@ on:
   push:
     branches: [main]
   pull_request:
+  workflow_dispatch:
 
 concurrency:
   group: ci-${{ github.event.pull_request.number || github.run_id }}
@@ -11,44 +12,77 @@ concurrency:
 permissions:
   contents: read
 jobs:
-  grupo:
-    outputs: &listas
-      vertical: ${{ steps.lista.outputs.vertical }}
-      horizontal: ${{ steps.lista.outputs.horizontal }}
-      salidas: ${{ steps.lista.outputs.salidas }}
-      resto: ${{ steps.lista.outputs.resto }}
-    strategy: &grupos
-      fail-fast: false
-      matrix:
-        parte: [vertical, horizontal, salidas, resto]
+  # Camino corto: el PR cambia solo documentos de la lista de scripts/clasificar.mjs,
+  # o es un push a main, que ya se probó entero en su PR. Si este trabajo falla o
+  # no dice "corto", corre todo.
+  clasificar:
+    outputs:
+      modo: ${{ steps.modo.outputs.modo }}
     runs-on: ubuntu-latest
-    timeout-minutes: 20
-    steps: &pasos
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - id: modo
+        env:
+          EVENTO: ${{ github.event_name }}
+        run: |
+          set -euo pipefail
+          case "$EVENTO" in
+            push) modo=modo=corto ;;
+            pull_request)
+              # HEAD es la mezcla del PR con su base: HEAD^1 es la base.
+              git rev-parse --verify --quiet 'HEAD^2' >/dev/null
+              clasificador="$RUNNER_TEMP/clasificar.mjs"
+              # La versión de la base, para que un PR no se saltee cambiándola.
+              if [[ -n "$(git ls-tree --name-only 'HEAD^1' scripts/clasificar.mjs)" ]]; then
+                git show 'HEAD^1:scripts/clasificar.mjs' > "$clasificador"
+              else
+                cp scripts/clasificar.mjs "$clasificador"
+              fi
+              git diff --name-only --no-renames -z 'HEAD^1' HEAD > "$RUNNER_TEMP/cambios"
+              tr '\0' '\n' < "$RUNNER_TEMP/cambios"
+              modo="$(node "$clasificador" modo < "$RUNNER_TEMP/cambios")"
+              ;;
+            *) modo=modo=completo ;;
+          esac
+          echo "$modo" | tee -a "$GITHUB_OUTPUT" "$GITHUB_STEP_SUMMARY"
+
+  # Corre siempre, sin esperar al clasificador.
+  liviano:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
           persist-credentials: false
-      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+      - &node
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
           node-version: 26
-      - if: runner.os == 'Linux' && matrix.parte == 'resto'
+      - name: gitleaks
         run: |
           curl -fsSL --connect-timeout 10 --speed-limit 1 --speed-time 15 --max-time 120 --retry 2 --retry-all-errors --retry-max-time 300 https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz -o "$RUNNER_TEMP/g.tar.gz"
           echo "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb  $RUNNER_TEMP/g.tar.gz" | sha256sum -c -
           tar -C "$RUNNER_TEMP" -xzf "$RUNNER_TEMP/g.tar.gz" gitleaks
           "$RUNNER_TEMP/gitleaks" git --redact .
           "$RUNNER_TEMP/gitleaks" dir --redact .
-      - run: npm ci
-      - if: runner.os == 'Linux' && matrix.parte == 'resto'
-        run: npm run check
+      - &npm
+        run: npm ci
+      - run: npm run check
         env:
           PR_BODY: ${{ github.event.pull_request.body }}
           PR_BASE: ${{ github.event.pull_request.base.sha }}
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      - &cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ runner.temp }}/ffmpeg-9.1
           key: ffmpeg-9.1-${{ runner.os }}-v1
-      - name: Instalar FFmpeg 9.1
+      - &ffmpeg
+        name: Instalar FFmpeg 9.1
         shell: bash
         run: |
           dir="$RUNNER_TEMP/ffmpeg-9.1"
@@ -81,64 +115,103 @@ jobs:
             pwd >> "$GITHUB_PATH"
           fi
           ./ffmpeg -version
-      - name: npm test
-        shell: bash
+      - name: Pruebas que leen documentos
         run: |
-          inicio=$SECONDS
-          archivos=(tests/verificacion.test.mjs)
-          filtro=()
-          case "${{ matrix.parte }}" in
-            vertical) filtro=(--test-name-pattern '^vertical:') ;;
-            # Si coincide el ancestro <root>, Node ejecuta todo.
-            horizontal) filtro=(--test-name-pattern '^(?!vertical:|<root>$).+') ;;
-            salidas) archivos=(tests/{demo,salidas}.test.mjs) ;;
-            resto)
-              # En este runner, dejar que Node descubra todo salvo los tres
-              # archivos que ya se ejecutan en los demás grupos.
-              mv tests/{demo,salidas,verificacion}.test.mjs "$RUNNER_TEMP/"
-              archivos=()
-              ;;
-          esac
-          npm test -- --test-reporter=spec --test-reporter-destination=stdout \
-            --test-reporter=./scripts/lista.mjs --test-reporter-destination=lista.json \
-            "${filtro[@]}" "${archivos[@]}"
-          echo "$RUNNER_OS ${{ matrix.parte }} tardó $((SECONDS-inicio)) s" >> "$GITHUB_STEP_SUMMARY"
-          node -e "if(require('./lista.json').filter(p=>p.resultado==='pass').length <= ${#archivos[@]}) throw Error('Grupo sin suficientes pruebas')"
-      - id: lista
-        if: always()
-        shell: bash
-        run: echo "${{ matrix.parte }}=$(cat lista.json)" >> "$GITHUB_OUTPUT"
-      - if: matrix.parte == 'salidas'
+          pruebas="$(node scripts/clasificar.mjs pruebas)"
+          test -n "$pruebas"
+          npm test -- $pruebas
+
+  # Los demás PR solo ven la caché de main. La de Linux la guarda "liviano".
+  cache-windows:
+    if: github.event_name == 'push'
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - &codigo
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - *node
+      - *cache
+      - *ffmpeg
+
+  grupo:
+    needs: clasificar
+    if: &pesado ${{ !cancelled() && !(needs.clasificar.result == 'success' && needs.clasificar.outputs.modo == 'corto') }}
+    outputs:
+      g1: ${{ steps.pruebas.outputs.g1 }}
+      g2: ${{ steps.pruebas.outputs.g2 }}
+      g3: ${{ steps.pruebas.outputs.g3 }}
+      g4: ${{ steps.pruebas.outputs.g4 }}
+    strategy:
+      fail-fast: false
+      matrix:
+        parte: [1, 2, 3, 4]
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps: &pasos
+      - *codigo
+      - *node
+      - *npm
+      - *cache
+      - *ffmpeg
+      - id: pruebas
+        run: npm run grupo -- ${{ matrix.parte }} ${{ strategy.job-total }}
+      - if: matrix.parte == 1
         run: npm run demo
 
   windows:
-    outputs: *listas
-    strategy: *grupos
+    needs: clasificar
+    if: *pesado
+    outputs:
+      g1: ${{ steps.pruebas.outputs.g1 }}
+      g2: ${{ steps.pruebas.outputs.g2 }}
+      g3: ${{ steps.pruebas.outputs.g3 }}
+      g4: ${{ steps.pruebas.outputs.g4 }}
+      g5: ${{ steps.pruebas.outputs.g5 }}
+      g6: ${{ steps.pruebas.outputs.g6 }}
+    strategy:
+      fail-fast: false
+      matrix:
+        parte: [1, 2, 3, 4, 5, 6]
     runs-on: windows-latest
     timeout-minutes: 20
     steps: *pasos
 
+  # Un PR corto sobre otra rama no deja aprobado el check que exige main: si
+  # después se le cambia la base a main, tiene que volver a correr.
   prueba:
-    needs: grupo
+    name: ${{ needs.clasificar.outputs.modo == 'corto' && github.event_name == 'pull_request' && github.base_ref != github.event.repository.default_branch && 'prueba (documentos sobre otra rama)' || 'prueba' }}
+    needs: [clasificar, liviano, grupo]
     if: always()
     runs-on: ubuntu-latest
+    env: &resultados
+      LIVIANO: ${{ needs.liviano.result }}
+      # Un trabajo salteado solo vale si el clasificador terminó bien y dijo "corto".
+      ESPERADO: ${{ needs.clasificar.result == 'success' && needs.clasificar.outputs.modo == 'corto' && 'skipped' || 'success' }}
     steps:
-      - run: test "${{ needs.grupo.result }}" = success
+      - run: test "$LIVIANO" = success
+      - run: test "${{ needs.grupo.result }}" = "$ESPERADO"
 
   prueba-windows:
-    needs: [grupo, windows]
+    name: ${{ needs.clasificar.outputs.modo == 'corto' && github.event_name == 'pull_request' && github.base_ref != github.event.repository.default_branch && 'prueba-windows (documentos sobre otra rama)' || 'prueba-windows' }}
+    needs: [clasificar, liviano, grupo, windows]
     if: always()
     runs-on: ubuntu-latest
+    env: *resultados
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: test "$LIVIANO" = success
+      - run: test "${{ needs.windows.result }}" = "$ESPERADO"
+      - if: always() && env.ESPERADO == 'success'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+      - if: always() && env.ESPERADO == 'success'
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
           node-version: 26
-      - run: node scripts/comparar.mjs
+      - if: always() && env.ESPERADO == 'success'
+        run: node scripts/comparar.mjs
         env:
           LINUX: ${{ toJSON(needs.grupo.outputs) }}
           WINDOWS: ${{ toJSON(needs.windows.outputs) }}
-      - if: always()
-        run: test "${{ needs.windows.result }}" = success
