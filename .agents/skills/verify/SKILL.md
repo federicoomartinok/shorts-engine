@@ -5,7 +5,7 @@ description: Confirm that a change in shorts-engine works by running the project
 
 # Verify a change
 
-Needs Node 22+ and FFmpeg 9.1 (see [docs/install-and-run.md](../../../docs/install-and-run.md)). Nothing opens a window or plays sound: the demo only writes files. It renders two 12 s videos at low priority.
+Needs Node 22+ and FFmpeg with `libx264` (see [docs/install-and-run.md](../../../docs/install-and-run.md)). Nothing opens a window or plays sound: the demo only writes files. It renders two 12 s videos at low priority.
 
 The clone holds only committed work, so commit first. Run each block whole, from the repository (POSIX shell). Each one is a subshell where every step ends in `|| exit 1`, so nothing runs in your repository if the clone or a `cd` fails. Keep those guards: `set -e` is not enough, because some shells and agent tools run the block where it is ignored.
 
