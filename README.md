@@ -17,9 +17,11 @@ Ask your coding agent:
 
 It follows [this guide](docs/making-a-video.md). It asks for your idea, then your voice, and renders the video.
 
-To try it yourself, you need [Node.js](https://nodejs.org) 22+ and FFmpeg 9.1. Then run:
+To try it yourself, you need [Git](https://git-scm.com), [Node.js](https://nodejs.org) 22+ and [FFmpeg with libx264](docs/install-and-run.md#get-ffmpeg), tested with 9.1. Then run:
 
 ```sh
+git clone https://github.com/federicoomartinok/shorts-engine
+cd shorts-engine
 npm ci
 npm run demo
 ```
