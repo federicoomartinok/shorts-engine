@@ -169,8 +169,9 @@ test('el grupo se corta en las pausas y nunca cruza de escena',async ()=>{
   // Los huecos de la primera toma son de 14400 muestras; los de la segunda, de 9600 a 24000.
   assert.deepEqual(textos(await linea('horizontal',agrupada({palabras:20,pausa:14400})))[0],
     ['Un','cuadrado','tiene','cuatro','lados'])
-  assert.deepEqual(textos(await linea('horizontal',agrupada({palabras:4,pausa:14401})))[0],
-    ['Un cuadrado tiene cuatro','lados'])
+  const grupos=textos(await linea('horizontal',agrupada({palabras:4,pausa:14401})))
+  assert.deepEqual(grupos[0],['Un cuadrado tiene','cuatro lados'])
+  assert.ok(grupos.flat().every(t=>t.split(' ').length<=4))
   // Sin decir otra cosa, corta a los 0,4 s.
   assert.deepEqual(textos(await linea('horizontal',agrupada({palabras:20}))),
     [['Un cuadrado tiene cuatro lados'],['Es cierto','los cuatro son iguales','cierto']])
