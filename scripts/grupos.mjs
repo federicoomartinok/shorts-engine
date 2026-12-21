@@ -5,7 +5,7 @@
 //   gh run view <corrida> --log | npm run grupo -- tiempos
 import { appendFileSync,existsSync,globSync,readFileSync,writeFileSync } from 'node:fs'
 import { cpus } from 'node:os'
-import { resolve } from 'node:path'
+import { relative,resolve } from 'node:path'
 import { finished } from 'node:stream/promises'
 import { run } from 'node:test'
 import { spec } from 'node:test/reporters'
@@ -102,13 +102,15 @@ export function tiempos(registro,antes=TIEMPOS) {
 // La orden node --test ordena los archivos por nombre. run() respeta el orden:
 // los lentos arrancan primero y no quedan solos al final.
 export async function correr(archivos,juntas,salida=process.stdout) {
-  const eventos=[]
+  const eventos=[], segundos=[]
   let bien=false
   const pruebas=run({files:archivos.map(a=>resolve(a)),concurrency:juntas})
   pruebas.on('data',e=>{
     eventos.push(e)
     // Sin archivo, es el resumen de toda la tanda.
     if(e.type==='test:summary' && !e.data.file) bien=e.data.success===true
+    // Con archivo, lo que tardó ese archivo entero.
+    if(e.type==='test:summary' && e.data.file) segundos.push([relative(process.cwd(),e.data.file).replaceAll('\\','/'),Math.round(e.data.duration_ms/1000)])
   })
   const texto=pruebas.pipe(new spec())
   texto.pipe(salida,{end:false})
@@ -117,7 +119,7 @@ export async function correr(archivos,juntas,salida=process.stdout) {
   for await(const parte of lista(eventos)) json+=parte
   const resultados=JSON.parse(json)
   // Sin pruebas, node también informa éxito.
-  return {bien:bien && resultados.length>0,pruebas:resultados}
+  return {bien:bien && resultados.length>0,pruebas:resultados,segundos}
 }
 
 if(import.meta.main && process.argv[2]==='tiempos') {
@@ -138,12 +140,9 @@ if(import.meta.main && process.argv[2]==='tiempos') {
   const pruebas=resultados.flatMap(r=>r.pruebas)
   const {GITHUB_OUTPUT,GITHUB_STEP_SUMMARY,RUNNER_OS}=process.env
   // Lo que tardó cada archivo en esta máquina, para rehacer scripts/tiempos.json.
-  const ms=Object.groupBy(pruebas.filter(p=>p.ms!==undefined),p=>p.archivo)
-  for(const a of Object.keys(ms).sort())
-    console.log('TIEMPO '+SISTEMAS[COLUMNA]+' '+a+' '+Math.round(ms[a].reduce((s,p)=>s+p.ms,0)/1000))
+  for(const [a,s] of resultados.flatMap(r=>r.segundos).sort()) console.log('TIEMPO '+SISTEMAS[COLUMNA]+' '+a+' '+s)
   // Comprimida: una variable de entorno de Linux no puede pasar de 128 KiB.
-  if(GITHUB_OUTPUT) appendFileSync(GITHUB_OUTPUT,'g'+parte+'='+gzipSync(JSON.stringify({parte,total,
-    pruebas:pruebas.map(({ms,...p})=>p)})).toString('base64')+'\n')
+  if(GITHUB_OUTPUT) appendFileSync(GITHUB_OUTPUT,'g'+parte+'='+gzipSync(JSON.stringify({parte,total,pruebas})).toString('base64')+'\n')
   if(GITHUB_STEP_SUMMARY) appendFileSync(GITHUB_STEP_SUMMARY,
     RUNNER_OS+' '+parte+'/'+total+' tardó '+Math.round((performance.now()-inicio)/1000)+' s en '+cpus()[0].model.trim()+'\n')
   if(resultados.some(r=>!r.bien)) process.exitCode=1

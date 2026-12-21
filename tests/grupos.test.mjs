@@ -102,6 +102,9 @@ test('una tanda respeta el orden y solo termina bien si todo pasó',async t=>{
   const buena=correr(zeta,alfa)
   assert.equal(buena.bien,true)
   assert.deepEqual(buena.pruebas.map(p=>[p.nombre,p.resultado]),[[['zeta'],'pass'],[['alfa'],'pass']])
+  // Cada archivo informa lo que tardó, con su propio nombre aunque la prueba esté definida en otro.
+  assert.deepEqual(buena.segundos.map(([a])=>a.split('/').at(-1)).sort(),['alfa.test.mjs','zeta.test.mjs'])
+  assert.ok(buena.segundos.every(([,s])=>Number.isInteger(s) && s>=0))
   for(const [nombre,cuerpo] of [['falla',"test('falla',()=>{ throw Error('no') })"],
     ['caida',"process.exit(3)"],['sintaxis','esto no es código (']])
     assert.equal(correr(zeta,crear(nombre,cuerpo)).bien,false,nombre)
