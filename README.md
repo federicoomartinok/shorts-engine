@@ -51,3 +51,5 @@ npx --no-install shorts-engine render my-video
 - [How changes are made](docs/how-changes-are-made.md)
 - [VERIFICACION.md](VERIFICACION.md), [ERRORS.md](ERRORS.md), [CONTRIBUTING.md](CONTRIBUTING.md), [CHANGELOG.md](CHANGELOG.md), [SECURITY.md](SECURITY.md)
 - [License](LICENSE), [third-party notices](THIRD_PARTY_NOTICES.md)
+
+Trial line for the CI demonstration.
