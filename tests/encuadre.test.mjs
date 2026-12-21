@@ -111,7 +111,7 @@ test('la región queda centrada entre los textos de arriba y de abajo, igual en 
 
 test('con el título al centro usa la franja donde la región entra',async t=>{
   const {foto,revisar}=proyecto(t)
-  for (const y of [500,2200]) {
+  for (const y of [500,1900]) {
     const region=[400,y,200,200]
     foto('foto',1000,3000,marcar(region))
     const [l]=await revisar({imagen:'foto',modo:'llena',titulo:'Una casa',lugar:'centro',
