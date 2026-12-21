@@ -1,9 +1,14 @@
 // Reparte los archivos de prueba entre las máquinas de CI y corre un grupo:
 //   npm run grupo -- <parte> <total>
 // Un archivo nuevo entra solo, con el peso común.
-import { spawnSync } from 'node:child_process'
-import { appendFileSync,existsSync,globSync,readFileSync,rmSync } from 'node:fs'
+import { appendFileSync,globSync } from 'node:fs'
+import { cpus } from 'node:os'
+import { resolve } from 'node:path'
+import { finished } from 'node:stream/promises'
+import { run } from 'node:test'
+import { spec } from 'node:test/reporters'
 import { gzipSync } from 'node:zlib'
+import lista from './lista.mjs'
 
 // Render de lado a lado en los 4 núcleos de cada máquina. En una PC, npm test
 // sigue de a una.
@@ -78,13 +83,25 @@ export function repartir(archivos,total) {
   return grupos.map(g=>g.archivos)
 }
 
-function correr(archivos,juntas) {
-  const lista='lista.json'
-  rmSync(lista,{force:true})
-  const {status}=spawnSync(process.execPath,['--test','--test-concurrency='+juntas,
-    '--test-reporter=spec','--test-reporter-destination=stdout',
-    '--test-reporter=./scripts/lista.mjs','--test-reporter-destination='+lista,...archivos],{stdio:'inherit'})
-  return {bien:status===0,pruebas:existsSync(lista) ? JSON.parse(readFileSync(lista,'utf8')||'[]') : []}
+// La orden node --test ordena los archivos por nombre. run() respeta el orden:
+// los lentos arrancan primero y no quedan solos al final.
+export async function correr(archivos,juntas,salida=process.stdout) {
+  const eventos=[]
+  let bien=false
+  const pruebas=run({files:archivos.map(a=>resolve(a)),concurrency:juntas})
+  pruebas.on('data',e=>{
+    eventos.push(e)
+    // Sin archivo, es el resumen de toda la tanda.
+    if(e.type==='test:summary' && !e.data.file) bien=e.data.success===true
+  })
+  const texto=pruebas.pipe(new spec())
+  texto.pipe(salida,{end:false})
+  await finished(texto)
+  let json=''
+  for await(const parte of lista(eventos)) json+=parte
+  const resultados=JSON.parse(json)
+  // Sin pruebas, node también informa éxito.
+  return {bien:bien && resultados.length>0,pruebas:resultados}
 }
 
 if(import.meta.main) {
@@ -95,13 +112,14 @@ if(import.meta.main) {
   const tandas=[[archivos.filter(a=>!SOLAS.includes(a)),A_LA_VEZ],[archivos.filter(a=>SOLAS.includes(a)),2]]
     .filter(([a])=>a.length)
   const inicio=performance.now()
-  const resultados=tandas.map(t=>correr(...t))
+  const resultados=[]
+  for(const t of tandas) resultados.push(await correr(...t))
   const pruebas=resultados.flatMap(r=>r.pruebas)
   const {GITHUB_OUTPUT,GITHUB_STEP_SUMMARY,RUNNER_OS}=process.env
   // Comprimida: una variable de entorno de Linux no puede pasar de 128 KiB.
   if(GITHUB_OUTPUT) appendFileSync(GITHUB_OUTPUT,'g'+parte+'='+gzipSync(JSON.stringify({parte,total,pruebas})).toString('base64')+'\n')
   if(GITHUB_STEP_SUMMARY) appendFileSync(GITHUB_STEP_SUMMARY,
-    RUNNER_OS+' '+parte+'/'+total+' tardó '+Math.round((performance.now()-inicio)/1000)+' s\n')
+    RUNNER_OS+' '+parte+'/'+total+' tardó '+Math.round((performance.now()-inicio)/1000)+' s en '+cpus()[0].model.trim()+'\n')
   if(resultados.some(r=>!r.bien)) process.exitCode=1
   else if(pruebas.filter(p=>p.resultado==='pass').length<=archivos.length) throw Error('Grupo sin suficientes pruebas')
 }

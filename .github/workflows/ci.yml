@@ -143,12 +143,10 @@ jobs:
       g2: ${{ steps.pruebas.outputs.g2 }}
       g3: ${{ steps.pruebas.outputs.g3 }}
       g4: ${{ steps.pruebas.outputs.g4 }}
-      g5: ${{ steps.pruebas.outputs.g5 }}
-      g6: ${{ steps.pruebas.outputs.g6 }}
     strategy:
       fail-fast: false
       matrix:
-        parte: [1, 2, 3, 4, 5, 6]
+        parte: [1, 2, 3, 4]
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps: &pasos
@@ -172,12 +170,10 @@ jobs:
       g4: ${{ steps.pruebas.outputs.g4 }}
       g5: ${{ steps.pruebas.outputs.g5 }}
       g6: ${{ steps.pruebas.outputs.g6 }}
-      g7: ${{ steps.pruebas.outputs.g7 }}
-      g8: ${{ steps.pruebas.outputs.g8 }}
     strategy:
       fail-fast: false
       matrix:
-        parte: [1, 2, 3, 4, 5, 6, 7, 8]
+        parte: [1, 2, 3, 4, 5, 6]
     runs-on: windows-latest
     timeout-minutes: 20
     steps: *pasos
