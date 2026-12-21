@@ -5,12 +5,11 @@ import { syncBuiltinESMExports } from 'node:module'
 import { mkdirSync,mkdtempSync,rmSync } from 'node:fs'
 import { setPriority } from 'node:os'
 import { leer } from '../src/leer.mjs'
-import { trabajo } from '../src/trabajo.mjs'
 import { componer } from '../src/componer.mjs'
 import { modoAAC } from '../src/proceso.mjs'
 import { porCuadro } from '../src/reloj.mjs'
 import { LIMITE_AUDIO } from '../src/voz.mjs'
-import { solo } from './comun.mjs'
+import { solo, trabajo } from './comun.mjs'
 
 setPriority(10)
 

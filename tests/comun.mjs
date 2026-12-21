@@ -1,7 +1,7 @@
 import { cpSync,readFileSync } from 'node:fs'
 import { basename,dirname } from 'node:path'
 import { leer } from '../src/leer.mjs'
-import { trabajo } from '../src/trabajo.mjs'
+import { trabajo as motor } from '../src/trabajo.mjs'
 import { componer } from '../src/componer.mjs'
 import { FORMATOS, marcasDemo } from '../src/formatos.mjs'
 import { proceso } from '../src/proceso.mjs'
@@ -11,6 +11,8 @@ export const MARCAS_DEMO = marcasDemo(30)
 export const EN_PRUEBA = Object.keys(FORMATOS)
 export const salidaDe = (formato,datos=leer())=>datos.salidas.find(s=>s.formato===formato)
 export const solo = (formato,datos=leer())=>({...datos,salidas:[salidaDe(formato,datos)]})
+// Un candado por carpeta: varios archivos de prueba renderizan a la vez.
+export const trabajo = (dir,datos,render,config)=>motor(dir,datos,render,{candado:dir+'/render.lock',...config})
 // La demo, con sus ráfagas y marcas.
 export const demo = (dir,datos=leer(),render=componer)=>trabajo(dir,datos,render,{marcas:MARCAS_DEMO})
 
@@ -19,6 +21,9 @@ export const otraImagen = (master,part,filtro,hilos=4)=>proceso('copia',['-y','-
   '-fps_mode','passthrough','-c:v','libx264','-preset','veryfast','-threads:v',String(hilos),'-crf','16',
   '-colorspace','bt709','-color_primaries','bt709','-color_trc','bt709','-color_range','tv',
   '-x264-params','colorprim=bt709:transfer=bt709:colormatrix=bt709','-c:a','copy',part])
+
+export const atrasar=(origen,destino,muestras,total)=>proceso('copia',['-y','-i',origen,'-c:v','copy',
+  '-af','adelay='+muestras+'S:all=1,atrim=end_sample='+total,'-c:a','aac','-b:a','192k',destino])
 
 export function vigente(destino) {
   const {salidas}=JSON.parse(readFileSync(dirname(destino)+'/aprobado.json'))

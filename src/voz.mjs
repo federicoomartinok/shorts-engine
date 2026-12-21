@@ -26,8 +26,11 @@ export function correlacion(audio,mezcla,a,b,paso=4) {
   }
   function en(d,salto,base) {
     let suma=0,potencia=0
-    for (let j=a;j<b;j+=salto) {
-      const x=audio[j+d]||0
+    // Fuera del audio hay silencio, que no suma: se recorre solo lo que existe.
+    // Leer fuera de rango da lo mismo y es varias veces más lento.
+    const fin=Math.min(b,audio.length-d)
+    for (let j=d<-a ? a+Math.ceil((-d-a)/salto)*salto : a;j<fin;j+=salto) {
+      const x=audio[j+d]
       suma+=x*mezcla[j]
       potencia+=x*x
     }
