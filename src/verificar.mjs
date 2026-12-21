@@ -183,9 +183,9 @@ export async function verificar(ruta,dir=dirname(ruta),corrida,config={}) {
   const sonido=audio.terminar(marcas.datos)
   const referencia=lector(firmas)
   try {
-    const imagen=comparar(referencia,linea.cuadros,ancho/8,linea.fps)
+    const imagen=comparar(referencia,linea.cuadros,ancho/8,linea.fps,linea.escenas.filter(e=>e.movimiento))
     await vistas(ruta,linea.formato,imagen.recibir,config)
-    return {cuadros:linea.cuadros,...niveles,...sonido,imagen:imagen.terminar(),sinOrden:imagen.sinOrden}
+    return {cuadros:linea.cuadros,...niveles,...sonido,imagen:imagen.terminar(),orden:imagen.orden()}
   } finally { referencia.cerrar() }
 }
 

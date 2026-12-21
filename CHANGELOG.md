@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- Slow motion over smooth areas fails less often with a false `IMAGEN_ORDEN`. The render report adds `sinOrden`, the pairs of nearby frames too similar to check their order.
+- The frame order check has its own rule for scenes with movement. The render report adds `orden`, with the pairs of frames compared and not compared in each of those scenes, and the command prints it. `ORDEN_SIN_VERIFICAR` warns when none could be compared.
 
 - MP3 recordings below 32 kHz written by FFmpeg are no longer placed up to 66 ms late. An `--out` that runs through a file now says which file. `check` rejects spaces the font cannot draw, such as U+3000. The first failed render of a new folder no longer warns about the approval file. The `loudnorm` event reports the peak of the final mix.
 

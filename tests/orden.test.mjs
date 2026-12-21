@@ -1,5 +1,5 @@
-// El orden de los cuadros cuando la imagen se mueve despacio. Las imágenes no son
-// las que se usaron para elegir CAMBIA.
+// El orden de los cuadros en las escenas con movimiento. Las imágenes no son las que
+// se usaron para elegir MOVIDO, salvo la lisa, que es el peor caso.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { mkdirSync,mkdtempSync,rmSync,writeFileSync } from 'node:fs'
@@ -8,12 +8,76 @@ import { createCanvas } from '@napi-rs/canvas'
 import { chequear } from '../src/index.mjs'
 import { componer } from '../src/componer.mjs'
 import { verificar,vistas } from '../src/verificar.mjs'
-import { comparar,lector,parecido,vecinos,CAMBIA,DISTINTO,CELDAS,TAM } from '../src/firma.mjs'
+import { comparar,lector,CELDAS,DISTINTO,MOVIDO,TAM,TOLERANCIA } from '../src/firma.mjs'
 import { FORMATOS } from '../src/formatos.mjs'
 import { imagen } from '../src/imagen.mjs'
 import { salidaDe } from './comun.mjs'
 
 setPriority(10)
+
+// Las primeras celdas valen lo que dice cada nivel; las demás no cambian.
+const serie=(niveles,celdas=1)=>niveles.map(n=>Buffer.alloc(TAM,50).fill(50+n,0,celdas))
+const escena=(inicio,fin)=>({id:'e'+inicio,inicio,fin,movimiento:true})
+function revisar(referencias,vista,escenas,fps=30,columnas=240) {
+  let i=0
+  const control=comparar({siguiente:()=>referencias[i++]},referencias.length,columnas,fps,escenas)
+  vista.forEach(control.recibir)
+  control.terminar()
+  return control.orden()
+}
+const subir=(n,paso)=>Array.from({length:n},(_,i)=>i*paso)
+
+test('sin movimiento el control es el de siempre',()=>{
+  const cuadros=serie(subir(4,DISTINTO+1))
+  assert.deepEqual(revisar(cuadros,cuadros),[])
+  assert.throws(()=>revisar(cuadros,[cuadros[0],cuadros[0],...cuadros.slice(2)]),/cuadro 1 se parece al 0/)
+  // La escena con movimiento de al lado no le cambia nada.
+  const dos=[...cuadros,...cuadros]
+  assert.throws(()=>revisar(dos,dos.with(1,dos[0]),[escena(4,8)]),/cuadro 1 se parece al 0/)
+  // Las celdas que apenas cambian también cuentan: acá son del vecino.
+  const a=serie([0])[0], b=Buffer.from(a).fill(51,0,CELDAS), vista=Buffer.from(a)
+  b[0]=vista[0]=56
+  assert.throws(()=>revisar([a,b],[a,vista]),/cuadro 1 se parece al 0/)
+})
+
+test('con movimiento, un par ordena si alguna celda cambia más de '+MOVIDO,()=>{
+  const [justo,pasa]=[MOVIDO,MOVIDO+1].map(n=>serie([0,n]))
+  assert.deepEqual(revisar(justo,[justo[0],justo[0]],[escena(0,2)]),
+    [{escena:'e0',comparados:0,sinComparar:1,verificado:false}])
+  assert.deepEqual(revisar(pasa,pasa,[escena(0,2)]),[{escena:'e0',comparados:1,sinComparar:0,verificado:true}])
+  assert.throws(()=>revisar(pasa,[pasa[0],pasa[0]],[escena(0,2)]),/cuadro 1 se parece al 0/)
+  // El corte con otra escena no cuenta como orden verificado.
+  const corte=serie([0,0,20,20])
+  assert.deepEqual(revisar(corte,corte,[escena(0,2),escena(2,4)]).map(o=>o.comparados),[0,0])
+})
+
+test('un congelado se nota contra el cuadro más cercano que cambió lo suficiente',()=>{
+  // Tres niveles por cuadro: hacen falta cinco para pasar de 13.
+  const cuadros=serie(subir(40,3)), todo=[escena(0,40)]
+  const congelar=(desde,n)=>cuadros.map((c,f)=>f>=desde && f<desde+n?cuadros[desde-1]:c)
+  const [o]=revisar(cuadros,cuadros,todo)
+  // Cada cuadro con el que está cinco más adelante; los tres vecinos no alcanzan.
+  assert.deepEqual([o.comparados,o.sinComparar],[35,38+37+39])
+  revisar(cuadros,congelar(10,2),todo)
+  assert.throws(()=>revisar(cuadros,congelar(10,3),todo),/cuadro 12 se parece al 7/)
+  assert.throws(()=>revisar(cuadros,cuadros.map((c,f)=>cuadros[Math.max(0,f-3)]),todo),{codigo:'IMAGEN_ORDEN'})
+  // Hacia adelante, un cuadro que se adelanta.
+  assert.throws(()=>revisar(cuadros,cuadros.with(1,cuadros[4]),todo),/cuadro 1 se parece al 6/)
+  // La búsqueda llega a un segundo, no más.
+  const lenta=n=>serie([...Array(n).fill(0),MOVIDO+1])
+  assert.equal(revisar(lenta(30),lenta(30),[escena(0,31)])[0].comparados,30)
+  assert.equal(revisar(lenta(31),lenta(31),[escena(0,32)])[0].comparados,30)
+})
+
+test('IMAGEN_DETALLE con movimiento dice qué cambiar',()=>{
+  const [a]=serie([0]), mal=Buffer.alloc(TAM,50+Math.ceil(TOLERANCIA[0]))
+  assert.throws(()=>revisar([a],[mal],[escena(0,1)]),e=>{
+    assert.match(e.message,/otra velocidad, otro tipo de movimiento u otra imagen/)
+    assert.match(e.ingles,/Scene e0.*another velocidad, another tipo of movimiento or another image/)
+    return e.codigo==='IMAGEN_DETALLE'
+  })
+  assert.throws(()=>revisar([a],[mal]),e=>/render again/.test(e.ingles) && !/velocidad/.test(e.ingles+e.message))
+})
 
 const PINTAR={
   lisa(c,w,h) {
@@ -48,122 +112,61 @@ function pintada(nombre,w,h) {
   })()
 }
 
-// Se acerca a velocidad por ciento por segundo. Lo más lento que admite un guion es 1.
+// Se acerca a velocidad por ciento por segundo.
 const vacio=()=>[]
 const lenta={nombre:'lenta',version:1,ejemplo:{pinta:'lisa',velocidad:1},
-  esquema:{type:'object',additionalProperties:false,required:['pinta','velocidad'],properties:{pinta:{type:'string'},velocidad:{type:'number'}}},
+  esquema:{type:'object',additionalProperties:false,required:['pinta','velocidad'],
+    properties:{pinta:{type:'string'},velocidad:{type:'number'}}},
   componer:{horizontal:vacio,vertical:vacio},
   dibujar(ctx,f,textos,{escena,linea}) {
-    const {width:w,height:h}=ctx.canvas, k=(1+escena.parametros.velocidad/100)**((f-escena.inicio)/linea.fps)
-    ctx.imageSmoothingQuality='medium'
-    ctx.drawImage(pintada(escena.parametros.pinta,w*1.25,h*1.25),(w-w*k)/2,(h-h*k)/2,w*k,h*k)
+    const {pinta,velocidad}=escena.parametros
+    const {width:w,height:h}=ctx.canvas, k=(1+velocidad/100)**((f-escena.inicio)/linea.fps)
+    ctx.imageSmoothingQuality='high'
+    ctx.drawImage(pintada(pinta,w*1.25,h*1.25),(w-w*k)/2,(h-h*k)/2,w*k,h*k)
   }}
 const con=orden=>Object.fromEntries([lenta,imagen].map(m=>
   [m.nombre,{...m,dibujar:(ctx,f,...resto)=>m.dibujar(ctx,orden(f),...resto)}]))
 
-// Pasa o no pasa un tramo de cuadros, y cuántos pares quedan sin ordenar.
-function revisar(firmas,vista,desde,hasta,columnas,fps) {
-  let i=desde
-  const control=comparar({siguiente:()=>firmas[i++]},hasta-desde,columnas,fps)
-  try {
-    vista.slice(desde,hasta).forEach(control.recibir)
-    control.terminar()
-    return {sinOrden:control.sinOrden}
-  } catch(e) { return {codigo:e.codigo} }
-}
-
 for (const formato of Object.keys(FORMATOS)) for (const fps of [30,60])
-test(formato+' a '+fps+' fps: el orden se controla con la imagen en movimiento lento',async t=>{
+test(formato+' a '+fps+' fps: orden en un video con movimiento lento',async t=>{
   mkdirSync('build',{recursive:true})
   const raiz=mkdtempSync('build/orden-')
   t.after(()=>rmSync(raiz,{recursive:true,force:true}))
-  const {ancho,alto}=FORMATOS[formato], casos=[['detalle',1],['degradado',1],['lisa',4*fps/30],['lisa',1]]
+  const {ancho,alto}=FORMATOS[formato]
   writeFileSync(raiz+'/foto.png',pintada('detalle',ancho,alto).encodeSync('png'))
+  // La lisa va a la velocidad que corre el borde más de medio píxel por cuadro.
+  const casos=[['detalle',1],['degradado',1],['lisa',fps/7.5]]
   const [l]=await chequear({version:1,fps,total:0,salidas:[salidaDe(formato)],escenas:[
-    ...casos.map(([pinta,velocidad])=>({id:pinta+velocidad,anim:'lenta',voz:[],ventana:48000,parametros:{pinta,velocidad}})),
+    ...casos.map(([pinta,velocidad])=>({id:pinta,anim:'lenta',voz:[],ventana:48000,parametros:{pinta,velocidad}})),
     {id:'quieta',anim:'imagen',voz:[{toma:'a',frase:'uno dos'}],ventana:48000,parametros:{imagen:'foto'}}
   ]},{modulos:con(f=>f),imagenes:{foto:raiz+'/foto.png'},
     palabras:{a:[{palabra:'uno',inicio:0,fin:24000},{palabra:'dos',inicio:24000,fin:48000}]}})
+  for (const e of l.escenas) e.movimiento=e.id!=='quieta'
 
-  // En la primera mitad de cada escena, dos cuadros seguidos intercambiados. En
-  // la segunda, uno repetido. En la quieta, el subtítulo cambia un cuadro tarde.
-  const medio=fps/2, cambio=Math.floor(medio/2), repetido=medio+cambio
+  // En detalle se congelan 10 cuadros, en la lisa se cambian dos seguidos y en la
+  // quieta el subtítulo cambia un cuadro tarde.
+  const medio=fps/2
   const malo=f=>{
-    const n=f%fps
-    if (f>=casos.length*fps) return n===medio?f-1:f
-    return n===cambio?f+1:n===cambio+1||n===repetido?f-1:f
+    const n=f%fps, base=f-n
+    return [n>=medio && n<medio+10?medio-1:n,n,n===medio?n+1:n===medio+1?medio:n,n===medio?n-1:n][base/fps]+base
   }
-  const leidas={}
-  for (const [nombre,orden] of [['bueno',f=>f],['malo',malo]]) {
+  async function render(nombre,orden) {
     const dir=raiz+'/'+nombre
     mkdirSync(dir)
     await componer(l,dir,{modulos:con(orden)})
-    leidas[nombre]=[]
-    await vistas(dir+'/salida.part.mp4',formato,b=>leidas[nombre].push(Buffer.from(b)))
-    assert.equal(leidas[nombre].length,(casos.length+1)*fps)
+    return dir+'/salida.part.mp4'
   }
-  const referencia=lector(raiz+'/bueno/firmas.bin'), firmas=l.escenas.flatMap(e=>
-    Array.from({length:e.fin-e.inicio},()=>referencia.siguiente()))
+  const {orden}=await verificar(await render('bueno',f=>f))
+  t.diagnostic(JSON.stringify(orden))
+  assert.deepEqual(orden.map(o=>[o.escena,o.verificado]),[['detalle',true],['degradado',false],['lisa',true]])
+
+  const vista=[], mp4=await render('malo',malo)
+  await vistas(mp4,formato,b=>vista.push(Buffer.from(b)))
+  const referencia=lector(raiz+'/bueno/firmas.bin'), firmas=vista.map(()=>referencia.siguiente())
   referencia.cerrar()
-
-  // Cuánto más lejos queda el vecino que el cuadro propio. Menos de 1 es rechazo.
-  function margen(vista,f,desde,hasta,cambia) {
-    let menor={margen:Infinity}
-    for (let j=Math.max(desde,f-vecinos(fps));j<Math.min(hasta,f+vecinos(fps)+1);j++) {
-      const {peor,costo,ajeno}=parecido(firmas[f],firmas[j],vista[f],cambia)
-      if (peor>DISTINTO && ajeno/costo<menor.margen) menor={margen:ajeno/costo,f:f-desde,j:j-desde,costo,ajeno}
-    }
-    return menor
+  for (const e of l.escenas.filter(e=>e.id!=='degradado')) {
+    const tramo=lista=>lista.slice(e.inicio,e.fin)
+    assert.throws(()=>revisar(tramo(firmas),tramo(vista),e.movimiento?[escena(0,fps)]:[],fps,ancho/8),
+      e2=>{ t.diagnostic(e.id+' '+e2.message); return /^IMAGEN_(ORDEN|DETALLE)$/.test(e2.codigo) },e.id)
   }
-  const {bueno,malo:mala}=leidas, tramo=(v,a,b)=>revisar(firmas,v,a,b,ancho/8,fps)
-  const fallas=[], exigir=(ok,...que)=>{ if (!ok) fallas.push(que.join(' ')) }
-  let pares=0
-  for (const [i,{id,inicio,fin}] of l.escenas.entries()) {
-    const corte=inicio+medio, cuadros=Array.from({length:fps},(_,n)=>inicio+n)
-    const alterados=cuadros.filter(f=>malo(f)!==f)
-    for (const cambia of [0,1,2,3]) t.diagnostic([formato,fps,id,'corte '+cambia,
-      'peor bueno '+JSON.stringify(cuadros.map(f=>margen(bueno,f,inicio,fin,cambia)).sort((p,q)=>p.margen-q.margen)[0]),
-      'mejor malo '+Math.max(...alterados.map(f=>margen(mala,f,inicio,fin,cambia).margen)).toFixed(3)].join(' | '))
-    const bien=tramo(bueno,inicio,fin)
-    // Límite conocido: con bordes nítidos sobre un fondo liso que se corren menos de
-    // medio píxel por cuadro, x264 deja un video bueno más parecido al vecino. Se mide
-    // y no se exige que pase.
-    if (id!=='lisa1') exigir(!bien.codigo,id,bien.codigo)
-    pares+=bien.sinOrden??0
-    t.diagnostic(id+' bueno '+JSON.stringify(bien))
-    if (i===casos.length) {
-      assert.match(tramo(mala,inicio,fin).codigo,/^IMAGEN_/)
-      assert.ok(margen(mala,corte,inicio,fin,CAMBIA).margen<1)
-      continue
-    }
-    // El cambiado con el que sigue y el repetido con el anterior.
-    for (const [a,b,f] of [[inicio,corte,inicio+cambio+1],[corte,fin,inicio+repetido]]) {
-      const r=tramo(mala,a,b)
-      const salto=firmas[f].subarray(0,CELDAS).reduce((m,v,k)=>Math.max(m,Math.abs(v-firmas[f-1][k])),0)
-      t.diagnostic(id+' alterado, salto '+salto+' '+JSON.stringify(r))
-      exigir(r.codigo || salto<=DISTINTO && r.sinOrden>0,id,'alterado pasa')
-      if (id==='detalle1' || i===2) exigir(salto>DISTINTO,id,'salto',salto)
-    }
-  }
-  assert.deepEqual(fallas,[])
-  if (formato==='horizontal' && fps===30)
-    assert.ok((await verificar(raiz+'/bueno/salida.part.mp4')).sinOrden>=pares)
-})
-
-test('un par que no se puede ordenar queda contado',()=>{
-  const cuadro=(...celdas)=>{
-    const b=Buffer.alloc(TAM,50)
-    celdas.forEach((v,i)=>b[i*40]+=v)
-    return b
-  }
-  const revisarSerie=(serie,vista=serie)=>revisar(serie,vista,0,serie.length,240,30)
-  const [a,b,c]=[cuadro(),cuadro(2),cuadro(3)]
-  // Iguales no se pueden desordenar. Con 1 a 3 niveles no alcanza para decidir.
-  assert.deepEqual(revisarSerie([a,cuadro(),a]),{sinOrden:0})
-  assert.deepEqual(revisarSerie([a,b,c]),{sinOrden:3})
-  assert.deepEqual(revisarSerie([a,b,c],[b,a,c]),{sinOrden:3})
-  // Una sola celda alcanza, y las que apenas cambian no la tapan.
-  const d=cuadro(4,...Array(60).fill(1)), ruido=cuadro(4)
-  assert.deepEqual(revisarSerie([a,d],[a,ruido]),{sinOrden:0})
-  assert.deepEqual(revisarSerie([a,d],[a,a]),{codigo:'IMAGEN_ORDEN'})
 })
