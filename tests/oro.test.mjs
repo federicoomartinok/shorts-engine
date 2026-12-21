@@ -1,10 +1,13 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { setPriority } from 'node:os'
+import { mkdtempSync,writeFileSync,rmSync } from 'node:fs'
+import { setPriority,tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { createCanvas,loadImage,getTextRenderer } from '@napi-rs/canvas'
 import { hash } from '../scripts/reglas.mjs'
 import { leer } from '../src/leer.mjs'
 import { compilar } from '../src/compilar.mjs'
+import { chequear } from '../src/index.mjs'
 import { dibujante } from '../src/lienzo.mjs'
 import { FORMATOS } from '../src/formatos.mjs'
 import { EN_PRUEBA, salidaDe, MARCAS_DEMO } from './comun.mjs'
@@ -74,19 +77,19 @@ for (const formato of EN_PRUEBA) test(formato+': estado sucio y orden arbitrario
   assert.throws(()=>dibujar(10),/save sin restore/)
 })
 
-import { mkdtempSync,writeFileSync,rmSync } from 'node:fs'
-import { tmpdir } from 'node:os'
-import { join } from 'node:path'
-import { chequear } from '../src/index.mjs'
-
 function paisaje(w,h,dibujo=false) {
   const c=createCanvas(w,h), ctx=c.getContext('2d'), p=ctx.createImageData(w,h)
+  // El sol y el grano crecen con las imágenes de más de 960 px de ancho.
+  const escala=Math.max(1,w/960), columnas=Math.ceil(w/escala)
   let semilla=421
-  for(let y=0;y<h;y++) for(let x=0;x<w;x++) {
+  const ruido=Array.from({length:columnas*Math.ceil(h/escala)},()=>{
     semilla=(Math.imul(1664525,semilla)+1013904223)>>>0
+    return semilla>>>24===0?12:0
+  })
+  for(let y=0;y<h;y++) for(let x=0;x<w;x++) {
     const u=Math.floor(x*256/w), v=Math.floor(y*256/h)
-    const grano=semilla>>>24===0?12:0
-    const sol=(x-(w*3>>2))**2+(y-(h*3>>3))**2<72**2
+    const grano=ruido[Math.floor(y/escala)*columnas+Math.floor(x/escala)]
+    const sol=(x-(w*3>>2))**2+(y-(h*3>>3))**2<(72*escala)**2
     const onda=n=>Math.abs((n&31)-16)
     const cresta=dibujo?0:onda(u*3)>>2
     const cerro=v>110+(Math.abs(u-82)>>1)+cresta
@@ -109,7 +112,7 @@ test('imagen: paisajes y transparencia',async t=>{
   const dir=mkdtempSync(join(tmpdir(),'oro-'))
   t.after(()=>rmSync(dir,{recursive:true,force:true}))
   const imagenes={}
-  for(const [id,...args] of [['ancha',960,540],['alta',540,960],['dibujo',640,640,true]]) {
+  for(const [id,...args] of [['ancha',2400,1350],['alta',540,960],['dibujo',640,640,true]]) {
     imagenes[id]=join(dir,id+'.png')
     writeFileSync(imagenes[id],paisaje(...args))
   }

@@ -85,7 +85,7 @@
   },
   {
     "ruta": "tests/oro/win32-x64/imagen/horizontal-ancha.png",
-    "sha256": "89e0a91d1f6056ab18a5827303de2c70ed5f3dbfb6c33133468fd7bf17af3298",
+    "sha256": "e066afca221b5f81e27bd40a3453d71da19b22b205473cdc1394fdf18c6af616",
     "spdx": "Apache-2.0",
     "origen": "Paisaje sintético de tests/oro.test.mjs (horizontal-ancha)"
   },
@@ -103,7 +103,7 @@
   },
   {
     "ruta": "tests/oro/win32-x64/imagen/vertical-ancha.png",
-    "sha256": "dbb537531b23b5ed139c14e4a48bfd351d789f8f4e71189fd4d3b2076518a55a",
+    "sha256": "0377b9bc65d469190c087161220d85cbddca79dea83d34044f89fe8cc5fc67f5",
     "spdx": "Apache-2.0",
     "origen": "Paisaje sintético de tests/oro.test.mjs (vertical-ancha)"
   },
