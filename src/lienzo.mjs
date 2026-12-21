@@ -33,6 +33,7 @@ export async function comprobar(l,modulos=MODULOS,signal,originales) {
     try {
       validar(e,disposiciones[i],declarados)
     } catch(err) {
+      if (err.codigo==='SOLAPE') throw acortar(modulos,campos,err,l,e,disposiciones[i],originales?.[i],rec,validar)
       if (!deAjuste(err)) throw err
       // Solo en caso de error, aislar cada texto para que un bloque demasiado
       // grande no oculte los siguientes con solapes secundarios.
@@ -83,6 +84,8 @@ export async function comprobar(l,modulos=MODULOS,signal,originales) {
     const vistos = new Set()
     for (let f=desde;f<hasta;f++) {
       const cajas = []
+      // De quién es cada caja, para decir con qué choca.
+      const duenos = []
       if (declarados) declarados[f] = []
       for (const t of textos) {
         if (!visible(t,f)) continue
@@ -105,16 +108,33 @@ export async function comprobar(l,modulos=MODULOS,signal,originales) {
         if (t.rect) propias.push({...t.rect})
         for (const p of propias) {
           if (p.a<x0 || p.b>x1 || p.c<y0 || p.d>y1) fallo('TEXTO_DESBORDA')
-          if (cajas.some(r=>pisa(p,r))) fallo('SOLAPE')
+          const otra = cajas.findIndex(r=>pisa(p,r))
+          if (otra>=0) fallo('SOLAPE',{con:duenos[otra]})
         }
         cajas.push(...propias)
+        duenos.push(...propias.map(()=>t.id))
       }
     }
   }
 }
 
-// Probar prefijos con la misma fuente, cortes, rebote, sello y marcador.
-function orientar(modulos,campos,id,l,e,original,rec,validar) {
+// De los dos textos encimados, el que haya que recortar menos. Sin ninguno que
+// salga del guion y alcance, el error queda como estaba.
+function acortar(modulos,campos,err,l,e,textos,original,rec,validar) {
+  const [{id,con,cuadro}] = err.errores
+  if (!campos || !con) return err
+  const opciones = [[id,con],[con,id]].map(([uno,otro])=>{
+    const pista=orientar(modulos,campos,uno,l,e,original,rec,validar,otro)
+    return pista?.entran>0 && pista.entran<pista.letras && {id:uno,con:otro,pista}
+  }).filter(Boolean).sort((a,b)=>b.pista.entran/b.pista.letras-a.pista.entran/a.pista.letras)
+  if (!opciones.length) return err
+  const [{id:uno,con:otro,pista}] = opciones
+  return errorTexto(l,e,uno,cuadro,'SOLAPE',{con:otro,...pista})
+}
+
+// Probar prefijos con la misma fuente, cortes, rebote, sello y marcador, y con
+// el texto contra el que choca.
+function orientar(modulos,campos,id,l,e,original,rec,validar,otro) {
   const clave=campos[id]
   const i=Number(/^subtitulo-(\d+)$/.exec(id)?.[1])
   const sub=campos.subtitulos ? e.subtitulos[i] : undefined
@@ -125,10 +145,12 @@ function orientar(modulos,campos,id,l,e,original,rec,validar) {
   function entra(n) {
     const texto=letras.slice(0,n).join('').trimEnd()
     if (!texto) return true
-    const escena=clave ? {...e,parametros:{...e.parametros,[clave]:texto},subtitulos:[]}
+    // El otro texto puede ser un subtítulo: entonces se quedan los que hay.
+    const escena=clave ? {...e,parametros:{...e.parametros,[clave]:texto},
+      subtitulos:otro?.startsWith('subtitulo-') ? e.subtitulos : []}
       : {...e,subtitulos:[{...sub,texto}]}
     const textos=disponer(l,escena,rec,modulos).filter(t=>
-      t.id===(clave?id:'subtitulo-0') || t.id==='sello' || t.id.startsWith('marcador-'))
+      t.id===(clave?id:'subtitulo-0') || t.id===otro || t.id==='sello' || t.id.startsWith('marcador-'))
     try { validar(escena,textos,undefined,sub?.inicio,sub?.fin); return true }
     catch(err) {
       if (deAjuste(err) || err.codigo==='SOLAPE') return false

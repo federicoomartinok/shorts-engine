@@ -240,9 +240,13 @@ const etiquetas={salida:'Output',escena:'Scene',imagen:'Image',campo:'Field',tom
 
 const instante=(f,fps)=>f+' ('+(f/fps).toFixed(3)+' s)'
 const citar=v=>v===undefined?'the end of the text':'“'+v+'”'
+const PARTES={etiqueta:'the label',texto:'the title',sello:'the verdict stamp'}
+const parte=id=>PARTES[id]??(id.startsWith('marcador-')?'the score counter':
+  id.startsWith('subtitulo-')?'a caption':id)
+
 function guia(codigo,d) {
   if (d.entran!==undefined)
-    return d.letras+' characters, about '+d.entran+' fit depending on the letters.'+
+    return (d.con?'It overlaps '+parte(d.con)+'. ':'')+d.letras+' characters, about '+d.entran+' fit depending on the letters.'+
       (d.larga?' The first word is too long.':'')+
       (d.bajar?' Lower subtitulos.palabras.':' Shorten the text.')
   if(codigo==='VOLUMEN_INVALIDO' && !Number.isFinite(d.lufs))
@@ -350,7 +354,7 @@ export function errorTexto(l,e,id,f,codigo,d={}) {
   if (codigo==='TEXTO_NO_SE_VE' && e.parametros?.placa===false)
     d.consejo=' Remove "placa": false from this scene.'
   const origen=codigo==='TEXTO_POR_OTRO_CAMINO'?{texto:id}:{id}
-  const pista=d.entran===undefined?'':' '+d.campo+' ('+d.letras+' letras, entran unas '+d.entran+' según las letras).'+
+  const pista=d.entran===undefined?'':(d.con?' con '+d.con:'')+' '+d.campo+' ('+d.letras+' letras, entran unas '+d.entran+' según las letras).'+
     (d.larga?' La primera palabra es demasiado larga.':'')+(d.bajar?' Bajá subtitulos.palabras.':'')
   return error(codigo,{salida:l.salida,escena:e.id,...origen,cuadro:f,fps:l.fps,...d},
     l.salida+' '+e.id+' '+(origen.texto===undefined?id:'"'+id+'"')+' cuadro '+f+' '+codigo+detalle+pista)
