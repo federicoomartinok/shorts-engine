@@ -216,6 +216,17 @@ test('si la salida es un archivo, lo dice y sale con 1',t=>{
   assert.deepEqual(correr(['render','mi vídeo'],{cwd,antes:SIN_PROCESOS}),falla(join(dir,'build')))
 })
 
+test('si la salida queda por adentro de un archivo, nombra el archivo y sale con 1',t=>{
+  const {cwd}=proyecto(t)
+  writeFileSync(join(cwd,'salida'),'x')
+  const falla={status:1,stdout:'',stderr:TONOS+'DESTINO_ES_ARCHIVO: The output path '+join(cwd,'salida')+
+    ' is a file, not a folder. Choose a folder with --out.\n'}
+  for(const out of ['salida/sub','salida/sub/más'])
+    assert.deepEqual(correr(['render','mi vídeo','--out',out],{cwd,antes:SIN_PROCESOS}),falla)
+  // Control: una carpeta que todavía no existe pasa este control y sigue hasta FFmpeg.
+  assert.equal(correr(['render','mi vídeo','--out','nueva/sub'],{cwd,env:{MOTOR_FFMPEG:'inexistente'}}).status,2)
+})
+
 // Como en Linux cuando el proceso ya corre con un nice mayor que 10.
 const prioridad=codigo=>`
   const os=process.getBuiltinModule('node:os')

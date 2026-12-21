@@ -2,7 +2,7 @@
 // El comando shorts-engine. El motor se usa por su API pública; de errores.mjs
 // salen el catálogo y los códigos de salida, los mismos de la demo.
 import { readFileSync,readdirSync,statSync } from 'node:fs'
-import { join,resolve } from 'node:path'
+import { dirname,join,resolve } from 'node:path'
 import { carpetaImagenes } from './imagenes.mjs'
 import { setPriority } from 'node:os'
 import { parseArgs } from 'node:util'
@@ -50,6 +50,18 @@ function lugar(mensaje,texto) {
 }
 
 const hayCarpeta=ruta=>statSync(ruta,{throwIfNoEntry:false})?.isDirectory()===true
+
+// El archivo que la ruta atraviesa o nombra: el primer tramo que existe, si no es
+// una carpeta.
+function archivoEnRuta(ruta) {
+  let dato
+  // Linux responde ENOTDIR por adentro de un archivo; Windows, que no existe.
+  try { dato=statSync(ruta,{throwIfNoEntry:false}) }
+  catch(e) { if(e.code!=='ENOTDIR') throw e }
+  if(dato) return dato.isDirectory()?undefined:ruta
+  const padre=dirname(ruta)
+  if(padre!==ruta) return archivoEnRuta(padre)
+}
 
 // De cada toma, su archivo en voz/.
 function leerVoces(ruta,guion) {
@@ -130,8 +142,8 @@ async function ejecutar({orden,carpeta,out},signal) {
   if(orden==='render' && !voces && !grabacion) linea(TONOS)
   opciones.grabacion=grabacion
   opciones[carpetaImagenes]=join(carpeta,'imagenes')
-  if(out && statSync(out,{throwIfNoEntry:false})?.isDirectory()===false)
-    throw error('DESTINO_ES_ARCHIVO',{destino:out})
+  const archivo=out && archivoEnRuta(out)
+  if(archivo) throw error('DESTINO_ES_ARCHIVO',{destino:archivo})
   if(orden==='check') {
     await chequear(escenas,{...opciones,palabras,voces})
     console.log('Check passed.')

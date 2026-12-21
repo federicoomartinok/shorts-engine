@@ -4,6 +4,8 @@
 
 - Slow motion over smooth areas no longer fails with a false `IMAGEN_ORDEN`. The render report adds `sinOrden`, the pairs of nearby frames too similar to check their order.
 
+- MP3 recordings below 32 kHz written by FFmpeg are no longer placed up to 66 ms late. An `--out` that runs through a file now says which file. `check` rejects spaces the font cannot draw, such as U+3000. The first failed render of a new folder no longer warns about the approval file. The `loudnorm` event reports the peak of the final mix.
+
 - `anim: "imagen"` can fill the frame with `"modo": "llena"`, keep the part marked in `proteger` visible and use another image per format with `vertical` and `horizontal`.
 
 - Existing projects using `subtitulos.palabras` may see different subtitle breaks to avoid leaving short words at the end of a block.
