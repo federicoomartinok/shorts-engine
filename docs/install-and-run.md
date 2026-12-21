@@ -1,0 +1,22 @@
+# Install and run
+
+Needs [Node.js](https://nodejs.org) 22+, plus FFmpeg with `libx264` and FFprobe, on your `PATH` or named in `MOTOR_FFMPEG` and `MOTOR_FFPROBE`. It is tested with FFmpeg 9.1 on Windows x64 and Linux x64 (CI runs both). The audio is AAC at 192 kbit/s in ABR mode (`-aac_rc abr`). In FFmpeg 9.1 the default mode can hang after digital silence in mono audio, and the fast coder clips loud low voices; ABR did neither in our measurements. If your FFmpeg does not list `aac_rc`, the engine uses its normal AAC coder; those versions were not measured, and the verification and the timeout still apply. The engine does not ship or install FFmpeg.
+
+```sh
+git clone https://github.com/federicoomartinok/shorts-engine
+cd shorts-engine
+npm ci
+npm test
+npm run demo
+```
+
+| Script | What it does |
+|---|---|
+| `npm run demo` | renders and verifies the demo, then prints the approved MP4 paths |
+| `npm test` | runs the whole test suite (one file at a time) |
+| `npm run check` | repository rules: privacy, file sizes, licenses, asset hashes, commit messages |
+| `npm run diagrama` | rebuilds the diagram above from `scripts/diagrama.mjs` |
+
+During the initial checks, Ctrl+C stops the demo immediately, before it holds a lock. After the checks, the demo cancels work, releases its lock and exits with code 130. CI sends SIGINT on Linux. On Windows, Node cannot send a console Ctrl+C with `process.kill`, so the test emits the SIGINT event in the demo process.
+
+Each process has an inactivity timeout of 30 s; change it in milliseconds with `MOTOR_PLAZO_MS`. The render runs at low priority and needs about 1 GB of free memory. If the demo or the `shorts-engine` command stops, the exit code says why: `2` for a missing FFmpeg or encoder (`ENTORNO`, `CODIFICADOR`), `3` for a PC problem such as low memory, `130` for cancellation, `1` for anything else.

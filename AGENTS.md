@@ -1,2 +1,2 @@
-Follow [Making a video with someone](README.md#making-a-video-with-someone) for video projects.
+Follow [Making a video with someone](docs/making-a-video.md) for video projects.
 Read [CLAUDE.md](CLAUDE.md) for repository rules and verification.
