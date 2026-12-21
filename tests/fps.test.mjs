@@ -6,7 +6,6 @@ import { pathToFileURL } from 'node:url'
 import { setPriority } from 'node:os'
 import { leer, validar } from '../src/leer.mjs'
 import { compilar } from '../src/compilar.mjs'
-import { trabajo } from '../src/trabajo.mjs'
 import { componer } from '../src/componer.mjs'
 import { proceso } from '../src/proceso.mjs'
 import { inspeccionar, pistas, publicar, sincronia } from '../src/verificar.mjs'
@@ -15,7 +14,7 @@ import { preparar } from '../src/tarjeta.mjs'
 import { comparar, vecinos, TAM, DISTINTO } from '../src/firma.mjs'
 import { frases, desvioMaximo } from '../src/voz.mjs'
 import { FPS, porCuadro } from '../src/reloj.mjs'
-import { salidaDe, solo, copia, otraImagen } from './comun.mjs'
+import { salidaDe, solo, copia, otraImagen, trabajo } from './comun.mjs'
 
 setPriority(10)
 
