@@ -21,7 +21,7 @@ Use [test-design](.agents/skills/test-design/SKILL.md) to choose a test and [ver
 If the engine differs from a reference, treat it as an engine bug. Ask if references conflict or one needs to change.
 
 - Test what you changed once. The whole suite runs once, at the end, and CI is what runs it.
-- Do not rerun or measure again what already passed, unless asked.
+- Do not rerun or measure again what already passed, unless asked or a skill step requires it.
 - Do what was asked and list anything else separately.
 - For a bug that is hard to reproduce or a risky change, check everything you need to.
 
