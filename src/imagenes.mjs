@@ -83,15 +83,19 @@ export async function cargarImagenes(datos,modulos=MODULOS,rutas={},dir) {
   const usadas=new Map(), errores=[]
   let encontrar,lector
   for (const {id,anim,parametros} of datos.escenas) {
-    const imagen=modulos[anim].imagen?.(parametros)
-    if (imagen===undefined) continue
-    encontrar??=dir ? buscar(dir) : nombre=>({ruta:Object.hasOwn(rutas,nombre)?rutas[nombre]:undefined})
-    if (!usadas.has(imagen)) {
-      usadas.set(imagen,await leer(encontrar(imagen),lector??=new Image()))
-      await new Promise(setImmediate)
+    const nombre=formato=>modulos[anim].imagen?.(parametros,formato)
+    const distintas=nombre('horizontal')!==nombre('vertical')
+    // Una vez por imagen, aunque la usen varias salidas.
+    for (const [imagen,formato] of new Map(datos.salidas.map(s=>[nombre(s.formato),s.formato]))) {
+      if (imagen===undefined) continue
+      encontrar??=dir ? buscar(dir) : nombre=>({ruta:Object.hasOwn(rutas,nombre)?rutas[nombre]:undefined})
+      if (!usadas.has(imagen)) {
+        usadas.set(imagen,await leer(encontrar(imagen),lector??=new Image()))
+        await new Promise(setImmediate)
+      }
+      const {codigo,...detalle}=usadas.get(imagen)
+      if (codigo) errores.push(diagnostico(codigo,{escena:id,imagen,...(distintas && {formato}),...detalle}))
     }
-    const {codigo,...detalle}=usadas.get(imagen)
-    if (codigo) errores.push(diagnostico(codigo,{escena:id,imagen,...detalle}))
   }
   if (errores.length) throw conjunto(errores)
   if (usadas.size) {
@@ -102,6 +106,6 @@ export async function cargarImagenes(datos,modulos=MODULOS,rutas={},dir) {
 }
 
 export function imagenDe(linea,modulo,escena) {
-  const nombre=modulo.imagen?.(escena.parametros)
+  const nombre=modulo.imagen?.(escena.parametros,linea.formato)
   if (nombre!==undefined) return abrir(archivos.get(linea.imagenes[nombre]))
 }

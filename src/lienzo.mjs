@@ -1,4 +1,4 @@
-import { conjunto, deAjuste, error, errorTexto } from './errores.mjs'
+import { conjunto, deAjuste, diagnostico, error, errorTexto } from './errores.mjs'
 import { createCanvas } from '@napi-rs/canvas'
 import { FORMATOS, MARCA, colores } from './formatos.mjs'
 import { recursos, caja, trozos, visible } from './texto.mjs'
@@ -29,8 +29,7 @@ export async function comprobar(l,modulos=MODULOS,signal,originales) {
   l.escenas.forEach((e,i)=>{
     const modulo=modulos[e.anim]
     const {campos}=modulo.componer[l.formato]
-    const problema=modulo.ajuste?.(l,e)
-    if (problema) errores.push(problema)
+    errores.push(...modulo.ajuste?.(l,e,disposiciones[i],rec)??[])
     try {
       validar(e,disposiciones[i],declarados)
     } catch(err) {
@@ -48,10 +47,34 @@ export async function comprobar(l,modulos=MODULOS,signal,originales) {
         }
       }
     }
+    if (modulo.region) errores.push(...revisarRegion(modulo,e,disposiciones[i]))
   })
   if (errores.length) throw conjunto(errores)
   await comparar(l,lienzo,declarados)
   await comprobarVisibles(l,lienzo,disposiciones,signal)
+
+  // La región que el módulo protege, cuadro por cuadro: entera en la zona segura
+  // y sin textos ni placas encima. Cada problema sale una vez, en su primer cuadro.
+  function revisarRegion(modulo,e,textos) {
+    const problemas=new Map()
+    for (let f=e.inicio;f<e.fin;f++) {
+      const r=modulo.region(f,textos,{linea:l,escena:e,rec})
+      if (!r) continue
+      if (!problemas.has(r.imagen) && (r.a<x0 || r.b>x1 || r.c<y0 || r.d>y1)) {
+        const largo=(a,b,desde,hasta)=>Math.max(0,Math.min(b,hasta)-Math.max(a,desde))/(b-a)
+        problemas.set(r.imagen,diagnostico('REGION_FUERA',{salida:l.salida,escena:e.id,imagen:r.imagen,
+          cuadro:f,fps:l.fps,formato:l.formato,modo:r.modo,
+          porcentaje:Math.min(99,Math.floor(100*largo(r.a,r.b,x0,x1)*largo(r.c,r.d,y0,y1)))}))
+      }
+      for (const t of textos) {
+        if (problemas.has(t) || !visible(t,f)) continue
+        const cajas=trozos(t,f,e).map(p=>caja(rec.medir(p.texto,t.size),p.x,p.y))
+        if (t.rect) cajas.push(t.rect)
+        if (cajas.some(p=>pisa(p,r))) problemas.set(t,errorTexto(l,e,t.id,f,'REGION_TAPADA').errores[0])
+      }
+    }
+    return problemas.values()
+  }
 
   function validar(e,textos,declarados,desde=e.inicio,hasta=e.fin) {
     const ids = textos.map(t=>t.id)
@@ -155,7 +178,7 @@ export function dibujante(l,modulos=MODULOS) {
     ctx.fillStyle = colores.fondo
     ctx.fillRect(0,0,ancho,alto)
     ctx.fillStyle = colores.tinta
-    modulos[e.anim].dibujar(ctx,f,disposicion,{escena:e,rec,imagen,cache})
+    modulos[e.anim].dibujar(ctx,f,disposicion,{escena:e,linea:l,rec,imagen,cache})
     if (l.marcas.includes(f)) {
       ctx.resetTransform()
       ctx.fillStyle=colores.tinta

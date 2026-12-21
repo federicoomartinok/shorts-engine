@@ -28,6 +28,21 @@ For a still image, put a photo or drawing you own or have permission to use in `
 
 The whole image stays centered. A blurred copy fills any gaps. Aim for 1080 × 1920 or larger in vertical and 1920 × 1080 or larger in horizontal. The title is optional. Place it at the top (`arriba`, default), middle (`centro`) or bottom (`abajo`). Set `placa` to `false` to remove the dark backing behind the title, score and subtitles.
 
+To fill the frame, crop the image with `"modo": "llena"`:
+
+```json
+"parametros": {
+  "imagen": "calle", "titulo": "Una casa, un color",
+  "modo": "llena",
+  "proteger": { "x": 0.3, "y": 0.2, "ancho": 0.25, "alto": 0.4 },
+  "horizontal": { "imagen": "calle-ancha", "modo": "entera" }
+}
+```
+
+- `modo`: `entera` (default) shows the whole image. Use it for diagrams, text or anything that matters up to the edges. `llena` covers the frame without distortion. Use it when what matters is in one part of the image.
+- `proteger`: the part that must stay visible, in fractions from 0 to 1 of the upright image (after EXIF rotation). Required with `llena`. The crop centers it in the free space between the texts. `check` fails if it leaves the safe area or a text covers it, in either mode.
+- `vertical` and `horizontal` replace `imagen`, `modo` and `proteger` in that format. With another `imagen`, `modo` and `proteger` start over. Otherwise the format inherits what it does not name.
+
 `src/modulos.mjs` exports the registry. A module is `{nombre, version, esquema, ejemplo, componer: {horizontal, vertical}, dibujar}`: to add one, create its file and add one line there. The JSON never loads code. The `esquema` (JSON Schema) needs `additionalProperties: false` at the root, and a field that is a point in time is marked with `ancla: true`, only inside `properties` and `items`. The module receives the absolute frame, already resolved; `linea.json` keeps those parameters and the module `version`.
 
 Among the marked fields of one object, `en` is an instant inside the scene, `desde` and `hasta` bound an action, and `sale` is the frame from which it is no longer shown (the end of the scene if missing). After the action ends at `hasta`, what was drawn stays on screen until `sale`. Times out of order give `TIEMPOS_DESORDENADOS`.
