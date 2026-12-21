@@ -1,0 +1,15 @@
+{
+  "honey": [
+    {"palabra": "Honey", "inicio": 0, "fin": 24000},
+    {"palabra": "never", "inicio": 24000, "fin": 48000},
+    {"palabra": "spoils.", "inicio": 48000, "fin": 72000},
+    {"palabra": "Sealed", "inicio": 72000, "fin": 96000},
+    {"palabra": "jars", "inicio": 96000, "fin": 120000},
+    {"palabra": "survive.", "inicio": 120000, "fin": 144000}
+  ],
+  "true": [
+    {"palabra": "That", "inicio": 0, "fin": 24000},
+    {"palabra": "is", "inicio": 24000, "fin": 48000},
+    {"palabra": "true", "inicio": 48000, "fin": 72000}
+  ]
+}

@@ -1,0 +1,7 @@
+{
+  "barco": [
+    {"palabra": "Un", "inicio": 0, "fin": 24000},
+    {"palabra": "barco", "inicio": 24000, "fin": 48000},
+    {"palabra": "pasa", "inicio": 48000, "fin": 72000}
+  ]
+}

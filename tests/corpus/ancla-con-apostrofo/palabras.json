@@ -1,0 +1,8 @@
+{
+  "sun": [
+    {"palabra": "The", "inicio": 0, "fin": 24000},
+    {"palabra": "sun", "inicio": 24000, "fin": 48000},
+    {"palabra": "isn't", "inicio": 48000, "fin": 72000},
+    {"palabra": "yellow", "inicio": 72000, "fin": 96000}
+  ]
+}
