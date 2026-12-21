@@ -104,7 +104,7 @@ export const catalogo = Object.freeze({
   ESQUEMA_ABIERTO:'The module accepts unknown fields. Require an object and disable additional properties.',
   NOMBRE_DISTINTO:'The module declares the name “{nombre}”. Make it match the registration key.',
   CAPA_SIN_DIBUJO:'The animation cannot draw this layer. Remove it or choose a compatible animation.',
-  ANCLA_INVALIDA:'The anchor is invalid. Use seconds, @hello or single quotes for symbols and numbers as in @\'C++\'#2+0.3.',
+  ANCLA_INVALIDA:'The anchor is invalid. Use seconds, @hello or single quotes for symbols and numbers as in @\'C++\'#2+0.3. A leading apostrophe needs quotes: @\'\'cause\'.',
   ANCLA_RECORTADA:'The anchor points to trimmed speech. Choose an earlier word or extend the scene.',
   ANCLA_NO_ENCONTRADA:'The anchor has no matching word. Check the take, spelling and occurrence number.',
   EVENTO_FUERA_DE_ESCENA:'The event falls outside the scene. Keep it within frames {rango} and allow at least one frame.',
@@ -140,7 +140,7 @@ export const catalogo = Object.freeze({
   LIMPIEZA_FALLIDA:'Old files could not be removed. Close open files and check folder permissions.',
 })
 
-export const ayudaAncla = "Usá @cierto o comillas simples para signos y números, como @'C++'#2+0.3"
+export const ayudaAncla = "Usá @cierto o comillas simples para signos y números, como @'C++'#2+0.3. Un apóstrofo al principio va entre comillas: @''cause'"
 const camposEvento={subtitulos:'subtitulo','subtitulos/enfasis':'enfasis','veredicto/en':'veredicto'}
 const evento=d=>d.valor===undefined?d.campo:camposEvento[d.campo]+' '+d.valor
 const ubicar=(d,idioma='frase')=>(d.numero?idioma+' '+d.numero+', ':'')+d.segundo+' s ('+d.toma+' “'+d.comienzo+'”)'

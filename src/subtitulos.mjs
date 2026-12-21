@@ -15,7 +15,9 @@ export const clave = palabra => palabra.toLocaleLowerCase('es').normalize('NFC')
   .replace(SOLO_PUNTUACION,'')
 
 // Las comillas dejan los sufijos de selección y tiempo fuera de la palabra.
-export const ancla = /^@(?:([a-z0-9]+(?:-[a-z0-9]+)*):)?(\p{L}[\p{L}\p{M}]*|'[^'\s]+')(#(?:[1-9]\d*)|\$)?([+-]\d+(?:\.\d+)?)?$/u
+// Dentro, un apóstrofo recto va antes de una letra o cierra la palabra. Sin
+// comillas no puede ir al principio: se confundiría con una sin cerrar.
+export const ancla = /^@(?:([a-z0-9]+(?:-[a-z0-9]+)*):)?(’?\p{L}[\p{L}\p{M}]*(?:['’]\p{L}[\p{L}\p{M}]*)*['’]?|'(?:[^'\s]|'(?=\p{L})|(?<=\p{L}\p{M}*)'(?='))+')(#(?:[1-9]\d*)|\$)?([+-]\d+(?:\.\d+)?)?$/u
 export { ayudaAncla } from './errores.mjs'
 
 // Las palabras de una entrada de la toma, que puede traer varias.
