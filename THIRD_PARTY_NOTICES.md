@@ -10,6 +10,7 @@
 - FFmpeg and FFprobe are external programs from https://ffmpeg.org/. The build with libx264 uses GPL. They are not redistributed.
 - The test PNGs are our own renders under Apache-2.0.
 - The word-time estimate in src/grabacion.mjs rewrites the method of ShortForge (https://github.com/federicoomartinok/shortforge, `cli/lib/cuts.mjs` and `engine/captions.mjs`), Apache-2.0.
+- [test-design](https://github.com/openai/jillclimb/blob/0ebfe1cd020ea3e119eb54b6032e7ad606cece77/.agents/skills/test-design/SKILL.md), Copyright 2026 OpenAI, Apache-2.0. Modified for shorts-engine.
 
 ## FTL obligations
 
