@@ -134,6 +134,12 @@ if(import.meta.main && process.argv[2]==='tiempos') {
   console.log(archivos.join('\n'))
   const tandas=[[archivos.filter(a=>!SOLAS.includes(a)),A_LA_VEZ],[archivos.filter(a=>SOLAS.includes(a)),2]]
     .filter(([a])=>a.length)
+  // En Linux cada archivo anota su CPU al salir (scripts/cpu.mjs).
+  const cpu=resolve(process.env.RUNNER_TEMP??'build','cpu.jsonl')
+  if(process.platform==='linux') {
+    process.env.CPU_REGISTRO=cpu
+    process.env.NODE_OPTIONS=((process.env.NODE_OPTIONS??'')+' --import='+new URL('cpu.mjs',import.meta.url)).trim()
+  }
   const inicio=performance.now()
   const resultados=[]
   for(const t of tandas) resultados.push(await correr(...t))
@@ -141,6 +147,10 @@ if(import.meta.main && process.argv[2]==='tiempos') {
   const {GITHUB_OUTPUT,GITHUB_STEP_SUMMARY,RUNNER_OS}=process.env
   // Lo que tardó cada archivo en esta máquina, para rehacer scripts/tiempos.json.
   for(const [a,s] of resultados.flatMap(r=>r.segundos).sort()) console.log('TIEMPO '+SISTEMAS[COLUMNA]+' '+a+' '+s)
+  if(existsSync(cpu)) for(const [ruta,segundos] of readFileSync(cpu,'utf8').trim().split('\n').map(l=>JSON.parse(l))) {
+    const a=relative(process.cwd(),ruta??'').replaceAll('\\','/')
+    if(archivos.includes(a)) console.log('CPU '+a+' '+Math.round(segundos))
+  }
   // Comprimida: una variable de entorno de Linux no puede pasar de 128 KiB.
   if(GITHUB_OUTPUT) appendFileSync(GITHUB_OUTPUT,'g'+parte+'='+gzipSync(JSON.stringify({parte,total,pruebas})).toString('base64')+'\n')
   if(GITHUB_STEP_SUMMARY) appendFileSync(GITHUB_STEP_SUMMARY,
