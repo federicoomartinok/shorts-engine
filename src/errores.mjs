@@ -1,8 +1,12 @@
 export const catalogo = Object.freeze({
-  IMAGEN_FALTA:'Image missing.{alternativa} Add a JPEG, PNG or WebP file with this name.',
+  IMAGEN_FALTA:'Image missing{destino}.{alternativa} Add a JPEG, PNG or WebP file with this name.',
   IMAGEN_REPETIDA:'Multiple files match: {archivos}. Keep only one.',
   IMAGEN_ILEGIBLE:'Cannot read the complete image. Export it again as JPEG, PNG or WebP.',
   IMAGEN_CHICA:'Image is {ancho} × {alto}. At this aspect ratio use at least {minAncho} × {minAlto} for {formato}.',
+  REGION_FALTA:'modo "llena" crops the image. In {formato}, set proteger to the part that must stay visible.',
+  REGION_INVALIDA:'The proteger region for {formato} must be inside the image and have a size. Use fractions: x + ancho and y + alto up to 1, ancho and alto above 0.',
+  REGION_FUERA:'Only {porcentaje}% of the proteger region is inside the {formato} safe area. Use a smaller region{alternativa} or another image for {formato}.',
+  REGION_TAPADA:'The text covers the proteger region. Move or shorten the text, use a smaller region or another image for this format.',
   IMAGEN_GRANDE:'Image is {ancho} × {alto}. Resize it to at most 64 megapixels.',
   GRABACION_SIN_FRASES:'The script has no phrases for this recording. Remove the recording or add phrases to voz.',
   FUENTES_DE_VOZ:'Keep one voice source and remove the others from this list: {archivos}.',
@@ -146,10 +150,14 @@ const evento=d=>d.valor===undefined?d.campo:camposEvento[d.campo]+' '+d.valor
 const ubicar=(d,idioma='frase')=>(d.numero?idioma+' '+d.numero+', ':'')+d.segundo+' s ('+d.toma+' “'+d.comienzo+'”)'
 const pistas=(d,texto,idioma)=>d.lugares.length?' '+texto+d.lugares.map(l=>ubicar(l,idioma)).join(', ')+'.':''
 const mensajes={
-  IMAGEN_FALTA:d=>d.escena+' IMAGEN_FALTA '+d.imagen,
+  IMAGEN_FALTA:d=>d.escena+' IMAGEN_FALTA '+d.imagen+(d.formato?' en '+d.formato:''),
   IMAGEN_REPETIDA:d=>d.escena+' IMAGEN_REPETIDA '+d.archivos,
   IMAGEN_ILEGIBLE:d=>d.escena+' IMAGEN_ILEGIBLE '+d.imagen,
   IMAGEN_CHICA:d=>d.escena+' IMAGEN_CHICA '+d.imagen+' '+d.ancho+' × '+d.alto+', mínimo '+d.minAncho+' × '+d.minAlto+' en '+d.formato,
+  REGION_FALTA:d=>d.salida+' '+d.escena+' REGION_FALTA '+d.imagen+' en '+d.formato+': modo "llena" recorta, marcá en proteger lo que tiene que verse',
+  REGION_INVALIDA:d=>d.salida+' '+d.escena+' REGION_INVALIDA '+d.imagen+' en '+d.formato+': proteger va en fracciones de 0 a 1, dentro de la imagen y con tamaño',
+  REGION_FUERA:d=>d.salida+' '+d.escena+' cuadro '+d.cuadro+' REGION_FUERA '+d.imagen+' en '+d.formato+': entra el '+d.porcentaje+
+    ' % de la región en la zona segura. Usá una región más chica'+(d.modo==='llena'?', modo "entera"':'')+' u otra imagen para '+d.formato,
   IMAGEN_GRANDE:d=>d.escena+' IMAGEN_GRANDE '+d.imagen,
   GRABACION_SIN_FRASES:()=>'El guion no tiene frases para esta grabación. Sacala o agregá las frases en voz.',
   FUENTES_DE_VOZ:d=>'Dejá una sola fuente y sacá las demás de esta lista: '+d.archivos,
@@ -260,6 +268,8 @@ function guia(codigo,d) {
     valores.vozSeg=voz.toFixed(cifras)
     valores.escenaSeg=escena.toFixed(cifras)
   }
+  if (codigo==='REGION_FUERA') valores.alternativa=d.modo==='llena'?', modo "entera"':''
+  if (codigo==='IMAGEN_FALTA') valores.destino=d.formato?' for '+d.formato:''
   if (codigo==='IMAGEN_FALTA') valores.alternativa=d.archivos?' Convert '+d.archivos+' to JPEG, PNG or WebP.':''
   if (d.faltan) valores.faltan=d.faltan.map(citar).join(', ')
   if (d.despues) {
@@ -325,12 +335,14 @@ export function esquema(e,mensaje,datos) {
   return diagnostico(codigo,info,mensaje)
 }
 
-export const deAjuste = e=>propios.has(e) && ['IMAGEN_CHICA','TEXTO_CHICO','BLOQUE_NO_ENTRA','TEXTO_DESBORDA'].includes(e.codigo)
+export const deAjuste = e=>propios.has(e) && ['IMAGEN_CHICA','REGION_FALTA','REGION_INVALIDA','REGION_FUERA','REGION_TAPADA',
+  'TEXTO_CHICO','BLOQUE_NO_ENTRA','TEXTO_DESBORDA'].includes(e.codigo)
 
 export function errorTexto(l,e,id,f,codigo,d={}) {
   const detalle={
     TEXTO_CHICO:' '+d.size+' px, mínimo '+d.minimo,
     BLOQUE_NO_ENTRA:' '+d.lineas+' renglones, máximo '+d.maximo,
+    REGION_TAPADA:' tapa la región de proteger. Mové o acortá el texto, achicá la región o usá otra imagen para '+l.formato,
     TEXTO_SIN_DECLARAR:' "'+d.texto+'"',
     ESCALA_DESPAREJA:' '+d.sx+' por '+d.sy,
     TEXTO_NO_SE_VE:' cambia el '+d.porcentaje+' % de su tinta'
