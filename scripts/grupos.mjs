@@ -9,55 +9,65 @@ import { gzipSync } from 'node:zlib'
 // sigue de a una.
 const A_LA_VEZ=4
 
-// Miden plazos cortos: corren de a uno, con la máquina libre.
+// Miden plazos cortos: corren aparte, sin renders alrededor.
 export const SOLAS=['tests/comando.test.mjs','tests/guardia.test.mjs','tests/interrumpir.test.mjs','tests/proceso.test.mjs']
 
-// Segundos en Windows de los archivos lentos. Solo sirven para equilibrar.
+// Segundos de los archivos lentos con las máquinas cargadas, promedio de Linux y
+// Windows. Solo sirven para equilibrar.
 const PESOS={
-  'tests/salidas-indicador.test.mjs':68,
-  'tests/master-horizontal.test.mjs':45,
-  'tests/salidas-huellas.test.mjs':66,
-  'tests/master-vertical.test.mjs':45,
-  'tests/candidato-vertical-color.test.mjs':57,
-  'tests/candidato-vertical-audio.test.mjs':33,
-  'tests/candidato-vertical-tonos.test.mjs':55,
-  'tests/salidas.test.mjs':45,
-  'tests/fps.test.mjs':52,
-  'tests/candidato-vertical-imagen.test.mjs':51,
-  'tests/candidato-vertical-corridas.test.mjs':30,
-  'tests/candidato-vertical-lineas.test.mjs':50,
-  'tests/publicado-vertical.test.mjs':48,
-  'tests/texto.test.mjs':48,
-  'tests/candidato-horizontal-color.test.mjs':46,
-  'tests/paquete.test.mjs':42,
-  'tests/candidato-horizontal-tonos.test.mjs':41,
-  'tests/candidato-horizontal-lineas.test.mjs':39,
-  'tests/candidato-horizontal-audio.test.mjs':25,
-  'tests/candidato-horizontal-imagen.test.mjs':38,
-  'tests/candidato-horizontal-corridas.test.mjs':22,
-  'tests/proceso.test.mjs':36,
-  'tests/publicado-horizontal.test.mjs':31,
-  'tests/grabacion.test.mjs':28,
-  'tests/frases.test.mjs':12,
-  'tests/comando.test.mjs':24,
-  'tests/fotos-grandes.test.mjs':17,
-  'tests/registro.test.mjs':12,
+  'tests/candidato-horizontal-color.test.mjs':100,
+  'tests/candidato-vertical-imagen.test.mjs':90,
+  'tests/candidato-vertical-color.test.mjs':90,
+  'tests/candidato-horizontal-imagen.test.mjs':87,
+  'tests/salidas.test.mjs':82,
+  'tests/paquete.test.mjs':81,
+  'tests/salidas-indicador.test.mjs':78,
+  'tests/candidato-horizontal-lineas.test.mjs':78,
+  'tests/publicado-horizontal.test.mjs':76,
+  'tests/publicado-vertical.test.mjs':74,
+  'tests/candidato-vertical-tonos.test.mjs':70,
+  'tests/candidato-vertical-lineas.test.mjs':68,
+  'tests/candidato-vertical-corridas.test.mjs':63,
+  'tests/texto.test.mjs':62,
+  'tests/candidato-vertical-audio.test.mjs':62,
+  'tests/candidato-horizontal-audio.test.mjs':60,
+  'tests/fps.test.mjs':60,
+  'tests/candidato-horizontal-corridas.test.mjs':55,
+  'tests/salidas-huellas.test.mjs':55,
+  'tests/grabacion.test.mjs':51,
+  'tests/master-horizontal.test.mjs':50,
+  'tests/candidato-horizontal-tonos.test.mjs':50,
+  'tests/fps-clips.test.mjs':50,
+  'tests/fotos-grandes.test.mjs':43,
+  'tests/registro.test.mjs':33,
+  'tests/master-vertical.test.mjs':32,
+  'tests/salidas-clips.test.mjs':30,
+  'tests/linea.test.mjs':25,
+  'tests/material.test.mjs':24,
+  'tests/recorte.test.mjs':17,
+  'tests/cuadros.test.mjs':12,
   'tests/volumen.test.mjs':12,
-  'tests/material.test.mjs':10,
-  'tests/linea.test.mjs':9
+  'tests/imagen.test.mjs':10,
+  'tests/frases.test.mjs':10,
+  'tests/memoria.test.mjs':10
 }
-const COMUN=5
-// La parte 1 corre además npm run demo.
-const DEMO=50
+const COMUN=3
+// La parte 1 corre además npm run demo. Los de plazos van juntos en la última.
+const DEMO=80
+const PLAZOS=140
 
 export const descubrir=()=>globSync('**/*.test.{js,cjs,mjs}',{exclude:['node_modules/**','build/**']})
   .map(a=>a.replaceAll('\\','/')).sort()
 
 export function repartir(archivos,total) {
-  const costo=a=>(PESOS[a]??COMUN)*(SOLAS.includes(a) ? 2 : 1)
-  const grupos=Array.from({length:total},(_,i)=>({archivos:[],costo:i ? 0 : DEMO}))
+  const costo=a=>PESOS[a]??COMUN
+  const grupos=Array.from({length:total},()=>({archivos:[],costo:0}))
+  grupos[0].costo=DEMO
+  const solas=archivos.filter(a=>SOLAS.includes(a))
+  grupos.at(-1).archivos.push(...solas)
+  if(solas.length) grupos.at(-1).costo+=PLAZOS
   // De mayor a menor, cada uno al grupo menos cargado.
-  for(const a of archivos.toSorted((x,y)=>costo(y)-costo(x))) {
+  for(const a of archivos.filter(a=>!SOLAS.includes(a)).sort((x,y)=>costo(y)-costo(x))) {
     const g=grupos.reduce((m,g)=>g.costo<m.costo ? g : m)
     g.archivos.push(a)
     g.costo+=costo(a)
@@ -79,7 +89,7 @@ if(import.meta.main) {
   if(!(Number.isInteger(parte) && Number.isInteger(total) && parte>=1 && parte<=total)) throw Error('Uso: grupos.mjs <parte> <total>')
   const archivos=repartir(descubrir(),total)[parte-1]
   console.log(archivos.join('\n'))
-  const tandas=[[archivos.filter(a=>!SOLAS.includes(a)),A_LA_VEZ],[archivos.filter(a=>SOLAS.includes(a)),1]]
+  const tandas=[[archivos.filter(a=>!SOLAS.includes(a)),A_LA_VEZ],[archivos.filter(a=>SOLAS.includes(a)),2]]
     .filter(([a])=>a.length)
   const inicio=performance.now()
   const resultados=tandas.map(t=>correr(...t))
