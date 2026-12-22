@@ -57,6 +57,19 @@ async function medir(m,opciones,{variante,guardar,codificadores={base:[]}}={}) {
     const vistas=await correr(['-i',mp4,'-an','-vf','scale='+w/8+':'+h/8+':flags=area:in_h_chr_pos=128:in_v_chr_pos=128,format=yuv444p','-fps_mode','passthrough','-f','rawvideo','-'])
     const valores=firmas.map((a,f)=>m.diferencias(a,vistas.subarray(f*m.TAM,(f+1)*m.TAM),w/8))
     const y=valores.map(v=>v[0]), peor=Math.max(...y)
+    if (peor>1.55 && process.env.MAPA && nombre==='base') {
+      // Dónde y para qué lado se equivoca la peor región.
+      const f=y.indexOf(peor), a=firmas[f], b=vistas.subarray(f*m.TAM,(f+1)*m.TAM), cols=w/8, filas=h/8
+      let mejor
+      for (let yy=0;yy<filas;yy+=16) for (let xx=0;xx<cols;xx+=16) {
+        const y0=Math.min(yy,filas-16), x0=Math.min(xx,cols-16), e=[]
+        for (let q=y0;q<y0+16;q++) for (let k=x0;k<x0+16;k++) e.push([b[q*cols+k]-a[q*cols+k],a[q*cols+k],k,q])
+        const s2=e.reduce((n,[v])=>n+v*v,0); if (!mejor || s2>mejor.s2) mejor={s2,e,x0,y0}
+      }
+      const es=mejor.e, tipos=await correr(['-i',mp4,'-an','-vf',"select='lte(n,"+(f+1)+")',scale=16:16,showinfo",'-f','null','-']).catch(()=>'')
+      console.log('MAPA cuadro',f,'celda',mejor.x0,mejor.y0,'media',(es.reduce((n,[v])=>n+v,0)/256).toFixed(2),'histograma',JSON.stringify(es.reduce((o,[v])=>(o[v]=(o[v]??0)+1,o),{})))
+      for (let q=0;q<16;q++) console.log('MAPA '+es.slice(q*16,q*16+16).map(([v,a])=>String(v).padStart(3)+'/'+String(a).padEnd(3)).join(' '))
+    }
     salidas[nombre]={y,peor,cuadro:y.indexOf(peor),c:Math.max(...valores.map(v=>Math.max(v[1],v[2]))),bytes:statSync(mp4).size,tiempo}
     rmSync(mp4)
   }
@@ -65,23 +78,19 @@ async function medir(m,opciones,{variante,guardar,codificadores={base:[]}}={}) {
 const r=x=>x.toFixed(2)
 const ys=v=>v.map(x=>r(x[0])).join(' ')
 
-const fps=Number(process.argv[3]), nuevo=await motor('.'), viejo=await motor('m/d4ac021')
+const fps=Number(process.argv[3]), nuevo=await motor('.')
 const textos={corto:'Seeds sleep',una:'Sleep',medio:'Seeds sleep in the ground'}
-const codificadores={base:{},crf14:{args:['-crf','14']},crf12:{args:['-crf','12']},sinmb:{x264:':mbtree=0'},pb1:{x264:':pbratio=1.0'},
-  sinmbpb1:{x264:':mbtree=0:pbratio=1.0'},sinb:{x264:':bframes=0'},aq0:{x264:':aq-mode=0'},animacion:{args:['-tune','animation']},faster:{args:['-preset','faster']}}
+const codificadores={base:{},weightp0:{x264:':weightp=0'},pskip0:{x264:':no-fast-pskip=1'},decimate0:{x264:':no-dct-decimate=1'},
+  nada:{x264:':weightp=0:no-fast-pskip=1:no-dct-decimate=1'},psy0:{x264:':no-psy=1'},deblock0:{x264:':no-deblock=1'},crf8:{args:['-crf','8']},qp16:{args:['-crf','16'],x264:':qcomp=1.0'},
+  scenecut0:{x264:':scenecut=0'},subme6:{x264:':subme=6'},ref1:{x264:':ref=1'},dct8:{x264:':partitions=all'},ultrafast:{args:['-preset','ultrafast']},medium:{args:['-preset','medium']}}
 const suma={}
 function anotar(caso,salidas) {
   console.log(fps+' '+caso+' | '+Object.entries(salidas).map(([n,s])=>n+' '+r(s.peor)+'@'+s.cuadro+' c'+r(s.c)).join(' | '))
   for (const [n,s] of Object.entries(salidas)) { const t=suma[n]??={n:0,pasan:0,peor:0,color:0,bytes:0,ms:0}
     t.n++; t.pasan+=s.peor>1.55; t.peor=Math.max(t.peor,s.peor); t.color=Math.max(t.color,s.c); t.bytes+=s.bytes; t.ms+=s.tiempo }
 }
-const viejos={texto:'#FFF1CB',contorno:'#0B2B30',fondo:'#0B2B30'}
 for (const formato of ['vertical','horizontal']) for (const [cual,texto] of Object.entries(textos)) for (const tamano of ['chico','normal','grande']) {
   const caso=[formato,cual,tamano].join(' '), probar=async(nombre,f)=>{ try { anotar(caso+nombre,await f()) } catch(e) { console.log(fps,caso+nombre,e.codigo??e.stack) } }
   await probar('',()=>medir(nuevo,{fps,texto,formato,estilo:{tamano}},{codificadores}))
-  const una=n=>async(...a)=>({[n]:(await medir(...a)).base})
-  await probar(' suave',()=>una('suave')(nuevo,{fps,texto,formato,estilo:{tamano,entrada:'suave'}}))
-  await probar(' colores',()=>una('colores')(nuevo,{fps,texto,formato,estilo:{tamano,colores:viejos}}))
-  if (tamano==='normal') await probar(' viejo',()=>una('viejo')(viejo,{fps,texto,formato}))
 }
 for (const [n,t] of Object.entries(suma)) console.log('SUMA',fps,n,'casos',t.n,'pasan 1.55:',t.pasan,'peor Y',t.peor.toFixed(3),'peor color',r(t.color),'KB',Math.round(t.bytes/t.n/1000),'ms',Math.round(t.ms/t.n))

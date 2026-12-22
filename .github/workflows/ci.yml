@@ -59,4 +59,4 @@ jobs:
         run: |
           mkdir -p build m/d4ac021
           git archive d4ac021 | tar -x -C m/d4ac021; ln -s "$PWD/node_modules" m/d4ac021/node_modules
-          node scripts/medir.mjs variantes ${{ matrix.fps }}
+          MAPA=1 node scripts/medir.mjs variantes ${{ matrix.fps }}
