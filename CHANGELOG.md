@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Background music no longer covers the voice when a quiet song turns loud, in a pause or under the words: any second more than 3 dB over the level you asked for is turned down smoothly. When a song repeats, the silence at its start is skipped.
+
 - Add background music with `musica.wav`, `musica.m4a` or `musica.mp3` beside `escenas.json`, or pass `musica` to the API. It stays under the voice, rises in pauses of 1.5 s or more, repeats if it is short and fades out at the end. Adjust it with `audio.musica`.
 
 - The frame order check has its own rule for scenes with movement. The render report adds `orden`, with what was compared in each of those scenes, the parts where order could not be checked, and how long a freeze or delay could pass in each part. The command prints it, and `ORDEN_SIN_VERIFICAR` warns about those parts.
