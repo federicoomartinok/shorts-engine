@@ -10,7 +10,7 @@ The script requires `version` (always `1`), `fps`, `salidas` (outputs), `total` 
   A mix still more than 1 LU off target stops the render before encoding.
   The encoded audio must still pass the final loudness and true peak checks.
 - `salidas[]`: `id`, `formato` (`horizontal` or `vertical`) and `zonas`, the margins in pixels (`arriba`, `derecha`, `abajo`, `izquierda`) that the app's buttons cover. The text stays inside the safe area; without `zonas` you get `ZONA_FALTA`.
-- `escenas[]`: `id`, `anim` (`tarjeta`, `imagen` or `dato`), `parametros` (for `tarjeta`: `rotulo`, the label, and `texto`), `voz`, and optionally `ventana` (fixed length in samples), `recortarVoz`, `subtitulos` and `veredicto`.
+- `escenas[]`: `id`, `anim` (`tarjeta`, `imagen`, `dato` or `cierre`), `parametros` (for `tarjeta`: `rotulo`, the label, and `texto`), `voz`, and optionally `ventana` (fixed length in samples), `recortarVoz`, `subtitulos` and `veredicto`.
 - `voz`: the takes of the scene, such as `"voz": [{"toma":"a","frase":"one","pausa":8000},{"toma":"b","frase":"two"}]`. Each take starts after the last word before it plus its `pausa`, in samples at 48 kHz. Take names use lowercase `a`–`z`, digits and hyphens. A silent scene is `"voz": []` with `ventana` and no subtitles.
 
 **Animations and parameters.** Each scene picks its animation with `anim` and passes it `parametros`:
@@ -56,6 +56,14 @@ To fill the frame, crop the image with `"modo": "llena"`:
 ```
 
 `valor` is a text or a number. A number counts up from zero in 0.9 s, or in half of what is left of a short scene, with the separators of `idioma`; `prefijo`, `sufijo` and `decimales` (0 to 3) go with numbers only. Use a text for years. `lugar` is `arriba` (default), `centro` or `abajo`, and `en` is when the block comes in (the start of the scene if missing). The photo takes `imagen`, `modo`, `proteger`, `vertical` and `horizontal` as above.
+
+`cierre` asks a question in up to two lines, with two options and a hint, both optional:
+
+```json
+"parametros": { "imagen": "probe", "pregunta": "WOULD YOU GO?", "opciones": ["Yes", "No"], "indicacion": "Pick one" }
+```
+
+The question comes in at `en` (the start of the scene if missing), and then each option and the hint, 0.4 s apart or closer in a short scene. It takes the photo fields, `lugar` and `fuente` like `dato`.
 
 `src/modulos.mjs` exports the registry. A module is `{nombre, version, esquema, ejemplo, componer: {horizontal, vertical}, dibujar}`: to add one, create its file and add one line there. The JSON never loads code. The `esquema` (JSON Schema) needs `additionalProperties: false` at the root, and a field that is a point in time is marked with `ancla: true`, only inside `properties` and `items`. The module receives the absolute frame, already resolved; `linea.json` keeps those parameters and the module `version`.
 

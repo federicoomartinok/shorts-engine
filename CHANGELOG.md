@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- `anim: "cierre"` closes a video with a question, two options that come in one at a time and an optional hint, over a photo.
+
 - `anim: "dato"` shows a label, a large value and a detail over a photo; a number counts up from zero. `imagen` and `dato` take an optional `fuente`, a credit line at the bottom.
 
 - `"idioma": "en"` in `escenas.json` draws TRUE, FALSE and SCORE. Without it, videos keep CIERTO, FALSO and PUNTOS. The demo is now in English.
