@@ -13,7 +13,7 @@ The script requires `version` (always `1`), `fps`, `salidas` (outputs), `total` 
   `volumen` is its level under speech, in dB relative to the voice (-40 to 0, default -13). `subida` is how many dB it rises in pauses of 1.5 s or more (0 to 12, default 5). `desde` is the second of the file where it starts (default 0).
   A short file repeats with a crossfade and the music fades out at the end of the video.
 - `salidas[]`: `id`, `formato` (`horizontal` or `vertical`) and `zonas`, the margins in pixels (`arriba`, `derecha`, `abajo`, `izquierda`) that the app's buttons cover. The text stays inside the safe area; without `zonas` you get `ZONA_FALTA`.
-- `escenas[]`: `id`, `anim` (`tarjeta` or `imagen`), `parametros` (for `tarjeta`: `rotulo`, the label, and `texto`), `voz`, and optionally `ventana` (fixed length in samples), `recortarVoz`, `subtitulos` and `veredicto`.
+- `escenas[]`: `id`, `anim` (`tarjeta`, `imagen`, `dato` or `cierre`), `parametros` (for `tarjeta`: `rotulo`, the label, and `texto`), `voz`, and optionally `ventana` (fixed length in samples), `recortarVoz`, `subtitulos` and `veredicto`.
 - `voz`: the takes of the scene, such as `"voz": [{"toma":"a","frase":"one","pausa":8000},{"toma":"b","frase":"two"}]`. Each take starts after the last word before it plus its `pausa`, in samples at 48 kHz. Take names use lowercase `a`–`z`, digits and hyphens. A silent scene is `"voz": []` with `ventana` and no subtitles.
 
 **Animations and parameters.** Each scene picks its animation with `anim` and passes it `parametros`:
@@ -83,6 +83,27 @@ The first shot starts with the scene. `en` says when each of the others starts: 
 Each image in `planos` can have its own `movimiento`, which lasts as long as its shot. Then the whole scene uses the frame order check for movement, also in its still shots.
 
 The frame order check covers only part of a real clip: where the picture barely changes, repeats or is noisy, a freeze cannot be told apart from the clip itself. A render with clips gives one `ORDEN_SIN_VERIFICAR` warning per output with the seconds that were not fully checked; the report lists each part.
+
+`imagen` and `dato` take an optional `fuente`: a credit in up to two lines, in the smallest letter size, at the bottom of the safe area. The captions move up to leave room.
+
+`dato` shows a label, a large value and an optional detail over a photo:
+
+```json
+"parametros": {
+  "imagen": "probe", "etiqueta": "THE SHIELD", "valor": 930, "prefijo": "≈ ", "sufijo": " °C",
+  "detalle": "carbon foam", "fuente": "Illustration: your source", "lugar": "arriba", "en": "@shield"
+}
+```
+
+`valor` is a text or a number. A number counts up from zero in 0.9 s, or in half of what is left of a short scene, with the separators of `idioma`; `prefijo`, `sufijo` and `decimales` (0 to 3) go with numbers only. Use a text for years. `lugar` is `arriba` (default), `centro` or `abajo`, and `en` is when the block comes in (the start of the scene if missing). The photo takes `imagen`, `modo`, `proteger`, `vertical` and `horizontal` as above.
+
+`cierre` asks a question in up to two lines, with two options and a hint, both optional:
+
+```json
+"parametros": { "imagen": "probe", "pregunta": "WOULD YOU GO?", "opciones": ["Yes", "No"], "indicacion": "Pick one" }
+```
+
+The question comes in at `en` (the start of the scene if missing), and then each option and the hint, 0.4 s apart or closer in a short scene. It takes the photo fields, `lugar` and `fuente` like `dato`.
 
 `src/modulos.mjs` exports the registry. A module is `{nombre, version, esquema, ejemplo, componer: {horizontal, vertical}, dibujar}`: to add one, create its file and add one line there. The JSON never loads code. The `esquema` (JSON Schema) needs `additionalProperties: false` at the root, and a field that is a point in time is marked with `ancla: true`, only inside `properties` and `items`. The module receives the absolute frame, already resolved; `linea.json` keeps those parameters and the module `version`.
 

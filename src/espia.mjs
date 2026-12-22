@@ -1,7 +1,7 @@
 import { comprobar, conjunto } from './errores.mjs'
 import { errorTexto } from './errores.mjs'
 import { createCanvas } from '@napi-rs/canvas'
-import { caja, escribir, escribiendo, filtrando, trozos, visible } from './texto.mjs'
+import { caja, cajas, conBorde, escribir, escribiendo, filtrando, formato, visible } from './texto.mjs'
 
 const PROTOTIPO = Object.getPrototypeOf(createCanvas(1,1).getContext('2d'))
 
@@ -10,20 +10,24 @@ const PROTOTIPO = Object.getPrototypeOf(createCanvas(1,1).getContext('2d'))
 export function espiar(anotar,dibujar) {
   const {fillText,strokeText} = PROTOTIPO
   PROTOTIPO.fillText = function(texto,x,y) { anotar(this,texto,x,y) }
-  PROTOTIPO.strokeText = function(texto) { anotar(this,texto) }
+  PROTOTIPO.strokeText = function(texto,x,y) { anotar(this,texto,x,y,true) }
   try { return dibujar() }
   finally { Object.assign(PROTOTIPO,{fillText,strokeText}) }
 }
 
 const TOLERANCIA_CAJA = 0.5
 
+// Lo que un contorno puede sobresalir de la letra. Solo el redondeado se queda en
+// la mitad del grosor; los otros llegan más lejos en las puntas.
+const grosor = ctx=>ctx.lineWidth/2*(ctx.lineJoin==='round' ? 1 : ctx.miterLimit)
+
 // La caja donde el texto cae de verdad, con la transformación aplicada.
-function real(ctx,texto,x,y,fallo) {
+function real(ctx,texto,x,y,trazo,fallo) {
   const t = ctx.getTransform()
   const sx = Math.hypot(t.a,t.b), sy = Math.hypot(t.c,t.d)
   if (!(Math.abs(sx-sy)<=1e-6*sx && Math.abs(t.a*t.c+t.b*t.d)<=1e-6*sx*sy && t.a*t.d-t.b*t.c>0))
     fallo('ESCALA_DESPAREJA',{sx:sx.toFixed(3),sy:sy.toFixed(3)})
-  const {a,b,c,d} = caja(ctx.measureText(texto),x,y)
+  const {a,b,c,d} = conBorde(caja(ctx.measureText(texto),x,y),trazo ? grosor(ctx) : 0)
   const puntos = [[a,c],[b,c],[a,d],[b,d]].map(([px,py])=>[t.a*px+t.c*py+t.e,t.b*px+t.d*py+t.f])
   const xs = puntos.map(p=>p[0]), ys = puntos.map(p=>p[1])
   return {a:Math.min(...xs),b:Math.max(...xs),c:Math.min(...ys),d:Math.max(...ys)}
@@ -38,13 +42,13 @@ export async function comparar(l,lienzo,declarados) {
     if ((l.imagenes || l.clips) && f===e.inicio) await lienzo.preparar(e)
     const faltan = new Set(declarados[f])
     const error = (id,...args)=>errorTexto(l,e,id,f,...args)
-    espiar((ctx,texto,x,y)=>{
+    espiar((ctx,texto,x,y,trazo=false)=>{
       const id = escribiendo()
       if (id===undefined || ctx!==lienzo.ctx) throw error(texto,'TEXTO_POR_OTRO_CAMINO')
       const fallo = (...args)=>{ throw error(id,...args) }
-      const propios = declarados[f].filter(d=>d.id===id && d.texto===texto)
+      const propios = declarados[f].filter(d=>d.id===id && d.texto===texto && d.trazo===trazo)
       if (!propios.length) fallo('TEXTO_SIN_DECLARAR',{texto})
-      const r = real(ctx,texto,x,y,fallo)
+      const r = real(ctx,texto,x,y,trazo,fallo)
       if (r.a<x0 || r.b>x1 || r.c<y0 || r.d>y1) {
         if (!desbordes.some(d=>d.escena===e.id && d.id===id))
           desbordes.push(error(id,'TEXTO_DESBORDA').errores[0])
@@ -77,19 +81,16 @@ const luma = (d,i)=>0.2126*d[i]+0.7152*d[i+1]+0.0722*d[i+2]
 function lectura(mascara,escena,t,f,parte) {
   const mia = (id,i)=>id===t.id && (parte===undefined || i===parte)
   const {width,height} = mascara.canvas
-  const cajas = trozos(t,f,escena).map(p=>{
-    mascara.font = t.size+'px MotorBold'
-    mascara.textAlign = 'center'
-    return caja(mascara.measureText(p.texto),p.x,p.y)
-  }).filter((_,i)=>mia(t.id,i))
-  const x = Math.max(0,Math.floor(Math.min(...cajas.map(c=>c.a))))
-  const y = Math.max(0,Math.floor(Math.min(...cajas.map(c=>c.c))))
-  const w = Math.min(width,Math.ceil(Math.max(...cajas.map(c=>c.b))))-x
-  const h = Math.min(height,Math.ceil(Math.max(...cajas.map(c=>c.d))))-y
+  formato(mascara,t.size,t.familia)
+  const propias = cajas(t,f,escena,texto=>mascara.measureText(texto)).filter((_,i)=>mia(t.id,i))
+  const x = Math.max(0,Math.floor(Math.min(...propias.map(c=>c.a))))
+  const y = Math.max(0,Math.floor(Math.min(...propias.map(c=>c.c))))
+  const w = Math.min(width,Math.ceil(Math.max(...propias.map(c=>c.b))))-x
+  const h = Math.min(height,Math.ceil(Math.max(...propias.map(c=>c.d))))-y
   if (!(w>0 && h>0)) return {id:t.id,leer:()=>[],tinta:[]}
   const leer = ctx=>ctx.getImageData(x,y,w,h).data
   mascara.clearRect(x,y,w,h)
-  filtrando(mia,()=>escribir(mascara,{...t,rect:undefined,color:'#fff',destacado:'#fff'},f,escena))
+  filtrando(mia,()=>escribir(mascara,{...t,rect:undefined,borde:undefined,color:'#fff',destacado:'#fff'},f,escena))
   return {id:t.id,leer,tinta:leer(mascara)}
 }
 

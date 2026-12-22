@@ -6,6 +6,10 @@
 
 - A scene can use video clips as its background, and several shots one after another: `clip`, `inicio`, `velocidad`, `final`, `recorte`, `centro` and `planos` in the `imagen` module. Clips go in `clips/` or in the `clips` option and need FFmpeg; their sound is not used. `ORDEN_SIN_VERIFICAR` is now one warning per output, with the total seconds.
 
+- `anim: "cierre"` closes a video with a question, two options that come in one at a time and an optional hint, over a photo.
+
+- `anim: "dato"` shows a label, a large value and a detail over a photo; a number counts up from zero. `imagen` and `dato` take an optional `fuente`, a credit line at the bottom.
+
 - Add background music with `musica.wav`, `musica.m4a` or `musica.mp3` beside `escenas.json`, or pass `musica` to the API. It stays under the voice, rises in pauses of 1.5 s or more, repeats if it is short and fades out at the end. Adjust it with `audio.musica`.
 
 - The frame order check has its own rule for scenes with movement. The render report adds `orden`, with what was compared in each of those scenes, the parts where order could not be checked, and how long a freeze or delay could pass in each part. The command prints it, and `ORDEN_SIN_VERIFICAR` warns about those parts.

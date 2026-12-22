@@ -95,6 +95,11 @@ export const catalogo = Object.freeze({
   PROCESO_FALLIDO:'{programa} failed during {paso}. Check the installation and available disk space, then retry.',
   ENTRADA_NO_COPIABLE:'Could not copy {campo}. Use plain JSON data without functions.',
   TRABAJO_FALTA:'The output folder is missing. Set trabajo to a folder path.',
+  LETRA_FALTA:'Cannot find the font {archivo}. Put it next to escenas.json or correct estilo.letra.',
+  LETRA_ILEGIBLE:'Cannot open the font {archivo}. Use a .ttf or .otf file that opens on this computer.',
+  COLOR_SIN_CONTRASTE:'{color} is hard to read against the outline {contorno}: contrast {contraste}, minimum {minimo}. Use a lighter or darker color, or change contorno.',
+  COLOR_IGUAL:'{color} looks almost the same as the text color {otro}, so the highlight would not show. Choose a more different color.',
+  DESTACADO_NO_ENCONTRADO:'“{trozo}” is not in {en}. Copy the words exactly as they appear there.',
   FUENTE_FALTA:'The bundled font is missing. Reinstall the engine.',
   FUENTE_INVALIDA:'The bundled font has changed. Reinstall the engine.',
   FUENTE_INCOMPATIBLE:'The font cannot display the expected characters. Reinstall the bundled font.',
@@ -152,7 +157,7 @@ export const catalogo = Object.freeze({
   TEXTO_SIN_DECLARAR:'The animation drew undeclared text. Declare it before drawing.',
   CAJA_DISTINTA:'The text moved outside its declared box. Match the declared and drawn positions.',
   TEXTO_NO_DIBUJADO:'Declared text was not drawn. Draw it during its declared frames.',
-  TEXTO_NO_SE_VE:'Only {porcentaje}% of the text is visible. Increase contrast or move covering elements.{consejo}',
+  TEXTO_NO_SE_VE:'Only {porcentaje}% of the text is visible. Increase contrast or move covering elements.',
   BLOQUE_LEJOS_DE_LA_VOZ:'The caption misses the spoken words. Adjust its start and end times.',
   VERSION_NO_PROBADA:'{programa} version: {version}. The engine is tested with version 9.1. If rendering fails, install version 9.1.',
   CANDADO_RECUPERADO:'An abandoned render lock was recovered. No action is needed.',
@@ -217,6 +222,11 @@ const mensajes={
   JSON_INVALIDO:d=>'JSON inválido '+d.archivo+' en '+d.ruta,
   ENTRADA_NO_COPIABLE:d=>'No se pudo copiar '+d.campo,
   TRABAJO_FALTA:()=>'Falta trabajo',
+  LETRA_FALTA:d=>'estilo.letra LETRA_FALTA '+d.archivo,
+  LETRA_ILEGIBLE:d=>'estilo.letra LETRA_ILEGIBLE '+d.archivo,
+  COLOR_SIN_CONTRASTE:d=>d.campo+' COLOR_SIN_CONTRASTE '+d.color+' sobre '+d.contorno+': '+d.contraste+', mínimo '+d.minimo,
+  COLOR_IGUAL:d=>d.campo+' COLOR_IGUAL '+d.color+' casi no se distingue de '+d.otro,
+  DESTACADO_NO_ENCONTRADO:d=>d.escena+' DESTACADO_NO_ENCONTRADO “'+d.trozo+'” no está en '+d.en,
   FUENTE_FALTA:()=>'ENTORNO falta fuente',
   FUENTE_INCOMPATIBLE:()=>'ENTORNO cmap incompatible',
   FUENTE_REGISTRO:()=>'ENTORNO fuente',
@@ -278,6 +288,9 @@ const etiquetas={salida:'Output',escena:'Scene',imagen:'Image',clip:'Clip',campo
 
 const instante=(f,fps)=>f+' ('+(f/fps).toFixed(3)+' s)'
 const citar=v=>v===undefined?'the end of the text':'“'+v+'”'
+const PARTES={etiqueta:'the label',texto:'the title',titulo:'the title',sello:'the verdict stamp',
+  valor:'the value',detalle:'the detail',fuente:'the credit',
+  pregunta:'the question',indicacion:'the hint','opcion-1':'the first option','opcion-2':'the second option'}
 // Qué partes de una escena con movimiento quedaron sin revisar del todo. El informe
 // las trae todas; acá van las tres primeras.
 function dudas({ciegos,dudosos},[de,a,hasta,durante,mas,otras],ciega,dudosa) {
@@ -286,9 +299,9 @@ function dudas({ciegos,dudosos},[de,a,hasta,durante,mas,otras],ciega,dudosa) {
     (l.length>3 ? ' '+otras+' '+(l.length-3) : '')
   return [ciegos.length && ciega+' '+partes(ciegos)+'.',dudosos.length && dudosa+' '+partes(dudosos)+'.'].filter(Boolean).join(' ')
 }
-const PARTES={etiqueta:'the label',texto:'the title',titulo:'the title',sello:'the verdict stamp'}
 const parte=id=>PARTES[id]??(id.startsWith('marcador-')?'the score counter':
-  id.startsWith('subtitulo-')?'a caption':id)
+  id.startsWith('subtitulo-')?'a caption':
+  /^numero(-\d+)?$/.test(id)?'the number':id)
 
 function guia(codigo,d) {
   const choque=d.con?'It overlaps '+parte(d.con)+'. ':''
@@ -307,12 +320,17 @@ function guia(codigo,d) {
   if (d.motivo && /^[A-Z][A-Z0-9_]+$/.test(d.motivo)) return '('+d.motivo+') '+catalogo[codigo]
   if (codigo==='GLIFO_FALTA' && d.faltan?.every(c=>/[\t\r\n]/.test(c)))
     return 'The text has a tab or a line break that the font cannot draw. Replace it with a space.'
+  if (codigo==='GLIFO_FALTA' && d.letra)
+    return 'Your font cannot display '+d.faltan.map(citar).join(', ')+'. Replace these characters or choose another font in estilo.letra.'
+  if (codigo==='CAMPO_DESCONOCIDO' && d.additionalProperty==='placa')
+    return 'Text has no box behind it anymore. Remove placa; change the look with estilo.'
+  if (codigo==='PATRON_INVALIDO' && d.campo.startsWith('estilo/colores')) return 'Write the color as # and six digits, such as #4CC9FF.'
   if (d.puntuacion) return 'An anchor cannot contain punctuation alone. Choose a spoken word.'
   if (codigo==='PALABRA_SIN_CUADRO' && d.cuadro===undefined)
     return 'The word starts after the last frame. Extend the scene or move the word earlier.'
   if (d.alternativas) return 'Choose one caption format. Set either palabras or bloques in subtitulos.'
   if (d.minItems) return 'The list is too short. Add at least '+d.minItems+(d.minItems===1?' item.':' items.')
-  const valores={consejo:'',...d}
+  const valores={...d}
   if(codigo==='CORTES_DUDOSOS') valores.pistas=pistas(d,'Check these possible locations first. They are uncertain: ','phrase')
   if(codigo==='RITMOS_DISTINTOS') {
     valores.lenta=ubicar(d.lenta,'phrase')
@@ -413,8 +431,6 @@ export function errorTexto(l,e,id,f,codigo,d={}) {
     ESCALA_DESPAREJA:' '+d.sx+' por '+d.sy,
     TEXTO_NO_SE_VE:' cambia el '+d.porcentaje+' % de su tinta'
   }[codigo]??''
-  if (codigo==='TEXTO_NO_SE_VE' && e.parametros?.placa===false)
-    d.consejo=' Remove "placa": false from this scene.'
   const origen=codigo==='TEXTO_POR_OTRO_CAMINO'?{texto:id}:{id}
   const pista=d.entran===undefined?'':(d.con?' con '+d.con:'')+' '+d.campo+' ('+d.letras+' letras, entran unas '+d.entran+' según las letras).'+
     (d.larga?' La primera palabra es demasiado larga.':'')+(d.bajar?' Bajá subtitulos.palabras.':'')

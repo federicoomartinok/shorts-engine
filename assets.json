@@ -1,7 +1,7 @@
 [
   {
-    "ruta": "assets/archivo/ArchivoSemiCondensed-Bold.ttf",
-    "sha256": "ed002e0a86cfd2fb1d04c9e204b412b5056ec62a9dc8b86e03325ad2fbfe6219",
+    "ruta": "assets/archivo/ArchivoSemiCondensed-Black.ttf",
+    "sha256": "1ebd486cf290889fae3d54e23d505a28b1a691f505dce22b3a30f936845a7325",
     "spdx": "OFL-1.1",
     "origen": "https://github.com/Omnibus-Type/Archivo"
   },

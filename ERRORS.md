@@ -27,6 +27,13 @@ Each error identifies the scene and image. For duplicate names keep one supporte
 The four region codes are about `proteger`: missing with `llena`, outside the image or without size, partly outside the safe area, or covered by the text the error names.
 The last two are about `movimiento`: the format shows the whole image, and it needs `llena`; or it was set on a clip, and it only works with images.
 
+## Style
+
+`LETRA_FALTA`, `LETRA_ILEGIBLE`, `COLOR_SIN_CONTRASTE`, `COLOR_IGUAL`
+
+`COLOR_SIN_CONTRASTE` compares `texto` and `resaltado` with `contorno` and asks for a contrast of 4.5 or more.
+`COLOR_IGUAL` means the highlighted word would not stand out from the rest. If your font lacks a character you get `GLIFO_FALTA`.
+
 ## Voice recordings
 
 `GRABACION_FALTA`, `GRABACION_REPETIDA` (command only), `GRABACION_ILEGIBLE`, `GRABACION_MUDA`, `GRABACION_LARGA`, `GRABACION_MODIFICADA`
@@ -69,7 +76,7 @@ Two of these are warnings: `GRABACION_SIN_USO` (a recording no take uses) and
 
 ## Drawing
 
-`TEXTO_POR_OTRO_CAMINO`, `ID_DE_TEXTO`, `TEXTO_CHICO`, `BLOQUE_NO_ENTRA`, `SOLAPE`, `TEXTO_DESBORDA`, `RESTORE_SIN_SAVE`, `SAVE_SIN_RESTORE`, `ESCALA_DESPAREJA`, `TEXTO_SIN_DECLARAR`, `CAJA_DISTINTA`, `TEXTO_NO_DIBUJADO`, `TEXTO_NO_SE_VE`
+`TEXTO_POR_OTRO_CAMINO`, `ID_DE_TEXTO`, `TEXTO_CHICO`, `BLOQUE_NO_ENTRA`, `SOLAPE`, `TEXTO_DESBORDA`, `RESTORE_SIN_SAVE`, `SAVE_SIN_RESTORE`, `ESCALA_DESPAREJA`, `TEXTO_SIN_DECLARAR`, `CAJA_DISTINTA`, `TEXTO_NO_DIBUJADO`, `TEXTO_NO_SE_VE`, `DESTACADO_NO_ENCONTRADO`
 
 ## Warnings
 

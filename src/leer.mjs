@@ -4,8 +4,8 @@ import { readFileSync } from 'node:fs'
 import { hash, recurso } from '../scripts/reglas.mjs'
 import { MODULOS } from './modulos.mjs'
 import { conAnclas, revisarParametros, capasSinDibujo } from './registro.mjs'
-import { VISIBLE, glifoDe, rutaPaquete } from './texto.mjs'
-import { FORMATOS, zonaSegura } from './formatos.mjs'
+import { VISIBLE, glifoDe, letraPropia, rutaPaquete } from './texto.mjs'
+import { COLORES, CONTRASTE, DISTANCIA, ENTRADAS, contraste, distancia, estiloDe, FORMATOS, LUGARES, TAMANOS, zonaSegura } from './formatos.mjs'
 import { separar, ayudaAncla } from './subtitulos.mjs'
 import { FPS, porCuadro } from './reloj.mjs'
 import { RANGO_LUFS, RANGO_MUSICA } from './volumen.mjs'
@@ -41,12 +41,15 @@ const escena = anims => objeto({
   subtitulos,
   veredicto:objeto({valor:{enum:['CIERTO','FALSO','?']},en:{ancla:true}})
 },['id','anim','voz','parametros'])
+const color = {type:'string',pattern:'^#[0-9a-fA-F]{6}$'}
+const estilo = objeto({letra:texto,tamano:{enum:Object.keys(TAMANOS)},lugar:{enum:LUGARES},entrada:{enum:ENTRADAS},
+  colores:objeto(Object.fromEntries(Object.keys(COLORES).map(k=>[k,color])),[])},[])
 const musica = objeto(Object.fromEntries(Object.entries(RANGO_MUSICA).map(([k,rango])=>[k,{type:'number',...rango}])),[])
 // El guion admite en anim los nombres del registro con el que se lo lee.
 const guiones = new WeakMap()
 function guionDe(modulos) {
   if (!guiones.has(modulos)) guiones.set(modulos,ajv.compile(objeto({
-    version:{const:1}, fps:{enum:FPS}, idioma:{enum:['es','en']},
+    version:{const:1}, fps:{enum:FPS}, idioma:{enum:['es','en']}, estilo,
     audio:objeto({lufs:{type:'number',minimum:RANGO_LUFS.minimo,maximum:RANGO_LUFS.maximo},musica},[]),
     salidas:{type:'array',minItems:1,items:salida},
     total:entero, escenas:{type:'array',minItems:1,items:escena(Object.keys(modulos))}
@@ -57,14 +60,26 @@ const tomas = ajv.compile({type:'object',propertyNames:nombreToma,additionalProp
   type:'array',minItems:1,items:objeto({palabra:texto,inicio:entero,fin:entero})
 }})
 
-let glifo
-function glifoDeArchivo() {
-  if (!glifo) {
-    const fuente = JSON.parse(readFileSync(rutaPaquete('assets.json'))).find(a=>a.ruta.endsWith('.ttf'))
-    if (!fuente) throw error('FUENTE_FALTA')
-    glifo = glifoDe(fuente)
-  }
-  return glifo
+// La letra del guion o la del motor.
+function letraDe({estilo}) {
+  if (estilo?.letra!==undefined) return letraPropia(estilo.letra)
+  const fuente = JSON.parse(readFileSync(rutaPaquete('assets.json'))).find(a=>a.ruta.endsWith('.ttf'))
+  if (!fuente) throw error('FUENTE_FALTA')
+  recurso(fuente,readFileSync(rutaPaquete(fuente.ruta)),m=>error('FUENTE_INVALIDA',{},m))
+  return fuente
+}
+
+// Los colores que se pintan uno sobre otro, con lo que les falta para leerse.
+function revisarColores(datos) {
+  const {colores} = estiloDe(datos), {texto,contorno,resaltado} = colores
+  const errores = [['texto',texto],['resaltado',resaltado]]
+    .map(([cual,color])=>({cual,color,contraste:contraste(color,contorno)}))
+    .filter(c=>c.contraste<CONTRASTE)
+    .map(c=>diagnostico('COLOR_SIN_CONTRASTE',{campo:'estilo/colores/'+c.cual,color:c.color,contorno,
+      contraste:Math.floor(c.contraste*10)/10,minimo:CONTRASTE}))
+  if (distancia(texto,resaltado)<DISTANCIA)
+    errores.push(diagnostico('COLOR_IGUAL',{campo:'estilo/colores/resaltado',color:resaltado,otro:texto}))
+  return errores
 }
 
 // Los textos de los parámetros, cada uno con su ruta.
@@ -101,7 +116,7 @@ export function validarEsquemas(datos, palabras, modulos=MODULOS, voces, imagene
 
 export function validar(datos, palabras, modulos=MODULOS) {
   validarEsquemas(datos,palabras,modulos)
-  const errores = []
+  const errores = revisarColores(datos)
   const repetidos = lista=>lista.filter((v,i)=>lista.indexOf(v)!==i)
   for (const id of repetidos(datos.salidas.map(s=>s.id))) errores.push(diagnostico('SALIDA_REPETIDA',{salida:id}))
   for (const s of datos.salidas) zonaSegura(s)
@@ -114,11 +129,11 @@ export function validar(datos, palabras, modulos=MODULOS) {
   }
   for (const id of repetidos(datos.escenas.map(e=>e.id))) errores.push(diagnostico('ESCENA_REPETIDA',{escena:id}))
   const dicho = texto=>separar(texto.normalize('NFC'))
-  const tiene = glifoDeArchivo()
+  const tiene = glifoDe(letraDe(datos))
   // Los textos se parten por separadores; otro espacio llega a la fuente.
   function revisar(escena,campo,texto,toma,separadores=/[ \t\r\n]/) {
     const faltan=[...new Set(texto)].filter(c=>!separadores.test(c) && !tiene(c))
-    if (faltan.length) errores.push(diagnostico('GLIFO_FALTA',{escena,campo,toma,faltan}))
+    if (faltan.length) errores.push(diagnostico('GLIFO_FALTA',{escena,campo,toma,faltan,letra:datos.estilo?.letra!==undefined}))
   }
   for (const [indice,e] of datos.escenas.entries()) {
     const modulo = modulos[e.anim]
@@ -162,9 +177,9 @@ export function leer(dir='ejemplos/demo') {
 // voces y musica: las huellas de los archivos, que entran en la de la corrida.
 export function cargar(escenas,palabras,modulos,voces,musica) {
   const datos = validar(escenas,palabras,modulos)
-  const fuente = JSON.parse(readFileSync(rutaPaquete('assets.json'))).find(a=>a.ruta.endsWith('.ttf'))
-  if (!fuente) throw error('FUENTE_FALTA')
-  recurso(fuente,readFileSync(rutaPaquete(fuente.ruta)),m=>error('FUENTE_INVALIDA',{},m))
+  const fuente = letraDe(datos)
+  // La ruta de una letra propia no entra en la huella ni en la línea: sí su contenido.
+  if (fuente.propia) datos.estilo = {...datos.estilo,letra:fuente.sha256}
   return {...datos,fuente,...(musica && {musica}),
     huella:hash(JSON.stringify({...datos,...(voces && {voces}),...(musica && {musica})}))}
 }

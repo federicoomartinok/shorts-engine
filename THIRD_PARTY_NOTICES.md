@@ -1,6 +1,6 @@
 # Third-party components
 
-- Archivo SemiCondensed Bold, Copyright 2020 The Archivo Project Authors, OFL-1.1. Original from https://github.com/Omnibus-Type/Archivo with license in assets/archivo/OFL.txt.
+- Archivo SemiCondensed Black, Copyright 2020 The Archivo Project Authors, OFL-1.1. Original from https://github.com/Omnibus-Type/Archivo with license in assets/archivo/OFL.txt.
 - npm (sources and versions in package-lock.json). @napi-rs/canvas and its native packages, ajv, fast-deep-equal, json-schema-traverse, require-from-string, fast-check and pure-rand use MIT. fast-uri uses BSD-3-Clause.
 - Skia, the main graphics library of the `skia.win32-x64-msvc.node` binary, uses BSD-3-Clause. Its copyright notice, according to the official LICENSE file at https://github.com/google/skia/blob/main/LICENSE, is “Copyright (c) 2011 Google Inc. All rights reserved.”. The full text of the BSD-3-Clause license is at that same link.
 - @napi-rs/canvas 1.2.1: the native package `@napi-rs/canvas-win32-x64-msvc` 1.2.1 (the one that Windows x64 installs) includes a CycloneDX 1.6 SBOM in `sbom.cdx.json`, published at https://unpkg.com/@napi-rs/canvas-win32-x64-msvc@1.2.1/sbom.cdx.json. According to that SBOM:
