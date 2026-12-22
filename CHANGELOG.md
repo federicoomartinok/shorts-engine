@@ -2,9 +2,9 @@
 
 ## Unreleased
 
-## 0.2.0 - 2026-12-22
+## 0.2.0 - not released yet
 
-The first published version. It is a GitHub release with the package attached. It is not on npm.
+This will be the first published version: a GitHub release with the package attached. It will not be on npm.
 
 With this version you can:
 
@@ -26,12 +26,13 @@ Not yet:
 
 Known limitations:
 
-- A song that is very soft while the voice speaks and very loud in a pause can end up louder than the voice there.
 - With sustained music, a silence of about 9 s inside one take can make a good video fail with `FRASE_AMBIGUA`. To avoid it, split that take in two at the silence and set the gap with `pausa` on the first one (432000 is 9 s): the check only listens inside each take.
 
 You need Node 22 or newer and FFmpeg with `libx264`; 9.1 is the tested version. While the version is 0.x, the script format may change between versions.
 
 ### All changes
+
+- Background music no longer covers the voice when a quiet song turns loud, in a pause or under the words: any second more than 3 dB over the level you asked for is turned down smoothly. When a song repeats, the silence at its start is skipped.
 
 - Add background music with `musica.wav`, `musica.m4a` or `musica.mp3` beside `escenas.json`, or pass `musica` to the API. It stays under the voice, rises in pauses of 1.5 s or more, repeats if it is short and fades out at the end. Adjust it with `audio.musica`.
 

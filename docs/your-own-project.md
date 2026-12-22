@@ -4,10 +4,10 @@ A project is one folder with a script and your recordings. You do not need to wr
 
 You need [Node.js](https://nodejs.org) 22+ and [FFmpeg with libx264](install-and-run.md#get-ffmpeg).
 
-Install the package first. It is attached to the GitHub release and is not in the public npm registry. In your own folder, run:
+Install the package first. Version 0.2.0 is not released yet; its release will have a file ready to install. Until then, install from the repository, which also needs [Git](https://git-scm.com). In your own folder, run:
 
 ```sh
-npm install https://github.com/federicoomartinok/shorts-engine/releases/download/v0.2.0/shorts-engine-0.2.0.tgz
+npm install github:federicoomartinok/shorts-engine
 ```
 
 That installs the `shorts-engine` command.
