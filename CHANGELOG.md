@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- `"idioma": "en"` in `escenas.json` draws TRUE, FALSE and SCORE. Without it, videos keep CIERTO, FALSO and PUNTOS. The demo is now in English.
+
 - `SOLAPE` now says which text to shorten, what it overlaps and about how many characters fit, when there is one you can change.
 
 - A slow computer no longer stops a healthy render with `PLAZO_VENCIDO` while FFmpeg waits for more frames. The error for a tab or a line break in a title or label now says to replace it with a space.

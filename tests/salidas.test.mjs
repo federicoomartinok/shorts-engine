@@ -5,11 +5,10 @@ import { syncBuiltinESMExports } from 'node:module'
 import procesos from 'node:child_process'
 import { setPriority } from 'node:os'
 import { hash } from '../scripts/reglas.mjs'
-import { leer } from '../src/leer.mjs'
 import { compilar } from '../src/compilar.mjs'
 import { componer } from '../src/componer.mjs'
 import { mezclar } from '../src/audio.mjs'
-import { EN_PRUEBA, salidaDe, demo, MARCAS_DEMO, vigente, atrasar } from './comun.mjs'
+import { leer, EN_PRUEBA, salidaDe, demo, MARCAS_DEMO, vigente, atrasar } from './comun.mjs'
 import { carpeta } from './carpetas.mjs'
 
 setPriority(10)

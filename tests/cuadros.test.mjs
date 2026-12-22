@@ -2,10 +2,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { setPriority } from 'node:os'
-import { leer } from '../src/leer.mjs'
 import { compilar, agrupar } from '../src/compilar.mjs'
 import { sintetizar } from '../src/audio.mjs'
-import { EN_PRUEBA, salidaDe } from './comun.mjs'
+import { leer, EN_PRUEBA, salidaDe } from './comun.mjs'
 
 setPriority(10)
 const con = (lado,cambios) => {

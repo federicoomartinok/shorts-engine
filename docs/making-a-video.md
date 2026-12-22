@@ -2,6 +2,7 @@
 
 - Ask in one message for any missing details about the idea, audience, tone, duration and platforms.
 - Show the script in chat and wait for approval before asking for a recording. Cite sources for factual claims.
+- For a video in English, set `"idioma": "en"` in `escenas.json`.
 - For each scene, ask for a photo or drawing, or offer to draw it in code.
 - Ask where their images are and copy them into `imagenes/`. Before downloading an image, ask permission with its name, source, license and size.
 - Look at each image and mark what matters in `proteger`. If it does not fit in one format, ask for another image or draw one.
