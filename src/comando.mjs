@@ -4,6 +4,7 @@
 import { readFileSync,readdirSync,statSync } from 'node:fs'
 import { dirname,join,resolve } from 'node:path'
 import { carpetaImagenes } from './imagenes.mjs'
+import { carpetaClips } from './clip.mjs'
 import { setPriority } from 'node:os'
 import { parseArgs } from 'node:util'
 import { chequear,renderizar,VERSION } from './index.mjs'
@@ -13,7 +14,7 @@ const USO=`Usage:
   shorts-engine check <folder>                  Check the script, recordings and word timings
   shorts-engine render <folder> [--out <dir>]   Check and render into <folder>/build or <dir>
   shorts-engine --help | --version
-Put scene images in <folder>/imagenes/.
+Put scene images in <folder>/imagenes/ and video clips in <folder>/clips/. Clips need FFmpeg.
 Save voz.wav, voz.m4a or voz.mp3 next to escenas.json. Pause one second between phrases,
 never in the middle. Or use one file per take in voz/ instead. Recordings need FFmpeg.
 For background music, add musica.wav, musica.m4a or musica.mp3. It gets quieter under speech.
@@ -149,6 +150,7 @@ async function ejecutar({orden,carpeta,out},signal) {
   opciones.grabacion=grabacion
   opciones.musica=musica
   opciones[carpetaImagenes]=join(carpeta,'imagenes')
+  opciones[carpetaClips]=join(carpeta,'clips')
   const archivo=out && archivoEnRuta(out)
   if(archivo) throw error('DESTINO_ES_ARCHIVO',{destino:archivo})
   if(orden==='check') {

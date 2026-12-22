@@ -126,8 +126,14 @@ async function preparar(dir,l,render,corrida,config) {
     segundos=(performance.now()-inicio)/1000
     if (!statSync(dir+'/salida.part.mp4',{throwIfNoEntry:false})) throw error('CANDIDATO_AUSENTE',{},'CODIFICADOR no escribió el candidato')
     resultado=await publicar(dir,corrida,config)
-    for(const {escena,ciegos,dudosos} of resultado.orden)
-      if(ciegos.length+dudosos.length) await config.alAvisar?.(advertencia('ORDEN_SIN_VERIFICAR',{salida:l.salida,escena,ciegos,dudosos}))
+    // Un solo aviso por salida, con el total. El detalle de cada escena queda en el informe.
+    const sinOrden=resultado.orden.filter(o=>o.ciegos.length+o.dudosos.length)
+    if(sinOrden.length) {
+      const ciegos=sinOrden.flatMap(o=>o.ciegos), dudosos=sinOrden.flatMap(o=>o.dudosos)
+      const total=[...ciegos,...dudosos].reduce((n,t)=>n+t.hasta-t.desde,0)
+      await config.alAvisar?.(advertencia('ORDEN_SIN_VERIFICAR',{salida:l.salida,ciegos,dudosos,total,
+        escenas:sinOrden.map(o=>o.escena)}))
+    }
   } finally {
     for(const nombre of readdirSync(dir)) {
       if(!['salida.part.mp4','salida.mp4','linea.json','firmas.bin','mezcla.wav'].includes(nombre))

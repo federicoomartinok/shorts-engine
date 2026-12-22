@@ -105,7 +105,7 @@ function resolver(en, lista, muestras, limite, id, campo='veredicto.en') {
 
 export const VERSION=JSON.parse(readFileSync(new URL('../package.json',import.meta.url))).version
 
-export async function compilar({escenas,total,fps,idioma,audio,palabras,salidas,huella,fuente,imagenes,musica},
+export async function compilar({escenas,total,fps,idioma,audio,palabras,salidas,huella,fuente,imagenes,musica,clips},
   {salida=salidas[0],marcas=[],modulos=MODULOS,signal,alAvisar}={}) {
   const zona = zonaSegura(salida)
   const paso = porCuadro(fps), cuadro = muestra=>Math.round(muestra/paso)
@@ -117,6 +117,7 @@ export async function compilar({escenas,total,fps,idioma,audio,palabras,salidas,
   if (idioma) linea.idioma=idioma
   if (imagenes) linea.imagenes=imagenes
   if (musica) linea.musica=musica
+  if (clips) linea.clips=clips
   const errores = [], avisos=[]
   escenas.forEach((escena,i)=>{
     const {id,anim,veredicto,recortarVoz} = escena
@@ -194,7 +195,8 @@ export async function compilar({escenas,total,fps,idioma,audio,palabras,salidas,
     }
     const parametros = resolverParametros(escena.parametros,modulo.esquema,{fps,id,lista,muestras,
       limite:recortarVoz ? limite : Infinity,inicio,fin,instante,errores})
-    linea.escenas.push({...tramo,muestras,id,anim,version:modulo.version,parametros,voz,subtitulos})
+    linea.escenas.push({...tramo,muestras,id,anim,version:modulo.version,parametros,voz,subtitulos,
+      ...(modulo.mueve?.(parametros,salida.formato) && {movimiento:true})})
   })
   const veredictos=linea.eventos.filter(e=>e.valor!=='?').length
   if (veredictos!==total) errores.push(diagnostico('TOTAL_INCORRECTO',{campo:'total',total,veredictos}))
