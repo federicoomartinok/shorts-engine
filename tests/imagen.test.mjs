@@ -7,6 +7,7 @@ import { join } from 'node:path'
 import { chequear } from '../src/index.mjs'
 import { comprobar as validar, dibujante } from '../src/lienzo.mjs'
 import { imagen } from '../src/imagen.mjs'
+import { tinta } from '../src/rotulos.mjs'
 import { recursos } from '../src/texto.mjs'
 
 setPriority(10)
@@ -83,7 +84,7 @@ test('encuadre, fondo, cambio de escena y marcas',async t=>{
         l.marcas=[e.inicio+1]
         d.dibujar(e.inicio+1)
         const x=n==='horizontal'?64:478
-        for (const i of [0,63]) assert.deepEqual(pixel(d.ctx,x+i,64+i),[255,241,203,255])
+        for (const i of [0,63]) assert.deepEqual(pixel(d.ctx,x+i,64+i),[255,255,255,255])
       }
     }
     assert.notDeepEqual(fondos.a,fondos.b)
@@ -134,98 +135,98 @@ test('un píxel de margen llena el borde, dos dejan fondo y cada escena recompon
   }
 })
 
-test('título y placa sobre tres fondos',async t=>{
-  const {foto,revisar}=proyecto(t)
-  foto('clara',1080,1080,'white')
-  foto('oscura',1080,1080,'black')
-  foto('detalle',1080,1080,ctx=>{
-    for (let i=0;i<1080;i+=2) {
+// Qué parte de una caja del cuadro es casi blanca y cuál casi negra.
+function claridad(ctx,{a,b,c,d}) {
+  const [x,y]=[a,c].map(Math.floor), {data}=ctx.getImageData(x,y,Math.ceil(b)-x,Math.ceil(d)-y)
+  let claros=0, oscuros=0
+  for (let i=0;i<data.length;i+=4) {
+    if (data[i]>240 && data[i+2]>240) claros++
+    if (data[i]<20) oscuros++
+  }
+  return {claros:4*claros/data.length,oscuros:4*oscuros/data.length}
+}
+// El módulo con el título sin contorno.
+const pelado=Object.fromEntries(Object.entries(imagen.componer).map(([formato,componer])=>
+  [formato,(...a)=>componer(...a).map(t=>t.id==='titulo' ? {...t,borde:0} : t)]))
+
+test('el título se lee sobre tres fondos por su contorno, sin caja',async t=>{
+  const {foto,revisar}=proyecto(t), modulos={imagen:{...imagen,componer:pelado}}
+  foto('clara',1920,1920,'white')
+  foto('oscura',1920,1920,'black')
+  foto('detalle',1920,1920,ctx=>{
+    for (let i=0;i<1920;i+=2) {
       ctx.fillStyle=i%4?'#444':'#111'
-      ctx.fillRect(i,0,2,1080)
+      ctx.fillRect(i,0,2,1920)
     }
   })
-  for (const lugar of ['arriba','centro','abajo']) for (const placa of [true,false]) {
-    const p={titulo:'Tres corazones',lugar,placa}
-    if (!placa) await assert.rejects(revisar(['clara'],p),{codigo:'TEXTO_NO_SE_VE',ingles:/Remove "placa": false/})
-    for (const l of await revisar(placa?['clara','oscura','detalle']:['oscura','detalle'],p)) {
-      const d=dibujante(l), {y0,y1}=l.zona
+  for (const lugar of ['arriba','centro','abajo']) {
+    const p={titulo:'Tres corazones',lugar}, otros={ventana:16000}
+    await assert.rejects(revisar(['clara'],p,otros,{modulos}),{codigo:'TEXTO_NO_SE_VE'})
+    await revisar(['oscura','detalle'],p,otros,{modulos})
+    for (const l of await revisar(['clara','oscura','detalle'],p,otros)) {
+      const d=dibujante(l), {y0,y1}=l.zona, rec=recursos(l.fuente)
       for (const e of l.escenas) {
+        const [titulo]=imagen.componer[l.formato]({escena:e,linea:l,parametros:p,fps:l.fps},l.zona,rec)
+        const caja=tinta(titulo,e,rec)
+        assert.equal(titulo.rect,undefined)
+        // En vertical, arriba deja además un respiro.
+        if (lugar==='arriba') assert.ok(caja.c>=y0 && caja.c<=y0+(l.formato==='vertical'?100:1),String(caja.c))
+        if (lugar==='centro') assert.ok(Math.abs(caja.c+caja.d-y0-y1)<=2)
+        // Abajo queda libre el renglón del crédito.
+        if (lugar==='abajo') assert.ok(caja.d<=y1-28 && caja.d>=y1-100,String(caja.d))
         await d.preparar(e)
-        d.dibujar(e.inicio)
-        const [titulo]=imagen.componer[l.formato]({escena:e,linea:l,parametros:p},l.zona,recursos(l.fuente))
-        const {x,y}=titulo.renglones[0]
-        const conPlaca=imagen.componer[l.formato]({escena:e,linea:l,parametros:{...p,placa:true}},l.zona,recursos(l.fuente))
-        const {c,d:fin}=conPlaca[0].rect
-        assert.equal(y,conPlaca[0].renglones[0].y)
-        if (lugar==='arriba') assert.equal(c,y0)
-        if (lugar==='centro') assert.ok(Math.abs(c+fin-y0-y1)<=1)
-        if (lugar==='abajo') {
-          const texto='Una casa azul '.repeat(l.formato==='vertical'?3:5).trim()
-          const escena={...e,subtitulos:[{inicio:0,fin:2,texto,renglones:2}]}
-          const [sub]=imagen.componer[l.formato]({escena,linea:l,parametros:{}},l.zona,recursos(l.fuente))
-          assert.equal(sub.renglones.length,2)
-          assert.equal(sub.size,l.formato==='vertical'?72:60)
-          assert.equal(sub.rect.c-fin,16)
-        }
-        assert.equal(!!titulo.rect,placa)
-        if (placa) {
-          const {a,c}=titulo.rect
-          const [r,g]=pixel(d.ctx,a+3,c+3)
-          assert.ok(g>r+25)
-        }
-        const tinta=d.ctx.getImageData(x-200,y-40,400,40).data
-        assert.ok(tinta.some((v,i)=>i%4===0 && v>240 && tinta[i+2]<220))
+        d.dibujar(e.fin-1)
+        const {claros,oscuros}=claridad(d.ctx,caja)
+        assert.ok(claros>0.2 && oscuros>0.1,JSON.stringify({claros,oscuros}))
+        if (e.parametros.imagen!=='clara') continue
+        const otro=dibujante(l,modulos)
+        await otro.preparar(e)
+        otro.dibujar(e.fin-1)
+        assert.ok(claridad(otro.ctx,caja).oscuros<0.01)
       }
     }
   }
+  // La caja que tenía el texto ya no existe.
+  for (const placa of [true,false])
+    await assert.rejects(revisar(['clara'],{titulo:'Uno',placa}),{codigo:'CAMPO_DESCONOCIDO',ingles:/Remove placa/})
 })
 
-test('marcador, dos líneas de título, sello y dos de subtítulos',async t=>{
+test('marcador, título, sello y dos líneas de subtítulos',async t=>{
   const {foto,revisar}=proyecto(t)
   foto('foto',1080,1080,'white')
   for (const l of await revisar(['foto'],{}, {veredicto:{valor:'CIERTO',en:0}})) {
-    const [e]=l.escenas, vertical=l.formato==='vertical'
+    const [e]=l.escenas, vertical=l.formato==='vertical', rec=recursos(l.fuente)
     e.parametros.titulo='Una casa azul '.repeat(vertical?2:4).trim()
     const texto='Una casa azul '.repeat(vertical?3:6).trim()
     e.subtitulos=[{texto,inicio:0,fin:2,renglones:2,enfasis:[{palabra:0,inicio:0,fin:1}]}]
     await validar(l)
-    const textos=imagen.componer[l.formato]({escena:e,linea:l,parametros:e.parametros},l.zona,recursos(l.fuente))
-    assert.deepEqual(textos.map(t=>[t.id,t.renglones.length,!!t.rect]),
-      [['marcador-0',1,true],['titulo',2,true],['subtitulo-0',2,true],['sello',1,true]])
-    assert.equal(textos[1].rect.c-textos[0].rect.d,16)
+    const componer=()=>imagen.componer[l.formato]({escena:e,linea:l,parametros:e.parametros,fps:l.fps},l.zona,rec)
+    const cajas=()=>Object.fromEntries(componer().map(t=>[t.id,t.rect??tinta(t,e,rec)]))
+    assert.deepEqual(componer().map(t=>[t.id,t.renglones.length,!!t.rect]),
+      [['marcador-0',1,false],['titulo',3,false],['subtitulo-0',2,false],['sello',1,true]])
+    const arriba=cajas()
+    assert.ok(arriba.titulo.c>=arriba['marcador-0'].d+27)
     e.parametros.lugar='abajo'
     await validar(l)
-    const [,abajo]=imagen.componer[l.formato]({escena:e,linea:l,parametros:e.parametros},l.zona,recursos(l.fuente))
-    assert.equal(textos[3].rect.c-abajo.rect.d,16)
+    const abajo=cajas()
+    assert.ok(abajo.titulo.d<=abajo.sello.c && abajo.titulo.d>arriba.titulo.d)
     e.subtitulos[0].texto='W'.repeat(200)
     await assert.rejects(validar(l),err=>err.errores[0].campo==='subtitulos' && err.errores[0].entran>0)
   }
 })
 
-test('placas estables con tildes y descendentes',async t=>{
+test('los subtítulos comparten la línea de base, con tildes o descendentes',async t=>{
   const {foto,revisar}=proyecto(t)
   foto('luz',1080,1080,'white')
   for (const l of await revisar(['luz'])) {
-    const [e]=l.escenas, rec=recursos(l.fuente)
-    const frases=['Tres corazones','Águila, un color']
+    const [e]=l.escenas, rec=recursos(l.fuente), frases=['Águila','voz','a color']
     e.subtitulos=frases.map((texto,i)=>({texto,inicio:i,fin:i+1}))
-    const placas=[]
-    for (const titulo of frases) {
-      e.parametros.titulo=titulo
-      await validar(l)
-      const textos=imagen.componer[l.formato]({escena:e,linea:l,parametros:e.parametros},l.zona,rec)
-      for (const {rect,size,renglones:[{texto,x,y}]} of textos) {
-        const m=rec.medir(texto,size)
-        assert.equal(rect.a,Math.floor(x-m.actualBoundingBoxLeft)-24)
-        assert.equal(rect.b,Math.ceil(x+m.actualBoundingBoxRight)+24)
-        assert.ok(rect.c<y-m.actualBoundingBoxAscent && rect.d>y+m.actualBoundingBoxDescent)
-      }
-      const [tit,a,b]=textos.map(({size,rect:{c,d}})=>[size,c,d])
-      assert.deepEqual(a,b)
-      assert.equal(a[2],l.zona.y1)
-      placas.push(tit)
-    }
-    assert.deepEqual(...placas)
+    // La escena dura dos cuadros: el tercero no llega a verse.
+    const textos=imagen.componer[l.formato]({escena:e,linea:l,parametros:e.parametros,fps:l.fps},l.zona,rec)
+    assert.equal(textos.length,3)
+    assert.equal(new Set(textos.map(t=>t.renglones.length+' '+t.size+' '+t.renglones[0].y)).size,1)
+    // Alinear cada tinta por arriba, en cambio, los movería.
+    assert.ok(new Set(textos.map(t=>Math.round(rec.medir(t.renglones[0].texto,t.size).actualBoundingBoxAscent))).size>1)
   }
 })
 
@@ -237,7 +238,7 @@ test('límite de ampliación, transparencia y errores juntos',async t=>{
     const d=dibujante(l)
     await d.preparar(l.escenas[0])
     d.dibujar(0)
-    assert.deepEqual(pixel(d.ctx,500,500),[8,47,53,255])
+    assert.deepEqual(pixel(d.ctx,500,500),[22,24,29,255])
   }
   await assert.rejects(revisar(['chica','chica'],{titulo:'W'.repeat(160)}),e=>{
     assert.equal(e.errores.length,8)

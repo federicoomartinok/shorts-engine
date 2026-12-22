@@ -33,7 +33,8 @@ async function hechos(linea,nombres) {
     if(e.anim!=='imagen') { imagenes.push(null); continue }
     await d.preparar(e)
     const c=d.dibujar(e.inicio)
-    const punto=c.getContext('2d').getImageData(c.width/2,Math.round(c.height*0.35),1,1).data
+    // Debajo de la zona segura no hay ningún texto.
+    const punto=c.getContext('2d').getImageData(c.width/2,Math.round((linea.zona.y1+c.height)/2),1,1).data
     imagenes.push(nombres.find((_,i)=>COLORES[i].every((v,k)=>Math.abs(v-punto[k])<8))??'ninguna')
   }
   return {

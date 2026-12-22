@@ -8,6 +8,7 @@ import { chequear } from '../src/index.mjs'
 import { dibujante } from '../src/lienzo.mjs'
 import { imagen } from '../src/imagen.mjs'
 import { recursos } from '../src/texto.mjs'
+import { tinta } from '../src/rotulos.mjs'
 
 setPriority(10)
 const {salidas}=JSON.parse(readFileSync('ejemplos/demo/escenas.json'))
@@ -30,9 +31,9 @@ function proyecto(t) {
     pintar(c.getContext('2d'),w,h)
     guardar(nombre,c.encodeSync('png'))
   }
-  const revisar=(parametros,{palabras={},...otros}={},lista=salidas)=>chequear({version:1,fps:30,
+  const revisar=(parametros,{palabras={},...otros}={},lista=salidas,modulos)=>chequear({version:1,fps:30,
     salidas:lista,total:otros.veredicto?1:0,
-    escenas:[{id:'e',anim:'imagen',voz:[],ventana:48000,parametros,...otros}]},{imagenes,palabras})
+    escenas:[{id:'e',anim:'imagen',voz:[],ventana:48000,parametros,...otros}]},{imagenes,palabras,modulos})
   return {imagenes,guardar,foto,revisar}
 }
 const liso=color=>(ctx,w,h)=>{ ctx.fillStyle=color; ctx.fillRect(0,0,w,h) }
@@ -59,7 +60,9 @@ async function cuadro(l,f=0) {
 }
 const tono=rgb=>rgb.map(v=>Number(v>127)).join('')
 const textosDe=l=>imagen.componer[l.formato]({escena:l.escenas[0],linea:l,
-  parametros:l.escenas[0].parametros},l.zona,recursos(l.fuente))
+  parametros:l.escenas[0].parametros,fps:l.fps},l.zona,recursos(l.fuente))
+// Lo que ocupa cada texto, con su contorno o su placa.
+const cajasDe=l=>Object.fromEntries(textosDe(l).map(t=>[t.id,t.rect??tinta(t,l.escenas[0],recursos(l.fuente))]))
 
 // Sin el motor: la escala es la que cubre y el corrimiento centra la región en
 // el espacio libre, hasta donde la foto alcanza.
@@ -102,10 +105,13 @@ test('la región queda centrada entre los textos de arriba y de abajo, igual en 
   const palabras={a:[{palabra:'uno',inicio:24000,fin:40000}]}
   for (const l of await revisar({imagen:'foto',modo:'llena',titulo:'Una casa',proteger:fraccion(region,1000,3000)},
     {voz:[{toma:'a',frase:'uno'}],palabras})) {
-    const {x0,x1}=ZONAS[l.formato], [titulo,sub]=textosDe(l)
-    const e=esperado([1000,3000],region,MEDIDAS[l.formato],[(x0+x1)/2,(titulo.rect.d+sub.rect.c)/2])
-    assert.ok(sub.desde>0)
-    for (const f of [0,sub.desde]) comprobar(await cuadro(l,f),region,e)
+    const {x0,x1,y0,y1}=ZONAS[l.formato], {titulo,'subtitulo-0':sub}=cajasDe(l)
+    // La franja libre más alta de las tres.
+    const [[c,d]]=[[y0,titulo.c],[titulo.d,sub.c],[sub.d,y1]].sort((p,q)=>q[1]-q[0]-p[1]+p[0])
+    const e=esperado([1000,3000],region,MEDIDAS[l.formato],[(x0+x1)/2,(c+d)/2])
+    const {desde}=textosDe(l)[1]
+    assert.ok(desde>0)
+    for (const f of [0,desde]) comprobar(await cuadro(l,f),region,e)
   }
 })
 
@@ -116,7 +122,7 @@ test('con el título al centro usa la franja donde la región entra',async t=>{
     foto('foto',1000,3000,marcar(region))
     const [l]=await revisar({imagen:'foto',modo:'llena',titulo:'Una casa',lugar:'centro',
       proteger:fraccion(region,1000,3000)},{},salida('vertical'))
-    const {c,d}=textosDe(l)[0].rect, centro=y===500?(200+c)/2:(d+1440)/2
+    const {c,d}=cajasDe(l).titulo, centro=y===500?(200+c)/2:(d+1440)/2
     comprobar(await cuadro(l),region,esperado([1000,3000],region,[1080,1920],[510,centro]))
   }
 })
@@ -149,7 +155,11 @@ test('la región entra justo o con un píxel libre, y falla con uno de más',asy
   }
 })
 
-test('cada texto que pisa la región falla en su cuadro, por un píxel de su placa',async t=>{
+// Los textos en su primer lugar, sin correrse por la región.
+const quieto=Object.fromEntries(Object.entries(imagen.componer).map(([formato,f])=>
+  [formato,Object.assign(({region,...p},...resto)=>f(p,...resto),{campos:f.campos})]))
+
+test('cada texto que pisa la región falla en su cuadro, por un píxel de su contorno o su placa',async t=>{
   const {foto,revisar}=proyecto(t)
   const otros={voz:[{toma:'a',frase:'uno'}],palabras:{a:[{palabra:'uno',inicio:16000,fin:40000}]},
     veredicto:{valor:'CIERTO',en:0.5}}
@@ -157,15 +167,17 @@ test('cada texto que pisa la región falla en su cuadro, por un píxel de su pla
     foto('foto',W,H,liso('#204060'))
     const p={imagen:'foto',titulo:'Una casa'}
     const [l]=await revisar(p,otros,salida(formato))
-    const textos=Object.fromEntries(textosDe(l).map(t=>[t.id,t]))
-    for (const [id,abajo,fallos] of [['titulo',true,[['titulo',0]]],['subtitulo-0',false,[['subtitulo-0',10]]],
+    // El título llega creciendo a ese píxel en el cuadro 4, o en el 5 con dos renglones,
+    // y el subtítulo sube hasta él en tres.
+    for (const [id,abajo,fallos] of [['titulo',true,[['titulo',formato==='vertical'?5:4]]],['subtitulo-0',false,[['subtitulo-0',13]]],
       ['sello',false,[['sello',15]]],['marcador-1',true,[['marcador-0',0],['marcador-1',15]]]])
       for (const modo of ['entera','llena']) {
-        const {a,b,c,d}=textos[id].rect
-        const probar=(entra,extra)=>revisar({...p,...extra,modo,
-          proteger:fraccion([(a+b)/2-5,abajo?d-entra:c-10+entra,10,10],W,H)},otros,salida(formato))
-        await probar(0)
-        await assert.rejects(probar(1),({errores})=>{
+        const {a,b,c,d}=cajasDe(l)[id]
+        const probar=(entra,modulos)=>revisar({...p,modo,
+          proteger:fraccion([(a+b)/2-5,abajo?d-entra:c-10+entra,10,10],W,H)},otros,salida(formato),modulos)
+        const fijos={imagen:{...imagen,componer:quieto}}
+        await probar(0,fijos)
+        await assert.rejects(probar(1,fijos),({errores})=>{
           assert.deepEqual(errores.map(e=>[e.codigo,e.id,e.cuadro]),fallos.map(f=>['REGION_TAPADA',...f]))
           errores.forEach((e,i)=>{
             assert.ok(e.mensaje.includes(fallos[i].join(' cuadro ')))
@@ -173,8 +185,9 @@ test('cada texto que pisa la región falla en su cuadro, por un píxel de su pla
           })
           return true
         })
-        // Sin placa solo cuenta la tinta.
-        if (id==='titulo') await probar(1,{placa:false})
+        // El título y los subtítulos se corren solos; el marcador y el sello no.
+        if (['titulo','subtitulo-0'].includes(id)) await probar(1)
+        else await assert.rejects(probar(1),{codigo:'REGION_TAPADA'})
       }
   }
 })
