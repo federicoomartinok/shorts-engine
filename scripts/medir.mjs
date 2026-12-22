@@ -1,7 +1,7 @@
 // Medición temporal: qué tan fiel sale cada cuadro de la entrada de un título.
 // node scripts/medir.mjs commits | variantes <fps>
 import { spawn } from 'node:child_process'
-import { mkdirSync, writeFileSync } from 'node:fs'
+import { rmSync, statSync } from 'node:fs'
 import { pathToFileURL } from 'node:url'
 import { resolve } from 'node:path'
 
@@ -32,7 +32,7 @@ function correr(args,entrada,recibir) {
 }
 let n=0
 // Codifica igual que componer.mjs, sin audio, y compara cada cuadro como verificar.mjs.
-async function medir(m,opciones,{variante,guardar}={}) {
+async function medir(m,opciones,{variante,guardar,codificadores={base:[]}}={}) {
   const [g,palabras]=guion(opciones)
   const datos=m.cargar(g,palabras)
   const modulos=variante && {tarjeta:{...m.tarjeta,componer:Object.fromEntries(Object.entries(m.tarjeta.componer).map(([k,f])=>
@@ -41,68 +41,47 @@ async function medir(m,opciones,{variante,guardar}={}) {
   const vertical=l.formato==='vertical', [w,h]=vertical?[1080,1920]:[1920,1080]
   const d=m.dibujante(l,modulos), firmas=[], cuadros=[]
   if (d.preparar) await d.preparar(l.escenas[0])
-  const mp4=process.env.SALIDA+'/'+(++n)+'.mp4'
-  async function* pintar() {
-    for (let f=0;f<l.cuadros;f++) {
-      const rgba=Buffer.from(d.dibujar(f).data())
-      firmas.push(m.firmar(rgba,w))
-      if (guardar?.includes(f)) cuadros.push([f,rgba])
-      yield rgba
-    }
+  const crudos=[]
+  for (let f=0;f<l.cuadros;f++) {
+    const rgba=Buffer.from(d.dibujar(f).data())
+    firmas.push(m.firmar(rgba,w)); crudos.push(rgba)
+    if (guardar?.includes(f)) cuadros.push([f,rgba])
   }
-  await correr(['-y','-f','rawvideo','-pix_fmt','rgba','-s',w+'x'+h,'-r',String(l.fps),'-i','pipe:0','-vf','scale=out_color_matrix=bt709:out_range=tv,format=yuv420p',
-    '-colorspace','bt709','-color_primaries','bt709','-color_trc','bt709','-color_range','tv','-c:v','libx264','-preset','veryfast','-threads:v','4','-crf','16',
-    '-x264-params','colorprim=bt709:transfer=bt709:colormatrix=bt709',mp4],pintar())
-  const vistas=await correr(['-i',mp4,'-an','-vf','scale='+w/8+':'+h/8+':flags=area:in_h_chr_pos=128:in_v_chr_pos=128,format=yuv444p','-fps_mode','passthrough','-f','rawvideo','-'])
-  const vista=f=>vistas.subarray(f*m.TAM,(f+1)*m.TAM)
-  const valores=firmas.map((a,f)=>m.diferencias(a,vista(f),w/8))
-  return {l,firmas,vista,valores,mp4,cuadros,w,h}
+  const salidas={}
+  for (const [nombre,{x264='',args=[]}] of Object.entries(codificadores)) {
+    const mp4=process.env.SALIDA+'/'+(++n)+'.mp4', antes=performance.now()
+    await correr(['-y','-f','rawvideo','-pix_fmt','rgba','-s',w+'x'+h,'-r',String(l.fps),'-i','pipe:0','-vf','scale=out_color_matrix=bt709:out_range=tv,format=yuv420p',
+      '-colorspace','bt709','-color_primaries','bt709','-color_trc','bt709','-color_range','tv','-c:v','libx264','-preset','veryfast','-threads:v','4','-crf','16',...args,
+      '-x264-params','colorprim=bt709:transfer=bt709:colormatrix=bt709'+x264,mp4],crudos)
+    const tiempo=performance.now()-antes
+    const vistas=await correr(['-i',mp4,'-an','-vf','scale='+w/8+':'+h/8+':flags=area:in_h_chr_pos=128:in_v_chr_pos=128,format=yuv444p','-fps_mode','passthrough','-f','rawvideo','-'])
+    const valores=firmas.map((a,f)=>m.diferencias(a,vistas.subarray(f*m.TAM,(f+1)*m.TAM),w/8))
+    const y=valores.map(v=>v[0]), peor=Math.max(...y)
+    salidas[nombre]={y,peor,cuadro:y.indexOf(peor),c:Math.max(...valores.map(v=>Math.max(v[1],v[2]))),bytes:statSync(mp4).size,tiempo}
+    rmSync(mp4)
+  }
+  return salidas
 }
 const r=x=>x.toFixed(2)
 const ys=v=>v.map(x=>r(x[0])).join(' ')
 
-if (process.argv[2]==='commits') {
-  for (const raiz of process.argv.slice(3)) {
-    try {
-      const m=await motor(raiz), x=await medir(m,{fps:24,texto:'Seeds sleep'})
-      console.log(raiz,'Y por cuadro:',ys(x.valores.slice(0,24)),'| peor',Math.max(...x.valores.map(v=>v[0])))
-    } catch(e) { console.log(raiz,e.ingles??e.stack) }
-  }
-  // El cuadro 5: ¿se parece más al suyo o al anterior?
-  const m=await motor('.'), x=await medir(m,{fps:24,texto:'Seeds sleep'},{guardar:[3,4,5,6,12]})
-  const t=m.tarjeta.componer.vertical({escena:x.l.escenas[0],parametros:x.l.escenas[0].parametros,fps:24,linea:x.l},x.l.zona,(await import(pathToFileURL(resolve('src/texto.mjs')))).recursos(x.l.fuente)).find(t=>t.id==='texto')
-  console.log('titulo',t.size,JSON.stringify(t.renglones),'escalas',t.golpe.escalas.slice(0,7).map(k=>k.toFixed(5)).join(' '))
-  for (let f=3;f<9;f++) console.log('cuadro',f,'contra la referencia de',[f-2,f-1,f,f+1].map(g=>g+': '+m.diferencias(x.firmas[g],x.vista(f),135).map(r).join('/')).join('  '))
-  const info=await correr(['-i',x.mp4,'-vf','showinfo','-f','null','-'])
-  mkdirSync(process.env.SALIDA+'/cuadros',{recursive:true})
-  const {createCanvas}=await import('@napi-rs/canvas')
-  const png=(nombre,b)=>{ const c=createCanvas(x.w,x.h), k=c.getContext('2d'), i=k.createImageData(x.w,x.h); i.data.set(b); k.putImageData(i,0,0); writeFileSync(process.env.SALIDA+'/cuadros/'+nombre+'.png',c.toBuffer('image/png')) }
-  const pleno=await correr(['-i',x.mp4,'-vf','scale=in_color_matrix=bt709:in_range=tv,format=rgba','-frames:v','13','-f','rawvideo','-'])
-  const largo=x.w*x.h*4
-  for (const [f,b] of x.cuadros) {
-    const v=pleno.subarray(f*largo,(f+1)*largo); png('ref-'+f,b); png('video-'+f,v)
-    let s=0,peor=0,mas=0
-    for (let i=1;i<largo;i+=4) { const e=Math.abs(b[i]-v[i]); s+=e*e; if (e>peor) peor=e; if (e>40) mas++ }
-    console.log('cuadro',f,'a tamaño completo, verde: PSNR',r(10*Math.log10(255**2*largo/4/s)),'peor',peor,'píxeles a más de 40:',mas)
-  }
-} else {
-  const fps=Number(process.argv[3]), m=await motor('.')
-  // Lo más lejos que llega un texto del punto desde el que crece.
-  const alcance=(t,rec)=>Math.max(...t.renglones.flatMap(q=>{ const c=rec.medir(q.texto,t.size)
-    return [c.width/2,Math.abs(q.y-t.golpe.y-c.actualBoundingBoxAscent),Math.abs(q.y-t.golpe.y+c.actualBoundingBoxDescent)] }))
-  const cambiar=f=>(textos,rec)=>textos.map(t=>t.golpe ? {...t,golpe:{...t.golpe,escalas:t.golpe.escalas.map(k=>f(k,alcance(t,rec)))}} : t)
-  const corte=px=>cambiar((k,a)=>(1-k)*a<px ? 1 : k)
-  const variantes={actual:undefined,quieto:cambiar(()=>1),corte1:corte(1),corte2:corte(2),corte4:corte(4),enteros:cambiar((k,a)=>Math.round(k*a)/a)}
-  const textos={corto:'Seeds sleep',una:'Sleep',largo:'Seeds sleep in the cold ground until spring comes back again'}
-  for (const formato of ['vertical','horizontal']) for (const [cual,texto] of Object.entries(textos)) for (const tamano of ['chico','grande']) {
-    const fila=[]
-    for (const [nombre,variante] of [...Object.entries(variantes),['suave',undefined]]) {
-      try {
-        const x=await medir(m,{fps,texto,formato,estilo:{tamano,...(nombre==='suave' && {entrada:'suave'})}},{variante})
-        const y=x.valores.map(v=>v[0]), peor=Math.max(...y), c=Math.max(...x.valores.map(v=>Math.max(v[1],v[2])))
-        fila.push(nombre+' '+r(peor)+'@'+y.indexOf(peor)+' c'+r(c))
-      } catch(e) { fila.push(nombre+' '+(e.codigo??e.message)) }
-    }
-    console.log([fps,formato,cual,tamano].join(' ')+' | '+fila.join(' | '))
-  }
+const fps=Number(process.argv[3]), nuevo=await motor('.'), viejo=await motor('m/d4ac021')
+const textos={corto:'Seeds sleep',una:'Sleep',medio:'Seeds sleep in the ground'}
+const codificadores={base:{},crf14:{args:['-crf','14']},crf12:{args:['-crf','12']},sinmb:{x264:':mbtree=0'},pb1:{x264:':pbratio=1.0'},
+  sinmbpb1:{x264:':mbtree=0:pbratio=1.0'},sinb:{x264:':bframes=0'},aq0:{x264:':aq-mode=0'},animacion:{args:['-tune','animation']},faster:{args:['-preset','faster']}}
+const suma={}
+function anotar(caso,salidas) {
+  console.log(fps+' '+caso+' | '+Object.entries(salidas).map(([n,s])=>n+' '+r(s.peor)+'@'+s.cuadro+' c'+r(s.c)).join(' | '))
+  for (const [n,s] of Object.entries(salidas)) { const t=suma[n]??={n:0,pasan:0,peor:0,color:0,bytes:0,ms:0}
+    t.n++; t.pasan+=s.peor>1.55; t.peor=Math.max(t.peor,s.peor); t.color=Math.max(t.color,s.c); t.bytes+=s.bytes; t.ms+=s.tiempo }
 }
+const viejos={texto:'#FFF1CB',contorno:'#0B2B30',fondo:'#0B2B30'}
+for (const formato of ['vertical','horizontal']) for (const [cual,texto] of Object.entries(textos)) for (const tamano of ['chico','normal','grande']) {
+  const caso=[formato,cual,tamano].join(' '), probar=async(nombre,f)=>{ try { anotar(caso+nombre,await f()) } catch(e) { console.log(fps,caso+nombre,e.codigo??e.stack) } }
+  await probar('',()=>medir(nuevo,{fps,texto,formato,estilo:{tamano}},{codificadores}))
+  const una=n=>async(...a)=>({[n]:(await medir(...a)).base})
+  await probar(' suave',()=>una('suave')(nuevo,{fps,texto,formato,estilo:{tamano,entrada:'suave'}}))
+  await probar(' colores',()=>una('colores')(nuevo,{fps,texto,formato,estilo:{tamano,colores:viejos}}))
+  if (tamano==='normal') await probar(' viejo',()=>una('viejo')(viejo,{fps,texto,formato}))
+}
+for (const [n,t] of Object.entries(suma)) console.log('SUMA',fps,n,'casos',t.n,'pasan 1.55:',t.pasan,'peor Y',t.peor.toFixed(3),'peor color',r(t.color),'KB',Math.round(t.bytes/t.n/1000),'ms',Math.round(t.ms/t.n))
