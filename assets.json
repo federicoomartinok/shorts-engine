@@ -18,6 +18,12 @@
     "origen": "Generado con scripts/diagrama.mjs"
   },
   {
+    "ruta": "assets/diagramas/recorrido.gif",
+    "sha256": "7575a6cee7ffb65d4c479a58ba7cf3cd8cf508c53270a335872bfd5a4feb6d6e",
+    "spdx": "Apache-2.0",
+    "origen": "Generado con scripts/gif.mjs a partir de la demo sintética"
+  },
+  {
     "ruta": "tests/oro/win32-x64/30.png",
     "sha256": "559d9d44e2a2d91c0008ec09a6c3eaf0dfcba5726a5e73fdec7e877aadba4095",
     "spdx": "Apache-2.0",
