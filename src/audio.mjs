@@ -3,6 +3,8 @@ import { error } from './errores.mjs'
 import { TOLERANCIA_LUFS } from './volumen.mjs'
 import { etapaAudio } from './proceso.mjs'
 import { porCuadro } from './reloj.mjs'
+import { decodificar } from './grabacion.mjs'
+import { conMusica } from './musica.mjs'
 
 export function patron(k,n) {
   const onda=new Float32Array(n)
@@ -38,6 +40,8 @@ function finito(valor) {
   return n
 }
 
+const LIMITADOR='alimiter=limit=0.75:level=0:latency=1'
+
 async function corregir(mezcla,objetivo,config) {
   let pico
   const medir=async ruta=>{
@@ -53,7 +57,7 @@ async function corregir(mezcla,objetivo,config) {
   while(Math.abs(objetivo-lufs)>0.3+1e-12 && vueltas<3) {
     ganancia+=objetivo-lufs
     const filtro='aresample=192000,volume='+ganancia.toFixed(6)+'dB,'+
-      'alimiter=limit=0.75:level=0:latency=1,aresample=48000'
+      LIMITADOR+',aresample=48000'
     await etapaAudio('corrección',['-hide_banner','-y','-i',mezcla,'-af',filtro,
       '-c:a','pcm_f32le',temporal],config)
     lufs=await medir(temporal)
@@ -66,7 +70,26 @@ async function corregir(mezcla,objetivo,config) {
   return pico
 }
 
+// La voz se normaliza sola, igual que sin música, y después se le suma la música
+// con ganancia fija. Juntas, loudnorm y el limitador bajan los picos de la voz y
+// suben las pausas: la música quedaba tan fuerte como la voz.
 export async function mezclar(l,dir,config={},senal=sintetizar(l)) {
+  if(!config.musica) return normalizar(l,dir,config,senal)
+  const voz=new Float32Array(l.cuadros*porCuadro(l.fps))
+  // Sin ninguna frase suena la música sola, sin el tono de prueba.
+  if(l.escenas.some(e=>e.voz.length)) {
+    let i=0
+    await decodificar(await normalizar(l,dir,config,senal),config,x=>{ voz.set(x,i); i+=x.length })
+  }
+  const raw=dir+'/senal.f32', mezcla=dir+'/mezcla.wav'
+  writeFileSync(raw,Buffer.from((await conMusica(l,voz,config.musica,config)).buffer))
+  await etapaAudio('normalización',['-hide_banner','-y','-f','f32le','-ar','48000','-ac','1','-i',raw,'-af',
+    'aresample=192000,'+LIMITADOR+',aresample=48000','-c:a','pcm_f32le',mezcla],config)
+  await corregir(mezcla,l.lufs,config)
+  return mezcla
+}
+
+async function normalizar(l,dir,config,senal) {
   const raw=dir+'/senal.f32', mezcla=dir+'/mezcla.wav'
   writeFileSync(raw,senal)
   const entrada=['-hide_banner','-y','-f','f32le','-ar','48000','-ac','1','-i',raw,'-af']
