@@ -2,9 +2,9 @@
 
 ## Unreleased
 
-## 0.2.0 - 2026-12-22
+## 0.2.0 - not released yet
 
-The first published version. It is a GitHub release with the package attached. It is not on npm.
+This will be the first published version: a GitHub release with the package attached. It will not be on npm.
 
 With this version you can:
 
