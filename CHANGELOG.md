@@ -2,6 +2,29 @@
 
 ## Unreleased
 
+## 0.2.0 - 2026-12-22
+
+The first published version. It is a GitHub release with the package attached. It is not on npm.
+
+With this version you can:
+
+- Write a short script (`escenas.json`) with text cards or your own photos and drawings.
+- Record your voice, in one file or one file per take.
+- Get a horizontal 16:9 video and a vertical 9:16 video with subtitles, and a true or false stamp and score if you want them.
+- Check the project before rendering. A video is only approved after the finished file is verified.
+- Use it from the command line or from JavaScript.
+
+Not yet:
+
+- No background music.
+- It does not write the script or make a voice.
+- It does not recognize speech. Word times are estimated unless you write them, so check the subtitles.
+- Only Windows x64 and Linux x64 are tested.
+
+You need Node 22 or newer and FFmpeg with `libx264`; 9.1 is the tested version. While the version is 0.x, the script format may change between versions.
+
+### All changes
+
 - `"idioma": "en"` in `escenas.json` draws TRUE, FALSE and SCORE. Without it, videos keep CIERTO, FALSO and PUNTOS. The demo is now in English.
 
 - `SOLAPE` now says which text to shorten, what it overlaps and about how many characters fit, when there is one you can change.

@@ -2,7 +2,13 @@
 
 A project is one folder with a script and your recordings. You do not need to write any code. Use your own voice, or one you have permission to use.
 
-Install the package first. It is private and has not been published. Run `npm pack --ignore-scripts` in the repository, then install the resulting tarball in your own folder with `npm install --ignore-scripts /path/to/shorts-engine-0.1.0.tgz`. That installs the `shorts-engine` command.
+Install the package first. It is attached to the GitHub release and is not in the public npm registry. In your own folder, run:
+
+```sh
+npm install https://github.com/federicoomartinok/shorts-engine/releases/download/v0.2.0/shorts-engine-0.2.0.tgz
+```
+
+That installs the `shorts-engine` command.
 
 
 ## Example files
