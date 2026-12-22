@@ -190,6 +190,7 @@ test('el golpe agranda el plano al entrar y lo deja en su tamaño en 0,3 s',asyn
   // Una marca fuera del centro sí se corre: se compara el cuadro del golpe con uno ya quieto.
   const quieto=await mirar(t,linea,corte+10,300,540), golpe=await mirar(t,linea,corte,300,540)
   assert.equal(cuadroDe(quieto)-cuadroDe(golpe),10)
+})
 
 test('al cerrar el lienzo, FFmpeg ya soltó el clip',async()=>{
   // Un clip propio, a medio leer: en Windows no se puede borrar mientras FFmpeg lo tiene abierto.
