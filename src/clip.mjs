@@ -95,7 +95,8 @@ export async function cargarClips(datos,modulos=MODULOS,rutas={},dir,config={}) 
 export function argumentos(ruta,ficha,{inicio,velocidad,fps,recorte,ancho,alto,ventana,cuadros}) {
   const filtros=['setpts=PTS/'+velocidad,'fps='+fps+':start_time=0',
     ...(recorte ? ['crop='+[recorte.w,recorte.h,recorte.x,recorte.y].join(':')] : []),
-    'scale='+ancho+':'+alto+':flags=bicubic:in_color_matrix='+ficha.matriz+':in_range='+ficha.rango,'format=rgba',
+    // Sin accurate_rnd y full_chroma_int la conversión a RGB sale dos niveles oscura.
+    'scale='+ancho+':'+alto+':flags=bicubic+accurate_rnd+full_chroma_int:in_color_matrix='+ficha.matriz+':in_range='+ficha.rango,'format=rgba',
     'crop='+[ventana.w,ventana.h,ventana.x,ventana.y].join(':'),
     // El último cuadro se repite: el largo lo decide quien pide.
     'tpad=stop_mode=clone:stop=-1']
@@ -127,9 +128,9 @@ export function abrir(ficha,tramo) {
   }
   signal?.addEventListener('abort',cerrar)
   const partes=hijo.stdout[Symbol.asyncIterator]()
-  let resto=Buffer.alloc(0)
+  let partesLeidas=[], leido=0
   async function siguiente() {
-    while (resto.length<largo) {
+    while (leido<largo) {
       let timer
       const vencido=new Promise((_,reject)=>{ timer=setTimeout(()=>reject(error('PLAZO_VENCIDO',
         {programa:ffmpeg,paso:'clip decoding',ms:plazo,etapa:'clip'})),plazo) })
@@ -147,11 +148,14 @@ export function abrir(ficha,tramo) {
         const tipo=fallo?.code==='ENOENT' ? 'PROGRAMA_AUSENTE' : 'PROCESO_FALLIDO'
         throw error(tipo,{programa:ffmpeg,paso:'clip decoding',etapa:'clip'},'clip '+(fallo?.message??detalle.trim()))
       }
-      resto=resto.length ? Buffer.concat([resto,parte.value]) : parte.value
+      partesLeidas.push(parte.value)
+      leido+=parte.value.length
     }
-    const cuadro=resto.subarray(0,largo)
-    resto=resto.subarray(largo)
-    return cuadro
+    // Una sola copia por cuadro; lo que sobra es el comienzo del siguiente.
+    const todo=partesLeidas.length===1 ? partesLeidas[0] : Buffer.concat(partesLeidas,leido)
+    partesLeidas=leido>largo ? [todo.subarray(largo)] : []
+    leido-=largo
+    return todo.subarray(0,largo)
   }
   return {siguiente,cerrar,get cerrado() { return cerrado }}
 }
