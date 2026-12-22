@@ -150,7 +150,18 @@ async function ejecutar({orden,carpeta,out},signal) {
     return
   }
   const {salidas}=await renderizar(escenas,{...opciones,palabras,voces,trabajo:out})
-  for(const {id,mp4} of salidas) console.log(id+' '+resolve(mp4))
+  for(const {id,mp4,informe} of salidas) {
+    for(const {escena,comparados,sinComparar,verificado,escapan,ciegos,dudosos} of informe.orden)
+      linea(id+': scene '+escena+' has movement. Frame order '+
+        {todo:'checked',nada:'NOT checked','en parte':'checked only in part'}[verificado]+
+        (verificado!=='nada' ? ', up to '+Math.min(escenas.fps,30)+' frames away' : '')+
+        ' ('+comparados+' pairs compared, '+sinComparar+' not).'+(verificado!=='nada' && escapan ?
+        ' Where it was fully checked, an image up to '+escapan+' frames late or early could still pass.' : '')+
+        // Lo que toca un tramo sin fin conocido no lo limita ese número.
+        (verificado!=='nada' && (ciegos.length || dudosos.some(t=>t.mas)) ?
+        ' A longer fault that reaches the other parts could pass too.' : ''))
+    console.log(id+' '+resolve(mp4))
+  }
 }
 
 const pedido=argumentos()
