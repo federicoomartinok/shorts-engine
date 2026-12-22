@@ -3,8 +3,8 @@
 // importar otros.
 
 // Lista cerrada: lo que no esté acá corre todas las pruebas. Son documentos que
-// no viajan en el paquete y que el motor no lee: la guía, las reglas para
-// personas y agentes, y las skills.
+// el motor no lee: la guía, las reglas para personas y agentes, y las skills.
+// No viajan en el paquete, salvo README.md, que npm incluye siempre.
 export const DOCUMENTOS=[
   '.agents/skills/test-design/SKILL.md','.agents/skills/verify/SKILL.md',
   '.claude/skills/test-design/SKILL.md','.claude/skills/verify/SKILL.md','.github/pull_request_template.md',
