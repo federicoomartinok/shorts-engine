@@ -240,9 +240,11 @@ const etiquetas={salida:'Output',escena:'Scene',imagen:'Image',campo:'Field',tom
 
 const instante=(f,fps)=>f+' ('+(f/fps).toFixed(3)+' s)'
 const citar=v=>v===undefined?'the end of the text':'“'+v+'”'
-const PARTES={etiqueta:'the label',texto:'the title',titulo:'the title',sello:'the verdict stamp'}
+const PARTES={etiqueta:'the label',texto:'the title',titulo:'the title',sello:'the verdict stamp',
+  valor:'the value',detalle:'the detail',fuente:'the credit'}
 const parte=id=>PARTES[id]??(id.startsWith('marcador-')?'the score counter':
-  id.startsWith('subtitulo-')?'a caption':id)
+  id.startsWith('subtitulo-')?'a caption':
+  /^numero(-\d+)?$/.test(id)?'the number':id)
 
 function guia(codigo,d) {
   const choque=d.con?'It overlaps '+parte(d.con)+'. ':''

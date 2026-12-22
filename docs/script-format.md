@@ -10,7 +10,7 @@ The script requires `version` (always `1`), `fps`, `salidas` (outputs), `total` 
   A mix still more than 1 LU off target stops the render before encoding.
   The encoded audio must still pass the final loudness and true peak checks.
 - `salidas[]`: `id`, `formato` (`horizontal` or `vertical`) and `zonas`, the margins in pixels (`arriba`, `derecha`, `abajo`, `izquierda`) that the app's buttons cover. The text stays inside the safe area; without `zonas` you get `ZONA_FALTA`.
-- `escenas[]`: `id`, `anim` (`tarjeta` or `imagen`), `parametros` (for `tarjeta`: `rotulo`, the label, and `texto`), `voz`, and optionally `ventana` (fixed length in samples), `recortarVoz`, `subtitulos` and `veredicto`.
+- `escenas[]`: `id`, `anim` (`tarjeta`, `imagen` or `dato`), `parametros` (for `tarjeta`: `rotulo`, the label, and `texto`), `voz`, and optionally `ventana` (fixed length in samples), `recortarVoz`, `subtitulos` and `veredicto`.
 - `voz`: the takes of the scene, such as `"voz": [{"toma":"a","frase":"one","pausa":8000},{"toma":"b","frase":"two"}]`. Each take starts after the last word before it plus its `pausa`, in samples at 48 kHz. Take names use lowercase `a`–`z`, digits and hyphens. A silent scene is `"voz": []` with `ventana` and no subtitles.
 
 **Animations and parameters.** Each scene picks its animation with `anim` and passes it `parametros`:
@@ -43,6 +43,19 @@ To fill the frame, crop the image with `"modo": "llena"`:
 - `modo`: `entera` (default) shows the whole image. Use it for diagrams, text or anything that matters up to the edges. `llena` covers the frame without distortion. Use it when what matters is in one part of the image.
 - `proteger`: the part that must stay visible, in fractions from 0 to 1 of the upright image (after EXIF rotation). Required with `llena`. The crop centers it in the free space between the texts. `check` fails if it leaves the safe area or a text covers it, in either mode.
 - `vertical` and `horizontal` replace `imagen`, `modo` and `proteger` in that format. With another `imagen`, `modo` and `proteger` start over. Otherwise the format inherits what it does not name.
+
+`imagen` and `dato` take an optional `fuente`: a credit in up to two lines, in the smallest letter size, at the bottom of the safe area. The captions move up to leave room.
+
+`dato` shows a label, a large value and an optional detail over a photo:
+
+```json
+"parametros": {
+  "imagen": "probe", "etiqueta": "THE SHIELD", "valor": 930, "prefijo": "≈ ", "sufijo": " °C",
+  "detalle": "carbon foam", "fuente": "Illustration: your source", "lugar": "arriba", "en": "@shield"
+}
+```
+
+`valor` is a text or a number. A number counts up from zero in 0.9 s, or in half of what is left of a short scene, with the separators of `idioma`; `prefijo`, `sufijo` and `decimales` (0 to 3) go with numbers only. Use a text for years. `lugar` is `arriba` (default), `centro` or `abajo`, and `en` is when the block comes in (the start of the scene if missing). The photo takes `imagen`, `modo`, `proteger`, `vertical` and `horizontal` as above.
 
 `src/modulos.mjs` exports the registry. A module is `{nombre, version, esquema, ejemplo, componer: {horizontal, vertical}, dibujar}`: to add one, create its file and add one line there. The JSON never loads code. The `esquema` (JSON Schema) needs `additionalProperties: false` at the root, and a field that is a point in time is marked with `ancla: true`, only inside `properties` and `items`. The module receives the absolute frame, already resolved; `linea.json` keeps those parameters and the module `version`.
 
