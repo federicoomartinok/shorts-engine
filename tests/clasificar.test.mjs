@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
 import { existsSync,globSync,readFileSync } from 'node:fs'
 import { basename,dirname,posix } from 'node:path'
-import { DOCUMENTOS,PRUEBAS,modo } from '../scripts/clasificar.mjs'
+import { DOCUMENTOS,EXCLUIDOS,PRUEBAS,modo } from '../scripts/clasificar.mjs'
 import { descubrir } from '../scripts/grupos.mjs'
 
 test('solo la lista cerrada de documentos va por el camino corto',()=>{
@@ -30,6 +30,30 @@ test('la orden que usa CI lee nombres separados por NUL',()=>{
 
 test('los documentos de la lista existen',()=>{
   for(const d of DOCUMENTOS) assert.ok(existsSync(d),d)
+})
+
+// Un documento que no está en ninguna lista corre todo sin avisar: acá avisa.
+test('cada .md versionado está en la lista o excluido con su motivo',()=>{
+  const {status,stdout}=spawnSync('git',['ls-files','-z','--','*.md'],{windowsHide:true,encoding:'utf8'})
+  assert.equal(status,0)
+  const versionados=stdout.split('\0').filter(Boolean)
+  assert.ok(versionados.includes('README.md') && versionados.includes('docs/about.md'))
+  const sinLista=versionados.filter(a=>!DOCUMENTOS.includes(a) && !(a in EXCLUIDOS))
+  assert.deepEqual(sinLista,[],'Sumalo a DOCUMENTOS o a EXCLUIDOS, con su motivo, en scripts/clasificar.mjs')
+  for(const [a,motivo] of Object.entries(EXCLUIDOS)) {
+    assert.ok(versionados.includes(a),a)
+    assert.ok(!DOCUMENTOS.includes(a),a)
+    assert.ok(motivo.trim().length>20,a)
+    assert.equal(modo([a]),'completo',a)
+  }
+  assert.equal(new Set(DOCUMENTOS).size,DOCUMENTOS.length)
+  // Solo documentos: nada de código, datos ni recursos.
+  for(const d of DOCUMENTOS) assert.match(d,/\.md$/,d)
+  // Lo que viaja en el paquete nunca va por el camino corto.
+  const {files}=JSON.parse(readFileSync('package.json','utf8'))
+  // npm además incluye siempre el README y la licencia: README.md es la única excepción.
+  const viaja=d=>files.includes(d) || /^(readme|licen[cs]e)(\.|$)/i.test(d)
+  assert.deepEqual(DOCUMENTOS.filter(viaja),['README.md'])
 })
 
 // Un archivo de prueba y los módulos de tests/ que importa.
