@@ -128,8 +128,8 @@ export async function compilar({escenas,total,fps,idioma,estilo,header,audio,pal
   if (estilo) linea.estilo=estilo
   if (header) linea.header=header
   if (imagenes) linea.imagenes=imagenes
-  if (clips) linea.clips=clips
   if (musica) linea.musica=musica
+  if (clips) linea.clips=clips
   const errores = [], avisos=[]
   escenas.forEach((escena,i)=>{
     const {id,anim,veredicto,recortarVoz} = escena

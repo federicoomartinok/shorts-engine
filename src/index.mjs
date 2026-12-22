@@ -37,13 +37,13 @@ async function datosDe(escenas,opciones) {
     modulos,imagenes,opciones[carpetaImagenes]),modulos,clips,opciones[carpetaClips],{ffmpeg,ffprobe,signal,plazo})
   if(grabacion!==undefined && voces!==undefined) throw error('FUENTES_DE_VOZ',{archivos:'grabacion, voces'})
   if(voces===undefined && grabacion===undefined) {
-    if(imagenes!==undefined || clips!==undefined || opciones.musica!==undefined)
-      validarEsquemas(escenas,palabras,modulos,undefined,imagenes,clips,opciones.musica)
+    if(imagenes!==undefined || opciones.musica!==undefined || clips!==undefined)
+      validarEsquemas(escenas,palabras,modulos,undefined,imagenes,opciones.musica,clips)
     musica=await prepararMusica(escenas,opciones.musica,opciones)
     return {datos:await entrada(),musica}
   }
   palabras??={}
-  validarEsquemas(escenas,palabras,modulos,grabacion===undefined?voces:{grabacion},imagenes,clips,opciones.musica)
+  validarEsquemas(escenas,palabras,modulos,grabacion===undefined?voces:{grabacion},imagenes,opciones.musica,clips)
   musica=await prepararMusica(escenas,opciones.musica,opciones)
   const listas=await preparar(escenas,palabras,voces,opciones)
   const huellas=Object.fromEntries(Object.entries(listas.grabadas).map(([toma,g])=>

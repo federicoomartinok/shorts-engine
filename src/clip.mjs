@@ -33,6 +33,7 @@ function huellaDe(ruta) {
   })
 }
 
+const micros=s=>Math.round(s*1e6)/1e6
 const razon=texto=>{
   const [n,d=1]=String(texto).split('/').map(Number)
   return n/d
@@ -45,21 +46,41 @@ async function leer({ruta,codigo,archivos:nombres},config) {
   try { dato=statSync(ruta) } catch { return {codigo:'CLIP_FALTA'} }
   let sondeo
   try {
+    // Los paquetes dicen dónde está el último cuadro: la duración del archivo es
+    // la de su pista más larga, que suele ser el sonido.
     const {datos}=await proceso('sondeo',['-v','error','-select_streams','v:0','-show_entries',
-      'stream=width,height,avg_frame_rate,color_space,color_range:stream_side_data=rotation:format=duration',
+      'packet=pts_time,duration_time:stream=width,height,avg_frame_rate,time_base,sample_aspect_ratio,'+
+      'color_space,color_transfer,color_primaries,color_range:stream_side_data=rotation:format=start_time',
       '-of','json',ruta],{...config,bin:config.ffprobe??'ffprobe',alAvanzar:undefined})
     sondeo=JSON.parse(datos)
   } catch(e) {
     if (e.codigo==='PROGRAMA_AUSENTE' || e.name==='AbortError') throw e
     return {codigo:'CLIP_ILEGIBLE'}
   }
-  const v=sondeo.streams?.[0], duracion=Number(sondeo.format?.duration)
-  const fps=razon(v?.avg_frame_rate)
-  if (!v || !(v.width>0 && v.height>0 && duracion>0 && fps>0)) return {codigo:'CLIP_ILEGIBLE'}
+  const v=sondeo.streams?.[0], fps=razon(v?.avg_frame_rate)
+  // FFmpeg cuenta el tiempo desde el comienzo del archivo.
+  const arranque=Number(sondeo.format?.start_time)||0
+  let fin=-Infinity, paso
+  for (const p of sondeo.packets??[]) {
+    const t=Number(p.pts_time)
+    if (t>fin) [fin,paso]=[t,Number(p.duration_time)]
+  }
+  const ultimo=micros(fin-arranque)
+  if (!v || !(v.width>0 && v.height>0 && ultimo>=0 && fps>0)) return {codigo:'CLIP_ILEGIBLE'}
+  if (v.color_space?.startsWith('bt2020') || v.color_primaries==='bt2020' ||
+    ['smpte2084','arib-std-b67'].includes(v.color_transfer)) return {codigo:'CLIP_HDR'}
+  // Con píxeles no cuadrados el clip se estira a como se ve.
+  const pixel=razon(String(v.sample_aspect_ratio??'1').replace(':','/'))
+  const estirado=pixel>0 && Math.abs(pixel-1)>1e-3
+  const [w,h]=!estirado ? [v.width,v.height] : pixel>1 ? [Math.round(v.width*pixel),v.height] : [v.width,Math.round(v.height/pixel)]
   // FFmpeg endereza el clip al decodificar: las medidas son las que se ven.
   const girado=Math.abs(Number(v.side_data_list?.find(d=>d.rotation!==undefined)?.rotation??0))%180===90
-  const [ancho,alto]=girado ? [v.height,v.width] : [v.width,v.height]
-  const ficha={sha256:await huellaDe(ruta),ancho,alto,duracion,fps:Math.round(fps*1000)/1000,
+  const [ancho,alto]=girado ? [h,w] : [w,h]
+  const [num,den]=String(v.time_base).split('/').map(Number)
+  // duracion es hasta donde hay imagen y ultimo, el momento del último cuadro.
+  const ficha={sha256:await huellaDe(ruta),ancho,alto,duracion:micros(ultimo+(paso>0 ? paso : 1/fps)),ultimo,
+    fps:Math.round(fps*1000)/1000,...(estirado && {estirado}),
+    ...(num>0 && den>0 && {base:[num,den],arranque:Math.round(arranque*1e6)}),
     // Sin color declarado, lo usual: BT.709 desde 720 líneas y BT.601 por debajo.
     matriz:['bt709','bt470bg','smpte170m'].includes(v.color_space) ? v.color_space : alto>=720 ? 'bt709' : 'smpte170m',
     rango:v.color_range==='pc' ? 'pc' : 'tv'}
@@ -89,18 +110,34 @@ export async function cargarClips(datos,modulos=MODULOS,rutas={},dir,config={}) 
   return datos
 }
 
-// Los argumentos de FFmpeg para sacar cuadros RGBA de un tramo. La entrada se
-// busca por tiempo y ese instante queda en cero: el cuadro k sale siempre del
-// mismo momento del clip, se lea seguido o se vuelva a abrir más adelante.
-export function argumentos(ruta,ficha,{inicio,velocidad,fps,recorte,ancho,alto,ventana,cuadros}) {
-  const filtros=['setpts=PTS/'+velocidad,'fps='+fps+':start_time=0',
+// Cuántos segundos antes del cuadro pedido se empieza a decodificar al reabrir.
+const MARGEN=1
+// El paso de microsegundos a unidades de la pista, con el redondeo de FFmpeg.
+const unidades=(us,[num,den])=>Math.sign(us)*Math.round(Math.abs(us)*den/(num*1e6))
+
+// Los argumentos de FFmpeg para sacar cuadros RGBA de un tramo, desde su cuadro
+// salto. El cuadro k sale siempre del mismo momento del clip, se lea seguido o
+// se vuelva a abrir más adelante: al reabrir se busca un poco antes, se corren
+// los tiempos lo mismo que corrió la búsqueda y se descartan los cuadros previos.
+export function argumentos(ruta,ficha,{inicio,velocidad,fps,recorte,ancho,alto,ventana,cuadros,salto=0}) {
+  const micro=s=>Math.round(s*1e6)
+  const pedido=micro(Math.min(inicio+salto*velocidad/fps,ficha.ultimo??ficha.duracion)-MARGEN)
+  // Sin la unidad de tiempo de la pista se lee desde el inicio del plano.
+  const desde=salto && ficha.base && pedido>micro(inicio) ? pedido : micro(inicio)
+  const corrido=desde===micro(inicio) ? 0 :
+    unidades(desde+ficha.arranque,ficha.base)-unidades(micro(inicio)+ficha.arranque,ficha.base)
+  const filtros=[
+    // El último cuadro se repite sin fin: el largo lo decide quien pide. Va
+    // primero para que a los demás filtros nunca se les termine el clip.
+    'tpad=stop_mode=clone:stop=-1',
+    ...(ficha.estirado ? ['scale='+ficha.ancho+':'+ficha.alto,'setsar=1'] : []),
+    'setpts='+(corrido ? '(PTS+'+corrido+')' : 'PTS')+'/'+velocidad,'fps='+fps+':start_time=0',
+    ...(salto ? ['trim=start_frame='+salto] : []),
     ...(recorte ? ['crop='+[recorte.w,recorte.h,recorte.x,recorte.y].join(':')] : []),
     // Sin accurate_rnd y full_chroma_int la conversión a RGB sale dos niveles oscura.
     'scale='+ancho+':'+alto+':flags=bicubic+accurate_rnd+full_chroma_int:in_color_matrix='+ficha.matriz+':in_range='+ficha.rango,'format=rgba',
-    'crop='+[ventana.w,ventana.h,ventana.x,ventana.y].join(':'),
-    // El último cuadro se repite: el largo lo decide quien pide.
-    'tpad=stop_mode=clone:stop=-1']
-  return ['-hide_banner','-v','error','-ss',inicio.toFixed(6),'-i',ruta,'-map','0:v:0','-an','-sn',
+    'crop='+[ventana.w,ventana.h,ventana.x,ventana.y].join(':')]
+  return ['-hide_banner','-v','error','-ss',(desde/1e6).toFixed(6),'-i',ruta,'-map','0:v:0','-an','-sn',
     '-vf',filtros.join(','),'-frames:v',String(cuadros),'-f','rawvideo','-']
 }
 
@@ -120,11 +157,18 @@ export function abrir(ficha,tramo) {
   if (hijo.pid) {
     try { setPriority(hijo.pid,10) } catch {}
   }
+  // Mientras FFmpeg vive tiene abierto el clip: en Windows no se puede borrar ni
+  // reemplazar. cerrar espera a que termine.
+  const terminado=new Promise(listo=>{
+    hijo.once('close',listo)
+    hijo.once('error',listo)
+  })
   const cerrar=()=>{
     cerrado=true
     signal?.removeEventListener('abort',cerrar)
     hijo.stdout.destroy()
-    if (hijo.pid && hijo.exitCode===null) hijo.kill('SIGKILL')
+    if (hijo.pid && hijo.exitCode===null && hijo.signalCode===null) hijo.kill('SIGKILL')
+    return terminado
   }
   signal?.addEventListener('abort',cerrar)
   const partes=hijo.stdout[Symbol.asyncIterator]()
@@ -146,7 +190,7 @@ export function abrir(ficha,tramo) {
         cerrar()
         if (signal?.aborted) throw cancelado(signal,'clip')
         const tipo=fallo?.code==='ENOENT' ? 'PROGRAMA_AUSENTE' : 'PROCESO_FALLIDO'
-        throw error(tipo,{programa:ffmpeg,paso:'clip decoding',etapa:'clip'},'clip '+(fallo?.message??detalle.trim()))
+        throw error(tipo,{programa:ffmpeg,paso:'clip decoding',etapa:'clip'},'clip '+(fallo?.message??(detalle.trim() || 'FFmpeg ended before giving the frames asked for')))
       }
       partesLeidas.push(parte.value)
       leido+=parte.value.length
