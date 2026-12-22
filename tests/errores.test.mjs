@@ -54,7 +54,7 @@ const ingles={
   EVENTO_FUERA_DE_ESCENA:'Scene primera, Field veredicto/en, Value 10, Frame 300 (10.000 s) — The event falls outside the scene. Keep it within frames 0 (0.000 s) through 39 (1.300 s) and allow at least one frame.',
   TOTAL_INCORRECTO:'Field total — The number of definite verdicts is 0 but total is 1. Set total to 0.',
   BLOQUES_NO_COINCIDEN:'Scene primera, Word 2 — Expected “dos” but found the end of the text. Match the caption to the spoken words.',
-  SOLAPE:'Output horizontal, Scene primera, Text ID marcador-0, Frame 0 (0.000 s) — Text overlaps another element. Move the elements apart or shorten the text.',
+  SOLAPE:'Output horizontal, Scene primera, Field parametros.rotulo, Text ID etiqueta, Frame 0 (0.000 s) — It overlaps the score counter. 12 characters, about 9 fit depending on the letters. The first word is too long. Shorten the text.',
   TEXTO_DESBORDA:'Output horizontal, Scene primera, Field parametros.texto, Text ID texto, Frame 0 (0.000 s) — 60 characters, about 15 fit depending on the letters. The first word is too long. Shorten the text.',
   TEXTO_CHICO:'Output horizontal, Scene primera, Text ID etiqueta, Frame 0 (0.000 s) — The text is 1 px. Increase its size to at least 28 px.',
   TEXTO_NO_SE_VE:'Output horizontal, Scene primera, Text ID etiqueta, Frame 19 (0.633 s) — Only 0% of the text is visible. Increase contrast or move covering elements.',
