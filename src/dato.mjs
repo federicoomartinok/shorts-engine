@@ -1,4 +1,4 @@
-import { imagen, conFondo } from './imagen.mjs'
+import { imagen } from './imagen.mjs'
 import { marco, entrada, conCredito } from './rotulos.mjs'
 import { VISIBLE } from './texto.mjs'
 
@@ -49,10 +49,10 @@ function componer(p,zona,rec) {
 
 componer.campos={etiqueta:'etiqueta',valor:'valor',detalle:'detalle',fuente:'fuente',subtitulos:true}
 
-// El fondo, con los ganchos del módulo imagen. Acá en es del texto, no de un plano.
-export const sobreFoto=Object.freeze({imagen:imagen.imagen,mueve:imagen.mueve,franjas:imagen.franjas,dibujar:imagen.dibujar,
-  fondo:({en,...p},formato)=>imagen.fondo(p,formato)})
-export const {anyOf:algunFondo,properties:foto}=conFondo
+// La foto de fondo, con los ganchos del módulo imagen.
+export const sobreFoto=Object.freeze({imagen:imagen.imagen,ajuste:imagen.ajuste,region:imagen.region,dibujar:imagen.dibujar})
+const {modo,proteger,vertical,horizontal}=imagen.esquema.properties
+export const foto={imagen:imagen.esquema.properties.imagen,modo,proteger,vertical,horizontal}
 
 const texto={type:'string',pattern:VISIBLE}
 const suelto={type:'string'}
@@ -63,7 +63,7 @@ const conNumero={properties:{valor:{type:'number'}}}
 export const dato=conCredito({
   nombre:'dato',version:1,dibujaCapas:true,...sobreFoto,
   ejemplo:{imagen:'foto',etiqueta:'Etiqueta',valor:'Valor'},
-  esquema:{type:'object',additionalProperties:false,required:['etiqueta','valor'],anyOf:algunFondo,
+  esquema:{type:'object',additionalProperties:false,required:['imagen','etiqueta','valor'],
     dependentSchemas:{prefijo:conNumero,sufijo:conNumero,decimales:conNumero},properties:{
     ...foto,etiqueta:texto,valor:{anyOf:[numero,texto]},detalle:texto,
     prefijo:suelto,sufijo:suelto,decimales:{type:'integer',minimum:0,maximum:3},
