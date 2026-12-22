@@ -52,6 +52,7 @@ If PowerShell says `running scripts is disabled on this system`, type `npm.cmd` 
 | `npm test` | runs the whole test suite (one file at a time) |
 | `npm run check` | repository rules: privacy, file sizes, licenses, asset hashes, commit messages |
 | `npm run diagrama` | rebuilds the diagram above from `scripts/diagrama.mjs` |
+| `npm run gif` | rebuilds the README GIF from `scripts/gif.mjs`; needs FFmpeg |
 
 During the initial checks, Ctrl+C stops the demo immediately, before it holds a lock. After the checks, the demo cancels work, releases its lock and exits with code 130. CI sends SIGINT on Linux. On Windows, Node cannot send a console Ctrl+C with `process.kill`, so the test emits the SIGINT event in the demo process.
 

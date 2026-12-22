@@ -7,7 +7,7 @@
 // Necesita FFmpeg. Después, copiar en assets.json el sha256 que imprime.
 import { spawn, spawnSync } from 'node:child_process'
 import { once } from 'node:events'
-import { readFileSync } from 'node:fs'
+import { readFileSync, renameSync, rmSync } from 'node:fs'
 import { setPriority } from 'node:os'
 import { createCanvas, GlobalFonts, loadImage } from '@napi-rs/canvas'
 import { colores } from '../src/formatos.mjs'
@@ -133,22 +133,40 @@ const orden = PASOS.flatMap(({ dura }, i) => {
 // El primer cuadro es el paso 1 ya completo; su entrada cierra el ciclo.
 orden.push(...orden.splice(0, FUNDIDO))
 
+// Se escribe aparte y se renombra al final: una falla no toca el GIF anterior.
+const temporal = SALIDA + '.tmp'
 const ffmpeg = spawn(process.env.MOTOR_FFMPEG || 'ffmpeg', ['-hide_banner', '-loglevel', 'error', '-y',
   '-filter_complex_threads', '2', '-f', 'rawvideo', '-pix_fmt', 'rgba', '-s', `${ANCHO}x${ALTO}`, '-r', String(FPS), '-i', 'pipe:0',
   '-filter_complex', '[0:v]split[a][b];[a]palettegen=max_colors=64[p];[b][p]paletteuse=dither=none:diff_mode=rectangle',
-  '-threads', '2', '-loop', '0', '-fflags', '+bitexact', '-flags:v', '+bitexact', SALIDA],
+  '-threads', '2', '-loop', '0', '-fflags', '+bitexact', '-flags:v', '+bitexact', '-f', 'gif', temporal],
 { stdio: ['pipe', 'inherit', 'inherit'], windowsHide: true })
-const fin = once(ffmpeg, 'close')
+// Vacío si salió bien; si no, qué pasó.
+let falla
+const fin = new Promise(listo => {
+  ffmpeg.on('error', e => listo(falla = e.code === 'ENOENT'
+    ? 'Falta FFmpeg. Instalalo o indicá su ruta con MOTOR_FFMPEG.' : 'No se pudo iniciar FFmpeg: ' + e.message))
+  ffmpeg.on('close', codigo => listo(falla ??= codigo === 0 ? '' : 'FFmpeg terminó con código ' + codigo))
+})
 // Si FFmpeg se cierra antes, lo informa su código de salida.
 ffmpeg.stdin.on('error', () => {})
-for (const cuadro of orden) {
-  if (ffmpeg.exitCode !== null) break
-  if (!ffmpeg.stdin.write(Buffer.from(dibujar(...cuadro)))) await Promise.race([once(ffmpeg.stdin, 'drain'), fin])
+try {
+  for (const cuadro of orden) {
+    if (falla !== undefined) break
+    if (!ffmpeg.stdin.write(Buffer.from(dibujar(...cuadro)))) await Promise.race([once(ffmpeg.stdin, 'drain').catch(() => fin), fin])
+  }
+  ffmpeg.stdin.end()
+  if (await fin) {
+    console.error(falla)
+    process.exitCode = 1
+  } else {
+    renameSync(temporal, SALIDA)
+    const gif = readFileSync(SALIDA)
+    console.log(SALIDA, gif.length, 'bytes', orden.length / FPS, 's')
+    console.log('sha256', hash(gif))
+  }
+} finally {
+  // Con FFmpeg todavía abierto, Windows no deja borrar el temporal.
+  if (falla === undefined) ffmpeg.kill()
+  await fin
+  rmSync(temporal, { force: true })
 }
-ffmpeg.stdin.end()
-const [codigo] = await fin
-if (codigo !== 0) throw Error('FFmpeg terminó con código ' + codigo)
-
-const gif = readFileSync(SALIDA)
-console.log(SALIDA, gif.length, 'bytes', orden.length / FPS, 's')
-console.log('sha256', hash(gif))
