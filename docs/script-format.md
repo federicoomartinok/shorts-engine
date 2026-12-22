@@ -9,6 +9,9 @@ The script requires `version` (always `1`), `fps`, `salidas` (outputs), `total` 
   For larger differences it tries up to three gain adjustments with peak limiting.
   A mix still more than 1 LU off target stops the render before encoding.
   The encoded audio must still pass the final loudness and true peak checks.
+- `audio.musica`: optional settings for the background music, which goes in `musica.wav`, `musica.m4a` or `musica.mp3` beside `escenas.json` (or `musica: "path"` in the API options).
+  `volumen` is its level under speech, in dB relative to the voice (-40 to 0, default -13). `subida` is how many dB it rises in pauses of 1.5 s or more (0 to 12, default 5). `desde` is the second of the file where it starts (default 0).
+  A short file repeats with a crossfade and the music fades out at the end of the video.
 - `salidas[]`: `id`, `formato` (`horizontal` or `vertical`) and `zonas`, the margins in pixels (`arriba`, `derecha`, `abajo`, `izquierda`) that the app's buttons cover. The text stays inside the safe area; without `zonas` you get `ZONA_FALTA`.
 - `escenas[]`: `id`, `anim` (`tarjeta` or `imagen`), `parametros` (for `tarjeta`: `rotulo`, the label, and `texto`), `voz`, and optionally `ventana` (fixed length in samples), `recortarVoz`, `subtitulos` and `veredicto`.
 - `voz`: the takes of the scene, such as `"voz": [{"toma":"a","frase":"one","pausa":8000},{"toma":"b","frase":"two"}]`. Each take starts after the last word before it plus its `pausa`, in samples at 48 kHz. Take names use lowercase `a`–`z`, digits and hyphens. A silent scene is `"voz": []` with `ventana` and no subtitles.
