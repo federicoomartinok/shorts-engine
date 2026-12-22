@@ -125,9 +125,12 @@ export function parecido(propia,otra,vista) {
   // la otra. Pasa de 1/2 cuando ajeno<=costo.
   return {peor,costo,ajeno,parte:(1+(costo-ajeno)/cambio)/2}
 }
-// Desde cuántos cuadros de corrimiento rechaza un par a d cuadros de distancia. Un
-// vecino, desde la mitad del camino. Uno más lejano, desde dos y medio.
-export const limite=(d,lado)=>d>lado ? Math.min(d/2,2.5) : d/2
+// Desde cuántos cuadros de corrimiento rechaza un par a d cuadros de distancia:
+// la mitad del camino, y nunca más de dos y medio.
+export const limite=d=>Math.min(d/2,2.5)
+// Desde el cuarto cuadro, un par también ve si la imagen se corrió para el otro
+// lado. Hace falta en las puntas de la escena, donde hay cuadros de un solo lado.
+export const ambos=d=>d>3
 
 export const TOLERANCIA=[1.55,3.6,3.6]
 
@@ -155,10 +158,9 @@ export function comparar(referencia,cuadros,columnas=240,fps=30,escenas=[]) {
         }
         if(peor<=MOVIDO) continue
         if(propio) cerca[sentido]??=d
-        // Un par lejano también ve si la imagen se corrió para el otro lado.
         const corrida=parte*d
-        if((d>lado ? Math.abs(corrida) : corrida)>=limite(d,lado))
-          rechazar(d>lado ? f+sentido*Math.round(corrida) : j)
+        if((ambos(d) ? Math.abs(corrida) : corrida)>=limite(d))
+          rechazar(ambos(d) ? f+sentido*Math.round(corrida) : j)
       }
     }
     if(!cerca[-1] && !cerca[1]) {
@@ -169,8 +171,8 @@ export function comparar(referencia,cuadros,columnas=240,fps=30,escenas=[]) {
     }
     // Cuántos cuadros tarde o adelantada puede ir la imagen acá sin que se note.
     for(const [sentido,hay] of [[-1,f-escena.inicio],[1,escena.fin-1-f]]) {
-      const pares=[cerca[sentido],cerca[-sentido]>lado ? cerca[-sentido] : undefined].filter(Boolean)
-      cuenta.escapan=Math.max(cuenta.escapan,Math.min(hay,...pares.map(d=>Math.floor(limite(d,lado)))))
+      const pares=[cerca[sentido],ambos(cerca[-sentido]) ? cerca[-sentido] : undefined].filter(Boolean)
+      cuenta.escapan=Math.max(cuenta.escapan,Math.min(hay,...pares.map(d=>Math.floor(limite(d)))))
     }
   }
   function rechazar(j) { throw error('IMAGEN_ORDEN',{cuadro:f,fps,j},'QA IMAGEN cuadro '+f+' se parece al '+j) }

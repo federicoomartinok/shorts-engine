@@ -100,10 +100,13 @@ test('los tramos sin nada que se distinga quedan en el informe y en el aviso',()
   const a=aviso('ORDEN_SIN_VERIFICAR',{salida:'s',...o})
   assert.match(a.mensaje,/de 0\.00 s a 1\.17 s/)
   assert.match(a.ingles,/from 0\.00 s to 1\.17 s/)
-  // A 60 fps el sexto todavía es vecino y no mide para el otro lado: al empezar la
-  // escena, la imagen puede ir hasta cinco cuadros tarde.
-  const rapida=serie(subir(40,2.5).map(Math.floor))
-  assert.equal(revisar(rapida,rapida,[escena(0,40)],60)[0].escapan,5)
+})
+
+test('a 60 fps, con el primer cuadro distinto a 6, tres cuadros tarde se notan',()=>{
+  const cuadros=serie(subir(40,2.5).map(Math.floor)), todo=[escena(0,40)]
+  assert.equal(revisar(cuadros,cuadros,todo,60)[0].escapan,2)
+  for (const desde of [1,20]) assert.throws(()=>
+    revisar(cuadros,cuadros.map((c,f)=>f>=desde && f<desde+3?cuadros[desde-1]:c),todo,60),{codigo:'IMAGEN_ORDEN'})
 })
 
 test('la búsqueda lejana no sale de la escena con movimiento',()=>{
