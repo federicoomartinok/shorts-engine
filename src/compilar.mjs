@@ -2,7 +2,7 @@ import { error, diagnostico, conjunto } from './errores.mjs'
 import { readFileSync } from 'node:fs'
 import { comprobar } from './lienzo.mjs'
 import { zonaSegura } from './formatos.mjs'
-import { automaticos, bloquear, sostener, separar, clave, ancla } from './subtitulos.mjs'
+import { automaticos, bloquear, callar, sostener, separar, clave, ancla } from './subtitulos.mjs'
 import { porCuadro } from './reloj.mjs'
 import { LUFS } from './volumen.mjs'
 import { MODULOS } from './modulos.mjs'
@@ -115,7 +115,7 @@ function resolver(en, lista, muestras, limite, id, campo='veredicto.en') {
 
 export const VERSION=JSON.parse(readFileSync(new URL('../package.json',import.meta.url))).version
 
-export async function compilar({escenas,total,fps,idioma,estilo,audio,palabras,salidas,huella,fuente,imagenes,clips,musica},
+export async function compilar({escenas,total,fps,idioma,estilo,header,audio,palabras,salidas,huella,fuente,imagenes,clips,musica},
   {salida=salidas[0],marcas=[],modulos=MODULOS,signal,alAvisar}={}) {
   const zona = zonaSegura(salida)
   const paso = porCuadro(fps), cuadro = muestra=>Math.round(muestra/paso)
@@ -126,6 +126,7 @@ export async function compilar({escenas,total,fps,idioma,estilo,audio,palabras,s
     zona,cuadros,escenas:[],eventos:[],avisos:[],marcas:[...marcas]}
   if (idioma) linea.idioma=idioma
   if (estilo) linea.estilo=estilo
+  if (header) linea.header=header
   if (imagenes) linea.imagenes=imagenes
   if (clips) linea.clips=clips
   if (musica) linea.musica=musica
@@ -175,12 +176,15 @@ export async function compilar({escenas,total,fps,idioma,estilo,audio,palabras,s
       }
       comienzo = completas.at(-1).fin+pausa
     }
+    // Prototipo: el subtítulo anterior se va cuando empieza lo que se calla.
+    const calladas = []
     // Sin quien los dibuje no hay subtítulos automáticos; la voz queda igual.
     const bloques = !modulo.dibujaCapas ? [] :
-      escena.subtitulos ? bloquear(escena,porToma.flat(),errores,avisos,estilo?.resaltar) :
+      escena.subtitulos ? bloquear(escena,callar(porToma.flat(),escena.subtitulos.skip,calladas),errores,avisos,estilo?.resaltar,estilo?.captions?.maxChars) :
       porToma.flatMap(dichas=>automaticos(agrupar(dichas,instante),estilo?.resaltar))
     // Los tiempos escritos a mano en bloques se respetan.
     const mostrados = escena.subtitulos?.bloques ? bloques : sostener(bloques,limite)
+      .map(b=>({...b,visible:Math.min(b.visible,...calladas.filter(c=>c>=b.fin))}))
     const subtitulos = mostrados.map(b=>{
       const desde = instante(b.inicio), hasta = instante(b.visible??b.fin)
       // Cuenta lo que se dice, no el rato de más que queda en pantalla.

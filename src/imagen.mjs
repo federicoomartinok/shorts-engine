@@ -6,7 +6,7 @@ import { HACIA } from './fondo.mjs'
 // heredan el encuadre: era del primero.
 const ENCUADRE=['imagen','clip','modo','proteger','recorte','centro','inicio','velocidad','final','transicion','movimiento']
 function eleccion(p,formato) {
-  const {vertical,horizontal,planos,titulo,lugar,...general}=p
+  const {vertical,horizontal,planos,titulo,lugar,titleEnd,titleSize,...general}=p
   const propia=p[formato]??{}
   if (['imagen','clip'].some(k=>propia[k]!==undefined && propia[k]!==p[k]))
     for (const k of ENCUADRE) delete general[k]
@@ -61,7 +61,7 @@ export const imagen=Object.freeze({
   esquema:{type:'object',additionalProperties:false,anyOf:conFondo.anyOf,
     properties:{
       ...conFondo.properties,
-      titulo:{type:'string',pattern:VISIBLE},lugar:{enum:['arriba','centro','abajo']}
+      titulo:{type:'string',pattern:VISIBLE},lugar:{enum:['arriba','centro','abajo']},titleEnd:{ancla:true},titleSize:{type:'integer',minimum:38,maximum:200}
     }},
   // Las franjas libres de texto, para ubicar la región protegida.
   franjas,
