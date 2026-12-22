@@ -58,7 +58,7 @@ Put video clips you own or have permission to use in `clips/` beside `escenas.js
 - `final`: a shot that needs more than the clip has fails with `CLIP_CORTO`. Set `"final": "congelar"` to hold the last frame instead.
 - `recorte`: the part of the picture to use, in fractions like `proteger`. Use it to cut out a logo, a caption or black bars.
 - `centro`: with `llena`, the point of the picture to keep in the middle of the frame, as `x` and `y` from 0 to 1 (default 0.5). It also works for images, instead of `proteger`.
-- `transicion`: `"golpe"` makes the shot enter slightly enlarged and settle in 0.3 s. Shots always change with a hard cut.
+- `transicion`: `"golpe"` makes the shot enter slightly enlarged and settle in 0.3 s.
 - `modo`, `vertical` and `horizontal` work as for images. `proteger` is optional for a clip.
 
 A scene can show several shots, one after another. Each shot is an image or a clip with its own framing:
@@ -71,7 +71,9 @@ A scene can show several shots, one after another. Each shot is an image or a cl
 ] }
 ```
 
-The first shot starts with the scene. `en` says when each of the others starts: seconds from the start of the scene, `@word` or `fin-seconds`. Without any `en`, the shots share the scene in equal parts.
+The first shot starts with the scene. `en` says when each of the others starts: seconds from the start of the scene, `@word` or `fin-seconds`. Without any `en`, the shots share the scene in equal parts. Shots change with a hard cut.
+
+The frame order check covers only part of a real clip: where the picture barely changes, repeats or is noisy, a freeze cannot be told apart from the clip itself. A render with clips gives one `ORDEN_SIN_VERIFICAR` warning per output with the seconds that were not fully checked; the report lists each part.
 
 `src/modulos.mjs` exports the registry. A module is `{nombre, version, esquema, ejemplo, componer: {horizontal, vertical}, dibujar}`: to add one, create its file and add one line there. The JSON never loads code. The `esquema` (JSON Schema) needs `additionalProperties: false` at the root, and a field that is a point in time is marked with `ancla: true`, only inside `properties` and `items`. The module receives the absolute frame, already resolved; `linea.json` keeps those parameters and the module `version`.
 

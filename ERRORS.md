@@ -72,7 +72,7 @@ Two of these are warnings: `GRABACION_SIN_USO` (a recording no take uses) and
 
 `BLOQUE_LEJOS_DE_LA_VOZ`, `CANDADO_RECUPERADO`, `INDICADOR_ILEGIBLE`, `CORRIDA_AUSENTE`, `LIMPIEZA_FALLIDA`, `ORDEN_SIN_VERIFICAR`
 
-The last one means the order of the frames could not be fully checked in part of a scene with movement. Either the image changes too little there, or it repeats or changes in a way that could hide a freeze or a delay, even if it changes a lot. It says from which second to which. Watch that part before publishing.
+The last one means the order of the frames could not be fully checked in part of a scene with movement. Either the image changes too little there, or it repeats or changes in a way that could hide a freeze or a delay, even if it changes a lot. A render gives one warning per output, with the total seconds, the scenes and the first parts; the report lists every part. Watch those parts before publishing. With real video clips this is expected in most scenes: the check covers only part of a clip.
 
 ## Cancellation and unexpected failures
 
