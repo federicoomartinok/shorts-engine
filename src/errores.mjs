@@ -259,6 +259,8 @@ function guia(codigo,d) {
   if(codigo==='PICO_ALTO' && !Number.isFinite(d.pico))
     return 'Could not measure the audio peak. Check the audio track and render again.'
   if (d.motivo && /^[A-Z][A-Z0-9_]+$/.test(d.motivo)) return '('+d.motivo+') '+catalogo[codigo]
+  if (codigo==='GLIFO_FALTA' && d.faltan?.every(c=>/[\t\r\n]/.test(c)))
+    return 'The text has a tab or a line break that the font cannot draw. Replace it with a space.'
   if (d.puntuacion) return 'An anchor cannot contain punctuation alone. Choose a spoken word.'
   if (codigo==='PALABRA_SIN_CUADRO' && d.cuadro===undefined)
     return 'The word starts after the last frame. Extend the scene or move the word earlier.'
