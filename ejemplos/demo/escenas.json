@@ -1,6 +1,7 @@
 {
   "version": 1,
   "fps": 30,
+  "idioma": "en",
   "salidas": [
     { "id": "horizontal", "formato": "horizontal", "zonas": [
       {"nombre": "general", "arriba": 54, "derecha": 96, "abajo": 54, "izquierda": 96}
@@ -13,15 +14,15 @@
   "total": 1,
   "escenas": [
     {
-      "id": "pregunta", "anim": "tarjeta", "ventana": 288000,
-      "parametros": { "rotulo": "01   /   PREGUNTA", "texto": "¿Cuatro lados?" },
-      "voz": [{"toma": "lado", "frase": "Un cuadrado tiene cuatro lados"}]
+      "id": "question", "anim": "tarjeta", "ventana": 288000,
+      "parametros": { "rotulo": "01   /   QUESTION", "texto": "Four sides?" },
+      "voz": [{"toma": "sides", "frase": "A square has four sides"}]
     },
     {
-      "id": "respuesta", "anim": "tarjeta",
-      "parametros": { "rotulo": "02   /   RESPUESTA", "texto": "Cuatro iguales." },
-      "voz": [{"toma": "forma", "frase": "Es cierto los cuatro son iguales cierto", "pausa": 19200}],
-      "veredicto": {"valor": "CIERTO", "en": "@cierto$"}
+      "id": "answer", "anim": "tarjeta",
+      "parametros": { "rotulo": "02   /   ANSWER", "texto": "All equal." },
+      "voz": [{"toma": "equal", "frase": "Yes true all four are equal true", "pausa": 19200}],
+      "veredicto": {"valor": "CIERTO", "en": "@true$"}
     }
   ]
 }

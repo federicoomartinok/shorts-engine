@@ -2,9 +2,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { appendFileSync } from 'node:fs'
 import { setPriority } from 'node:os'
-import { leer } from '../src/leer.mjs'
 import { componer } from '../src/componer.mjs'
-import { EN_PRUEBA, demo } from './comun.mjs'
+import { leer, EN_PRUEBA, demo } from './comun.mjs'
 import { aprobadas, carpeta } from './carpetas.mjs'
 
 setPriority(10)
