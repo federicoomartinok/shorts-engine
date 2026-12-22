@@ -2,7 +2,7 @@ import { error, diagnostico, conjunto } from './errores.mjs'
 import { readFileSync } from 'node:fs'
 import { comprobar } from './lienzo.mjs'
 import { zonaSegura } from './formatos.mjs'
-import { bloquear, separar, clave, ancla } from './subtitulos.mjs'
+import { automaticos, bloquear, sostener, separar, clave, ancla } from './subtitulos.mjs'
 import { porCuadro } from './reloj.mjs'
 import { LUFS } from './volumen.mjs'
 import { MODULOS } from './modulos.mjs'
@@ -105,7 +105,7 @@ function resolver(en, lista, muestras, limite, id, campo='veredicto.en') {
 
 export const VERSION=JSON.parse(readFileSync(new URL('../package.json',import.meta.url))).version
 
-export async function compilar({escenas,total,fps,idioma,audio,palabras,salidas,huella,fuente,imagenes},
+export async function compilar({escenas,total,fps,idioma,estilo,audio,palabras,salidas,huella,fuente,imagenes},
   {salida=salidas[0],marcas=[],modulos=MODULOS,signal,alAvisar}={}) {
   const zona = zonaSegura(salida)
   const paso = porCuadro(fps), cuadro = muestra=>Math.round(muestra/paso)
@@ -115,6 +115,7 @@ export async function compilar({escenas,total,fps,idioma,audio,palabras,salidas,
   const linea = {versionMotor:VERSION,huella,fuente,fps,lufs:audio?.lufs??LUFS,salida:salida.id,formato:salida.formato,
     zona,cuadros,escenas:[],eventos:[],avisos:[],marcas:[...marcas]}
   if (idioma) linea.idioma=idioma
+  if (estilo) linea.estilo=estilo
   if (imagenes) linea.imagenes=imagenes
   const errores = [], avisos=[]
   escenas.forEach((escena,i)=>{
@@ -165,11 +166,11 @@ export async function compilar({escenas,total,fps,idioma,audio,palabras,salidas,
     // Sin quien los dibuje no hay subtítulos automáticos; la voz queda igual.
     const bloques = !modulo.dibujaCapas ? [] :
       escena.subtitulos ? bloquear(escena,porToma.flat(),errores,avisos) :
-      porToma.flatMap(grupo=>agrupar(grupo,instante)).map(g=>({
-        texto:g.map(p=>p.palabra).join(' '),inicio:g[0].inicio,fin:g.at(-1).fin
-      }))
-    const subtitulos = bloques.map(b=>{
-      const desde = instante(b.inicio), hasta = instante(b.fin)
+      porToma.flatMap(dichas=>automaticos(agrupar(dichas,instante)))
+    // Los tiempos escritos a mano en bloques se respetan.
+    const mostrados = escena.subtitulos?.bloques ? bloques : sostener(bloques,limite)
+    const subtitulos = mostrados.map(b=>{
+      const desde = instante(b.inicio), hasta = instante(b.visible??b.fin)
       if (desde===hasta) errores.push(diagnostico('PALABRA_SIN_CUADRO',{escena:id,palabra:b.texto,fps,cuadro:desde}))
       else validar('subtitulos',desde,hasta,b.inicio<muestras && b.fin<=limite,b.texto)
       const enfasis = b.enfasis?.map(v=>{

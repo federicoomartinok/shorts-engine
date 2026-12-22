@@ -104,6 +104,8 @@ function leerProyecto(ruta) {
     catch(e) { errores.push(diagnostico('JSON_INVALIDO',{ruta,archivo,...lugar(e.message,texto)})) }
   })
   if(errores.length) throw conjunto(errores)
+  // La letra propia va al lado de escenas.json.
+  if(typeof escenas?.estilo?.letra==='string') escenas.estilo.letra=resolve(ruta,escenas.estilo.letra)
   return {escenas,palabras,voces:leerVoces(ruta,escenas),grabacion}
 }
 

@@ -24,6 +24,9 @@ export { ayudaAncla } from './errores.mjs'
 // Las palabras de una entrada de la toma, que puede traer varias.
 const partes = p => separar(p.palabra).map(palabra=>({...p,palabra,entrada:p.palabra}))
 
+// Un grupo que se ve menos que esto no se llega a leer: 0,6 s.
+const BREVE = 28800
+
 // Costo mínimo de cada sufijo en décimas. En empate gana el primer
 // bloque más largo y se aplica el mismo criterio al resto.
 function repartir(tramo,maximo,grupos) {
@@ -40,7 +43,8 @@ function repartir(tramo,maximo,grupos) {
     let interior=0
     for (let j=i;j<n && j<i+maximo;j++) {
       const solo=i===j && n>1 ? 3 : 0
-      const total=10+solo+interior+cortes[j]+costo[j+1]
+      const breve=n>j-i+1 && (tramo[j+1]?.inicio??tramo[j].fin)-tramo[i].inicio<BREVE ? 12 : 0
+      const total=10+solo+breve+interior+cortes[j]+costo[j+1]
       if (total<=costo[i]) {
         costo[i]=total
         siguiente[i]=j+1
@@ -62,6 +66,46 @@ export function agrupar(palabras,{palabras:maximo,pausa=PAUSA}) {
     inicio=i
   }
   return grupos
+}
+
+// Un grupo muy corto se une al vecino con el que queda más chico, si no los separa
+// una pausa y el resultado sigue entrando en dos renglones.
+function juntar(grupos) {
+  const lista = [...grupos]
+  const dura = i=>(lista[i+1]?.[0].inicio??Infinity)-lista[i][0].inicio
+  const seguidos = (a,b)=>a && b && b[0].inicio-a.at(-1).fin<PAUSA && a.length+b.length<=PALABRAS+1
+  for (let i=0;i<lista.length;i++) {
+    const propio = Math.min(dura(i),lista[i].at(-1).fin-lista[i][0].inicio+COLA)
+    if (propio>=BREVE) continue
+    const [antes,despues] = [i-1,i+1].map(k=>k>=0 ? lista[k] : undefined)
+    const con = [seguidos(antes,lista[i]) && {en:i-1,n:antes.length},seguidos(lista[i],despues) && {en:i,n:despues.length}]
+      .filter(Boolean).sort((a,b)=>a.n-b.n)[0]
+    if (!con) continue
+    lista.splice(con.en,2,[...lista[con.en],...lista[con.en+1]])
+    i = con.en-1
+  }
+  return lista
+}
+
+// Un grupo queda en pantalla hasta que entra el que sigue. Si viene una pausa, se
+// va un rato después de la última palabra: 0,4 s. Entre uno y otro, la pantalla
+// queda vacía al menos ese tiempo o nada, así no parpadea.
+const COLA = 19200
+export const sostener = (bloques,limite)=>bloques.map((b,i)=>{
+  const sigue = bloques[i+1]?.inicio??limite
+  return {...b,visible:Math.max(b.fin,sigue-b.fin<2*COLA ? sigue : b.fin+COLA)}
+})
+
+// Sin configuración: de a dos o tres palabras, con la que se dice resaltada. Cada
+// grupo que llega son palabras que se muestran juntas porque alguna no llega a un cuadro.
+const PALABRAS = 3
+export function automaticos(juntas) {
+  const entradas = juntas.map(g=>({...g[0],palabra:g.map(p=>p.palabra).join(' '),fin:g.at(-1).fin}))
+  return juntar(agrupar(entradas,{palabras:PALABRAS})).map(g=>{
+    const palabras = g.flatMap(partes)
+    return {texto:palabras.map(p=>p.palabra).join(' '),inicio:g[0].inicio,fin:g.at(-1).fin,renglones:RENGLONES,
+      enfasis:palabras.map(({inicio,fin},palabra)=>({palabra,inicio,fin}))}
+  })
 }
 
 // Los bloques de una escena, en muestras desde su comienzo. dichas son las

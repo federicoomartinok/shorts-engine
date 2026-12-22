@@ -1,6 +1,5 @@
 import { imagen } from './imagen.mjs'
-import { marco, medidas, entrada, conCredito, SUBIDA } from './rotulos.mjs'
-import { colores } from './formatos.mjs'
+import { marco, entrada, conCredito } from './rotulos.mjs'
 import { VISIBLE } from './texto.mjs'
 
 // Lo que dura la cuenta, como mucho. En una escena corta usa la mitad de lo que
@@ -28,46 +27,24 @@ function cuenta({valor,prefijo='',sufijo='',decimales=0},e,desde,{fps,idioma}) {
 
 function componer(p,zona,rec) {
   const {parametros,escena:e,fps,linea}=p
-  const {etiqueta,valor,detalle,lugar='arriba',en=e.inicio}=parametros
-  const m=marco(p,zona,rec), {x,ancho,piso,vertical}=m
-  const dy=entrada(e,fps,en)
-  const texto=(id,renglones,size,maximo,desde=en,hasta=e.fin)=>
-    ({id,desde,hasta,size,maximo,dy,renglones:renglones.map(([texto,cx=x])=>({texto,x:cx}))})
-  function ajustado(id,contenido,nominal,minimo=piso) {
-    const {size,renglones}=rec.ajustar(contenido,{ancho,nominal,piso:minimo,maximo:2})
-    return texto(id,renglones.map(r=>[r]),size,2)
-  }
-  const grande={nominal:vertical?168:132,piso:vertical?72:60}
-  // Cada fila es un renglón del bloque. La cuenta son varios textos, uno por vez.
-  const filas=[[ajustado('etiqueta',etiqueta,vertical?44:36)]]
+  const {etiqueta,valor,detalle,lugar,en=e.inicio}=parametros
+  const m=marco(p,zona,rec), {medida,colores,ancho,vertical}=m
+  const dy=entrada(e,fps,en), comun={desde:en,dy}
+  // La cuenta son varios textos, uno por vez. Cada fila es una altura del bloque.
+  const grande={...comun,nominal:medida.valor,minimo:vertical?72:60,interlineado:1,color:colores.resaltado}
+  let numeros
   if (typeof valor==='number') {
     const tramos=cuenta(parametros,e,en,linea)
     // La letra sale del más ancho y el borde derecho queda donde termina.
-    const ancha=tramos.map(t=>t.texto).reduce((a,b)=>rec.anchoDe(b,grande.nominal)>rec.anchoDe(a,grande.nominal)?b:a)
-    const {size}=rec.ajustar(ancha,{ancho,...grande})
+    const ancha=tramos.map(t=>t.texto).reduce((a,b)=>rec.anchoDe(b,medida.valor)>rec.anchoDe(a,medida.valor)?b:a)
+    const {size}=m.texto('numero',ancha,{...grande,maximo:1})
     const final=rec.medir(tramos.at(-1).texto,size).width
-    filas.push(tramos.map((t,i)=>texto(i===tramos.length-1?'numero':'numero-'+i,
-      [[t.texto,x+(final-rec.medir(t.texto,size).width)/2]],size,1,t.desde,t.hasta)))
-  } else filas.push([ajustado('valor',valor,grande.nominal,grande.piso)])
-  if (detalle!==undefined) filas.push([ajustado('detalle',detalle,vertical?56:44)])
-
-  // Cada fila deja abajo el lugar desde donde sube su texto.
-  const aire=SUBIDA-8
-  const altos=filas.map(([t])=>medidas(t.size,t.renglones.length).alto+aire)
-  const alto=altos.reduce((a,b)=>a+b,aire)
-  let c={arriba:m.inicio,centro:Math.round((zona.y0+zona.y1-alto)/2),abajo:m.limite-alto}[lugar]
-  filas.forEach((fila,i)=>{
-    for (const t of fila) m.ubicar(t,c+(i?0:aire))
-    const d=c+altos[i]+(i?0:aire)
-    for (const t of fila) Object.assign(t.rect,{c,d})
-    c=d
-  })
-  // Un solo bloque: todas las filas con el ancho de la más ancha.
-  const bloque=filas.flat()
-  const medio=Math.max(...bloque.map(t=>Math.max(x-t.rect.a,t.rect.b-x)))
-  for (const t of bloque) Object.assign(t.rect,{a:x-medio,b:x+medio})
-  filas[0][0].color=colores.enfasis
-  return [...m.marcas,...bloque,...m.subtitulos(),...m.sellos,...m.credito]
+    numeros=tramos.map((t,i)=>m.texto(i===tramos.length-1?'numero':'numero-'+i,t.texto,{...grande,nominal:size,minimo:size,maximo:1,
+      desde:t.desde,hasta:t.hasta,cx:m.x+(final-rec.medir(t.texto,size).width)/2}))
+  } else numeros=[m.texto('valor',valor,grande)]
+  const filas=[{textos:[m.texto('etiqueta',m.mayusculas(etiqueta),{...comun,nominal:medida.etiqueta})]},{textos:m.entrar(numeros,en),antes:16}]
+  if (detalle!==undefined) filas.push({textos:[m.texto('detalle',detalle,{...comun,nominal:medida.detalle})],antes:18})
+  return m.cerrar(filas,lugar)
 }
 
 componer.campos={etiqueta:'etiqueta',valor:'valor',detalle:'detalle',fuente:'fuente',subtitulos:true}
