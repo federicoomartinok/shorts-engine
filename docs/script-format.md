@@ -44,6 +44,35 @@ To fill the frame, crop the image with `"modo": "llena"`:
 - `proteger`: the part that must stay visible, in fractions from 0 to 1 of the upright image (after EXIF rotation). Required with `llena`. The crop centers it in the free space between the texts. `check` fails if it leaves the safe area or a text covers it, in either mode.
 - `vertical` and `horizontal` replace `imagen`, `modo` and `proteger` in that format. With another `imagen`, `modo` and `proteger` start over. Otherwise the format inherits what it does not name.
 
+### Video clips and shots
+
+Put video clips you own or have permission to use in `clips/` beside `escenas.json` (.mp4, .mov, .m4v, .webm or .mkv) and give `clip` the filename without its extension. With the API, pass `clips: {launch: "video/launch.mp4"}`. Clips need FFmpeg and FFprobe, also for `check`. Their sound is not used.
+
+```json
+{ "id": "launch", "anim": "imagen", "voz": [], "ventana": 144000,
+  "parametros": { "clip": "launch", "inicio": 12.5, "velocidad": 0.5, "modo": "llena", "centro": { "x": 0.7 } } }
+```
+
+- `inicio`: where the shot starts in the clip, in seconds (default 0).
+- `velocidad`: 1 is normal speed, 0.5 is half speed. From 0.1 to 4. No frames are invented: a slowed clip repeats frames.
+- `final`: a shot that needs more than the clip has fails with `CLIP_CORTO`. Set `"final": "congelar"` to hold the last frame instead.
+- `recorte`: the part of the picture to use, in fractions like `proteger`. Use it to cut out a logo, a caption or black bars.
+- `centro`: with `llena`, the point of the picture to keep in the middle of the frame, as `x` and `y` from 0 to 1 (default 0.5). It also works for images, instead of `proteger`.
+- `transicion`: `"golpe"` makes the shot enter slightly enlarged and settle in 0.3 s. Shots always change with a hard cut.
+- `modo`, `vertical` and `horizontal` work as for images. `proteger` is optional for a clip.
+
+A scene can show several shots, one after another. Each shot is an image or a clip with its own framing:
+
+```json
+"parametros": { "titulo": "Two shots", "planos": [
+  { "clip": "launch", "inicio": 3, "modo": "llena" },
+  { "clip": "launch", "inicio": 20, "modo": "llena", "transicion": "golpe", "en": "@rocket" },
+  { "imagen": "crew", "en": "fin-1.5" }
+] }
+```
+
+The first shot starts with the scene. `en` says when each of the others starts: seconds from the start of the scene, `@word` or `fin-seconds`. Without any `en`, the shots share the scene in equal parts.
+
 `src/modulos.mjs` exports the registry. A module is `{nombre, version, esquema, ejemplo, componer: {horizontal, vertical}, dibujar}`: to add one, create its file and add one line there. The JSON never loads code. The `esquema` (JSON Schema) needs `additionalProperties: false` at the root, and a field that is a point in time is marked with `ancla: true`, only inside `properties` and `items`. The module receives the absolute frame, already resolved; `linea.json` keeps those parameters and the module `version`.
 
 Among the marked fields of one object, `en` is an instant inside the scene, `desde` and `hasta` bound an action, and `sale` is the frame from which it is no longer shown (the end of the scene if missing). After the action ends at `hasta`, what was drawn stays on screen until `sale`. Times out of order give `TIEMPOS_DESORDENADOS`.

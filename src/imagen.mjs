@@ -4,7 +4,7 @@ import * as capas from './capas.mjs'
 
 // Lo que un formato dice de un plano pisa lo general. Otra foto u otro clip no
 // heredan el encuadre: era del primero.
-const ENCUADRE=['imagen','clip','modo','proteger','recorte','centro','inicio','velocidad','final']
+const ENCUADRE=['imagen','clip','modo','proteger','recorte','centro','inicio','velocidad','final','transicion']
 function eleccion(p,formato) {
   const {vertical,horizontal,planos,titulo,lugar,placa,...general}=p
   const propia=p[formato]??{}
@@ -90,7 +90,8 @@ const encuadres={
   imagen:{type:'string',pattern:VISIBLE},clip:{type:'string',pattern:VISIBLE},modo:{enum:['entera','llena']},
   proteger:rectangulo,recorte:rectangulo,
   centro:{type:'object',additionalProperties:false,properties:{x:fraccion,y:fraccion}},
-  inicio:{type:'number',minimum:0},velocidad:{type:'number',minimum:0.1,maximum:4},final:{enum:['congelar']}
+  inicio:{type:'number',minimum:0},velocidad:{type:'number',minimum:0.1,maximum:4},final:{enum:['congelar']},
+  transicion:{enum:['golpe']}
 }
 const propio={type:'object',additionalProperties:false,properties:encuadres}
 // Un plano es una foto o un tramo de clip. en dice desde cuándo se ve.
