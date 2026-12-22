@@ -14,7 +14,7 @@ The root mean square (RMS) of the errors is taken in each region of 16×16 cells
 
 Scenes with movement use another order rule, because compression leaves sharp edges up to half a pixel away from their place and a good frame can look like its neighbor. A pair of frames is compared only when some cell differs by more than 13 levels, and only the cells that differ by more than two levels count. If no neighbor on one side differs that much, the check goes on to the nearest frame of the scene that does, up to 30 frames and never more than one second away. That keeps at most 61 references in memory, about 6 MB.
 
-Each comparison measures how many frames the image has shifted toward the other frame, and rejects from half the distance between them, up to a cap. From the fourth frame on it also rejects a shift the other way, which matters at the start and end of a scene. The numbers were chosen with eleven images at 1 %/s, and are provisional until other images confirm them:
+Each comparison measures how many frames the image has shifted toward the other frame, and rejects from half the distance between them, up to a cap. From the fourth frame on it also rejects a shift the other way, which matters at the start and end of a scene. The numbers were chosen with eleven images at 1 %/s, and are provisional until other images confirm them. Faster motion is not measured:
 
 | Distance to the other frame | fps | Cap | Longest fault that can pass | Worst good frame | Smallest shift measured in a fault |
 |---|---|---|---|---|---|
