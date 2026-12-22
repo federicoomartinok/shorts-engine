@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url'
 import { chequear,renderizar } from '../src/index.mjs'
 import { mezclar } from '../src/audio.mjs'
 import { decodificar } from '../src/grabacion.mjs'
-import { PAUSA_LARGA,conMusica,potencia,prepararMusica,repetir,subidas } from '../src/musica.mjs'
+import { PAUSA_LARGA,conMusica,potencia,prepararMusica,repetir,subidas,topes } from '../src/musica.mjs'
 import { proceso } from '../src/proceso.mjs'
 import { voz,wav } from './voces.mjs'
 import { escenas as guion,palabras,temporal } from './paquete.mjs'
@@ -159,6 +159,106 @@ test('la repetición no salta ni cambia de volumen, tampoco con silencio al fina
   t.diagnostic('pegada: salto '+mayorSalto(pegada).toFixed(4))
   assert.ok(mayorSalto(pegada)>limite)
   assert.ok(parejo(Float32Array.from({length:total},(_,i)=>conSilencio[i%conSilencio.length]))>5)
+})
+
+test('las repeticiones se saltean el silencio del principio, la primera vez no',async t=>{
+  const dir=temporal(t), ruta=join(dir,'musica.wav'), total=16*T
+  const x=ruido(5*T)
+  x.fill(0,0,2*T)
+  wav(ruta,x)
+  const minimo=(y,desde)=>Math.min(...Array.from({length:(total-desde)/(T/2)},(_,i)=>db(potencia(y,[{muestra:desde+i*T/2,largo:T/2}]))))
+  const nivel=db(potencia(x,[{muestra:2*T,largo:3*T}]))
+  for(const desde of [0,1,3]) {
+    const y=await repetir(await abrir(ruta,{desde}),total,{})
+    // Hasta el primer cruce es el archivo tal cual, con su silencio.
+    assert.ok(y.subarray(0,(5-desde)*T-T).every((v,i)=>Math.abs(v-x[desde*T+i])<1e-4))
+    const peor=minimo(y,Math.max(0,2-desde)*T)-nivel
+    t.diagnostic('desde '+desde+': el medio segundo más bajo, '+peor.toFixed(1)+' dB')
+    assert.ok(peor>-5)
+  }
+  // Control negativo: repetir el archivo entero deja el hueco.
+  assert.ok(minimo(Float32Array.from({length:total},(_,i)=>x[i%x.length]),2*T)-nivel<-40)
+  // Con menos de un segundo de sonido, la vuelta no se acorta más que eso.
+  x.fill(0,0,4.7*T)
+  wav(ruta,x)
+  assert.equal((await abrir(ruta)).vuelta,4*T)
+})
+
+// Dos frases, con pausas largas al principio, en el medio y al final.
+const DICHO=[{muestra:3*T,largo:2*T},{muestra:8*T,largo:2*T}]
+const DURA=14*T
+const VOZ=new Float32Array(DURA)
+for(const {muestra,largo} of DICHO) VOZ.set(tono(largo,1000,.1),muestra)
+const cancion=nivel=>tono(DURA,440,1).map((v,i)=>v*10**(nivel(i/T)/20))
+
+// La mezcla con la ganancia única, sin tope, y con el tope.
+async function mezclas(musica) {
+  const con=await conMusica({escenas:[{voz:[{palabras:DICHO}]}]},Float32Array.from(VOZ),musica,{})
+  const fondo=await repetir(musica,DURA,{}), sube=subidas(DICHO,DURA), {volumen,subida}=musica.ficha
+  const debajo=potencia(fondo,DICHO), nivel=Math.sqrt(potencia(VOZ,DICHO)/debajo)*10**(volumen/20)
+  const sin=Float32Array.from(VOZ)
+  for(let i=0;i<DURA;i++) {
+    const x=(DURA-1-i)/(1.5*T), final=x>=1 ? 1 : (1-Math.cos(Math.PI*x))/2
+    sin[i]+=fondo[i]*nivel*10**(subida*sube(i)/20)*Math.min(1,i/240)*final
+  }
+  return {con,sin,tope:topes(fondo,debajo)}
+}
+
+test('ningún segundo de música pasa de lo pedido más 3 dB, en las pausas ni con voz',async t=>{
+  const dir=temporal(t), ruta=join(dir,'musica.wav')
+  // Cuánto se pasa el peor segundo, contra -8 dB en las pausas y -13 dB con voz.
+  const exceso=mezcla=>{
+    const musica=mezcla.map((v,i)=>v-VOZ[i]), voz=db(potencia(VOZ,DICHO))
+    let peor=-Infinity
+    for(let a=0;a+T<=DURA;a+=T/2) {
+      const pedido=DICHO.some(p=>a>=p.muestra && a+T<=p.muestra+p.largo) ? -13 : -8
+      peor=Math.max(peor,db(potencia(musica,[{muestra:a,largo:T}]))-voz-pedido)
+    }
+    return peor
+  }
+  const casos={}
+  for(const suave of [-45,-30]) for(const [donde,a,b] of [['principio',0,2.5],['pausa',5.5,7.5],['final',10.5,14]])
+    casos[donde+', suave a '+suave+' dB']=s=>s>=a && s<b ? -10 : suave
+  casos['crece debajo de las palabras']=s=>-45+2.5*s
+  casos['una frase tapa a la otra']=s=>s>=9 && s<10 ? -10 : -40
+  for(const [nombre,nivel] of Object.entries(casos)) {
+    wav(ruta,cancion(nivel))
+    const {con,sin,tope}=await mezclas(await abrir(ruta))
+    t.diagnostic(nombre+': se pasa '+exceso(sin).toFixed(1)+' dB sin tope y '+exceso(con).toFixed(1)+' con tope')
+    assert.ok(exceso(sin)>4)
+    assert.ok(exceso(con)<=3.05)
+    // Baja una vez y vuelve una vez, de a poco: ni saltos ni bombeo.
+    let giros=0, sentido=0, salto=0, antes=tope(0)
+    for(let i=1;i<DURA;i++) {
+      const ahora=tope(i), d=ahora-antes
+      salto=Math.max(salto,Math.abs(d))
+      if(Math.abs(d)>1e-9 && Math.sign(d)!==sentido) { sentido=Math.sign(d); giros++ }
+      antes=ahora
+    }
+    assert.ok(giros<=2,nombre+': '+giros)
+    assert.ok(salto*T<40,nombre+': '+salto*T+' dB/s')
+  }
+})
+
+test('una canción pareja sale con los mismos bytes que sin tope',async t=>{
+  const dir=temporal(t), ruta=join(dir,'musica.wav')
+  const iguales=async x=>{
+    wav(ruta,x)
+    const {con,sin}=await mezclas(await abrir(ruta))
+    return Buffer.from(con.buffer).equals(Buffer.from(sin.buffer))
+  }
+  const golpes=bpm=>Float32Array.from({length:DURA},(_,i)=>{
+    const s=i%(60/bpm*T)/T
+    return .6*Math.exp(-12*s)*Math.sin(2*Math.PI*60*s)+.02*Math.sin(2*Math.PI*330*i/T)
+  })
+  assert.ok(await iguales(tono(DURA,440,.2)))
+  // Se repite en fase: cada cruce suma hasta 3 dB en un instante.
+  assert.ok(await iguales(tono(4*T,440,.2)))
+  for(const bpm of [50,60,90,120]) assert.ok(await iguales(golpes(bpm)),String(bpm))
+  // A los dos lados del margen de 3 dB.
+  const escalon=d=>cancion(s=>s>=5.5 && s<7.5 ? -20+d : -20)
+  assert.ok(await iguales(escalon(2.9)))
+  assert.ok(!await iguales(escalon(3.1)))
 })
 
 test('errores de la música',async t=>{
