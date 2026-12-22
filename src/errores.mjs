@@ -249,7 +249,7 @@ const mensajes={
     '. El motor se prueba con 9.1. Si falla el render, instalá 9.1.',
   INDICADOR_ILEGIBLE:d=>'No se limpia: indicador ilegible '+d.ruta+' '+d.motivo,
   CORRIDA_AUSENTE:d=>'No se limpia: el indicador no nombra una corrida de '+d.ruta,
-  ORDEN_SIN_VERIFICAR:d=>d.salida+' '+d.escena+' '+dudas(d,['de','a','hasta','durante','o más','y otras:'],
+  ORDEN_SIN_VERIFICAR:d=>d.salida+' '+(d.escena??'')+(d.total===undefined?'':'orden sin verificar del todo en '+d.total.toFixed(2)+' s, escenas '+d.escenas.join(', ')+'.')+' '+dudas(d,['de','a','hasta','durante','o más','y otras:'],
       'La imagen cambia muy poco para revisar el orden de los cuadros','La imagen podría congelarse o atrasarse sin que se note')+' Mirá esas partes del video antes de publicarlo.',
   LIMPIEZA_FALLIDA:d=>'No se pudo limpiar '+d.ruta+' '+d.motivo,
 }
@@ -308,7 +308,8 @@ function guia(codigo,d) {
   }
   if (codigo==='IMAGEN_ORDEN') valores.parecido=d.corridos ? 'The picture is about '+d.corridos+' frames away from its place.' :
     'The picture matches frame '+d.j+' as well as or better than its reference.'
-  if (codigo==='ORDEN_SIN_VERIFICAR') valores.dudas=dudas(d,['from','to','for up to','for','or more','and others:'],
+  if (codigo==='ORDEN_SIN_VERIFICAR') valores.dudas=(d.total===undefined?'':'Frame order was not fully checked for '+d.total.toFixed(2)+
+    ' s of this video, in '+(d.escenas.length===1?'scene ':'scenes ')+d.escenas.join(', ')+'. ')+dudas(d,['from','to','for up to','for','or more','and others:'],
     'The image changes too little to check frame order','The image could freeze or run late unnoticed')
   if (codigo==='IMAGEN_DETALLE') valores.arreglo=d.movimiento ?
     'Try another velocidad, another tipo of movimiento or another image.' : 'Check the picture and render again.'

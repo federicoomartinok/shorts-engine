@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- A scene can use video clips as its background, and several shots one after another: `clip`, `inicio`, `velocidad`, `final`, `recorte`, `centro` and `planos` in the `imagen` module. Clips go in `clips/` or in the `clips` option and need FFmpeg; their sound is not used. `ORDEN_SIN_VERIFICAR` is now one warning per output, with the total seconds.
+
 - The frame order check has its own rule for scenes with movement. The render report adds `orden`, with what was compared in each of those scenes, the parts where order could not be checked, and how long a freeze or delay could pass in each part. The command prints it, and `ORDEN_SIN_VERIFICAR` warns about those parts.
 
 - `"idioma": "en"` in `escenas.json` draws TRUE, FALSE and SCORE. Without it, videos keep CIERTO, FALSO and PUNTOS. The demo is now in English.
