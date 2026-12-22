@@ -48,6 +48,9 @@ test('con movimiento, un par ordena si alguna celda cambia más de 13 niveles',(
   assert.deepEqual(revisar(pasa,pasa,[escena(0,2)]),[{escena:'e0',comparados:1,sinComparar:0,
     ciegos:[],dudosos:[],escapan:0,verificado:'todo'}])
   assert.throws(()=>revisar(pasa,[pasa[0],pasa[0]],[escena(0,2)]),/cuadro 1 se parece al 0/)
+  // Rechaza justo desde la mitad del camino.
+  revisar(pasa,[pasa[0],serie([8])[0]],[escena(0,2)])
+  assert.throws(()=>revisar(pasa,[pasa[0],serie([7])[0]],[escena(0,2)]),/cuadro 1 se parece al 0/)
   // Donde el vecino cambia dos niveles o menos pesa la compresión: no ordena.
   const a=serie([0])[0], b=Buffer.from(a).fill(52,0,CELDAS), vista=Buffer.from(a).fill(51,0,CELDAS)
   b[0]=64
@@ -97,11 +100,11 @@ test('los tramos sin nada que se distinga quedan en el informe y en el aviso',()
   const cuadros=serie([...Array(60).fill(0),...subir(20,3)]), [o]=revisar(cuadros,cuadros,[escena(0,80)])
   // Desde el cuadro 35 hay uno que se distingue a un segundo o menos.
   assert.deepEqual([o.ciegos,o.verificado],[[{inicio:0,fin:35,desde:0,hasta:35/30}],'en parte'])
-  // Y a 16 o menos, desde el 49. Entre los dos se ven solo las fallas largas.
-  assert.deepEqual(o.dudosos,[{inicio:35,fin:49,desde:35/30,hasta:49/30,escapan:9,segundos:.3}])
+  // Hasta el 63 hay cuadros que podrían verse como uno quieto de 30 antes, o de más atrás.
+  assert.deepEqual(o.dudosos,[{inicio:35,fin:63,desde:35/30,hasta:63/30,escapan:30,mas:true,segundos:1}])
   const a=aviso('ORDEN_SIN_VERIFICAR',{salida:'s',...o})
-  assert.match(a.mensaje,/orden de los cuadros de 0\.00 s a 1\.17 s\. .*hasta 0\.30 s de 1\.17 s a 1\.63 s\./)
-  assert.match(a.ingles,/frame order from 0\.00 s to 1\.17 s\. .*up to 0\.30 s from 1\.17 s to 1\.63 s\./)
+  assert.match(a.mensaje,/orden de los cuadros de 0\.00 s a 1\.17 s\. .*note de 1\.17 s a 2\.10 s durante 1\.00 s o más\./)
+  assert.match(a.ingles,/frame order from 0\.00 s to 1\.17 s\. .*unnoticed from 1\.17 s to 2\.10 s for 1\.00 s or more\./)
 })
 
 test('lejos, el tope sube con lo que engaña la compresión y depende de los fps',()=>{
@@ -128,6 +131,89 @@ test('a 60 fps, con el primer cuadro distinto a 6, tres cuadros tarde se notan',
   assert.equal(revisar(cuadros,cuadros,todo,60)[0].escapan,2)
   for (const desde of [1,20]) assert.throws(()=>
     revisar(cuadros,cuadros.map((c,f)=>f>=desde && f<desde+3?cuadros[desde-1]:c),todo,60),{codigo:'IMAGEN_ORDEN'})
+})
+
+test('el informe cuenta las fallas que pasan aunque haya cerca un cuadro que se distingue',()=>{
+  const pasa=(niveles,vista,fps=30)=>{
+    const cuadros=serie(niveles), todo=[escena(0,niveles.length)]
+    revisar(cuadros,serie(vista),todo,fps)
+    const [o]=revisar(cuadros,cuadros,todo,fps)
+    return [o.verificado,o.escapan,o.dudosos.map(t=>[t.inicio,t.fin,t.escapan])]
+  }
+  // Ninguna celda cambia más de DISTINTO entre lo que se ve y lo que iba: no se cuenta.
+  for (const v of [16,19]) assert.deepEqual(pasa([0,16,17,18,19,1],[0,v,v,v,v,1]),['todo',2,[]])
+  // Acá sí: congelado en 16, el último va tres cuadros tarde y le faltan 12 niveles.
+  assert.deepEqual(pasa([0,16,20,24,28,1],[0,16,16,16,16,1]),['en parte',2,[[4,5,3]]])
+  // El primero dura 20 cuadros en vez de uno. El 19 se distingue del último, que está al lado.
+  assert.deepEqual(pasa([0,...Array(19).fill(1),15],[...Array(20).fill(0),15],60),['en parte',2,[[0,4,4],[17,20,19]]])
+  // Nunca más de lo que da la escena.
+  const corta=serie([0,1,2,3,16,17,18,19])
+  assert.deepEqual(revisar(corta,corta,[escena(0,8)])[0].dudosos.map(t=>[t.inicio,t.fin,t.escapan]),[[3,5,3]])
+})
+
+test('un corrimiento que cae fuera de la escena se dice en cuadros, sin inventar uno',()=>{
+  const cuadros=serie([0,4,8,12,16])
+  assert.throws(()=>revisar(cuadros,cuadros.with(0,serie([-9])[0]),[escena(0,5)]),e=>{
+    assert.match(e.message,/cuadro 0 está corrido unos 2 cuadros$/)
+    assert.match(e.ingles,/about 2 frames away from its place\. Check frame order/)
+    return e.codigo==='IMAGEN_ORDEN'
+  })
+})
+
+// Compara lo que promete el informe con todas las fallas posibles de una serie. Lo que
+// se decide en un cuadro no depende de los anteriores: alcanza con una pasada por
+// corrimiento para saber qué cuadros se verían en lugar de cada uno.
+function contrastar(niveles,fps) {
+  const N=niveles.length, cuadros=serie(niveles), todo=[escena(0,N)]
+  const [o]=revisar(cuadros,cuadros,todo,fps)
+  const pasa=niveles.map(()=>Array(N).fill(false))
+  for (let k=1-N;k<N;k++) {
+    let i=0
+    const control=comparar({siguiente:()=>cuadros[i++]},N,240,fps,todo)
+    for (let f=0;f<N;f++) {
+      const g=f+k
+      if (g>=0 && g<N) try { control.recibir(cuadros[g]); pasa[f][g]=true; continue }
+      catch (e) { assert.match(e.codigo,/^IMAGEN_(ORDEN|DETALLE)$/) }
+      control.recibir(cuadros[f])
+    }
+  }
+  const en=(l,f)=>l.find(t=>t.inicio<=f && f<t.fin)
+  const promete=f=>en(o.ciegos,f) || en(o.dudosos,f)?.mas ? Infinity : en(o.dudosos,f)?.escapan ?? o.escapan
+  let fallas=0
+  const rotas=[], saltos=[], lejos=Math.min(fps,30)
+  function probar(nombre,se) {
+    const vista=niveles.map((_,f)=>se(f))
+    if (!vista.every((g,f)=>pasa[f][g])) return
+    fallas++
+    const ven=vista.map((g,f)=>Math.abs(niveles[g]-niveles[f])>DISTINTO ? Math.abs(g-f) : 0)
+    // Más allá de lejos alcanza con que un tramo de la falla lo diga.
+    const abierta=vista.some((g,f)=>g!==f && promete(f)===Infinity)
+    if (!ven.some((n,f)=>n>promete(f) && !(n>lejos && abierta))) return
+    // Un salto de golpe a más de lejos, sin ningún cuadro a menos, no se revisa: esas
+    // firmas ya no están en memoria. Va aparte y VERIFICACION.md lo dice.
+    const salto=nombre!=='congelar' && vista.every((g,f)=>g===f || Math.abs(g-f)>lejos)
+    ;(salto ? saltos : rotas).push(nombre+' '+vista)
+  }
+  for (let d=1;d<N;d++) for (let n=1;n<N;n++) {
+    probar('congelar',f=>f>=d && f<d+n ? d-1 : f)
+    probar('atrasar',f=>f>=d ? Math.max(0,f-n) : f)
+    probar('adelantar',f=>f>=d-1 ? Math.min(N-1,f+n) : f)
+    probar('cambiar',f=>f===d ? (d+n)%N : f)
+  }
+  return {fallas,rotas,saltos}
+}
+
+test('ninguna falla que pasa es más larga que lo que dice el informe',()=>{
+  let s=7,fallas=0
+  const azar=n=>(s=(Math.imul(s,1664525)+1013904223)>>>0)/2**32*n|0
+  for (let i=0;i<7;i++) {
+    const niveles=[0], paso=1+azar(8), N=i<6 ? 8+azar(12) : 34
+    while (niveles.length<N) niveles.push(azar(4) ? Math.min(24,Math.max(0,niveles.at(-1)+azar(2*paso+1)-paso)) : azar(25))
+    const r=contrastar(niveles,i%2 ? 60 : 30)
+    assert.deepEqual(r.rotas,[],niveles+'')
+    fallas+=r.fallas
+  }
+  assert.ok(fallas>100,fallas+'')
 })
 
 test('la búsqueda lejana no sale de la escena con movimiento',()=>{

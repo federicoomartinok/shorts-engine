@@ -111,19 +111,33 @@ function distancia(a,b) {
 // CAMBIA. Donde no cambian pesa más la compresión.
 export const MOVIDO=13
 const CAMBIA=2
-export function parecido(propia,otra,vista) {
-  let peor=0,costo=0,ajeno=0,cambio=0
+// El camino de un cuadro a otro que se distingue: las celdas que cambian y cuánto.
+export function camino(propia,otra) {
+  let peor=0,n=0
   for(let i=0;i<CELDAS;i++) {
-    const d=Math.abs(propia[i]-otra[i])
+    const d=Math.abs(otra[i]-propia[i])
     if(d>peor) peor=d
-    if(d<=CAMBIA) continue
-    cambio+=d*d
-    costo+=(propia[i]-vista[i])**2
-    ajeno+=(otra[i]-vista[i])**2
+    if(d>CAMBIA) n++
   }
-  // parte dice cuánto del camino hacia la otra recorrió la vista: 0 es la propia, 1
-  // la otra. Pasa de 1/2 cuando ajeno<=costo.
-  return {peor,costo,ajeno,parte:(1+(costo-ajeno)/cambio)/2}
+  if(peor<=MOVIDO) return
+  const celdas=new Uint16Array(n), pesos=new Int16Array(n)
+  let base=0,largo=0
+  for(let i=0,k=0;i<CELDAS;i++) {
+    const d=otra[i]-propia[i]
+    if(d<=CAMBIA && d>=-CAMBIA) continue
+    celdas[k]=i
+    pesos[k++]=d
+    base+=propia[i]*d
+    largo+=d*d
+  }
+  return {celdas,pesos,base,largo}
+}
+// Cuánto de ese camino recorrió la vista: 0 es la propia, 1 la otra. Desde 1/2 se
+// parece más a la otra.
+export function parte({celdas,pesos,base,largo},vista) {
+  let suma=-base
+  for(let k=0;k<celdas.length;k++) suma+=vista[celdas[k]]*pesos[k]
+  return suma/largo
 }
 // Desde cuántos cuadros de corrimiento rechaza un par a d cuadros de distancia: la
 // mitad del camino, con un tope. Los números salen de videos a 1 %/s con once imágenes y
@@ -158,40 +172,70 @@ export function comparar(referencia,cuadros,columnas=240,fps=30,escenas=[]) {
   const {lejos,escapan}=lejania(fps)
   const buffer=new Map(), orden=escenas.map(e=>({escena:e.id,comparados:0,sinComparar:0,ciegos:[],dudosos:[],escapan:0}))
   let f=0
+  // La corrida que rechaza en el primer par que rechaza, en cuadros.
+  function juzgar(pares,vista) {
+    for(const p of pares) {
+      const corrida=parte(p.camino,vista)*p.d
+      if((ambos(p.d) ? Math.abs(corrida) : corrida)>=limite(p.d,fps)) return {...p,corrida}
+    }
+  }
   function ordenar(escena,cuenta,propia,vista) {
     // A cada lado, a qué distancia está el primer cuadro que se distingue.
-    const cerca={}
+    const cerca={}, pares=[]
     for(const sentido of [-1,1]) {
       for(let d=1;d<=lejos && (d<=lado || !cerca[sentido]);d++) {
         const j=f+sentido*d, otra=buffer.get(j), propio=escena.inicio<=j && j<escena.fin
         if(!otra || d>lado && !propio) break
-        const {peor,parte}=parecido(propia,otra,vista)
+        const c=camino(propia,otra)
         // Cada par de la escena se cuenta una vez, hacia adelante.
         if(sentido>0 && propio) {
-          if(peor>MOVIDO) cuenta.comparados++
+          if(c) cuenta.comparados++
           else if(d<=lado) cuenta.sinComparar++
         }
-        if(peor<=MOVIDO) continue
+        if(!c) continue
         if(propio) cerca[sentido]??=d
-        const corrida=parte*d
-        if((ambos(d) ? Math.abs(corrida) : corrida)>=limite(d,fps))
-          rechazar(ambos(d) ? f+sentido*Math.round(corrida) : j)
+        pares.push({sentido,d,camino:c})
       }
     }
-    if(!cerca[-1] && !cerca[1]) return sumar(cuenta.ciegos,{})
-    // Cuántos cuadros tarde o adelantada puede ir la imagen acá sin que se note.
-    let peor=0
-    for(const [sentido,hay] of [[-1,f-escena.inicio],[1,escena.fin-1-f]]) {
-      const pares=[cerca[sentido],ambos(cerca[-sentido]) ? cerca[-sentido] : undefined].filter(Boolean)
-      peor=Math.max(peor,Math.min(hay,...pares.map(d=>d>CERCA ? escapan : Math.floor(limite(d)))))
+    const mal=juzgar(pares,vista)
+    if(mal) {
+      const {sentido,d,corrida}=mal, corridos=ambos(d) ? sentido*Math.round(corrida) : sentido*d, j=f+corridos
+      if(j>=escena.inicio && j<escena.fin || !ambos(d)) rechazar(j)
+      throw error('IMAGEN_ORDEN',{cuadro:f,fps,corridos:Math.abs(corridos)},
+        'QA IMAGEN cuadro '+f+' está corrido unos '+Math.abs(corridos)+' cuadros')
     }
-    if(peor>2) sumar(cuenta.dudosos,{escapan})
-    else cuenta.escapan=Math.max(cuenta.escapan,peor)
+    if(!cerca[-1] && !cerca[1]) return sumar(cuenta.ciegos,{})
+    const {escapan:n,mas}=prometer(escena,cerca,pares,propia)
+    if(n>2) sumar(cuenta.dudosos,{escapan:n,mas})
+    else cuenta.escapan=Math.max(cuenta.escapan,n)
+  }
+  // Cuántos cuadros tarde o adelantada puede ir la imagen acá sin que se note. Se
+  // prueba con las referencias: si en lugar de este cuadro se viera otro, a k cuadros,
+  // ¿se rechazaría? Nunca menos que lo medido, porque la compresión hace medir de menos.
+  function prometer(escena,cerca,pares,propia) {
+    let n=0,mas=false
+    // El par más lejano casi siempre decide solo.
+    const orden=pares.toSorted((a,b)=>b.d-a.d)
+    for(const [sentido,hay] of [[-1,f-escena.inicio],[1,escena.fin-1-f]]) {
+      const medidos=[cerca[sentido],ambos(cerca[-sentido]) ? cerca[-sentido] : undefined].filter(Boolean)
+      const piso=Math.min(hay,...medidos.map(d=>d>CERCA ? escapan : Math.floor(limite(d,fps))))
+      let k=Math.min(hay,lejos)
+      const pasa=k=>!juzgar(orden,buffer.get(f+sentido*k))
+      // Si pasa el más lejano que se guarda, la falla puede seguir más allá.
+      if(k===lejos && pasa(k)) mas=true
+      // Lo que cambia DISTINTO o menos no se cuenta, como en lo quieto.
+      else while(k>piso && !(pasa(k) && distancia(propia,buffer.get(f+sentido*k)).peor>DISTINTO)) k--
+      n=Math.max(n,k)
+    }
+    return {escapan:n,mas}
   }
   const segundos=t=>({...t,desde:t.inicio/fps,hasta:t.fin/fps,...(t.escapan && {segundos:t.escapan/fps})})
-  function sumar(tramos,datos) {
-    if(tramos.at(-1)?.fin===f) tramos.at(-1).fin++
-    else tramos.push({inicio:f,fin:f+1,...datos})
+  function sumar(tramos,{escapan,mas}) {
+    if(tramos.at(-1)?.fin!==f) tramos.push({inicio:f,fin:f})
+    const t=tramos.at(-1)
+    t.fin++
+    if(escapan) t.escapan=Math.max(t.escapan ?? 0,escapan)
+    if(mas) t.mas=true
   }
   function rechazar(j) { throw error('IMAGEN_ORDEN',{cuadro:f,fps,j},'QA IMAGEN cuadro '+f+' se parece al '+j) }
   const maximos=[0,0,0]
