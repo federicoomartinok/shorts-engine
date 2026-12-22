@@ -1,8 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { existsSync,mkdtempSync,readFileSync,rmSync,writeFileSync } from 'node:fs'
+import { existsSync,mkdirSync,mkdtempSync,readFileSync,rmSync,writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { dirname,join } from 'node:path'
 import { spawnSync } from 'node:child_process'
 import { SOLAS,descubrir,repartir } from '../scripts/grupos.mjs'
 import { partes } from './candidato.mjs'
@@ -17,6 +17,21 @@ test('cada archivo de prueba entra en un solo grupo, también uno nuevo',()=>{
     assert.ok(grupos.every(g=>g.length))
     assert.deepEqual(grupos.flat().sort(),archivos.toSorted())
   }
+})
+
+test('un nombre que node --test toma y CI no reparte se rechaza',t=>{
+  const carpeta=(...nombres)=>{
+    const dir=mkdtempSync(join(tmpdir(),'nombres-'))
+    t.after(()=>rmSync(dir,{recursive:true,force:true}))
+    for(const n of nombres) {
+      mkdirSync(join(dir,dirname(n)),{recursive:true})
+      writeFileSync(join(dir,n),'')
+    }
+    return dir
+  }
+  assert.deepEqual(descubrir(carpeta('tests/a.test.mjs','tests/ayuda.mjs')),['tests/a.test.mjs'])
+  for(const n of ['tests/algo-test.mjs','tests/algo_test.js','tests/test-algo.cjs','tests/test.mjs','test/algo.mjs','tests/algo.test.ts'])
+    assert.throws(()=>descubrir(carpeta('tests/a.test.mjs',n)),e=>e.message.includes(n),n)
 })
 
 test('los archivos que corren solos existen',()=>{

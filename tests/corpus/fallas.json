@@ -1,9 +1,1 @@
-[
-  {
-    "caso": "solapa-con-el-marcador",
-    "parte": "campo",
-    "campo": null,
-    "motivo": "SOLAPE no dice qué texto acortar: nombra el marcador y ningún campo del guion.",
-    "issue": "https://github.com/federicoomartinok/shorts-engine/issues/2"
-  }
-]
+[]
