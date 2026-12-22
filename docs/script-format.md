@@ -41,7 +41,7 @@ To fill the frame, crop the image with `"modo": "llena"`:
 ```
 
 - `modo`: `entera` (default) shows the whole image. Use it for diagrams, text or anything that matters up to the edges. `llena` covers the frame without distortion. Use it when what matters is in one part of the image.
-- `proteger`: the part that must stay visible, in fractions from 0 to 1 of the upright image (after EXIF rotation). Required with `llena`. The crop centers it in the free space between the texts. `check` fails if it leaves the safe area or a text covers it, in either mode.
+- `proteger`: the part that must stay visible, in fractions from 0 to 1 of the upright image (after EXIF rotation). Required with `llena`. The crop centers it in the free space between the texts. `check` fails if it leaves the safe area or a text covers it, in either mode. The check does not count the 0.3 s zoom of `"transicion": "golpe"`.
 - `movimiento`: slow, even motion for the whole shot, such as `{ "tipo": "acercar", "velocidad": 2 }`. Only for images, with `llena`. Without it the image stays still, which is often the right choice: move an image only if it helps.
   - `tipo`: `acercar` (zoom in) leads the eye to the protected part, `alejar` (zoom out) reveals what surrounds it. `izquierda`, `derecha`, `arriba` and `abajo` say where the view goes: use them to travel along a wide or tall image.
   - `velocidad`: percent per second, from 1 to 10 (default 2). Of the image size in a zoom, of the frame side in a travel.
