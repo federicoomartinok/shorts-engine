@@ -19,9 +19,9 @@ const horizontal=salidas.filter(s=>s.formato==='horizontal'), vertical=salidas.f
 const dir=mkdtempSync(join(tmpdir(),'clip-'))
 test.after(()=>rmSync(dir,{recursive:true,force:true}))
 const RAMPA=join(dir,'rampa.mp4'), CUADROS=50
-function generar(ruta,medida,extra=[],sonido=[]) {
+function generar(ruta,medida,extra=[],sonido=[],filtro='') {
   const r=spawnSync('ffmpeg',['-v','error','-y','-f','lavfi','-i','color=c=black:s='+medida+':r=25:d=2,format=yuv420p,'+
-    "geq=lum='16+4*N':cb='if(gt(X,W/2),176,128)':cr=128",...sonido,'-c:v','libx264','-qp','0','-pix_fmt','yuv420p',...extra,ruta],
+    "geq=lum='16+4*N':cb='if(gt(X,W/2),176,128)':cr=128"+filtro,...sonido,'-c:v','libx264','-qp','0','-pix_fmt','yuv420p',...extra,ruta],
     {windowsHide:true,encoding:'utf8'})
   assert.equal(r.status,0,r.stderr)
 }
@@ -219,6 +219,26 @@ test('con el sonido más largo que la imagen, la duración es la de la imagen',a
   assert.equal(cuadroDe(await mirar(t,quieta,0)),37)
   // Reabrir entre el final de la imagen y el del sonido, y más allá.
   for (const f of [49,12,40,13]) assert.equal(cuadroDe(await mirar(t,quieta,f)),CUADROS-1,'cuadro '+f)
+})
+
+test('un plano corto y lento que empieza después del último cuadro se rechaza',async()=>{
+  const corto=inicio=>codigos(revisar({clip:'rampa',inicio,velocidad:0.1,modo:'llena'},48000*7/25))
+  assert.deepEqual(await corto(1.97),['CLIP_CORTO'])
+  assert.deepEqual(await corto(1.96),[])
+})
+
+test('en un clip con más de un segundo entre dos cuadros, reabrir da el mismo que leer de corrido',async t=>{
+  // Los cuadros 0 a 9 y 40 a 49 del clip de siempre, en su tiempo: 1,24 s sin cuadros.
+  const salteado=join(dir,'salteado.mp4')
+  generar(salteado,'960x540',['-fps_mode','vfr'],[],",select='lt(n,10)+gte(n,40)'")
+  const con=()=>chequear(guion({clip:'c',final:'congelar',modo:'llena'},120000),{clips:{c:salteado},palabras:{}})
+  const [linea]=await con()
+  assert.equal(linea.clips.c.hueco,1.24)
+  const seguido=[]
+  for (let f=0;f<62;f++) seguido.push(cuadroDe(await mirar(t,linea,f)))
+  assert.deepEqual([seguido[9],seguido[38],seguido[41],seguido[61]],[9,9,41,49],String(seguido))
+  const [otra]=await con()
+  for (const f of [38,5,39,45,12,61]) assert.equal(cuadroDe(await mirar(t,otra,f)),seguido[f],'cuadro '+f)
 })
 
 test('al pasar de un plano al siguiente se cierra el FFmpeg del anterior',async()=>{
