@@ -35,7 +35,7 @@ for (const formato of EN_PRUEBA) test(formato+': el borde del sello cuenta aunqu
   })
   await compilar(datos,{salida})
   descenso++
-  await assert.rejects(()=>compilar(datos,{salida}),/respuesta sello cuadro 330 SOLAPE/)
+  await assert.rejects(()=>compilar(datos,{salida}),/respuesta texto cuadro 330 SOLAPE con sello parametros\.texto/)
 })
 
 // Lo que lee el esquema, sin lo que agrega leer().
