@@ -16,6 +16,7 @@ const USO=`Usage:
 Put scene images in <folder>/imagenes/.
 Save voz.wav, voz.m4a or voz.mp3 next to escenas.json. Pause one second between phrases,
 never in the middle. Or use one file per take in voz/ instead. Recordings need FFmpeg.
+For background music, add musica.wav, musica.m4a or musica.mp3. It gets quieter under speech.
 `
 const TONOS='Note: the sound is still test tones made from the word timings. Your voice is not used yet.'
 const ETAPAS={
@@ -87,6 +88,8 @@ function leerProyecto(ruta) {
   const grabacion=fuentes.length?join(ruta,fuentes[0]):undefined
   if(hayCarpeta(join(ruta,'voz'))) fuentes.push('voz/')
   if(fuentes.length>1) throw error('FUENTES_DE_VOZ',{archivos:fuentes.join(', ')})
+  const musicas=readdirSync(ruta).filter(n=>/^musica\.(wav|m4a|mp3)$/i.test(n)).sort()
+  if(musicas.length>1) throw error('MUSICA_REPETIDA',{archivos:musicas.join(', ')})
   const errores=[]
   const [escenas,palabras]=['escenas.json','palabras.json'].map(archivo=>{
     let texto
@@ -106,7 +109,8 @@ function leerProyecto(ruta) {
   if(errores.length) throw conjunto(errores)
   // La letra propia va al lado de escenas.json.
   if(typeof escenas?.estilo?.letra==='string') escenas.estilo.letra=resolve(ruta,escenas.estilo.letra)
-  return {escenas,palabras,voces:leerVoces(ruta,escenas),grabacion}
+  return {escenas,palabras,voces:leerVoces(ruta,escenas),grabacion,
+    musica:musicas.length?join(ruta,musicas[0]):undefined}
 }
 
 const linea=texto=>process.stderr.write(texto+'\n')
@@ -140,9 +144,12 @@ async function ejecutar({orden,carpeta,out},signal) {
   const opciones={signal,alAvanzar:avance(),alAvisar:aviso=>linea('Warning '+aviso.codigo+': '+guia(aviso)),
     ffmpeg:process.env.MOTOR_FFMPEG || 'ffmpeg',ffprobe:process.env.MOTOR_FFPROBE || 'ffprobe',
     plazo:Number(process.env.MOTOR_PLAZO_MS??30000)}
-  const {escenas,palabras,voces,grabacion}=leerProyecto(carpeta)
-  if(orden==='render' && !voces && !grabacion) linea(TONOS)
+  const {escenas,palabras,voces,grabacion,musica}=leerProyecto(carpeta)
+  // Con música y sin frases suena la música sola.
+  const sola=musica && Array.isArray(escenas?.escenas) && !escenas.escenas.some(e=>e?.voz?.length)
+  if(orden==='render' && !voces && !grabacion && !sola) linea(TONOS)
   opciones.grabacion=grabacion
+  opciones.musica=musica
   opciones[carpetaImagenes]=join(carpeta,'imagenes')
   const archivo=out && archivoEnRuta(out)
   if(archivo) throw error('DESTINO_ES_ARCHIVO',{destino:archivo})

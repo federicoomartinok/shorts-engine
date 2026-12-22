@@ -8,7 +8,7 @@ import { VISIBLE, glifoDe, letraPropia, rutaPaquete } from './texto.mjs'
 import { COLORES, CONTRASTE, DISTANCIA, ENTRADAS, contraste, distancia, estiloDe, FORMATOS, LUGARES, TAMANOS, zonaSegura } from './formatos.mjs'
 import { separar, ayudaAncla } from './subtitulos.mjs'
 import { FPS, porCuadro } from './reloj.mjs'
-import { RANGO_LUFS } from './volumen.mjs'
+import { RANGO_LUFS, RANGO_MUSICA } from './volumen.mjs'
 
 // Una hora: acota lo que se le puede pedir a la memoria y al disco.
 const MAXIMO = 3600*48000
@@ -44,12 +44,13 @@ const escena = anims => objeto({
 const color = {type:'string',pattern:'^#[0-9a-fA-F]{6}$'}
 const estilo = objeto({letra:texto,tamano:{enum:Object.keys(TAMANOS)},lugar:{enum:LUGARES},entrada:{enum:ENTRADAS},
   colores:objeto(Object.fromEntries(Object.keys(COLORES).map(k=>[k,color])),[])},[])
+const musica = objeto(Object.fromEntries(Object.entries(RANGO_MUSICA).map(([k,rango])=>[k,{type:'number',...rango}])),[])
 // El guion admite en anim los nombres del registro con el que se lo lee.
 const guiones = new WeakMap()
 function guionDe(modulos) {
   if (!guiones.has(modulos)) guiones.set(modulos,ajv.compile(objeto({
     version:{const:1}, fps:{enum:FPS}, idioma:{enum:['es','en']}, estilo,
-    audio:objeto({lufs:{type:'number',minimum:RANGO_LUFS.minimo,maximum:RANGO_LUFS.maximo}},[]),
+    audio:objeto({lufs:{type:'number',minimum:RANGO_LUFS.minimo,maximum:RANGO_LUFS.maximo},musica},[]),
     salidas:{type:'array',minItems:1,items:salida},
     total:entero, escenas:{type:'array',minItems:1,items:escena(Object.keys(modulos))}
   },['version','fps','salidas','total','escenas'])))
@@ -90,12 +91,13 @@ function textos(valor,ruta) {
 
 const rutas = ajv.compile({type:'object',additionalProperties:{type:'string',minLength:1}})
 
-export function validarEsquemas(datos, palabras, modulos=MODULOS, voces, imagenes) {
+export function validarEsquemas(datos, palabras, modulos=MODULOS, voces, imagenes, archivoMusica) {
   const errores = []
   const mensajes=[]
   const partes=[[guionDe(modulos),datos,'escenas'],[tomas,palabras,'palabras']]
   if (voces!==undefined) partes.push([rutas,voces,'voces'])
   if (imagenes!==undefined) partes.push([rutas,imagenes,'imagenes'])
+  if (archivoMusica!==undefined) partes.push([rutas,{musica:archivoMusica},''])
   for (const [test,entrada,campo] of partes) {
     if (!test(entrada)) {
       mensajes.push(ajv.errorsText(test.errors))
@@ -171,11 +173,12 @@ export function leer(dir='ejemplos/demo') {
   return cargar(json(dir+'/escenas.json'),json(dir+'/palabras.json'))
 }
 
-// voces: la huella de cada grabación, que entra en la de la corrida.
-export function cargar(escenas,palabras,modulos,voces) {
+// voces y musica: las huellas de los archivos, que entran en la de la corrida.
+export function cargar(escenas,palabras,modulos,voces,musica) {
   const datos = validar(escenas,palabras,modulos)
   const fuente = letraDe(datos)
   // La ruta de una letra propia no entra en la huella ni en la línea: sí su contenido.
   if (fuente.propia) datos.estilo = {...datos.estilo,letra:fuente.sha256}
-  return {...datos,fuente,huella:hash(JSON.stringify(voces ? {...datos,voces} : datos))}
+  return {...datos,fuente,...(musica && {musica}),
+    huella:hash(JSON.stringify({...datos,...(voces && {voces}),...(musica && {musica})}))}
 }
