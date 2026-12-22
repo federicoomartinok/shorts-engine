@@ -12,7 +12,7 @@ export const catalogo = Object.freeze({
   CLIP_REPETIDO:'Multiple files match: {archivos}. Keep only one.',
   CLIP_ILEGIBLE:'Cannot read a video track from this clip. Export it again as MP4 or WebM.',
   CLIP_CHICO:'Clip is {ancho} × {alto}. At this aspect ratio use at least {minAncho} × {minAlto} for {formato}.',
-  CLIP_CORTO:'This shot needs the clip up to {segundos} s and the clip is {duracion} s long. Start earlier, slow it down less, shorten the shot or set final to "congelar" to hold the last frame.',
+  CLIP_CORTO:'This shot needs the clip up to {segundos} s and the clip is {duracion} s long. Start earlier, lower velocidad, shorten the shot or set final to "congelar" to hold the last frame.',
   CLIP_MODIFICADO:'The clip changed after it was checked. Render again.',
   PLANOS_DESORDENADOS:'Give en to every shot after the first or to none, in increasing order and inside the scene. The first shot starts with the scene.',
   RECORTE_INVALIDO:'recorte must be inside the picture and have a size. Use fractions: x + ancho and y + alto up to 1, ancho and alto above 0.',
