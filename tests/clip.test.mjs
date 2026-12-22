@@ -191,3 +191,17 @@ test('el golpe agranda el plano al entrar y lo deja en su tamaño en 0,3 s',asyn
   const quieto=await mirar(t,linea,corte+10,300,540), golpe=await mirar(t,linea,corte,300,540)
   assert.equal(cuadroDe(quieto)-cuadroDe(golpe),10)
 })
+
+test('al cerrar el lienzo, FFmpeg ya soltó el clip',async()=>{
+  // Un clip propio, a medio leer: en Windows no se puede borrar mientras FFmpeg lo tiene abierto.
+  const propio=join(dir,'propio.mp4')
+  generar(propio,'960x540')
+  const [linea]=await chequear(guion({clip:'c',modo:'llena'}),{clips:{c:propio},palabras:{}})
+  const lienzo=dibujante(linea)
+  await lienzo.preparar(linea.escenas[0],3)
+  await lienzo.cerrar()
+  rmSync(propio)
+  // Cerrar dos veces, o sin haber abierto nada, no falla.
+  await lienzo.cerrar()
+  await dibujante(linea).cerrar()
+})

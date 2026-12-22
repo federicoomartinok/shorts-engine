@@ -17,6 +17,7 @@ const USO=`Usage:
 Put scene images in <folder>/imagenes/ and video clips in <folder>/clips/. Clips need FFmpeg.
 Save voz.wav, voz.m4a or voz.mp3 next to escenas.json. Pause one second between phrases,
 never in the middle. Or use one file per take in voz/ instead. Recordings need FFmpeg.
+For background music, add musica.wav, musica.m4a or musica.mp3. It gets quieter under speech.
 `
 const TONOS='Note: the sound is still test tones made from the word timings. Your voice is not used yet.\n'
 const escena={id:'inicio',anim:'tarjeta',ventana:96000,parametros:{rotulo:'01',texto:'Una nube'},
