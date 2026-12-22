@@ -299,3 +299,32 @@ test('CODIFICADOR: dibujar despacio mientras se llena la cola inicial',async()=>
     }}
   })
 })
+
+// FFmpeg deja quieto el tiempo de salida mientras el video alcanza al audio.
+// Informa el primer cuadro y no vuelve a avanzar hasta recibir todos.
+const quieto=`
+  let informado=false
+  process.stdin.on('data',()=>{
+    if(!informado) console.error('frame=1 time=00:00:00.01')
+    informado=true
+  })`
+const lento=(total,ms)=>{
+  const buffer=Buffer.alloc(1024*1024), pausa=new Int32Array(new SharedArrayBuffer(4))
+  return {total,dibujar(){ Atomics.wait(pausa,0,0,ms); return buffer }}
+}
+
+test('CODIFICADOR: dibujar despacio con la salida quieta no vence el plazo',async()=>{
+  const inicio=performance.now()
+  await proceso('CODIFICADOR',['-e',quieto],
+    {bin:process.execPath,plazo:1200,signal:AbortSignal.timeout(20000),cuadros:lento(30,100)})
+  assert.ok(performance.now()-inicio>2400)
+})
+
+test('CODIFICADOR: recibir cuadros sin que avance la salida no renueva el plazo sin límite',async()=>{
+  await assert.rejects(proceso('CODIFICADOR',['-e',quieto],
+    {bin:process.execPath,plazo:1200,signal:AbortSignal.timeout(30000),cuadros:lento(1000,40)}),e=>{
+    assert.equal(e.codigo,'PLAZO_VENCIDO')
+    assert.ok(Number(/último cuadro (\d+)/.exec(e.message)[1])<200,e.message)
+    return true
+  })
+})
