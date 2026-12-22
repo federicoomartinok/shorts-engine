@@ -12,16 +12,29 @@ In each frame, the R, G and B values of each 8×8 pixel cell are averaged. The e
 
 The root mean square (RMS) of the errors is taken in each region of 16×16 cells (128×128 pixels). The last region is shifted inward to include the bottom or right edge without reducing the evaluated area. A single region of a single channel of one frame above the limit is enough to block. The temporal luma comparison with neighboring frames is also kept when they differ by more than three levels in some cell. Up to three per side are considered at 24, 25 and 30 fps, five at 50 fps and six at 60 fps. A still frame repeated in place of an identical one cannot be told apart by content.
 
-Scenes with movement use another order rule, because compression leaves sharp edges up to half a pixel away from their place and a good frame can look like its neighbor. A pair of frames is compared only when some cell differs by more than 13 levels, and only the cells that differ by more than two levels count. If no neighbor on one side differs that much, the check goes on to the nearest frame of the scene that does, up to one second away. That keeps at most 121 references in memory, about 12 MB at 60 fps. Each comparison measures how many frames the image has shifted toward the other frame. It rejects from half the distance between them, and never needs more than two and a half frames. From the fourth frame on it also rejects a shift the other way, which matters at the start and end of a scene.
+Scenes with movement use another order rule, because compression leaves sharp edges up to half a pixel away from their place and a good frame can look like its neighbor. A pair of frames is compared only when some cell differs by more than 13 levels, and only the cells that differ by more than two levels count. If no neighbor on one side differs that much, the check goes on to the nearest frame of the scene that does, up to 30 frames and never more than one second away. That keeps at most 61 references in memory, about 6 MB.
+
+Each comparison measures how many frames the image has shifted toward the other frame, and rejects from half the distance between them, up to a cap. From the fourth frame on it also rejects a shift the other way, which matters at the start and end of a scene. The numbers were chosen with eleven images at 1 %/s, and are provisional until other images confirm them:
+
+| Distance to the other frame | fps | Cap | Longest fault that can pass | Worst good frame | Smallest shift measured in a fault |
+|---|---|---|---|---|---|
+| up to 16 frames | all | 2.5 | 2 | 0.91 at 30 fps, 1.15 at 60 | all faults of 3 frames detected |
+| 17 to 30 | 30 | 3.2 | 9 | 1.60 | 2.75 with 5 frames, 4.86 with 10; 6 to 9 not measured |
+| 17 to 30 | 60 | 4.4 | 4 | 2.18 | 4.64 with 5 frames |
+| 17 to 30 (24 at 24 fps, 25 at 25) | 24, 25, 50 | 4.4 | 9 | not measured | not measured |
+| 31 or more | 60 | not compared | any | 5.26 | |
+
+The last frame of a video often measures worse than the rest. It has no exception.
 
 This rule detects less than the one for still scenes. The report has one entry in `orden` for each scene with movement:
 
 - `comparados` and `sinComparar`: pairs of frames compared, and neighbors that were not.
-- `ciegos`: the parts where no frame within a second differs enough, as in a smooth gradient or fog. No swap, freeze or delay is detected there. Each has `inicio` and `fin` in frames and `desde` and `hasta` in seconds of the video.
-- `escapan`: outside those parts, how many frames late or early the image could be and still pass.
-- `verificado`: `"todo"` without blind parts, `"en parte"` with some, `"nada"` if the whole scene is blind.
+- `ciegos`: the parts with no frame to compare with, as in a smooth gradient or fog. No swap, freeze or delay is detected there. Each has `inicio` and `fin` in frames and `desde` and `hasta` in seconds of the video.
+- `dudosos`: the parts compared only with frames farther than 16. A freeze or delay of up to `escapan` frames, or `segundos`, can pass.
+- `escapan`: in the rest of the scene, how many frames late or early the image could be and still pass.
+- `verificado`: `"todo"` without blind or doubtful parts, `"en parte"` with some, `"nada"` if the whole scene is blind.
 
-A video with blind parts is still approved. The engine warns with `ORDEN_SIN_VERIFICAR` and says from which second to which. The RMS limits below apply to every scene.
+A video with blind or doubtful parts is still approved. The engine warns with `ORDEN_SIN_VERIFICAR` and says from which second to which. The RMS limits below apply to every scene.
 
 The RMS limits are **1.55 for Y and 3.60 for Cb and Cr**. When the candidate is downscaled, the chroma centers are set at half a sample on both axes (`in_h_chr_pos=128:in_v_chr_pos=128`). Without that adjustment, even with lossless x264 the maximum error on saturated edges reached 3.50 and 4.02 in Cb and Cr. The demo's encoding is left unchanged.
 

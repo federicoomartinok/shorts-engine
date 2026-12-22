@@ -44,9 +44,9 @@ test('sin movimiento el control es el de siempre',()=>{
 test('con movimiento, un par ordena si alguna celda cambia más de 13 niveles',()=>{
   const [justo,pasa]=[13,14].map(n=>serie([0,n]))
   assert.deepEqual(revisar(justo,[justo[0],justo[0]],[escena(0,2)]),[{escena:'e0',comparados:0,sinComparar:1,
-    ciegos:[{inicio:0,fin:2,desde:0,hasta:2/30}],escapan:0,verificado:'nada'}])
+    ciegos:[{inicio:0,fin:2,desde:0,hasta:2/30}],dudosos:[],escapan:0,verificado:'nada'}])
   assert.deepEqual(revisar(pasa,pasa,[escena(0,2)]),[{escena:'e0',comparados:1,sinComparar:0,
-    ciegos:[],escapan:0,verificado:'todo'}])
+    ciegos:[],dudosos:[],escapan:0,verificado:'todo'}])
   assert.throws(()=>revisar(pasa,[pasa[0],pasa[0]],[escena(0,2)]),/cuadro 1 se parece al 0/)
   // Donde el vecino cambia dos niveles o menos pesa la compresión: no ordena.
   const a=serie([0])[0], b=Buffer.from(a).fill(52,0,CELDAS), vista=Buffer.from(a).fill(51,0,CELDAS)
@@ -97,9 +97,30 @@ test('los tramos sin nada que se distinga quedan en el informe y en el aviso',()
   const cuadros=serie([...Array(60).fill(0),...subir(20,3)]), [o]=revisar(cuadros,cuadros,[escena(0,80)])
   // Desde el cuadro 35 hay uno que se distingue a un segundo o menos.
   assert.deepEqual([o.ciegos,o.verificado],[[{inicio:0,fin:35,desde:0,hasta:35/30}],'en parte'])
+  // Y a 16 o menos, desde el 49. Entre los dos se ven solo las fallas largas.
+  assert.deepEqual(o.dudosos,[{inicio:35,fin:49,desde:35/30,hasta:49/30,escapan:9,segundos:.3}])
   const a=aviso('ORDEN_SIN_VERIFICAR',{salida:'s',...o})
-  assert.match(a.mensaje,/de 0\.00 s a 1\.17 s/)
-  assert.match(a.ingles,/from 0\.00 s to 1\.17 s/)
+  assert.match(a.mensaje,/orden de los cuadros de 0\.00 s a 1\.17 s\. .*hasta 0\.30 s de 1\.17 s a 1\.63 s\./)
+  assert.match(a.ingles,/frame order from 0\.00 s to 1\.17 s\. .*up to 0\.30 s from 1\.17 s to 1\.63 s\./)
+})
+
+test('lejos, el tope sube con lo que engaña la compresión y depende de los fps',()=>{
+  // 0,7 niveles por cuadro repartidos en 40 celdas: distinto recién a 19 cuadros.
+  const cuadros=Array.from({length:90},(_,f)=>{
+    const c=Buffer.alloc(TAM,50)
+    for (let i=0;i<40;i++) c[i]+=Math.floor(.7*f+i/40)
+    return c
+  })
+  const atrasar=n=>cuadros.map((c,f)=>f>=45?cuadros[f-n]:c), todo=[escena(0,90)]
+  for (const [fps,pasa,escapan] of [[30,3,9],[60,4,4],[24,4,9],[25,4,9],[50,4,9]]) {
+    const [o]=revisar(cuadros,atrasar(pasa),todo,fps)
+    assert.deepEqual([o.verificado,o.ciegos,o.dudosos.map(t=>[t.inicio,t.fin,t.escapan])],['en parte',[],[[0,90,escapan]]])
+    assert.throws(()=>revisar(cuadros,atrasar(pasa+1),todo,fps),{codigo:'IMAGEN_ORDEN'})
+  }
+  // La búsqueda llega a 30 cuadros, y a un segundo con menos fps.
+  const tenue=n=>serie([...Array(n).fill(0),14])
+  for (const [fps,lejos] of [[24,24],[25,25],[30,30],[50,30],[60,30]])
+    assert.deepEqual([lejos,lejos+1].map(n=>revisar(tenue(n),tenue(n),[escena(0,n+1)],fps)[0].comparados),[lejos,lejos])
 })
 
 test('a 60 fps, con el primer cuadro distinto a 6, tres cuadros tarde se notan',()=>{
