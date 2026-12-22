@@ -17,7 +17,7 @@ The engine accepts complete PNG, JPEG and WebP files up to 64 megapixels.
 
 ## Video clips
 
-`CLIP_FALTA`, `CLIP_REPETIDO` (command only), `CLIP_ILEGIBLE`, `CLIP_CHICO`, `CLIP_CORTO`, `CLIP_MODIFICADO`, `PLANOS_DESORDENADOS`, `RECORTE_INVALIDO`
+`CLIP_FALTA`, `CLIP_REPETIDO` (command only), `CLIP_ILEGIBLE`, `CLIP_HDR`, `CLIP_CHICO`, `CLIP_CORTO`, `CLIP_MODIFICADO`, `PLANOS_DESORDENADOS`, `RECORTE_INVALIDO`
 
 A clip is read with FFprobe when the script is checked and decoded with FFmpeg when it is drawn. Its sound is not used.
 The length check compares what each shot needs (`inicio` plus its length times `velocidad`) with the length of the clip.

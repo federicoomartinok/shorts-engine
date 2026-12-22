@@ -118,9 +118,10 @@ export function ajuste(linea,e,planos,franjas) {
     if (p.proteger ? !valida(p.proteger) : p.modo==='llena' && !p.centro && p.clip===undefined)
       problemas.push(diagnostico(p.proteger?'REGION_INVALIDA':'REGION_FALTA',{...datos,imagen:nombre}))
     if (p.recorte && !valida(p.recorte)) problemas.push(diagnostico('RECORTE_INVALIDO',datos))
-    if (p.clip!==undefined && p.final!=='congelar') {
-      const hace=usa(p,p.hasta-p.desde-1,fps)
-      if (hace>fuente.duracion) problemas.push(diagnostico('CLIP_CORTO',{...datos,
+    if (p.clip!==undefined) {
+      // Con el final congelado alcanza con que el plano empiece donde hay imagen.
+      const hace=usa(p,p.final==='congelar' ? 0 : p.hasta-p.desde-1,fps)
+      if (hace>(p.final==='congelar' ? fuente.ultimo : fuente.duracion)) problemas.push(diagnostico('CLIP_CORTO',{...datos,
         segundos:hace.toFixed(2),duracion:fuente.duracion.toFixed(2)}))
     }
   }
@@ -140,8 +141,12 @@ export function crear(linea,e,planos,franjas) {
   // Hasta cuántos cuadros se leen de corrido antes de volver a abrir más adelante.
   const SALTO=30
 
+  let anterior
   async function preparar(f) {
     const s=en(f)
+    // Un solo FFmpeg abierto por escena: al cambiar de plano se cierra el del anterior.
+    if (anterior!==s) await anterior?.lector?.cerrar()
+    anterior=s
     if (!s) return
     if (s.p.clip===undefined) {
       s.foto??=await abrirImagen(s.fuente)
@@ -153,9 +158,7 @@ export function crear(linea,e,planos,franjas) {
     if (!s.lector || s.lector.cerrado || k<s.leidos || k-s.leidos>SALTO) {
       await s.lector?.cerrar()
       const {velocidad=1,inicio=0}=s.p, {sitio}=s
-      // Pasado el final del clip no hay dónde buscar: se abre sobre el último cuadro.
-      const tope=Math.max(0,s.fuente.duracion-1.5/s.fuente.fps)
-      s.lector=abrir(s.fuente,{inicio:Math.min(tope,inicio+k*velocidad/linea.fps),velocidad,fps:linea.fps,
+      s.lector=abrir(s.fuente,{inicio,salto:k,velocidad,fps:linea.fps,
         recorte:s.p.recorte && parte(s.fuente,s.p.recorte),ancho:sitio.ancho,alto:sitio.alto,
         ventana:sitio.ventana,cuadros:s.p.hasta-s.p.desde-k})
       s.leidos=k
@@ -186,6 +189,7 @@ export function crear(linea,e,planos,franjas) {
   }
 
   return {preparar,dibujar,region:f=>en(f)?.lugar.region,clips:lista.some(p=>p.clip!==undefined),
+    abiertos:()=>estados.filter(s=>s.lector && !s.lector.cerrado).length,
     // Espera a que termine cada FFmpeg: recién ahí suelta el archivo del clip.
     cerrar:()=>Promise.all(estados.map(s=>s.lector?.cerrar()))}
 }
