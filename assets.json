@@ -19,7 +19,7 @@
   },
   {
     "ruta": "assets/diagramas/recorrido.gif",
-    "sha256": "7575a6cee7ffb65d4c479a58ba7cf3cd8cf508c53270a335872bfd5a4feb6d6e",
+    "sha256": "f5bef197b8fd56505f0437352b15bf3f404f42072c72ee1afcdee755d818d65e",
     "spdx": "Apache-2.0",
     "origen": "Generado con scripts/gif.mjs a partir de la demo sintética"
   },

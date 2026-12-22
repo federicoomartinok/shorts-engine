@@ -7,8 +7,9 @@
 // Necesita FFmpeg. Después, copiar en assets.json el sha256 que imprime.
 import { spawn, spawnSync } from 'node:child_process'
 import { once } from 'node:events'
-import { readFileSync, renameSync, rmSync } from 'node:fs'
-import { setPriority } from 'node:os'
+import { cpSync, mkdtempSync, readFileSync, renameSync, rmSync } from 'node:fs'
+import { setPriority, tmpdir } from 'node:os'
+import { join, resolve } from 'node:path'
 import { createCanvas, GlobalFonts, loadImage } from '@napi-rs/canvas'
 import { colores } from '../src/formatos.mjs'
 import { hash } from './reglas.mjs'
@@ -23,12 +24,18 @@ try { setPriority(10) } catch {}
 if (!GlobalFonts.registerFromPath('assets/archivo/ArchivoSemiCondensed-Bold.ttf', 'Recorrido'))
   throw Error('No se pudo cargar la fuente')
 
-// Los pares se copian del archivo tal como están escritos.
-const guion = readFileSync('ejemplos/demo/escenas.json', 'utf8')
-const lineasGuion = ['texto', 'frase'].map(clave => guion.match(new RegExp(`"${clave}": "[^"]*"`))[0])
+// Los textos salen del guion. Los campos del formato están en español: acá van en inglés.
+const [escena] = JSON.parse(readFileSync('ejemplos/demo/escenas.json', 'utf8')).escenas
+const lineasGuion = [`On screen: "${escena.parametros.texto}"`, `Spoken: "${escena.voz[0].frase}"`]
 
-const chequeo = spawnSync(process.execPath, ['src/comando.mjs', 'check', 'ejemplos/demo'],
-  { encoding: 'utf8', windowsHide: true })
+// El comando que se muestra es el que se corre, sobre una copia de la demo.
+const copia = mkdtempSync(join(tmpdir(), 'gif-'))
+let chequeo
+try {
+  cpSync('ejemplos/demo', join(copia, 'my-video'), { recursive: true })
+  chequeo = spawnSync(process.execPath, [resolve('src/comando.mjs'), 'check', 'my-video'],
+    { cwd: copia, encoding: 'utf8', windowsHide: true })
+} finally { rmSync(copia, { recursive: true, force: true }) }
 if (chequeo.status !== 0) throw Error('El chequeo falló: ' + chequeo.stderr)
 const lineasChequeo = (chequeo.stderr + chequeo.stdout).trim().split(/\r?\n/)
 
@@ -71,14 +78,14 @@ function video({ imagenes, x, y, w, h }, n) {
 const CUADRO = 0.7
 const PASOS = [
   { titulo: 'Your script and voice', dura: 3, dibujar() {
-    texto('escenas.json', MARGEN, 176, 34)
+    texto('Script', MARGEN, 176, 34)
     panel(196, 176)
     lineasGuion.forEach((linea, i) => texto(linea, MARGEN + 28, 268 + i * 60, 36, papel))
-    texto('+ voz.wav, your recording', MARGEN, 428, 34)
+    texto('+ your recording', MARGEN, 428, 34)
   } },
   { titulo: 'Check before rendering', dura: 3.2, dibujar(s) {
     panel(140, 340)
-    texto('$ shorts-engine check ejemplos/demo', MARGEN + 28, 208, 36, papel)
+    texto('$ shorts-engine check my-video', MARGEN + 28, 208, 36, papel)
     lineasChequeo.slice(0, Math.floor(s / 0.3)).forEach((linea, i) =>
       texto(linea, MARGEN + 28, 280 + i * 60, 36, papel))
   } },
