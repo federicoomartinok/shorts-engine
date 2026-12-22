@@ -72,7 +72,7 @@ const hijo=(programa,despues='')=>`
 test('ayuda, versión y uso equivocado',t=>{
   const {cwd}=proyecto(t)
   assert.deepEqual(correr(['--help'],{cwd}),{status:0,stdout:USO,stderr:''})
-  assert.deepEqual(correr(['--version'],{cwd}),{status:0,stdout:'0.1.0\n',stderr:''})
+  assert.deepEqual(correr(['--version'],{cwd}),{status:0,stdout:'0.2.0\n',stderr:''})
   for(const args of [[],['check'],['nada','mi vídeo'],['check','mi vídeo','otra'],['check',''],
     ['check','mi vídeo','--nada'],['check','mi vídeo','--out','x'],['render','mi vídeo','--out'],
     ['render','mi vídeo','--out',''],['--help','check'],['--version','--help']])
