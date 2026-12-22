@@ -4,6 +4,10 @@
 
 - Each drawn frame is checked again when FFmpeg receives it, before compression. A changed, missing or swapped frame fails with `ENTRADA_DISTINTA`. The engine now needs Node 22.2.
 
+- `SOLAPE` now says which text to shorten, what it overlaps and about how many characters fit, when there is one you can change.
+
+- A slow computer no longer stops a healthy render with `PLAZO_VENCIDO` while FFmpeg waits for more frames. The error for a tab or a line break in a title or label now says to replace it with a space.
+
 - MP3 recordings below 32 kHz written by FFmpeg are no longer placed up to 66 ms late. An `--out` that runs through a file now says which file. `check` rejects spaces the font cannot draw, such as U+3000. The first failed render of a new folder no longer warns about the approval file. The `loudnorm` event reports the peak of the final mix.
 
 - `anim: "imagen"` can fill the frame with `"modo": "llena"`, keep the part marked in `proteger` visible and use another image per format with `vertical` and `horizontal`.

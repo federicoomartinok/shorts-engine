@@ -14,6 +14,12 @@ export function etapaAudio(etapa,args,opciones) {
   return proceso(etapa,['-nostats','-progress','pipe:1',...args],{...opciones,progreso:true})
 }
 
+// FFmpeg deja quieto el tiempo de salida mientras el video alcanza al audio:
+// medidos con FFmpeg 9.1 a 1080x1920, hasta 23 cuadros a 60 fps. Con el doble de
+// margen, cada uno de esos cuadros recibidos renueva el plazo, así que solo
+// tiene que superar lo que tarda un cuadro y no la tanda entera.
+const QUIETOS=46
+
 export function proceso(etapa,args,{
   ffmpeg='ffmpeg', bin=ffmpeg, cuadros, bloque, cola=0, recibir, plazo=30000, signal, alAvanzar, progreso=false
 }={}) {
@@ -28,9 +34,10 @@ export function proceso(etapa,args,{
     let ultimo=-1, diagnostico='', fallo, timer, terminado=!cuadros
     // Al llenar las colas, cada escritura cuenta hasta el primer cuadro informado.
     // Desde entonces los cuadros intermedios pueden avanzar con la salida
-    // trabada: solo renuevan el plazo el tiempo de salida y el ultimo cuadro.
+    // trabada: renuevan el plazo el tiempo de salida, el ultimo cuadro y hasta
+    // QUIETOS cuadros enviados desde el último avance.
     const codificando=etapa==='CODIFICADOR'
-    let codificados=0, tiempo=''
+    let codificados=0, tiempo='', quietos=0
     const salida=[]
     function cancelar(motivo) {
       if(fallo?.corte && (motivo==='cancelado' || motivo==='sin progreso')) fallo=motivo
@@ -85,7 +92,7 @@ export function proceso(etapa,args,{
         if (!codificando || !codificados || frame===cuadros?.total) avance()
         codificados=frame
       }
-      if (pts>tiempo) { tiempo=pts; avance() }
+      if (pts>tiempo) { tiempo=pts; quietos=0; avance() }
     })
     let aviso, falloAviso
     hijo.once('close',async (codigo,senial)=>{
@@ -133,7 +140,7 @@ export function proceso(etapa,args,{
           let libre
           try { libre=hijo.stdin.write(buffer) } catch(e) { return falloEntrada(e) }
           ultimo++
-          if (!progreso && (!codificando || !codificados)) avance()
+          if (!progreso && (!codificando || !codificados || ++quietos<=QUIETOS)) avance()
           if (!libre) {
             hijo.stdin.once('drain',enviar)
             return

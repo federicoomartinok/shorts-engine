@@ -241,16 +241,27 @@ const etiquetas={salida:'Output',escena:'Scene',imagen:'Image',campo:'Field',tom
 
 const instante=(f,fps)=>f+' ('+(f/fps).toFixed(3)+' s)'
 const citar=v=>v===undefined?'the end of the text':'“'+v+'”'
+const PARTES={etiqueta:'the label',texto:'the title',titulo:'the title',sello:'the verdict stamp'}
+const parte=id=>PARTES[id]??(id.startsWith('marcador-')?'the score counter':
+  id.startsWith('subtitulo-')?'a caption':id)
+
 function guia(codigo,d) {
-  if (d.entran!==undefined)
-    return d.letras+' characters, about '+d.entran+' fit depending on the letters.'+
+  const choque=d.con?'It overlaps '+parte(d.con)+'. ':''
+  // Un bloque escrito repite lo que se dice: no se acorta, se parte. Si no se
+  // puede partir, va el mensaje general.
+  const bloque=d.campo?.startsWith('subtitulos.bloques')
+  if (d.entran!==undefined && (!bloque || d.partible))
+    return choque+d.letras+' characters, about '+d.entran+' fit depending on the letters.'+
       (d.larga?' The first word is too long.':'')+
-      (d.bajar?' Lower subtitulos.palabras.':' Shorten the text.')
+      (bloque?' Split this block into two or more blocks.':d.bajar?' Lower subtitulos.palabras.':' Shorten the text.')
+  if (codigo==='SOLAPE' && d.con) return choque+'Move the elements apart or shorten the text.'
   if(codigo==='VOLUMEN_INVALIDO' && !Number.isFinite(d.lufs))
     return 'Could not measure loudness. Check the audio track and render again.'
   if(codigo==='PICO_ALTO' && !Number.isFinite(d.pico))
     return 'Could not measure the audio peak. Check the audio track and render again.'
   if (d.motivo && /^[A-Z][A-Z0-9_]+$/.test(d.motivo)) return '('+d.motivo+') '+catalogo[codigo]
+  if (codigo==='GLIFO_FALTA' && d.faltan?.every(c=>/[\t\r\n]/.test(c)))
+    return 'The text has a tab or a line break that the font cannot draw. Replace it with a space.'
   if (d.puntuacion) return 'An anchor cannot contain punctuation alone. Choose a spoken word.'
   if (codigo==='PALABRA_SIN_CUADRO' && d.cuadro===undefined)
     return 'The word starts after the last frame. Extend the scene or move the word earlier.'
@@ -351,7 +362,7 @@ export function errorTexto(l,e,id,f,codigo,d={}) {
   if (codigo==='TEXTO_NO_SE_VE' && e.parametros?.placa===false)
     d.consejo=' Remove "placa": false from this scene.'
   const origen=codigo==='TEXTO_POR_OTRO_CAMINO'?{texto:id}:{id}
-  const pista=d.entran===undefined?'':' '+d.campo+' ('+d.letras+' letras, entran unas '+d.entran+' según las letras).'+
+  const pista=d.entran===undefined?'':(d.con?' con '+d.con:'')+' '+d.campo+' ('+d.letras+' letras, entran unas '+d.entran+' según las letras).'+
     (d.larga?' La primera palabra es demasiado larga.':'')+(d.bajar?' Bajá subtitulos.palabras.':'')
   return error(codigo,{salida:l.salida,escena:e.id,...origen,cuadro:f,fps:l.fps,...d},
     l.salida+' '+e.id+' '+(origen.texto===undefined?id:'"'+id+'"')+' cuadro '+f+' '+codigo+detalle+pista)
