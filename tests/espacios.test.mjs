@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { leer } from '../src/leer.mjs'
+import { leer } from './comun.mjs'
 import { compilar } from '../src/compilar.mjs'
 
 // Un tab o un salto de línea en un texto que entra en un renglón llega a la

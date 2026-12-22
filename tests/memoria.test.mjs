@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
-import { leer } from '../src/leer.mjs'
+import { leer } from './comun.mjs'
 import { compilar } from '../src/compilar.mjs'
 import { tarjeta } from '../src/tarjeta.mjs'
 

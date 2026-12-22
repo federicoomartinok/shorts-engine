@@ -10,10 +10,10 @@ import { compilar } from '../src/compilar.mjs'
 import { chequear } from '../src/index.mjs'
 import { dibujante } from '../src/lienzo.mjs'
 import { FORMATOS } from '../src/formatos.mjs'
-import { EN_PRUEBA, salidaDe, MARCAS_DEMO } from './comun.mjs'
+import { EN_PRUEBA, salidaDe, MARCAS_DEMO, leer as leerGuion } from './comun.mjs'
 
 setPriority(10)
-const linea=formato=>compilar(leer(),{salida:salidaDe(formato),marcas:MARCAS_DEMO})
+const linea=(formato,datos=leer())=>compilar(datos,{salida:salidaDe(formato),marcas:MARCAS_DEMO})
 const carpeta={horizontal:'tests/oro/win32-x64/',vertical:'tests/oro/win32-x64/vertical/'}
 function comparar(a,b,exacto=false) {
   assert.equal(a.length,b.length)
@@ -58,6 +58,18 @@ for (const formato of EN_PRUEBA) test(formato+': oro y desplazamiento de 1 px',a
   const cambio=Buffer.from(original)
   for(let i=0;i<21;i++) cambio[4*i]+=3
   assert.throws(()=>comparar(original,cambio),/píxeles/)
+})
+
+for (const formato of EN_PRUEBA) test(formato+': un guion sin idioma se ve como siempre',async()=>{
+  const {ancho,alto}=FORMATOS[formato], exacto=process.platform==='win32' && process.arch==='x64'
+  const d=dibujante(await linea(formato,leerGuion()))
+  const ingles=dibujante(await linea(formato,{...leerGuion(),idioma:'en'}))
+  for(const f of [30,330]) {
+    const ref=createCanvas(ancho,alto)
+    ref.getContext('2d').drawImage(await loadImage(carpeta[formato]+'es-'+f+'.png'),0,0)
+    comparar(ref.data(),d.dibujar(f).data(),exacto)
+    assert.throws(()=>comparar(ref.data(),ingles.dibujar(f).data(),exacto),/niveles|píxeles/)
+  }
 })
 
 for (const formato of EN_PRUEBA) test(formato+': estado sucio y orden arbitrario',async ()=>{
