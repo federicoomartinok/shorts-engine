@@ -18,6 +18,8 @@ setPriority(10)
 
 // Las primeras celdas valen lo que dice cada nivel; las demás no cambian.
 const serie=(niveles,celdas=1)=>niveles.map(n=>Buffer.alloc(TAM,50).fill(50+n,0,celdas))
+// Cada fila trae lo que vale cada una de las primeras celdas en ese cuadro.
+const varias=filas=>filas.map(l=>{ const c=Buffer.alloc(TAM,50); l.forEach((n,i)=>{ c[i]+=n }); return c })
 const escena=(inicio,fin)=>({id:'e'+inicio,inicio,fin,movimiento:true})
 function revisar(referencias,vista,escenas,fps=30,columnas=240) {
   let i=0
@@ -160,11 +162,36 @@ test('un corrimiento que cae fuera de la escena se dice en cuadros, sin inventar
   })
 })
 
+test('un tramo dudoso pegado a uno ciego dice que la falla puede ser más larga',()=>{
+  // Los primeros 32 cuadros pueden verse iguales al 0: el 31 queda a 31.
+  const niveles=[0,13,...Array(28).fill(10),7,4,20], todo=[escena(0,33)]
+  for (const [ida,ciego,dudoso] of [[true,[0,31],[31,32]],[false,[2,33],[1,2]]]) {
+    const l=a=>serie(ida ? a : a.toReversed())
+    const cuadros=l(niveles), [o]=revisar(cuadros,cuadros,todo)
+    revisar(cuadros,l([...Array(32).fill(0),20]),todo)
+    assert.deepEqual([o.ciegos.map(t=>[t.inicio,t.fin]),o.dudosos.map(t=>[t.inicio,t.fin,t.escapan,t.mas])],[[ciego],[[...dudoso,30,true]]])
+  }
+})
+
+test('sin ciegos, un tramo que pasa hasta el cuadro más lejano también lo dice',()=>{
+  // Va y viene: a 30 cuadros, y a cualquier otra distancia par, se ve lo mismo.
+  const cuadros=serie(Array.from({length:62},(_,f)=>f%2*14)), [o]=revisar(cuadros,cuadros,[escena(0,62)])
+  assert.deepEqual([o.ciegos,o.dudosos.map(t=>[t.inicio,t.fin,t.escapan,t.mas])],[[],[[0,62,30,true]]])
+})
+
+test('el límite es exacto: rechaza justo en el tope',()=>{
+  for (const [medio,ultimo,vista,fps] of [[27,35,-4,30],[17,45,-11,60],[6,14,-5,30]]) {
+    const cuadros=serie([0,...Array(medio).fill(7),ultimo]), todo=[escena(0,cuadros.length)]
+    assert.throws(()=>revisar(cuadros,cuadros.with(0,serie([vista])[0]),todo,fps),{codigo:'IMAGEN_ORDEN'},medio+'')
+    revisar(cuadros,cuadros.with(0,serie([vista+1])[0]),todo,fps)
+  }
+})
+
 // Compara lo que promete el informe con todas las fallas posibles de una serie. Lo que
 // se decide en un cuadro no depende de los anteriores: alcanza con una pasada por
 // corrimiento para saber qué cuadros se verían en lugar de cada uno.
 function contrastar(niveles,fps) {
-  const N=niveles.length, cuadros=serie(niveles), todo=[escena(0,N)]
+  const N=niveles.length, cuadros=varias(niveles), todo=[escena(0,N)]
   const [o]=revisar(cuadros,cuadros,todo,fps)
   const pasa=niveles.map(()=>Array(N).fill(false))
   for (let k=1-N;k<N;k++) {
@@ -185,7 +212,7 @@ function contrastar(niveles,fps) {
     const vista=niveles.map((_,f)=>se(f))
     if (!vista.every((g,f)=>pasa[f][g])) return
     fallas++
-    const ven=vista.map((g,f)=>Math.abs(niveles[g]-niveles[f])>DISTINTO ? Math.abs(g-f) : 0)
+    const ven=vista.map((g,f)=>niveles[f].some((n,i)=>Math.abs(niveles[g][i]-n)>DISTINTO) ? Math.abs(g-f) : 0)
     // Más allá de lejos alcanza con que un tramo de la falla lo diga.
     const abierta=vista.some((g,f)=>g!==f && promete(f)===Infinity)
     if (!ven.some((n,f)=>n>promete(f) && !(n>lejos && abierta))) return
@@ -207,10 +234,11 @@ test('ninguna falla que pasa es más larga que lo que dice el informe',()=>{
   let s=7,fallas=0
   const azar=n=>(s=(Math.imul(s,1664525)+1013904223)>>>0)/2**32*n|0
   for (let i=0;i<7;i++) {
-    const niveles=[0], paso=1+azar(8), N=i<6 ? 8+azar(12) : 34
-    while (niveles.length<N) niveles.push(azar(4) ? Math.min(24,Math.max(0,niveles.at(-1)+azar(2*paso+1)-paso)) : azar(25))
+    // Una, dos o tres celdas, y cada una cambia por su lado.
+    const niveles=[[0,12,24].slice(0,1+i%3)], paso=1+azar(8), N=i<6 ? 8+azar(12) : 34
+    while (niveles.length<N) niveles.push(niveles.at(-1).map(n=>azar(4) ? Math.min(24,Math.max(0,n+azar(2*paso+1)-paso)) : azar(25)))
     const r=contrastar(niveles,i%2 ? 60 : 30)
-    assert.deepEqual(r.rotas,[],niveles+'')
+    assert.deepEqual(r.rotas,[],JSON.stringify(niveles))
     fallas+=r.fallas
   }
   assert.ok(fallas>100,fallas+'')

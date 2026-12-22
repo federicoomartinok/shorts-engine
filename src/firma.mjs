@@ -132,12 +132,12 @@ export function camino(propia,otra) {
   }
   return {celdas,pesos,base,largo}
 }
-// Cuánto de ese camino recorrió la vista: 0 es la propia, 1 la otra. Desde 1/2 se
-// parece más a la otra.
-export function parte({celdas,pesos,base,largo},vista) {
+// Cuánto de ese camino recorrió la vista: 0 es la propia y largo la otra. Desde la
+// mitad se parece más a la otra. Es un entero, para que el límite sea exacto.
+export function avance({celdas,pesos,base},vista) {
   let suma=-base
   for(let k=0;k<celdas.length;k++) suma+=vista[celdas[k]]*pesos[k]
-  return suma/largo
+  return suma
 }
 // Desde cuántos cuadros de corrimiento rechaza un par a d cuadros de distancia: la
 // mitad del camino, con un tope. Los números salen de videos a 1 %/s con once imágenes y
@@ -150,14 +150,15 @@ const CERCA=16
 const LEJOS={
   // Peor bueno, 1,60. La falla más chica de 5 cuadros midió 2,75 y la de 10, 4,86. De 6 a
   // 9 no se midió.
-  30:{lejos:30,tope:3.2,escapan:9},
+  30:{lejos:30,tope:32,escapan:9},
   // Peor bueno, 2,18 hasta 30 cuadros y 5,26 desde 31. La falla más chica de 5 midió 4,64:
   // es el margen más justo.
-  60:{lejos:30,tope:4.4,escapan:4}
+  60:{lejos:30,tope:44,escapan:4}
 }
 // 24, 25 y 50 no se midieron: llevan lo más prudente de los dos.
-const lejania=fps=>LEJOS[fps] ?? {lejos:Math.min(fps,30),tope:4.4,escapan:9}
-export const limite=(d,fps)=>Math.min(d/2,d>CERCA ? lejania(fps).tope : 2.5)
+const lejania=fps=>LEJOS[fps] ?? {lejos:Math.min(fps,30),tope:44,escapan:9}
+// En décimos de cuadro.
+export const limite=(d,fps)=>Math.min(5*d,d>CERCA ? lejania(fps).tope : 25)
 // Desde el cuarto cuadro, un par también ve si la imagen se corrió para el otro
 // lado. Hace falta en las puntas de la escena, donde hay cuadros de un solo lado.
 export const ambos=d=>d>3
@@ -175,8 +176,8 @@ export function comparar(referencia,cuadros,columnas=240,fps=30,escenas=[]) {
   // La corrida que rechaza en el primer par que rechaza, en cuadros.
   function juzgar(pares,vista) {
     for(const p of pares) {
-      const corrida=parte(p.camino,vista)*p.d
-      if((ambos(p.d) ? Math.abs(corrida) : corrida)>=limite(p.d,fps)) return {...p,corrida}
+      const suma=avance(p.camino,vista)*p.d, {largo}=p.camino
+      if((ambos(p.d) ? Math.abs(suma) : suma)*10>=limite(p.d,fps)*largo) return {...p,corrida:suma/largo}
     }
   }
   function ordenar(escena,cuenta,propia,vista) {
@@ -218,7 +219,7 @@ export function comparar(referencia,cuadros,columnas=240,fps=30,escenas=[]) {
     const orden=pares.toSorted((a,b)=>b.d-a.d)
     for(const [sentido,hay] of [[-1,f-escena.inicio],[1,escena.fin-1-f]]) {
       const medidos=[cerca[sentido],ambos(cerca[-sentido]) ? cerca[-sentido] : undefined].filter(Boolean)
-      const piso=Math.min(hay,...medidos.map(d=>d>CERCA ? escapan : Math.floor(limite(d,fps))))
+      const piso=Math.min(hay,...medidos.map(d=>d>CERCA ? escapan : Math.floor(limite(d,fps)/10)))
       let k=Math.min(hay,lejos)
       const pasa=k=>!juzgar(orden,buffer.get(f+sentido*k))
       // Si pasa el más lejano que se guarda, la falla puede seguir más allá.
@@ -274,8 +275,11 @@ export function comparar(referencia,cuadros,columnas=240,fps=30,escenas=[]) {
     // De cada escena con movimiento: los pares que se pudieron ordenar, los tramos
     // ciegos y los dudosos, con sus segundos en el video, y cuántos cuadros tarde puede
     // ir la imagen en los dudosos y en el resto sin que se note.
+    // Una falla que empieza o termina en un tramo ciego puede ser más larga que lo que
+    // se probó en el dudoso de al lado.
     orden:()=>orden.map((o,i)=>({...o,
-      ciegos:o.ciegos.map(segundos),dudosos:o.dudosos.map(segundos),
+      ciegos:o.ciegos.map(segundos),
+      dudosos:o.dudosos.map(t=>segundos(o.ciegos.some(c=>c.fin===t.inicio || c.inicio===t.fin) ? {...t,mas:true} : t)),
       verificado:!o.ciegos.length && !o.dudosos.length ? 'todo' : o.ciegos.length && o.ciegos[0].fin-o.ciegos[0].inicio===escenas[i].fin-escenas[i].inicio ? 'nada' : 'en parte'}))
   }
 }

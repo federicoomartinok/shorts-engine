@@ -154,6 +154,7 @@ async function ejecutar({orden,carpeta,out},signal) {
     for(const {escena,comparados,sinComparar,verificado,escapan} of informe.orden)
       linea(id+': scene '+escena+' has movement. Frame order '+
         {todo:'checked',nada:'NOT checked','en parte':'checked only in part'}[verificado]+
+        (verificado!=='nada' ? ', up to '+Math.min(escenas.fps,30)+' frames away' : '')+
         ' ('+comparados+' pairs compared, '+sinComparar+' not).'+(verificado!=='nada' && escapan ?
         ' Where it was fully checked, an image up to '+escapan+' frames late could still pass.' : ''))
     console.log(id+' '+resolve(mp4))
