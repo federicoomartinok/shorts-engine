@@ -15,6 +15,9 @@ const AIRE = 28
 const SEPARACION = 52
 // Grosor del contorno, como parte del tamaño de la letra.
 const CONTORNO = 0.075
+// Cuánto del color del texto lleva el crédito: apagado, para que no se note, pero que
+// se lea en un teléfono si uno lo busca. El contorno es el de los demás.
+const CREDITO = 0.83
 const grosor = size=>Math.min(16,Math.max(3,Math.round(size*CONTORNO)))
 
 // Entrada de un texto: sube unos píxeles y frena, sin pasarse.
@@ -147,7 +150,7 @@ export function marco(p,zona,rec) {
   const {credito:chico}=FORMATOS[formato]
   let fin=zona.y1-Math.ceil(chico*1.3)
   if (fuente!==undefined) {
-    const t=texto('fuente',fuente,{nominal:chico,minimo:Math.min(piso,chico),color:mezclar(colores.texto,colores.contorno,0.72)})
+    const t=texto('fuente',fuente,{nominal:chico,minimo:Math.min(piso,chico),color:mezclar(colores.texto,colores.contorno,CREDITO)})
     mover(t,zona.y1-alto(t).d)
     fin=Math.min(fin,alto(t).c)
     credito.push(t)
