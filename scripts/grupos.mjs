@@ -67,8 +67,18 @@ const COMUN=3
 const DEMO=80
 const PLAZOS=140
 
-export const descubrir=()=>globSync('**/*.test.{js,cjs,mjs}',{exclude:['node_modules/**','build/**']})
-  .map(a=>a.replaceAll('\\','/')).sort()
+// Los nombres que node --test toma como prueba. CI solo reparte los *.test.js,
+// .cjs y .mjs: con otro, el archivo correría en la PC y en ningún grupo.
+const EXT='{js,cjs,mjs,ts,cts,mts}'
+const DE_NODE=['**/*{.test,-test,_test}.'+EXT,'**/{test,test-*}.'+EXT,'**/test/**/*.'+EXT]
+
+export function descubrir(cwd='.') {
+  const buscar=patron=>globSync(patron,{cwd,exclude:['node_modules/**','build/**']}).map(a=>a.replaceAll('\\','/'))
+  const archivos=buscar('**/*.test.{js,cjs,mjs}').sort()
+  const fuera=[...new Set(buscar(DE_NODE))].filter(a=>!archivos.includes(a)).sort()
+  if(fuera.length) throw Error('CI no corre estos archivos; nombralos *.test.mjs: '+fuera.join(', '))
+  return archivos
+}
 
 export function repartir(archivos,total) {
   const costo=a=>PESOS[a]??COMUN

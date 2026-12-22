@@ -51,7 +51,9 @@ test('cada .md versionado está en la lista o excluido con su motivo',()=>{
   for(const d of DOCUMENTOS) assert.match(d,/\.md$/,d)
   // Lo que viaja en el paquete nunca va por el camino corto.
   const {files}=JSON.parse(readFileSync('package.json','utf8'))
-  for(const d of DOCUMENTOS) assert.ok(!files.includes(d),d)
+  // npm además incluye siempre el README y la licencia: README.md es la única excepción.
+  const viaja=d=>files.includes(d) || /^(readme|licen[cs]e)(\.|$)/i.test(d)
+  assert.deepEqual(DOCUMENTOS.filter(viaja),['README.md'])
 })
 
 // Un archivo de prueba y los módulos de tests/ que importa.
