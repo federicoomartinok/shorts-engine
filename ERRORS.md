@@ -38,6 +38,10 @@ The four region codes are about `proteger`: missing with `llena`, outside the im
 Two of these are warnings: `GRABACION_SIN_USO` (a recording no take uses) and
 `RITMO_DUDOSO` (letters per second of speech outside 4 to 28).
 
+## Background music
+
+`MUSICA_FALTA`, `MUSICA_REPETIDA` (command only), `MUSICA_ILEGIBLE`, `MUSICA_MUDA`, `MUSICA_LARGA`, `MUSICA_CORTA`, `MUSICA_MODIFICADA`
+
 ## Inputs, fonts and safe areas
 
 `ENTRADA_NO_COPIABLE`, `TRABAJO_FALTA`, `FUENTE_FALTA`, `FUENTE_INVALIDA`, `FUENTE_INCOMPATIBLE`, `FUENTE_REGISTRO`, `ZONA_FALTA`, `ZONA_VACIA`

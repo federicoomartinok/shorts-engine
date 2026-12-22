@@ -36,7 +36,7 @@ export async function componer(l,dir,config={},senal) {
   try { await proceso('CODIFICADOR',args,{...config,cuadros}) }
   finally {
     firmas.cerrar()
-    d.cerrar()
+    await d.cerrar()
   }
   // La línea se escribe al final: solo describe una composición terminada.
   const linea={...l,hashAudio:await huella(mezcla),hashFirmas:await huella(ruta)}

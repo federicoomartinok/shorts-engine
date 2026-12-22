@@ -11,10 +11,10 @@ import { separar } from './subtitulos.mjs'
 import { porCuadro, TASA } from './reloj.mjs'
 
 const MAXIMO=3600*TASA
-const TRAMO=TASA/100 // un nivel cada 10 ms
+export const TRAMO=TASA/100 // un nivel cada 10 ms
 const PAUSA=15 // en tramos: más corto es el cierre de una consonante
 const DEBAJO=30 // dB bajo la voz que cuentan como silencio
-const PISO=-60 // dBFS: algo más débil no es voz
+export const PISO=-60 // dBFS: algo más débil no es voz
 const MARGEN=TASA/20 // tras el final detectado de la voz
 const CERCA=TASA // habla entre un signo y la pausa que puede tomar
 export const FUNDIDO=TASA/200

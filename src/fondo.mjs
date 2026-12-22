@@ -159,7 +159,7 @@ export function crear(linea,e,planos,franjas) {
     s.sitio??=entero(s.lugar,{ancho:w,alto:h},llena)
     if (s.listo===k) return
     if (!s.lector || s.lector.cerrado || k<s.leidos || k-s.leidos>SALTO) {
-      s.lector?.cerrar()
+      await s.lector?.cerrar()
       const {velocidad=1,inicio=0}=s.p, {sitio}=s
       // Pasado el final del clip no hay dónde buscar: se abre sobre el último cuadro.
       const tope=Math.max(0,s.fuente.duracion-1.5/s.fuente.fps)
@@ -178,7 +178,7 @@ export function crear(linea,e,planos,franjas) {
     s.vista.getContext('2d').putImageData(new ImageData(
       new Uint8ClampedArray(bytes.buffer,bytes.byteOffset,bytes.length),ventana.w,ventana.h),0,0)
     s.listo=k
-    if (s.leidos===s.p.hasta-s.p.desde) s.lector.cerrar()
+    if (s.leidos===s.p.hasta-s.p.desde) await s.lector.cerrar()
   }
 
   function dibujar(ctx,f) {
@@ -206,5 +206,6 @@ export function crear(linea,e,planos,franjas) {
   }
 
   return {preparar,dibujar,region:f=>en(f)?.lugar.region,clips:lista.some(p=>p.clip!==undefined),
-    cerrar() { for (const s of estados) s.lector?.cerrar() }}
+    // Espera a que termine cada FFmpeg: recién ahí suelta el archivo del clip.
+    cerrar:()=>Promise.all(estados.map(s=>s.lector?.cerrar()))}
 }

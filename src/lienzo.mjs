@@ -67,7 +67,7 @@ export async function comprobar(l,modulos=MODULOS,signal,originales) {
   try {
     await comparar(l,lienzo,declarados)
     await comprobarVisibles(l,lienzo,disposiciones,signal)
-  } finally { lienzo.cerrar() }
+  } finally { await lienzo.cerrar() }
 
   // La región que el módulo protege, cuadro por cuadro: entera en la zona segura
   // y sin textos ni placas encima. Cada problema sale una vez, en su primer cuadro.
@@ -199,7 +199,7 @@ export function dibujante(l,modulos=MODULOS) {
   // Con f, además deja listo ese cuadro del fondo: un clip se lee hasta ahí.
   async function preparar(e,f=e.inicio) {
     if (preparada!==e) {
-      fondo?.cerrar()
+      await fondo?.cerrar()
       cache={}
       imagen=fondo=preparada=undefined
       const modulo=modulos[e.anim], declarado=fondoDe(l,e,modulo,disponer(l,e,rec,modulos),rec)
@@ -237,5 +237,5 @@ export function dibujante(l,modulos=MODULOS) {
     if (f===e.fin-1) disposicion = actual = undefined
     return canvas
   }
-  return {dibujar,ctx,preparar,cerrar:()=>fondo?.cerrar()}
+  return {dibujar,ctx,preparar,cerrar:async()=>{ await fondo?.cerrar() }}
 }
