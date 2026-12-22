@@ -9,7 +9,8 @@ import { chequear } from '../src/index.mjs'
 import { dibujante } from '../src/lienzo.mjs'
 import { MODULOS } from '../src/modulos.mjs'
 import { cifra } from '../src/dato.mjs'
-import { recursos, trozos, caja, visible } from '../src/texto.mjs'
+import { tinta } from '../src/rotulos.mjs'
+import { recursos, cajas, visible } from '../src/texto.mjs'
 import { FORMATOS } from '../src/formatos.mjs'
 import { FPS } from '../src/reloj.mjs'
 import { EN_PRUEBA, salidaDe } from './comun.mjs'
@@ -41,7 +42,6 @@ function textos(l) {
 }
 const numeros=lista=>lista.filter(t=>t.id.startsWith('numero'))
 const dicho=t=>t.renglones.map(r=>r.texto).join(' ')
-const pisa=(p,q)=>p.a<q.b && p.b>q.a && p.c<q.d && p.d>q.c
 
 test('miles y decimales según el idioma',()=>{
   assert.equal(cifra(1234567.25,2,'en'),'1,234,567.25')
@@ -63,7 +63,7 @@ for (const formato of EN_PRUEBA) test(formato+': cuenta, queda quieto y dura lo 
     const l=await revisar(formato,{...NUMERO,en:0.5},{fps})
     const [e]=l.escenas, lista=textos(l), cuenta=numeros(lista), en=e.parametros.en
     assert.equal(en,e.inicio+Math.round(fps/2))
-    assert.equal(dicho(cuenta[0]),'≈ 0 °C')
+    assert.equal(dicho(cuenta[0]),'≈ 100 °C')
     assert.equal(cuenta[0].desde,en)
     const valores=cuenta.map(t=>Number(dicho(t).replace(/[^\d]/g,'')))
     assert.ok(valores.every((v,i)=>!i || v>valores[i-1]))
@@ -73,32 +73,38 @@ for (const formato of EN_PRUEBA) test(formato+': cuenta, queda quieto y dura lo 
     // La cuenta termina antes de 0,9 s y el número queda quieto el resto.
     assert.ok((final.desde-en)/fps>0.6 && (final.desde-en)/fps<=0.9,fps+' '+(final.desde-en)/fps)
     assert.ok(cuenta.every((t,i)=>!i || t.desde===cuenta[i-1].hasta))
-    // La entrada sube 24 px en 0,35 s.
-    const dy=final.dy.slice(en-e.inicio)
+    // El número crece de 0,7 a 1 en 0,2 s y la etiqueta sube 24 px en 0,3 s, sin pasarse.
+    const escalas=final.golpe.escalas.slice(en-e.inicio)
+    assert.ok(Math.abs(escalas[0]-0.7)<1e-9)
+    assert.ok(escalas[Math.floor(0.1*fps)]<1)
+    assert.ok(escalas.every((k,i)=>k<=1 && (!i || k>=escalas[i-1]) && (i<0.2*fps || k===1)))
+    const etiqueta=lista.find(t=>t.id==='etiqueta'), dy=etiqueta.dy.slice(en-e.inicio)
     assert.equal(dy[0],24)
-    assert.equal(dy[Math.ceil(0.35*fps)],0)
     assert.ok(dy[Math.floor(0.1*fps)]>0)
+    assert.ok(dy.every((v,i)=>v>=0 && (i<0.3*fps || v===0)))
 
-    // El bloque no se mueve ni cambia de ancho mientras cuenta, y el borde
-    // derecho del número queda donde termina.
+    // La cuenta entra como un solo texto y no se mueve: comparte punto, altura y
+    // letra, y el borde derecho del número queda donde termina.
     const rec=recursos(l.fuente)
-    assert.equal(new Set(cuenta.map(t=>JSON.stringify(t.rect))).size,1)
+    assert.equal(new Set(cuenta.map(t=>JSON.stringify([t.golpe,t.size,t.renglones[0].y]))).size,1)
     const derecha=t=>t.renglones[0].x+rec.medir(dicho(t),t.size).width/2
     assert.ok(cuenta.every(t=>Math.abs(derecha(t)-derecha(final))<1e-6))
-    const bloque=lista.filter(t=>['etiqueta','detalle'].includes(t.id)).concat(final)
-    assert.equal(new Set(bloque.map(t=>t.rect.a+' '+t.rect.b)).size,1)
+    // Con las mismas cifras desde el primer cuadro, el número queda centrado: su medio
+    // no se corre ni un cuarto de cifra.
+    const ancho=rec.medir('0',final.size).width
+    assert.ok(cuenta.every(t=>Math.abs(t.renglones[0].x-final.renglones[0].x)<ancho/4),
+      String(Math.max(...cuenta.map(t=>Math.abs(t.renglones[0].x-final.renglones[0].x)))/ancho))
 
     for (let f=e.inicio;f<e.fin;f++) {
       const vistos=lista.filter(t=>visible(t,f))
       assert.equal(vistos.some(t=>t.id==='etiqueta'),f>=en)
-      for (const t of vistos) for (const p of trozos(t,f,e)) {
-        const c=caja(rec.medir(p.texto,t.size),p.x,p.y)
-        for (const k of [c,t.rect])
-          assert.ok(k.a>=l.zona.x0 && k.b<=l.zona.x1 && k.c>=l.zona.y0 && k.d<=l.zona.y1,t.id+' '+f)
-      }
+      const enteras=t=>cajas(t,f,e,rec.medir,t.borde)
+      for (const t of vistos) for (const k of enteras(t))
+        assert.ok(k.a>=l.zona.x0 && k.b<=l.zona.x1 && k.c>=l.zona.y0 && k.d<=l.zona.y1,t.id+' '+f)
       const credito=vistos.find(t=>t.id==='fuente')
-      assert.equal(credito.size,FORMATOS[formato].minimo)
-      for (const t of vistos) if (t!==credito) assert.ok(!pisa(t.rect,credito.rect) && t.rect.d<=credito.rect.c,t.id)
+      assert.equal(credito.size,FORMATOS[formato].credito)
+      const [abajo]=enteras(credito)
+      for (const t of vistos) if (t!==credito) for (const k of enteras(t)) assert.ok(k.d<=abajo.c,t.id)
     }
     assert.ok(lista.some(t=>t.id==='subtitulo-0'))
   }
@@ -110,19 +116,31 @@ test('una escena corta cuenta en la mitad del tiempo',async()=>{
   assert.ok(final.desde<=15 && final.hasta===30)
 })
 
+test('la cuenta empieza con las mismas cifras que el final y no cambia de largo',async()=>{
+  for (const [valor,decimales,primero,final] of [[930,0,'100','930'],[7,0,'0','7'],[0.85,2,'0.00','0.85'],
+    [-1500,0,'-1,000','-1,500'],[12742.5,1,'10,000.0','12,742.5'],[9.96,1,'10.0','10.0'],[1000,0,'1,000','1,000'],[0,0,'0','0']]) {
+    const vistos=numeros(textos(await revisar('vertical',{etiqueta:'A',valor,decimales}))).map(dicho)
+    assert.deepEqual([vistos[0],vistos.at(-1)],[primero,final])
+    assert.equal(new Set(vistos.map(t=>t.length)).size,1,vistos.join(' '))
+  }
+})
+
 for (const formato of EN_PRUEBA) test(formato+': texto como valor, en cada lugar',async()=>{
   const posiciones=[]
   for (const lugar of ['arriba','centro','abajo']) {
-    const l=await revisar(formato,{etiqueta:'REAL IMAGE',valor:'ITS OWN CAMERA',detalle:'December 2024',lugar})
+    const l=await revisar(formato,{etiqueta:'REAL IMAGE',valor:'ITS OWN CAMERA',detalle:'December 2024',lugar},{voz:false})
     const bloque=textos(l).filter(t=>['etiqueta','valor','detalle'].includes(t.id))
     assert.equal(bloque.length,3)
-    posiciones.push(bloque[0].rect.c)
+    const caja=tinta(bloque[0],l.escenas[0],recursos(l.fuente))
+    posiciones.push(caja.c)
     const d=dibujante(l)
     await d.preparar(l.escenas[0])
-    const {rect}=bloque[0]
-    const [r,v]=d.dibujar(l.escenas[0].fin-1).getContext('2d').getImageData(rect.a+2,rect.c+2,1,1).data
-    // La placa oscura sobre la foto blanca.
-    assert.ok(r<60 && v<90)
+    const {data}=d.dibujar(l.escenas[0].fin-1).getContext('2d')
+      .getImageData(Math.floor(caja.a),Math.floor(caja.c),Math.ceil(caja.b-caja.a),Math.ceil(caja.d-caja.c))
+    let oscuros=0
+    for (let i=0;i<data.length;i+=4) if (data[i]<40) oscuros++
+    // Letras blancas sobre la foto blanca: lo que las separa es el contorno.
+    assert.ok(oscuros/(data.length/4)>0.1,String(oscuros/(data.length/4)))
   }
   assert.ok(posiciones[0]<posiciones[1] && posiciones[1]<posiciones[2],String(posiciones))
 })
@@ -152,12 +170,9 @@ test('la foto toma el crédito y sin él no cambia',async()=>{
     const parametros={titulo:'A title',lugar:'abajo'}
     const sin=textos(await revisar(formato,parametros,{anim:'imagen'}))
     const con=textos(await revisar(formato,{...parametros,fuente:NUMERO.fuente},{anim:'imagen'}))
-    const credito=con.find(t=>t.id==='fuente')
-    assert.equal(sin.some(t=>t.id==='fuente'),false)
-    for (const id of ['titulo','subtitulo-0']) {
-      const [a,b]=[sin,con].map(lista=>lista.find(t=>t.id===id).rect)
-      assert.equal(a.d-b.d,con.find(t=>t.id==='fuente').rect.d-credito.rect.c+8,id)
-    }
+    assert.equal(con.filter(t=>t.id==='fuente').length,1)
+    // El lugar del crédito está siempre reservado: con él o sin él, nada se mueve.
+    assert.deepEqual(con.filter(t=>t.id!=='fuente'),sin)
   }
 })
 

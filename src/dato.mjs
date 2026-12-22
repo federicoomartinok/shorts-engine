@@ -14,12 +14,20 @@ export function cifra(n,decimales,idioma='es') {
   return signo+entero.replace(/\B(?=(\d{3})+$)/g,miles)+(resto?coma+resto:'')
 }
 
+// Desde dónde cuenta: el primer número con las mismas cifras que el final, así el
+// texto no cambia de largo ni de lugar. Con una sola cifra, desde cero.
+function origen(valor,decimales) {
+  const cifras=Math.abs(valor).toFixed(decimales).split('.')[0].length
+  return cifras>1 ? Math.sign(valor)*10**(cifras-1) : 0
+}
+
 // Lo que muestra el número en cada tramo de la cuenta. El último es el final.
 function cuenta({valor,prefijo='',sufijo='',decimales=0},e,desde,{fps,idioma}) {
+  const primero=origen(valor,decimales)
   const cuadros=Math.max(1,Math.round(Math.min(CUENTA*fps,(e.fin-desde)/2)))
   const tramos=[]
   for (let i=0;i<=cuadros;i++) {
-    const texto=prefijo+cifra(valor*(1-(1-i/cuadros)**3),decimales,idioma)+sufijo
+    const texto=prefijo+cifra(i===cuadros ? valor : valor+(primero-valor)*(1-i/cuadros)**3,decimales,idioma)+sufijo
     if (tramos.at(-1)?.texto!==texto) tramos.push({texto,desde:desde+i})
   }
   return tramos.map((t,i)=>({...t,hasta:tramos[i+1]?.desde??e.fin}))
