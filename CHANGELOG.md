@@ -2,10 +2,6 @@
 
 ## Unreleased
 
-- `anim: "cierre"` closes a video with a question, two options that come in one at a time and an optional hint, over a photo.
-
-- `anim: "dato"` shows a label, a large value and a detail over a photo; a number counts up to its value. `imagen` and `dato` take an optional `fuente`, a credit line at the bottom.
-
 ## 0.2.0 - not released yet
 
 This will be the first published version: a GitHub release with the package attached. It will not be on npm.
@@ -13,8 +9,11 @@ This will be the first published version: a GitHub release with the package atta
 With this version you can:
 
 - Write a short script (`escenas.json`) with text cards or your own photos and drawings.
+- Show a large number or fact over a photo, and close with a question and two options.
+- Choose the font, colors and size of the text for the whole video.
+- Credit the source of a photo with a small line at the bottom.
 - Record your voice, in one file or one file per take.
-- Get a horizontal 16:9 video and a vertical 9:16 video with subtitles, and a true or false stamp and score if you want them.
+- Get a horizontal 16:9 video and a vertical 9:16 video with subtitles that highlight each word as it is said, and a true or false stamp and score if you want them.
 - Check the project before rendering. A video is only approved after the finished file is verified.
 - Add background music from your own WAV, M4A or MP3 file. It plays quietly under the voice and rises in pauses of 1.5 s or more.
 - Use it from the command line or from JavaScript.
@@ -23,7 +22,7 @@ Not yet:
 
 - No video clips. Scenes are text cards or still images.
 - Images do not move, and there are no transitions between scenes.
-- Text has one look (one font and one set of colors) that you cannot change.
+- The text style is one for the whole video. It cannot change from scene to scene.
 - It does not write the script or make a voice.
 - It does not recognize speech. Word times are estimated unless you write them, so check the subtitles.
 - Only Windows x64 and Linux x64 are tested.
@@ -35,6 +34,12 @@ Known limitations:
 You need Node 22 or newer and FFmpeg with `libx264`; 9.1 is the tested version. While the version is 0.x, the script format may change between versions.
 
 ### All changes
+
+- Text has a new look, without a box: heavy letters with a dark outline and one accent color. Captions show two or three words and highlight the one being said. A new `estilo` block changes the font, colors, size, caption position, entrance and highlight of the whole video, and `destacado` colors part of a title. `placa` no longer exists; remove it from your script.
+
+- `anim: "cierre"` closes a video with a question, two options that come in one at a time and an optional hint, over a photo.
+
+- `anim: "dato"` shows a label, a large value and a detail over a photo; a number counts up to its value. `imagen` and `dato` take an optional `fuente`, a credit line at the bottom.
 
 - Background music no longer covers the voice when a quiet song turns loud, in a pause or under the words: any second more than 3 dB over the level you asked for is turned down smoothly. When a song repeats, the silence at its start is skipped.
 
