@@ -1,6 +1,7 @@
 import { error, ejecutar } from './errores.mjs'
 import { cargar, validarEsquemas } from './leer.mjs'
 import { cargarImagenes, carpetaImagenes } from './imagenes.mjs'
+import { cargarClips, carpetaClips } from './clip.mjs'
 import { preparar, senal } from './grabacion.mjs'
 import { componer } from './componer.mjs'
 import { revisar, trabajo } from './trabajo.mjs'
@@ -28,16 +29,17 @@ async function datosDe(escenas,opciones) {
   let palabras=copiar(opciones.palabras,'palabras')
   const voces=copiar(opciones.voces,'voces')
   const imagenes=copiar(opciones.imagenes,'imagenes')
-  const {modulos,grabacion}=opciones
-  const entrada=huellas=>cargarImagenes(cargar(escenas,palabras,modulos,huellas),
-    modulos,imagenes,opciones[carpetaImagenes])
+  const clips=copiar(opciones.clips,'clips')
+  const {modulos,grabacion,ffmpeg,ffprobe,signal,plazo}=opciones
+  const entrada=async huellas=>cargarClips(await cargarImagenes(cargar(escenas,palabras,modulos,huellas),
+    modulos,imagenes,opciones[carpetaImagenes]),modulos,clips,opciones[carpetaClips],{ffmpeg,ffprobe,signal,plazo})
   if(grabacion!==undefined && voces!==undefined) throw error('FUENTES_DE_VOZ',{archivos:'grabacion, voces'})
   if(voces===undefined && grabacion===undefined) {
-    if(imagenes!==undefined) validarEsquemas(escenas,palabras,modulos,undefined,imagenes)
+    if(imagenes!==undefined || clips!==undefined) validarEsquemas(escenas,palabras,modulos,undefined,imagenes,clips)
     return {datos:await entrada()}
   }
   palabras??={}
-  validarEsquemas(escenas,palabras,modulos,grabacion===undefined?voces:{grabacion},imagenes)
+  validarEsquemas(escenas,palabras,modulos,grabacion===undefined?voces:{grabacion},imagenes,clips)
   const listas=await preparar(escenas,palabras,voces,opciones)
   const huellas=Object.fromEntries(Object.entries(listas.grabadas).map(([toma,g])=>
     [toma,g.desde===undefined?g.sha256:[g.sha256,g.desde,g.muestras]]))

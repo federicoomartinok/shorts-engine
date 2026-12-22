@@ -8,6 +8,14 @@ export const catalogo = Object.freeze({
   REGION_FUERA:'Only {porcentaje}% of the proteger region is inside the {formato} safe area. Use a smaller region{alternativa} or another image for {formato}.',
   REGION_TAPADA:'The text covers the proteger region. Move or shorten the text, use a smaller region or another image for this format.',
   IMAGEN_GRANDE:'Image is {ancho} × {alto}. Resize it to at most 64 megapixels.',
+  CLIP_FALTA:'Clip missing.{alternativa} Add an MP4, MOV, M4V, WebM or MKV file with this name.',
+  CLIP_REPETIDO:'Multiple files match: {archivos}. Keep only one.',
+  CLIP_ILEGIBLE:'Cannot read a video track from this clip. Export it again as MP4 or WebM.',
+  CLIP_CHICO:'Clip is {ancho} × {alto}. At this aspect ratio use at least {minAncho} × {minAlto} for {formato}.',
+  CLIP_CORTO:'This shot needs the clip up to {segundos} s and the clip is {duracion} s long. Start earlier, slow it down less, shorten the shot or set final to "congelar" to hold the last frame.',
+  CLIP_MODIFICADO:'The clip changed after it was checked. Render again.',
+  PLANOS_DESORDENADOS:'Give en to every shot after the first or to none, in increasing order and inside the scene. The first shot starts with the scene.',
+  RECORTE_INVALIDO:'recorte must be inside the picture and have a size. Use fractions: x + ancho and y + alto up to 1, ancho and alto above 0.',
   GRABACION_SIN_FRASES:'The script has no phrases for this recording. Remove the recording or add phrases to voz.',
   FUENTES_DE_VOZ:'Keep one voice source and remove the others from this list: {archivos}.',
   TIEMPOS_SIN_ORIGEN:'Remove palabras.json or switch to one recording per take in voz/.',
@@ -159,6 +167,14 @@ const mensajes={
   REGION_FUERA:d=>d.salida+' '+d.escena+' cuadro '+d.cuadro+' REGION_FUERA '+d.imagen+' en '+d.formato+': entra el '+d.porcentaje+
     ' % de la región en la zona segura. Usá una región más chica'+(d.modo==='llena'?', modo "entera"':'')+' u otra imagen para '+d.formato,
   IMAGEN_GRANDE:d=>d.escena+' IMAGEN_GRANDE '+d.imagen,
+  CLIP_FALTA:d=>d.escena+' CLIP_FALTA '+d.clip,
+  CLIP_REPETIDO:d=>d.escena+' CLIP_REPETIDO '+d.archivos,
+  CLIP_ILEGIBLE:d=>d.escena+' CLIP_ILEGIBLE '+d.clip,
+  CLIP_CHICO:d=>d.escena+' CLIP_CHICO '+d.clip+' '+d.ancho+' × '+d.alto+', mínimo '+d.minAncho+' × '+d.minAlto+' en '+d.formato,
+  CLIP_CORTO:d=>d.salida+' '+d.escena+' CLIP_CORTO '+d.clip+': hace falta hasta '+d.segundos+' s y dura '+d.duracion+' s',
+  CLIP_MODIFICADO:()=>'CLIP_MODIFICADO el clip cambió después del chequeo',
+  PLANOS_DESORDENADOS:d=>d.salida+' '+d.escena+' PLANOS_DESORDENADOS: en va en todos los planos después del primero o en ninguno, en orden y dentro de la escena',
+  RECORTE_INVALIDO:d=>d.salida+' '+d.escena+' RECORTE_INVALIDO '+(d.clip??d.imagen)+' en '+d.formato,
   GRABACION_SIN_FRASES:()=>'El guion no tiene frases para esta grabación. Sacala o agregá las frases en voz.',
   FUENTES_DE_VOZ:d=>'Dejá una sola fuente y sacá las demás de esta lista: '+d.archivos,
   TIEMPOS_SIN_ORIGEN:d=>d.toma+' sacá palabras.json o usá voz/',
@@ -235,7 +251,7 @@ const mensajes={
   LIMPIEZA_FALLIDA:d=>'No se pudo limpiar '+d.ruta+' '+d.motivo,
 }
 
-const etiquetas={salida:'Output',escena:'Scene',imagen:'Image',campo:'Field',toma:'Take',bloque:'Block',
+const etiquetas={salida:'Output',escena:'Scene',imagen:'Image',clip:'Clip',campo:'Field',toma:'Take',bloque:'Block',
   valor:'Value',id:'Text ID',texto:'Text',cuadro:'Frame',modulo:'Module',palabra:'Word',ancla:'Anchor',ruta:'Folder'}
 
 const instante=(f,fps)=>f+' ('+(f/fps).toFixed(3)+' s)'
@@ -281,6 +297,7 @@ function guia(codigo,d) {
   }
   if (codigo==='REGION_FUERA') valores.alternativa=d.modo==='llena'?', modo "entera"':''
   if (codigo==='IMAGEN_FALTA') valores.destino=d.formato?' for '+d.formato:''
+  if (codigo==='CLIP_FALTA') valores.alternativa=d.archivos?' Convert '+d.archivos+' to MP4 or WebM.':''
   if (codigo==='IMAGEN_FALTA') valores.alternativa=d.archivos?' Convert '+d.archivos+' to JPEG, PNG or WebP.':''
   if (d.faltan) valores.faltan=d.faltan.map(citar).join(', ')
   if (d.despues) {
@@ -346,7 +363,7 @@ export function esquema(e,mensaje,datos) {
   return diagnostico(codigo,info,mensaje)
 }
 
-export const deAjuste = e=>propios.has(e) && ['IMAGEN_CHICA','REGION_FALTA','REGION_INVALIDA','REGION_FUERA','REGION_TAPADA',
+export const deAjuste = e=>propios.has(e) && ['IMAGEN_CHICA','CLIP_CHICO','CLIP_CORTO','PLANOS_DESORDENADOS','RECORTE_INVALIDO','REGION_FALTA','REGION_INVALIDA','REGION_FUERA','REGION_TAPADA',
   'TEXTO_CHICO','BLOQUE_NO_ENTRA','TEXTO_DESBORDA'].includes(e.codigo)
 
 export function errorTexto(l,e,id,f,codigo,d={}) {

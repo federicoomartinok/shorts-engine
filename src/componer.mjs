@@ -32,9 +32,12 @@ export async function componer(l,dir,config={},senal) {
     '-movie_timescale','48000',dir+'/salida.part.mp4']
   const firmas=escritor(ruta)
   const cuadros={total:l.cuadros,dibujar}
-  if (l.imagenes) cuadros.preparar=f=>d.preparar(l.escenas.find(e=>e.inicio<=f && f<e.fin))
+  if (l.imagenes || l.clips) cuadros.preparar=f=>d.preparar(l.escenas.find(e=>e.inicio<=f && f<e.fin),f)
   try { await proceso('CODIFICADOR',args,{...config,cuadros}) }
-  finally { firmas.cerrar() }
+  finally {
+    firmas.cerrar()
+    d.cerrar()
+  }
   // La línea se escribe al final: solo describe una composición terminada.
   const linea={...l,hashAudio:await huella(mezcla),hashFirmas:await huella(ruta)}
   writeFileSync(dir+'/linea.part.json',JSON.stringify(linea,null,2))
