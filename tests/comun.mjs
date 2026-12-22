@@ -1,6 +1,6 @@
 import { cpSync,readFileSync } from 'node:fs'
 import { basename,dirname } from 'node:path'
-import { leer } from '../src/leer.mjs'
+import { leer as leerDe } from '../src/leer.mjs'
 import { trabajo as motor } from '../src/trabajo.mjs'
 import { componer } from '../src/componer.mjs'
 import { FORMATOS, marcasDemo } from '../src/formatos.mjs'
@@ -8,6 +8,8 @@ import { proceso } from '../src/proceso.mjs'
 
 export const MARCAS_DEMO = marcasDemo(30)
 
+// El guion de las pruebas: en español y sin idioma, como los proyectos anteriores a ese campo.
+export const leer = (dir='tests/guion')=>leerDe(dir)
 export const EN_PRUEBA = Object.keys(FORMATOS)
 export const salidaDe = (formato,datos=leer())=>datos.salidas.find(s=>s.formato===formato)
 export const solo = (formato,datos=leer())=>({...datos,salidas:[salidaDe(formato,datos)]})

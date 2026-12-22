@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import fc from 'fast-check'
 import { createCanvas } from '@napi-rs/canvas'
-import { leer, validar } from '../src/leer.mjs'
+import { validar } from '../src/leer.mjs'
 import { compilar, intervalos } from '../src/compilar.mjs'
 import { estado, preparar, tarjeta } from '../src/tarjeta.mjs'
 import { dibujante } from '../src/lienzo.mjs'
@@ -11,7 +11,7 @@ import { zonaSegura } from '../src/formatos.mjs'
 import { FPS } from '../src/reloj.mjs'
 import { readFileSync } from 'node:fs'
 import { hash } from '../scripts/reglas.mjs'
-import { EN_PRUEBA, salidaDe } from './comun.mjs'
+import { leer, EN_PRUEBA, salidaDe } from './comun.mjs'
 
 for (const formato of EN_PRUEBA) test(formato+': el borde del sello cuenta aunque su texto quede libre',async t=>{
   const datos=leer(), salida=salidaDe(formato)
@@ -58,6 +58,7 @@ test('esquemas, identidad de toma y tiempos',()=>{
     [e=>{delete e.ventana; e.recortarVoz=true},/recortarVoz sin ventana/],
     [(e,p,d)=>d.version=2,/constant/],
     [(e,p,d)=>d.fps=29,/allowed values/],
+    [(e,p,d)=>d.idioma='fr',/allowed values/],
     [(e,p,d)=>d.salidas[1].formato='cuadrado',/allowed values/],
     [(e,p,d)=>d.salidas[1].id='horizontal',/ID de salida repetido/],
     [(e,p,d)=>d.salidas[1].id='../fuera',/pattern/],
@@ -107,6 +108,27 @@ for (const formato of EN_PRUEBA) test(formato+': sello y punto se mueven juntos'
   d.total=0
   const l=await compilar(d,{salida})
   assert.deepEqual(estado(l,l.escenas[1],330),{sello:'?',puntos:0})
+})
+
+for (const formato of EN_PRUEBA) test(formato+': idioma elige lo que escribe el motor',async ()=>{
+  const d=leer(), salida=salidaDe(formato)
+  for (const [idioma,puntos,palabras] of [
+    [undefined,'PUNTOS',{CIERTO:'CIERTO',FALSO:'FALSO','?':'?'}],
+    ['es','PUNTOS',{CIERTO:'CIERTO',FALSO:'FALSO','?':'?'}],
+    ['en','SCORE',{CIERTO:'TRUE',FALSO:'FALSE','?':'?'}]
+  ]) for (const [valor,sello] of Object.entries(palabras)) {
+    const guion=structuredClone(d)
+    if (idioma) guion.idioma=idioma
+    guion.escenas[1].veredicto.valor=valor
+    guion.total=Number(valor!=='?')
+    const linea=await compilar(guion,{salida}), {ctx,dibujar}=dibujante(linea)
+    const escritos=[], pintar=ctx.fillText.bind(ctx)
+    ctx.fillText=(texto,...lugar)=>{ escritos.push(texto); pintar(texto,...lugar) }
+    dibujar(330)
+    assert.ok(escritos.includes(sello),idioma+' '+valor)
+    assert.equal(escritos.includes(puntos+'   1'),valor!=='?')
+    assert.equal(linea.eventos[0].valor,valor)
+  }
 })
 
 for (const formato of EN_PRUEBA) test(formato+': errores antes de dibujar',async ()=>{
