@@ -1,8 +1,9 @@
 # Script format (escenas.json)
 
-The script requires `version` (always `1`), `fps`, `salidas` (outputs), `total` and `escenas` (scenes); `audio` is optional. `total` is the number of `CIERTO` or `FALSO` verdicts in the script (`?` does not count). See [`ejemplos/demo/escenas.json`](../ejemplos/demo/escenas.json) for a working one.
+The script requires `version` (always `1`), `fps`, `salidas` (outputs), `total` and `escenas` (scenes); `audio` and `idioma` are optional. `total` is the number of `CIERTO` or `FALSO` verdicts in the script (`?` does not count). See [`ejemplos/demo/escenas.json`](../ejemplos/demo/escenas.json) for a working one.
 
 - `fps`: 24, 25, 30, 50 or 60.
+- `idioma`: the language of the words the engine draws. `"en"` draws TRUE, FALSE and SCORE; `"es"` (default) draws CIERTO, FALSO and PUNTOS. `valor` is always `CIERTO`, `FALSO` or `?`.
 - `audio.lufs`: target loudness, from -24 to -12 LUFS (default -14).
   The engine measures the normalized mix and leaves it untouched within 0.3 LU of the target.
   For larger differences it tries up to three gain adjustments with peak limiting.
@@ -13,20 +14,20 @@ The script requires `version` (always `1`), `fps`, `salidas` (outputs), `total` 
   A short file repeats with a crossfade and the music fades out at the end of the video.
 - `salidas[]`: `id`, `formato` (`horizontal` or `vertical`) and `zonas`, the margins in pixels (`arriba`, `derecha`, `abajo`, `izquierda`) that the app's buttons cover. The text stays inside the safe area; without `zonas` you get `ZONA_FALTA`.
 - `escenas[]`: `id`, `anim` (`tarjeta` or `imagen`), `parametros` (for `tarjeta`: `rotulo`, the label, and `texto`), `voz`, and optionally `ventana` (fixed length in samples), `recortarVoz`, `subtitulos` and `veredicto`.
-- `voz`: the takes of the scene, such as `"voz": [{"toma":"a","frase":"uno","pausa":8000},{"toma":"b","frase":"dos"}]`. Each take starts after the last word before it plus its `pausa`, in samples at 48 kHz. Take names use lowercase `a`–`z`, digits and hyphens. A silent scene is `"voz": []` with `ventana` and no subtitles.
+- `voz`: the takes of the scene, such as `"voz": [{"toma":"a","frase":"one","pausa":8000},{"toma":"b","frase":"two"}]`. Each take starts after the last word before it plus its `pausa`, in samples at 48 kHz. Take names use lowercase `a`–`z`, digits and hyphens. A silent scene is `"voz": []` with `ventana` and no subtitles.
 
 **Animations and parameters.** Each scene picks its animation with `anim` and passes it `parametros`:
 
 ```json
-{ "id": "respuesta", "anim": "tarjeta", "voz": [], "ventana": 48000,
-  "parametros": { "rotulo": "02   /   RESPUESTA", "texto": "Cuatro iguales." } }
+{ "id": "answer", "anim": "tarjeta", "voz": [], "ventana": 48000,
+  "parametros": { "rotulo": "02   /   ANSWER", "texto": "All equal." } }
 ```
 
-For a still image, put a photo or drawing you own or have permission to use in `imagenes/` beside `escenas.json`. Use .png, .jpg, .jpeg or .webp (any extension case). Give `imagen` the filename without its extension. With the API, pass `imagenes: {pulpo: "art/pulpo.png"}` in the options to `chequear` or `renderizar`.
+For a still image, put a photo or drawing you own or have permission to use in `imagenes/` beside `escenas.json`. Use .png, .jpg, .jpeg or .webp (any extension case). Give `imagen` the filename without its extension. With the API, pass `imagenes: {octopus: "art/octopus.png"}` in the options to `chequear` or `renderizar`.
 
 ```json
-{ "id": "uno", "anim": "imagen", "voz": [], "ventana": 48000,
-  "parametros": { "imagen": "pulpo", "titulo": "Tres corazones", "lugar": "arriba", "placa": true } }
+{ "id": "one", "anim": "imagen", "voz": [], "ventana": 48000,
+  "parametros": { "imagen": "octopus", "titulo": "Three hearts", "lugar": "arriba", "placa": true } }
 ```
 
 The whole image stays centered. A blurred copy fills any gaps. Aim for 1080 × 1920 or larger in vertical and 1920 × 1080 or larger in horizontal. The title is optional. Place it at the top (`arriba`, default), middle (`centro`) or bottom (`abajo`). Set `placa` to `false` to remove the dark backing behind the title, score and subtitles.
@@ -35,10 +36,10 @@ To fill the frame, crop the image with `"modo": "llena"`:
 
 ```json
 "parametros": {
-  "imagen": "calle", "titulo": "Una casa, un color",
+  "imagen": "street", "titulo": "One house, one color",
   "modo": "llena",
   "proteger": { "x": 0.3, "y": 0.2, "ancho": 0.25, "alto": 0.4 },
-  "horizontal": { "imagen": "calle-ancha", "modo": "entera" }
+  "horizontal": { "imagen": "street-wide", "modo": "entera" }
 }
 ```
 
@@ -50,15 +51,15 @@ To fill the frame, crop the image with `"modo": "llena"`:
 
 Among the marked fields of one object, `en` is an instant inside the scene, `desde` and `hasta` bound an action, and `sale` is the frame from which it is no longer shown (the end of the scene if missing). After the action ends at `hasta`, what was drawn stays on screen until `sale`. Times out of order give `TIEMPOS_DESORDENADOS`.
 
-With the demo margins and font, repeating "Una casa azul" without a score gives these approximate character counts, including spaces. Width depends on the letters.
+With the demo margins and font, repeating "A blue house" without a score gives these approximate character counts, including spaces. Width depends on the letters.
 
-- Horizontal: about 58 in `parametros.texto` (up to two lines) and 111 in `parametros.rotulo`.
-- Vertical: about 58 in `parametros.texto` and 50 in `parametros.rotulo`.
+- Horizontal: about 58 in `parametros.texto` (up to two lines) and 110 in `parametros.rotulo`.
+- Vertical: about 63 in `parametros.texto` and 51 in `parametros.rotulo`.
 
 The score appears from the start if any verdict awards a point.
 
 Both `tarjeta` and `imagen` draw subtitles, score and stamp. A module without `dibujaCapas` rejects `veredicto` and `subtitulos` (`CAPA_SIN_DIBUJO`) and gets no automatic subtitles.
 
-**Anchors.** An anchor is a number (seconds from the start of the scene), a word such as `@cierto`, `fin` or `fin-0.5`. `veredicto.en`, which says when the verdict appears, and the marked parameters take one. `@cierto` is the first time that word is said, `@cierto$` the last, `@cierto#2` the second. `@cierto#2+0.3` adds 0.3 s. Words with digits or signs go in single quotes: `@'C++'#2+0.3`, `@'C#'$`, `@'-2'`. A word with an apostrophe works with or without quotes (`@isn't`, `@'dogs''`), and `'` matches `’`. A leading `'` needs the quotes: `@''cause'`, `@''90s'`. To search one take: `@voz-32:cierto`. Matching ignores case, NFC/NFD form and punctuation at the edges, so `¿Cierto?` matches `cierto`.
+**Anchors.** An anchor is a number (seconds from the start of the scene), a word such as `@true`, `fin` or `fin-0.5`. `veredicto.en`, which says when the verdict appears, and the marked parameters take one. `@true` is the first time that word is said, `@true$` the last, `@true#2` the second. `@true#2+0.3` adds 0.3 s. Words with digits or signs go in single quotes: `@'C++'#2+0.3`, `@'C#'$`, `@'-2'`. A word with an apostrophe works with or without quotes (`@isn't`, `@'dogs''`), and `'` matches `’`. A leading `'` needs the quotes: `@''cause'`, `@''90s'`. To search one take: `@voice-32:true`. Matching ignores case, NFC/NFD form and punctuation at the edges, so `True?` matches `true`.
 
-**Subtitles.** `"subtitulos": {"palabras": 3, "enfasis": ["cuadrado"]}` groups up to three words and breaks at a pause (`pausa`, default 19 200 samples = 0.4 s). Automatic grouping favors breaks after punctuation and avoids ending blocks on words of up to three letters. Longer first blocks win ties. `renglones` sets one to four lines (default two). For hand-set timing use `"subtitulos": {"bloques": [{"texto": "Un cuadrado", "inicio": 40000, "fin": 120000}]}`, with times in samples from the start of the scene. The text must match the spoken words, in order. A block far from its voice shows `BLOQUE_LEJOS_DE_LA_VOZ` in the console and in `linea.avisos`.
+**Subtitles.** `"subtitulos": {"palabras": 3, "enfasis": ["square"]}` groups up to three words and breaks at a pause (`pausa`, default 19 200 samples = 0.4 s). Automatic grouping favors breaks after punctuation and avoids ending blocks on words of up to three letters. Longer first blocks win ties. `renglones` sets one to four lines (default two). For hand-set timing use `"subtitulos": {"bloques": [{"texto": "A square", "inicio": 40000, "fin": 120000}]}`, with times in samples from the start of the scene. The text must match the spoken words, in order. A block far from its voice shows `BLOQUE_LEJOS_DE_LA_VOZ` in the console and in `linea.avisos`.

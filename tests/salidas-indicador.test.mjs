@@ -3,9 +3,8 @@ import assert from 'node:assert/strict'
 import fs,{ existsSync,readFileSync,readdirSync,rmSync,writeFileSync } from 'node:fs'
 import { syncBuiltinESMExports } from 'node:module'
 import { setPriority } from 'node:os'
-import { leer } from '../src/leer.mjs'
 import { componer } from '../src/componer.mjs'
-import { EN_PRUEBA, solo, demo } from './comun.mjs'
+import { leer, EN_PRUEBA, solo, demo } from './comun.mjs'
 import { aprobadas, carpeta } from './carpetas.mjs'
 
 setPriority(10)

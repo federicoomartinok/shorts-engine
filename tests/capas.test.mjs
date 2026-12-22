@@ -3,11 +3,10 @@ import assert from 'node:assert/strict'
 import { setPriority } from 'node:os'
 import { horizontal, vertical } from '../src/capas.mjs'
 import { compilar } from '../src/compilar.mjs'
-import { leer } from '../src/leer.mjs'
 import { dibujante } from '../src/lienzo.mjs'
 import { registrar } from '../src/registro.mjs'
 import { escribir, filtrando } from '../src/texto.mjs'
-import { EN_PRUEBA, salidaDe } from './comun.mjs'
+import { leer, EN_PRUEBA, salidaDe } from './comun.mjs'
 
 setPriority(10)
 const soloCapas = formato=>(p,zona,rec)=>{

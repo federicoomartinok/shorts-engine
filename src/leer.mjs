@@ -46,7 +46,7 @@ const musica = objeto(Object.fromEntries(Object.entries(RANGO_MUSICA).map(([k,ra
 const guiones = new WeakMap()
 function guionDe(modulos) {
   if (!guiones.has(modulos)) guiones.set(modulos,ajv.compile(objeto({
-    version:{const:1}, fps:{enum:FPS},
+    version:{const:1}, fps:{enum:FPS}, idioma:{enum:['es','en']},
     audio:objeto({lufs:{type:'number',minimum:RANGO_LUFS.minimo,maximum:RANGO_LUFS.maximo},musica},[]),
     salidas:{type:'array',minItems:1,items:salida},
     total:entero, escenas:{type:'array',minItems:1,items:escena(Object.keys(modulos))}

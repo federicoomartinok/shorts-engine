@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import fc from 'fast-check'
 import { setPriority } from 'node:os'
 import { createCanvas } from '@napi-rs/canvas'
-import { leer, validar } from '../src/leer.mjs'
+import { validar } from '../src/leer.mjs'
 import { compilar } from '../src/compilar.mjs'
 import { agrupar, clave } from '../src/subtitulos.mjs'
 import { sintetizar } from '../src/audio.mjs'
@@ -11,7 +11,7 @@ import { dibujante } from '../src/lienzo.mjs'
 import { tarjeta, colores } from '../src/tarjeta.mjs'
 import { escribir } from '../src/texto.mjs'
 import { hash } from '../scripts/reglas.mjs'
-import { EN_PRUEBA, salidaDe } from './comun.mjs'
+import { leer, EN_PRUEBA, salidaDe } from './comun.mjs'
 
 setPriority(10)
 

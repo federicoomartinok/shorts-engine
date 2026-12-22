@@ -13,6 +13,7 @@ Install the package first. It is private and has not been published. Run `npm pa
 {
   "version": 1,
   "fps": 30,
+  "idioma": "en",
   "total": 0,
   "salidas": [
     {"id": "horizontal", "formato": "horizontal", "zonas": [
@@ -30,7 +31,7 @@ Install the package first. It is private and has not been published. Run `npm pa
 }
 ```
 
-Word times are optional. This is the format of `my-video/palabras.json`:
+`"idioma": "en"` is for a video in English. Word times are optional. This is the format of `my-video/palabras.json`:
 
 ```json
 {

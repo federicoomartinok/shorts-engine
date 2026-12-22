@@ -1,18 +1,18 @@
 {
-  "lado": [
-    {"palabra":"Un", "inicio":48000, "fin":72000},
-    {"palabra":"cuadrado", "inicio":86400, "fin":120000},
-    {"palabra":"tiene", "inicio":134400, "fin":158400},
-    {"palabra":"cuatro", "inicio":172800, "fin":206400},
-    {"palabra":"lados", "inicio":220800, "fin":249600}
+  "sides": [
+    {"palabra":"A", "inicio":48000, "fin":72000},
+    {"palabra":"square", "inicio":86400, "fin":120000},
+    {"palabra":"has", "inicio":134400, "fin":158400},
+    {"palabra":"four", "inicio":172800, "fin":206400},
+    {"palabra":"sides", "inicio":220800, "fin":249600}
   ],
-  "forma": [
-    {"palabra":"Es", "inicio":0, "fin":24000},
-    {"palabra":"cierto", "inicio":33600, "fin":62400},
-    {"palabra":"los", "inicio":81600, "fin":100800},
-    {"palabra":"cuatro", "inicio":110400, "fin":139200},
-    {"palabra":"son", "inicio":148800, "fin":172800},
-    {"palabra":"iguales", "inicio":182400, "fin":216000},
-    {"palabra":"cierto", "inicio":240000, "fin":268800}
+  "equal": [
+    {"palabra":"Yes", "inicio":0, "fin":24000},
+    {"palabra":"true", "inicio":33600, "fin":62400},
+    {"palabra":"all", "inicio":81600, "fin":100800},
+    {"palabra":"four", "inicio":110400, "fin":139200},
+    {"palabra":"are", "inicio":148800, "fin":172800},
+    {"palabra":"equal", "inicio":182400, "fin":216000},
+    {"palabra":"true", "inicio":240000, "fin":268800}
   ]
 }
