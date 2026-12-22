@@ -125,9 +125,25 @@ export function parecido(propia,otra,vista) {
   // la otra. Pasa de 1/2 cuando ajeno<=costo.
   return {peor,costo,ajeno,parte:(1+(costo-ajeno)/cambio)/2}
 }
-// Desde cuántos cuadros de corrimiento rechaza un par a d cuadros de distancia:
-// la mitad del camino, y nunca más de dos y medio.
-export const limite=d=>Math.min(d/2,2.5)
+// Desde cuántos cuadros de corrimiento rechaza un par a d cuadros de distancia: la
+// mitad del camino, con un tope. Los números salen de videos a 1 %/s con once imágenes y
+// son provisorios hasta confirmarlos con otras.
+// Cerca, el tope es 2,5: el peor cuadro bueno midió 0,91 a 30 fps y 1,15 a 60, y se
+// vieron todas las fallas de 3 cuadros.
+const CERCA=16
+// Lejos la compresión engaña más, y el tope es el doble del peor bueno. Con menos
+// contraste que eso no se compara: es un tramo ciego.
+const LEJOS={
+  // Peor bueno, 1,60. La falla más chica de 5 cuadros midió 2,75 y la de 10, 4,86. De 6 a
+  // 9 no se midió.
+  30:{lejos:30,tope:3.2,escapan:9},
+  // Peor bueno, 2,18 hasta 30 cuadros y 5,26 desde 31. La falla más chica de 5 midió 4,64:
+  // es el margen más justo.
+  60:{lejos:30,tope:4.4,escapan:4}
+}
+// 24, 25 y 50 no se midieron: llevan lo más prudente de los dos.
+const lejania=fps=>LEJOS[fps] ?? {lejos:Math.min(fps,30),tope:4.4,escapan:9}
+export const limite=(d,fps)=>Math.min(d/2,d>CERCA ? lejania(fps).tope : 2.5)
 // Desde el cuarto cuadro, un par también ve si la imagen se corrió para el otro
 // lado. Hace falta en las puntas de la escena, donde hay cuadros de un solo lado.
 export const ambos=d=>d>3
@@ -137,11 +153,10 @@ export const TOLERANCIA=[1.55,3.6,3.6]
 // escenas son las que tienen movimiento. Las demás se comparan como siempre.
 export function comparar(referencia,cuadros,columnas=240,fps=30,escenas=[]) {
   const lado=vecinos(fps)
-  // Si ningún vecino cambió lo suficiente se busca más lejos, hasta un segundo a
-  // cada lado: alcanza para un congelado de un segundo y son, como mucho, 121
-  // firmas en memoria (12 MB a 60 fps).
-  const lejos=fps
-  const buffer=new Map(), orden=escenas.map(e=>({escena:e.id,comparados:0,sinComparar:0,ciegos:[],escapan:0}))
+  // Si ningún vecino cambió lo suficiente se busca más lejos, hasta 30 cuadros a
+  // cada lado: son, como mucho, 61 firmas en memoria (6 MB).
+  const {lejos,escapan}=lejania(fps)
+  const buffer=new Map(), orden=escenas.map(e=>({escena:e.id,comparados:0,sinComparar:0,ciegos:[],dudosos:[],escapan:0}))
   let f=0
   function ordenar(escena,cuenta,propia,vista) {
     // A cada lado, a qué distancia está el primer cuadro que se distingue.
@@ -159,21 +174,24 @@ export function comparar(referencia,cuadros,columnas=240,fps=30,escenas=[]) {
         if(peor<=MOVIDO) continue
         if(propio) cerca[sentido]??=d
         const corrida=parte*d
-        if((ambos(d) ? Math.abs(corrida) : corrida)>=limite(d))
+        if((ambos(d) ? Math.abs(corrida) : corrida)>=limite(d,fps))
           rechazar(ambos(d) ? f+sentido*Math.round(corrida) : j)
       }
     }
-    if(!cerca[-1] && !cerca[1]) {
-      const tramo=cuenta.ciegos.at(-1)
-      if(tramo?.fin===f) tramo.fin++
-      else cuenta.ciegos.push({inicio:f,fin:f+1})
-      return
-    }
+    if(!cerca[-1] && !cerca[1]) return sumar(cuenta.ciegos,{})
     // Cuántos cuadros tarde o adelantada puede ir la imagen acá sin que se note.
+    let peor=0
     for(const [sentido,hay] of [[-1,f-escena.inicio],[1,escena.fin-1-f]]) {
       const pares=[cerca[sentido],ambos(cerca[-sentido]) ? cerca[-sentido] : undefined].filter(Boolean)
-      cuenta.escapan=Math.max(cuenta.escapan,Math.min(hay,...pares.map(d=>Math.floor(limite(d)))))
+      peor=Math.max(peor,Math.min(hay,...pares.map(d=>d>CERCA ? escapan : Math.floor(limite(d)))))
     }
+    if(peor>2) sumar(cuenta.dudosos,{escapan})
+    else cuenta.escapan=Math.max(cuenta.escapan,peor)
+  }
+  const segundos=t=>({...t,desde:t.inicio/fps,hasta:t.fin/fps,...(t.escapan && {segundos:t.escapan/fps})})
+  function sumar(tramos,datos) {
+    if(tramos.at(-1)?.fin===f) tramos.at(-1).fin++
+    else tramos.push({inicio:f,fin:f+1,...datos})
   }
   function rechazar(j) { throw error('IMAGEN_ORDEN',{cuadro:f,fps,j},'QA IMAGEN cuadro '+f+' se parece al '+j) }
   const maximos=[0,0,0]
@@ -210,10 +228,10 @@ export function comparar(referencia,cuadros,columnas=240,fps=30,escenas=[]) {
       return maximos
     },
     // De cada escena con movimiento: los pares que se pudieron ordenar, los tramos
-    // ciegos, con sus segundos en el video, y cuántos cuadros tarde puede ir la imagen
-    // en el resto sin que se note.
+    // ciegos y los dudosos, con sus segundos en el video, y cuántos cuadros tarde puede
+    // ir la imagen en los dudosos y en el resto sin que se note.
     orden:()=>orden.map((o,i)=>({...o,
-      ciegos:o.ciegos.map(t=>({...t,desde:t.inicio/fps,hasta:t.fin/fps})),
-      verificado:!o.ciegos.length ? 'todo' : o.ciegos[0].fin-o.ciegos[0].inicio===escenas[i].fin-escenas[i].inicio ? 'nada' : 'en parte'}))
+      ciegos:o.ciegos.map(segundos),dudosos:o.dudosos.map(segundos),
+      verificado:!o.ciegos.length && !o.dudosos.length ? 'todo' : o.ciegos.length && o.ciegos[0].fin-o.ciegos[0].inicio===escenas[i].fin-escenas[i].inicio ? 'nada' : 'en parte'}))
   }
 }
