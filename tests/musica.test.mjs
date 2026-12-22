@@ -57,9 +57,9 @@ test('sube solo en pausas largas, sin saltos, y vuelve antes de la voz',()=>{
 })
 
 // Una voz de 1 kHz con golpes, que loudnorm no puede subir de manera pareja.
-const PALABRAS=[[1,2],[2.2,3.5],[6.5,8],[8.3,9.5]].map(([a,b])=>({muestra:a*T,largo:Math.round((b-a)*T)}))
+const PALABRAS=[[1,2],[2.2,3.5],[6.5,8],[8.3,9.5]].map(([a,b])=>({muestra:Math.round(a*T),largo:Math.round((b-a)*T)}))
 const LINEA={fps:30,cuadros:360,lufs:-17,escenas:[{voz:[{palabras:PALABRAS}]}]}
-const PAUSAS=[{muestra:4.4*T,largo:T}]
+const PAUSAS=[{muestra:Math.round(4.4*T),largo:T}]
 function hablada() {
   const x=new Float32Array(12*T)
   for(const {muestra,largo} of PALABRAS) {
