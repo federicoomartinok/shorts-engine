@@ -12,18 +12,25 @@ With this version you can:
 - Record your voice, in one file or one file per take.
 - Get a horizontal 16:9 video and a vertical 9:16 video with subtitles, and a true or false stamp and score if you want them.
 - Check the project before rendering. A video is only approved after the finished file is verified.
+- Add background music from your own WAV, M4A or MP3 file. It plays quietly under the voice and rises in pauses of 1.5 s or more.
 - Use it from the command line or from JavaScript.
 
 Not yet:
 
-- No background music.
+- No video clips. Scenes are text cards or still images.
+- Images do not move, and there are no transitions between scenes.
+- Text has one look (one font and one set of colors) that you cannot change.
 - It does not write the script or make a voice.
 - It does not recognize speech. Word times are estimated unless you write them, so check the subtitles.
 - Only Windows x64 and Linux x64 are tested.
 
+Known limitation: a song that is very soft while the voice speaks and very loud in a pause can end up louder than the voice there.
+
 You need Node 22 or newer and FFmpeg with `libx264`; 9.1 is the tested version. While the version is 0.x, the script format may change between versions.
 
 ### All changes
+
+- Add background music with `musica.wav`, `musica.m4a` or `musica.mp3` beside `escenas.json`, or pass `musica` to the API. It stays under the voice, rises in pauses of 1.5 s or more, repeats if it is short and fades out at the end. Adjust it with `audio.musica`.
 
 - The frame order check has its own rule for scenes with movement. The render report adds `orden`, with what was compared in each of those scenes, the parts where order could not be checked, and how long a freeze or delay could pass in each part. The command prints it, and `ORDEN_SIN_VERIFICAR` warns about those parts.
 
