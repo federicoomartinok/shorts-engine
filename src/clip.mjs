@@ -120,11 +120,18 @@ export function abrir(ficha,tramo) {
   if (hijo.pid) {
     try { setPriority(hijo.pid,10) } catch {}
   }
+  // Mientras FFmpeg vive tiene abierto el clip: en Windows no se puede borrar ni
+  // reemplazar. cerrar espera a que termine.
+  const terminado=new Promise(listo=>{
+    hijo.once('close',listo)
+    hijo.once('error',listo)
+  })
   const cerrar=()=>{
     cerrado=true
     signal?.removeEventListener('abort',cerrar)
     hijo.stdout.destroy()
-    if (hijo.pid && hijo.exitCode===null) hijo.kill('SIGKILL')
+    if (hijo.pid && hijo.exitCode===null && hijo.signalCode===null) hijo.kill('SIGKILL')
+    return terminado
   }
   signal?.addEventListener('abort',cerrar)
   const partes=hijo.stdout[Symbol.asyncIterator]()

@@ -167,3 +167,17 @@ test('lo que se le pide a FFmpeg para un tramo',()=>{
   assert.deepEqual(args.slice(-5),['-frames:v','45','-f','rawvideo','-'])
   assert.ok(args.includes('-an'))
 })
+
+test('al cerrar el lienzo, FFmpeg ya soltó el clip',async()=>{
+  // Un clip propio, a medio leer: en Windows no se puede borrar mientras FFmpeg lo tiene abierto.
+  const propio=join(dir,'propio.mp4')
+  generar(propio,'960x540')
+  const [linea]=await chequear(guion({clip:'c',modo:'llena'}),{clips:{c:propio},palabras:{}})
+  const lienzo=dibujante(linea)
+  await lienzo.preparar(linea.escenas[0],3)
+  await lienzo.cerrar()
+  rmSync(propio)
+  // Cerrar dos veces, o sin haber abierto nada, no falla.
+  await lienzo.cerrar()
+  await dibujante(linea).cerrar()
+})
