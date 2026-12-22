@@ -49,7 +49,7 @@ To fill the frame, crop the image with `"modo": "llena"`:
 
 ### Video clips and shots
 
-Put video clips you own or have permission to use in `clips/` beside `escenas.json` (.mp4, .mov, .m4v, .webm or .mkv) and give `clip` the filename without its extension. With the API, pass `clips: {launch: "video/launch.mp4"}`. Clips need FFmpeg and FFprobe, also for `check`. Their sound is not used.
+Put video clips you own or have permission to use in `clips/` beside `escenas.json` (.mp4, .mov, .m4v, .webm or .mkv) and give `clip` the filename without its extension. With the API, pass `clips: {launch: "video/launch.mp4"}`. Clips need FFmpeg and FFprobe, also for `check`. Their sound is not used. HDR clips (BT.2020, PQ or HLG) are rejected with `CLIP_HDR`: export them as SDR first. A clip with non-square pixels is shown as a player shows it.
 
 ```json
 { "id": "launch", "anim": "imagen", "voz": [], "ventana": 144000,
@@ -58,7 +58,7 @@ Put video clips you own or have permission to use in `clips/` beside `escenas.js
 
 - `inicio`: where the shot starts in the clip, in seconds (default 0).
 - `velocidad`: 1 is normal speed, 0.5 is half speed. From 0.1 to 4. No frames are invented: a slowed clip repeats frames.
-- `final`: a shot that needs more than the clip has fails with `CLIP_CORTO`. Set `"final": "congelar"` to hold the last frame instead.
+- `final`: a shot that needs more than the clip has fails with `CLIP_CORTO`. Set `"final": "congelar"` to hold the last frame instead. The length of a clip is the length of its picture, even if its sound runs longer.
 - `recorte`: the part of the picture to use, in fractions like `proteger`. Use it to cut out a logo, a caption or black bars.
 - `centro`: with `llena`, the point of the picture to keep in the middle of the frame, as `x` and `y` from 0 to 1 (default 0.5). It also works for images, instead of `proteger`.
 - `modo`, `vertical` and `horizontal` work as for images. `proteger` is optional for a clip.
