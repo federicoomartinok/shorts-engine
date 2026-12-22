@@ -84,6 +84,16 @@ export function agrupar(palabras,instante) {
   return grupos
 }
 
+// Una palabra que no llega a un cuadro se resalta junto a la que sigue y, si es la
+// última, junto a la anterior.
+function conCuadro(marcas) {
+  const llega = m=>m.inicio<m.fin
+  return marcas.flatMap((m,i)=>{
+    const con = llega(m) ? m : marcas.slice(i).find(llega)??marcas.slice(0,i).findLast(llega)
+    return con ? [{...con,palabra:m.palabra}] : []
+  })
+}
+
 // La muestra de un ancla, desde el comienzo de la escena. donde encabeza los
 // errores.
 function resolver(en, lista, muestras, limite, id, campo='veredicto.en') {
@@ -167,16 +177,17 @@ export async function compilar({escenas,total,fps,idioma,estilo,audio,palabras,s
     }
     // Sin quien los dibuje no hay subtítulos automáticos; la voz queda igual.
     const bloques = !modulo.dibujaCapas ? [] :
-      escena.subtitulos ? bloquear(escena,porToma.flat(),errores,avisos) :
-      porToma.flatMap(dichas=>automaticos(agrupar(dichas,instante)))
+      escena.subtitulos ? bloquear(escena,porToma.flat(),errores,avisos,estilo?.resaltar) :
+      porToma.flatMap(dichas=>automaticos(agrupar(dichas,instante),estilo?.resaltar))
     // Los tiempos escritos a mano en bloques se respetan.
     const mostrados = escena.subtitulos?.bloques ? bloques : sostener(bloques,limite)
     const subtitulos = mostrados.map(b=>{
       const desde = instante(b.inicio), hasta = instante(b.visible??b.fin)
-      if (desde===hasta) errores.push(diagnostico('PALABRA_SIN_CUADRO',{escena:id,palabra:b.texto,fps,cuadro:desde}))
+      // Cuenta lo que se dice, no el rato de más que queda en pantalla.
+      if (desde===instante(b.fin)) errores.push(diagnostico('PALABRA_SIN_CUADRO',{escena:id,palabra:b.texto,fps,cuadro:desde}))
       else validar('subtitulos',desde,hasta,b.inicio<muestras && b.fin<=limite,b.texto)
-      const enfasis = b.enfasis?.map(v=>{
-        const marca = {palabra:v.palabra,inicio:instante(v.inicio),fin:instante(v.fin)}
+      const marcas = b.enfasis?.map(v=>({palabra:v.palabra,inicio:instante(v.inicio),fin:instante(v.fin)}))
+      const enfasis = b.seguida ? conCuadro(marcas) : marcas?.map(marca=>{
         validar('subtitulos/enfasis',marca.inicio,marca.fin,true,b.texto)
         return marca
       })

@@ -99,19 +99,20 @@ export const sostener = (bloques,limite)=>bloques.map((b,i)=>{
 // Sin configuración: de a dos o tres palabras, con la que se dice resaltada. Cada
 // grupo que llega son palabras que se muestran juntas porque alguna no llega a un cuadro.
 const PALABRAS = 3
-export function automaticos(juntas) {
+export function automaticos(juntas,resaltar=true) {
   const entradas = juntas.map(g=>({...g[0],palabra:g.map(p=>p.palabra).join(' '),fin:g.at(-1).fin}))
   return juntar(agrupar(entradas,{palabras:PALABRAS})).map(g=>{
     const palabras = g.flatMap(partes)
-    return {texto:palabras.map(p=>p.palabra).join(' '),inicio:g[0].inicio,fin:g.at(-1).fin,renglones:RENGLONES,
-      enfasis:palabras.map(({inicio,fin},palabra)=>({palabra,inicio,fin}))}
+    return {seguida:true,texto:palabras.map(p=>p.palabra).join(' '),inicio:g[0].inicio,fin:g.at(-1).fin,renglones:RENGLONES,
+      enfasis:resaltar ? palabras.map(({inicio,fin},palabra)=>({palabra,inicio,fin})) : []}
   })
 }
 
 // Los bloques de una escena, en muestras desde su comienzo. dichas son las
 // palabras de la toma que entran en la escena. Sin configuración, cada palabra
-// es un bloque.
-export function bloquear(escena,dichas,errores,avisos) {
+// es un bloque. Sin enfasis escrito, y con resaltar, se destaca cada palabra
+// mientras se dice, si se sabe cuándo.
+export function bloquear(escena,dichas,errores,avisos,resaltar=true) {
   const config = escena.subtitulos
   if (!config) return dichas.map(p=>({texto:p.palabra,inicio:p.inicio,fin:p.fin}))
   const {id} = escena
@@ -150,10 +151,16 @@ export function bloquear(escena,dichas,errores,avisos) {
     })
   } else bloques = agrupar(dichas,config).map(g=>
     ({inicio:g[0].inicio,fin:g.at(-1).fin,palabras:g.flatMap(partes)}))
+  const seguir = resaltar && !config.enfasis
   const lista = bloques.map(b=>({
+    ...(seguir && {seguida:true}),
     texto:b.palabras.map(p=>p.palabra).join(' '), inicio:b.inicio, fin:b.fin,
     renglones:config.renglones??RENGLONES,
     enfasis:b.palabras.flatMap((p,palabra)=>{
+      if (seguir) {
+        const inicio = Math.max(p.inicio,b.inicio), fin = Math.min(p.fin,b.fin)
+        return inicio<fin ? [{palabra,inicio,fin}] : []
+      }
       // Se pide una palabra o una entrada entera: entonces van todas las suyas.
       const pedidas = [p.palabra,p.entrada??p.palabra].map(clave).filter(c=>marcadas.has(c))
       if (!pedidas.length) return []
