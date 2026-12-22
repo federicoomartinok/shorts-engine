@@ -4,7 +4,39 @@
 
 - `anim: "cierre"` closes a video with a question, two options that come in one at a time and an optional hint, over a photo.
 
-- `anim: "dato"` shows a label, a large value and a detail over a photo; a number counts up from zero. `imagen` and `dato` take an optional `fuente`, a credit line at the bottom.
+- `anim: "dato"` shows a label, a large value and a detail over a photo; a number counts up to its value. `imagen` and `dato` take an optional `fuente`, a credit line at the bottom.
+
+## 0.2.0 - not released yet
+
+This will be the first published version: a GitHub release with the package attached. It will not be on npm.
+
+With this version you can:
+
+- Write a short script (`escenas.json`) with text cards or your own photos and drawings.
+- Record your voice, in one file or one file per take.
+- Get a horizontal 16:9 video and a vertical 9:16 video with subtitles, and a true or false stamp and score if you want them.
+- Check the project before rendering. A video is only approved after the finished file is verified.
+- Add background music from your own WAV, M4A or MP3 file. It plays quietly under the voice and rises in pauses of 1.5 s or more.
+- Use it from the command line or from JavaScript.
+
+Not yet:
+
+- No video clips. Scenes are text cards or still images.
+- Images do not move, and there are no transitions between scenes.
+- Text has one look (one font and one set of colors) that you cannot change.
+- It does not write the script or make a voice.
+- It does not recognize speech. Word times are estimated unless you write them, so check the subtitles.
+- Only Windows x64 and Linux x64 are tested.
+
+Known limitations:
+
+- With sustained music, a silence of about 9 s inside one take can make a good video fail with `FRASE_AMBIGUA`. To avoid it, split that take in two at the silence and set the gap with `pausa` on the first one (432000 is 9 s): the check only listens inside each take.
+
+You need Node 22 or newer and FFmpeg with `libx264`; 9.1 is the tested version. While the version is 0.x, the script format may change between versions.
+
+### All changes
+
+- Background music no longer covers the voice when a quiet song turns loud, in a pause or under the words: any second more than 3 dB over the level you asked for is turned down smoothly. When a song repeats, the silence at its start is skipped.
 
 - Add background music with `musica.wav`, `musica.m4a` or `musica.mp3` beside `escenas.json`, or pass `musica` to the API. It stays under the voice, rises in pauses of 1.5 s or more, repeats if it is short and fades out at the end. Adjust it with `audio.musica`.
 
@@ -32,7 +64,7 @@
 
 - Measure the normalized mix and adjust gain with peak limiting when loudness misses the target by more than 0.3 LU. Unmeasurable audio and mixes still outside the 1 LU tolerance now fail before encoding.
 
-- The package installs a `shorts-engine` command: `check <folder>` validates `escenas.json` and `palabras.json`, and `render <folder>` renders them into `<folder>/build` or `--out`. New codes `CARPETA_FALTA`, `ARCHIVO_FALTA`, `JSON_INVALIDO` and `DESTINO_ES_ARCHIVO`. The sound is still test tones.
+- The package installs a `shorts-engine` command: `check <folder>` validates the project, and `render <folder>` renders them into `<folder>/build` or `--out`. New codes `CARPETA_FALTA`, `ARCHIVO_FALTA`, `JSON_INVALIDO` and `DESTINO_ES_ARCHIVO`. Without recordings, the sound is test tones.
 
 - Encode mono AAC in ABR mode (`-aac_rc abr`). The default FFmpeg 9.1 mode can hang after silence, and the fast coder the engine used to avoid that clipped loud low voices, so videos failed with `AUDIO_BANDA`. FFmpeg builds without `aac_rc` use their normal AAC coder, which was not measured.
 
@@ -44,7 +76,7 @@
 - A slow progress callback can finish after the child exits without triggering the inactivity timeout.
 - Ctrl+C stops the demo immediately during checks. After checks it cancels with cleanup and exit code 130.
 
-- The unpublished package exposes `chequear`, `renderizar`, `entorno` and `VERSION` from any working directory. Library calls accept progress and warning callbacks, cancellation and per-call tool settings. The demo handles console output and process signals.
+- The package exposes `chequear`, `renderizar`, `entorno` and `VERSION` from any working directory. Library calls accept progress and warning callbacks, cancellation and per-call tool settings. The demo handles console output and process signals.
 
 - Peak memory during visibility checks no longer grows with the total volume of pixel data read across all scenes. `compilar` is now asynchronous.
 - The format of `escenas.json` changed (version 1). `rotulo` and `texto` move to `parametros`, required in every scene and validated by the schema of the animation named by `anim`. `linea.json` holds the resolved parameters and the module version.
@@ -54,7 +86,7 @@
 - Anchors can select a take. Hand-written blocks exclude trimmed words and warn if they fall far from the voice. Leading dots in `.NET` and `.5` are told apart, and anchors and emphasis of lone punctuation are rejected.
 
 - The MP4 stores its exact duration even when it is not a whole number of milliseconds; with FFmpeg 8 those videos were rejected.
-- The README shows the engine's flow in an animated diagram (`npm run diagrama`).
+- The documentation shows the engine's flow in an animated diagram (`npm run diagrama`).
 - `fps` accepts 24, 25, 30, 50 and 60. A motion lasts the same in seconds at all five, and the allowed audio drift is one frame, capped at 1600 samples.
 - A scene without `ventana` lasts its voice plus its pause, in samples; before, it was padded up to a frame. Only the last one is padded.
 - `audio.lufs` sets the project's loudness target, from -24 to -12 (-14 by default). The tolerance and the peak do not change.
@@ -66,12 +98,12 @@
 - Nothing is published if an already-verified file changed before the indicator is replaced.
 - If the indicator does not name an existing run of an output, no run of that output is deleted.
 
-- `escenas.json` declares `version`, `fps` and `salidas` with their format and their zones. Each output has its own folder, master and verification, in `build/demo/<id>/`.
-- Each scene has `rotulo` and lasts as long as its take or a `ventana` in samples; the number of scenes is free.
+- `escenas.json` declares `version`, `fps` and `salidas` with their format and their zones. Each output has its own folder, master and verification (`build/demo/<id>/` in the demo).
+- Each scene lasts as long as its takes and pauses, or a `ventana` in samples; the number of scenes is free.
 - Each format has its own composition, with a minimum text size and safe area.
 - Sync bursts and marks are checked only in the demo; the rest of the verification comes from `linea.json`.
 - The verification compares Y, Cb and Cr in 8×8 cells of every frame and the audio per band every 100 ms. The references are processed as a stream.
-- They are published together: a single `build/demo/aprobado.json` names the run of each output and the SHA-256 of its video, timeline, signatures and mix, and it is changed in one replacement after all of them are verified. Without a readable indicator, no run is deleted. The demo prints the approved paths.
+- They are published together: a single `aprobado.json` (`build/demo/aprobado.json` in the demo) names the run of each output and the SHA-256 of its video, timeline, signatures and mix, and it is changed in one replacement after all of them are verified. Without a readable indicator, no run is deleted. The demo prints the approved paths.
 - Only the candidate of the current run is published.
 - A pixel with an aspect ratio other than 1:1 is rejected, as are metadata that rotate, mirror, crop or project the image.
 - A candidate that changed while it was being verified is not published.
