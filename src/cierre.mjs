@@ -1,4 +1,4 @@
-import { sobreFoto, foto } from './dato.mjs'
+import { sobreFoto, foto, algunFondo } from './dato.mjs'
 import { marco, titular, entrada, conCredito, conDestacado } from './rotulos.mjs'
 import { VISIBLE } from './texto.mjs'
 
@@ -37,7 +37,7 @@ const texto={type:'string',pattern:VISIBLE}
 export const cierre=conDestacado('pregunta',conCredito({
   nombre:'cierre',version:1,dibujaCapas:true,...sobreFoto,
   ejemplo:{imagen:'foto',pregunta:'¿Pregunta?'},
-  esquema:{type:'object',additionalProperties:false,required:['imagen','pregunta'],properties:{
+  esquema:{type:'object',additionalProperties:false,required:['pregunta'],anyOf:algunFondo,properties:{
     ...foto,pregunta:texto,opciones:{type:'array',items:texto,minItems:2,maxItems:2},indicacion:texto,
     lugar:{enum:['arriba','centro','abajo']},en:{ancla:true}
   }},

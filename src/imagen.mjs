@@ -6,7 +6,7 @@ import { HACIA } from './fondo.mjs'
 // heredan el encuadre: era del primero.
 const ENCUADRE=['imagen','clip','modo','proteger','recorte','centro','inicio','velocidad','final','transicion','movimiento']
 function eleccion(p,formato) {
-  const {vertical,horizontal,planos,titulo,lugar,placa,...general}=p
+  const {vertical,horizontal,planos,titulo,lugar,...general}=p
   const propia=p[formato]??{}
   if (['imagen','clip'].some(k=>propia[k]!==undefined && propia[k]!==p[k]))
     for (const k of ENCUADRE) delete general[k]
@@ -46,6 +46,10 @@ const alguno=(...campos)=>campos.map(c=>({required:[c],properties:{[c]:{}}}))
 const plano={type:'object',additionalProperties:false,anyOf:alguno('imagen','clip'),
   properties:{...encuadres,vertical:propio,horizontal:propio,en:{ancla:true}}}
 
+// Lo que otro módulo con fondo suma a su esquema.
+export const conFondo={anyOf:alguno('imagen','clip','planos'),
+  properties:{...encuadres,vertical:propio,horizontal:propio,planos:{type:'array',minItems:1,items:plano}}}
+
 // El fondo lo dibuja el motor (src/fondo.mjs) antes de llamar a dibujar: acá
 // solo van los textos.
 export const imagen=Object.freeze({
@@ -54,10 +58,10 @@ export const imagen=Object.freeze({
   imagen:(p,formato)=>fondo(p,formato).map(q=>q.imagen).filter(n=>n!==undefined),
   // Un clip, o una foto que se mueve, cambia cuadro a cuadro: su escena lleva el control de orden para movimiento.
   mueve:(p,formato)=>fondo(p,formato).some(q=>q.clip!==undefined || q.movimiento),
-  esquema:{type:'object',additionalProperties:false,anyOf:alguno('imagen','clip','planos'),
+  esquema:{type:'object',additionalProperties:false,anyOf:conFondo.anyOf,
     properties:{
-      ...encuadres,vertical:propio,horizontal:propio,planos:{type:'array',minItems:1,items:plano},
-      titulo:{type:'string',pattern:VISIBLE},lugar:{enum:['arriba','centro','abajo']},placa:{type:'boolean'}
+      ...conFondo.properties,
+      titulo:{type:'string',pattern:VISIBLE},lugar:{enum:['arriba','centro','abajo']}
     }},
   // Las franjas libres de texto, para ubicar la región protegida.
   franjas,

@@ -86,7 +86,7 @@ The frame order check covers only part of a real clip: where the picture barely 
 
 `imagen` and `dato` take an optional `fuente`: a credit in up to two lines, in the smallest letter size, at the bottom of the safe area. The captions move up to leave room.
 
-`dato` shows a label, a large value and an optional detail over a photo:
+`dato` shows a label, a large value and an optional detail over an image, a clip or several shots:
 
 ```json
 "parametros": {
@@ -95,7 +95,7 @@ The frame order check covers only part of a real clip: where the picture barely 
 }
 ```
 
-`valor` is a text or a number. A number counts up from zero in 0.9 s, or in half of what is left of a short scene, with the separators of `idioma`; `prefijo`, `sufijo` and `decimales` (0 to 3) go with numbers only. Use a text for years. `lugar` is `arriba` (default), `centro` or `abajo`, and `en` is when the block comes in (the start of the scene if missing). The photo takes `imagen`, `modo`, `proteger`, `vertical` and `horizontal` as above.
+`valor` is a text or a number. A number counts up from zero in 0.9 s, or in half of what is left of a short scene, with the separators of `idioma`; `prefijo`, `sufijo` and `decimales` (0 to 3) go with numbers only. Use a text for years. `lugar` is `arriba` (default), `centro` or `abajo`, and `en` is when the block comes in (the start of the scene if missing). The background takes the same fields as in `imagen`: an image, a clip or `planos`.
 
 `cierre` asks a question in up to two lines, with two options and a hint, both optional:
 
