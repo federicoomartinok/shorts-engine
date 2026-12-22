@@ -15,6 +15,17 @@ export const salidaDe = (formato,datos=leer())=>datos.salidas.find(s=>s.formato=
 export const solo = (formato,datos=leer())=>({...datos,salidas:[salidaDe(formato,datos)]})
 // Un candado por carpeta: varios archivos de prueba renderizan a la vez.
 export const trabajo = (dir,datos,render,config)=>motor(dir,datos,render,{candado:dir+'/render.lock',...config})
+// Lo que se resalta en cada momento de una escena sin subtítulos configurados: la
+// palabra que se dice, o varias juntas si alguna no llega a un cuadro.
+export function dichas({subtitulos}) {
+  const lista=[]
+  for (const {texto,enfasis} of subtitulos) for (const {palabra,inicio,fin} of enfasis) {
+    const propia=texto.split(' ')[palabra], ultima=lista.at(-1)
+    if (ultima?.[1]===inicio && ultima[2]===fin) ultima[0]+=' '+propia
+    else lista.push([propia,inicio,fin])
+  }
+  return lista
+}
 // La demo, con sus ráfagas y marcas.
 export const demo = (dir,datos=leer(),render=componer)=>trabajo(dir,datos,render,{marcas:MARCAS_DEMO})
 

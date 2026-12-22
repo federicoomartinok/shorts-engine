@@ -11,7 +11,9 @@ function disponer(l,e,rec,modulos) {
   if (!componer) throw error('COMPOSICION_FALTA',{salida:l.salida,escena:e.id,modulo:e.anim,formato:l.formato})
   // Dónde queda la región protegida con esos textos, para que la esquiven.
   const region = modulos[e.anim].region && ((f,textos)=>modulos[e.anim].region(f,textos,{linea:l,escena:e,rec}))
+  // Un módulo que no elige letra usa la del video.
   return componer({parametros:e.parametros,escena:e,fps:l.fps,linea:l,region},l.zona,rec)
+    .map(t=>({...t,familia:t.familia??rec.familia}))
 }
 
 const pisa = (p,q)=>p.a<q.b && p.b>q.a && p.c<q.d && p.d>q.c

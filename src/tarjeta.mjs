@@ -5,14 +5,20 @@ import { estiloDe } from './formatos.mjs'
 export { estado } from './capas.mjs'
 export { colores } from './formatos.mjs'
 
+// Lo más que se achica el texto: en un cartel no hay otra cosa que mirar. Una
+// mayúscula a 86 px mide 60 de alto, lo mismo que una minúscula a 112.
+const MINIMO = 86
+
 // Un cartel sin foto: el texto grande sobre el color de fondo, con un rótulo
 // opcional encima.
 function componer(p,zona,rec) {
   const {parametros:{rotulo,texto,destacado},escena:e,fps}=p
   const m=marco(p,zona,rec), dy=entrada(e,fps,e.inicio)
-  const filas=[{textos:[titular(m,'texto',texto,destacado,{dy})],antes:rotulo===undefined?0:26}]
-  if (rotulo!==undefined) filas.unshift({textos:[m.texto('etiqueta',m.mayusculas(rotulo),{nominal:m.medida.etiqueta,dy,color:m.colores.resaltado})]})
-  return m.cerrar(filas,'conjunto')
+  const arriba=rotulo===undefined ? [] : [{textos:[m.texto('etiqueta',m.mayusculas(rotulo),
+    {nominal:m.medida.etiqueta,minimo:m.minimos.etiqueta,dy,color:m.colores.resaltado})]}]
+  const antes=arriba.length ? 26 : 0
+  const titulo=titular(m,'texto',texto,destacado,{dy,minimo:MINIMO,maximo:m.vertical?4:3,alto:m.sobra(arriba,{antes,conjunto:true})})
+  return m.cerrar([...arriba,{textos:[titulo],antes}],'conjunto')
 }
 
 function dibujar(ctx,f,disposicion,{escena,linea}) {

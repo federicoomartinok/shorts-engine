@@ -22,8 +22,8 @@ The four region codes are about `proteger`: missing with `llena`, outside the im
 
 `LETRA_FALTA`, `LETRA_ILEGIBLE`, `COLOR_SIN_CONTRASTE`, `COLOR_IGUAL`
 
-`COLOR_SIN_CONTRASTE` compares `texto` and `resaltado` with `contorno` and asks for a contrast of 4.5 or more.
-`COLOR_IGUAL` means the highlighted word would not stand out from the rest. If your font lacks a character you get `GLIFO_FALTA`.
+The contrast error compares `texto` and `resaltado` with `contorno` and asks for 4.5 or more.
+The equal color error means the highlighted word would not stand out from the rest. A character your font lacks gets the same error as with the bundled font.
 
 ## Voice recordings
 

@@ -191,7 +191,7 @@ export async function compilar({escenas,total,fps,idioma,estilo,audio,palabras,s
         return marca
       })
       return {texto:b.texto,inicio:desde,fin:hasta,muestra:base+b.inicio,largo:b.fin-b.inicio,
-        ...(enfasis && {renglones:b.renglones,enfasis})}
+        ...(enfasis && {renglones:b.renglones,...(b.maximo>b.renglones && {maximo:b.maximo}),enfasis})}
     })
     if (veredicto) {
       const {valor,en} = veredicto

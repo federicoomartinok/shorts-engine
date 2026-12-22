@@ -103,7 +103,7 @@ export function automaticos(juntas,resaltar=true) {
   const entradas = juntas.map(g=>({...g[0],palabra:g.map(p=>p.palabra).join(' '),fin:g.at(-1).fin}))
   return juntar(agrupar(entradas,{palabras:PALABRAS})).map(g=>{
     const palabras = g.flatMap(partes)
-    return {seguida:true,texto:palabras.map(p=>p.palabra).join(' '),inicio:g[0].inicio,fin:g.at(-1).fin,renglones:RENGLONES,
+    return {seguida:true,texto:palabras.map(p=>p.palabra).join(' '),inicio:g[0].inicio,fin:g.at(-1).fin,renglones:RENGLONES,maximo:palabras.length,
       enfasis:resaltar ? palabras.map(({inicio,fin},palabra)=>({palabra,inicio,fin})) : []}
   })
 }

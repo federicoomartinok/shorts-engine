@@ -30,8 +30,11 @@ function componer(p,zona,rec) {
   const {etiqueta,valor,detalle,lugar,en=e.inicio}=parametros
   const m=marco(p,zona,rec), {medida,colores,ancho,vertical}=m
   const dy=entrada(e,fps,en), comun={desde:en,dy}
+  const antes=16, arriba={textos:[m.texto('etiqueta',m.mayusculas(etiqueta),{...comun,nominal:medida.etiqueta})]}
+  const abajo=detalle===undefined ? [] : [{textos:[m.texto('detalle',detalle,{...comun,nominal:medida.detalle})],antes:18}]
   // La cuenta son varios textos, uno por vez. Cada fila es una altura del bloque.
-  const grande={...comun,nominal:medida.valor,minimo:vertical?72:60,interlineado:1,color:colores.resaltado}
+  const grande={...comun,nominal:medida.valor,minimo:vertical?72:60,interlineado:1,color:colores.resaltado,
+    alto:m.sobra([arriba,...abajo],{antes})}
   let numeros
   if (typeof valor==='number') {
     const tramos=cuenta(parametros,e,en,linea)
@@ -42,9 +45,7 @@ function componer(p,zona,rec) {
     numeros=tramos.map((t,i)=>m.texto(i===tramos.length-1?'numero':'numero-'+i,t.texto,{...grande,nominal:size,minimo:size,maximo:1,
       desde:t.desde,hasta:t.hasta,cx:m.x+(final-rec.medir(t.texto,size).width)/2}))
   } else numeros=[m.texto('valor',valor,grande)]
-  const filas=[{textos:[m.texto('etiqueta',m.mayusculas(etiqueta),{...comun,nominal:medida.etiqueta})]},{textos:m.entrar(numeros,en),antes:16}]
-  if (detalle!==undefined) filas.push({textos:[m.texto('detalle',detalle,{...comun,nominal:medida.detalle})],antes:18})
-  return m.cerrar(filas,lugar)
+  return m.cerrar([arriba,{textos:m.entrar(numeros,en),antes},...abajo],lugar)
 }
 
 componer.campos={etiqueta:'etiqueta',valor:'valor',detalle:'detalle',fuente:'fuente',subtitulos:true}

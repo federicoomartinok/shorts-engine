@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import { setPriority } from 'node:os'
 import { compilar, agrupar } from '../src/compilar.mjs'
 import { sintetizar } from '../src/audio.mjs'
-import { leer, EN_PRUEBA, salidaDe } from './comun.mjs'
+import { dichas as vista, leer, EN_PRUEBA, salidaDe } from './comun.mjs'
 
 setPriority(10)
 const con = (lado,cambios) => {
@@ -14,7 +14,6 @@ const con = (lado,cambios) => {
   return d
 }
 const pregunta = async (d,formato) => (await compilar(d,{salida:salidaDe(formato,d)})).escenas[0]
-const vista = e => e.subtitulos.map(s=>[s.texto,s.inicio,s.fin])
 // El fondo que sintetizar pone debajo de la voz.
 const fondo = i => Math.fround(0.04*Math.sin(i*2*Math.PI*150/48000)*(1+0.3*Math.sin(i*2*Math.PI/24000)))
 function suena(linea,desde,hasta) {

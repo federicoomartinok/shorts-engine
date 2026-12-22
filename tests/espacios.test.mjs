@@ -13,7 +13,7 @@ const revisar=async(campo,valor,formato)=>{
 
 for(const formato of ['horizontal','vertical'])
 test(formato+': el error de un tab o un salto de línea dice qué corregir',async()=>{
-  for(const [campo,valor] of [['rotulo','A\tB'],['rotulo','A\nB'],['rotulo','A\r\nB'],['texto','Dos\tlados']])
+  for(const [campo,valor] of [['rotulo','A\tB'],['rotulo','A\nB'],['rotulo','A\r\nB'],['texto','Un\tlado']])
     await assert.rejects(revisar(campo,valor,formato),e=>{
       assert.equal(e.errores[0].codigo,'GLIFO_FALTA')
       assert.match(e.errores[0].ingles,/— The text has a tab or a line break that the font cannot draw\. Replace it with a space\.$/)
