@@ -2,11 +2,10 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { setPriority } from 'node:os'
 import { createCanvas } from '@napi-rs/canvas'
-import { leer } from '../src/leer.mjs'
 import { compilar } from '../src/compilar.mjs'
 import { tarjeta } from '../src/tarjeta.mjs'
 import { formato, recursos } from '../src/texto.mjs'
-import { salidaDe } from './comun.mjs'
+import { leer, salidaDe } from './comun.mjs'
 
 setPriority(10)
 // Descendentes arriba y mayúsculas con acentos apilados abajo.

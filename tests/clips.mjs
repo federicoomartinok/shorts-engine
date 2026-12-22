@@ -1,7 +1,6 @@
 // Clip corto a cualquier fps, para las pruebas del reloj.
-import { leer } from '../src/leer.mjs'
 import { componer } from '../src/componer.mjs'
-import { solo, trabajo } from './comun.mjs'
+import { leer, solo, trabajo } from './comun.mjs'
 
 // Dos escenas de un segundo. La voz de la segunda arranca en el segundo 1,
 // donde van la ráfaga y la marca de sincronía.
