@@ -2,6 +2,8 @@
 
 A project is one folder with a script and your recordings. You do not need to write any code. Use your own voice, or one you have permission to use.
 
+You need [Node.js](https://nodejs.org) 22+ and [FFmpeg with libx264](install-and-run.md#get-ffmpeg).
+
 Install the package first. It is attached to the GitHub release and is not in the public npm registry. In your own folder, run:
 
 ```sh
