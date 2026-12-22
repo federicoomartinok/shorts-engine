@@ -141,7 +141,7 @@ export const catalogo = Object.freeze({
   CANDADO_RECUPERADO:'An abandoned render lock was recovered. No action is needed.',
   INDICADOR_ILEGIBLE:'Cleanup stopped because the approval file is unreadable. Check aprobado.json.',
   CORRIDA_AUSENTE:'Cleanup stopped because an approved run is missing. Check the output folder.',
-  ORDEN_SIN_VERIFICAR:'The image moves too little between frames to check their order. Watch this scene before publishing it.',
+  ORDEN_SIN_VERIFICAR:'The image changes too little to check frame order {tramos} of the video. Watch that part before publishing it.',
   LIMPIEZA_FALLIDA:'Old files could not be removed. Close open files and check folder permissions.',
 })
 
@@ -233,7 +233,7 @@ const mensajes={
     '. El motor se prueba con 9.1. Si falla el render, instalá 9.1.',
   INDICADOR_ILEGIBLE:d=>'No se limpia: indicador ilegible '+d.ruta+' '+d.motivo,
   CORRIDA_AUSENTE:d=>'No se limpia: el indicador no nombra una corrida de '+d.ruta,
-  ORDEN_SIN_VERIFICAR:d=>d.salida+' '+d.escena+' el orden de los cuadros no se verificó: la imagen cambia muy poco. Mirá la escena antes de publicarla.',
+  ORDEN_SIN_VERIFICAR:d=>d.salida+' '+d.escena+' el orden de los cuadros no se verificó '+tramos(d.ciegos,'de','a')+': la imagen cambia muy poco. Mirá esa parte antes de publicarla.',
   LIMPIEZA_FALLIDA:d=>'No se pudo limpiar '+d.ruta+' '+d.motivo,
 }
 
@@ -242,6 +242,7 @@ const etiquetas={salida:'Output',escena:'Scene',imagen:'Image',campo:'Field',tom
 
 const instante=(f,fps)=>f+' ('+(f/fps).toFixed(3)+' s)'
 const citar=v=>v===undefined?'the end of the text':'“'+v+'”'
+const tramos=(ciegos,de,a)=>ciegos.map(t=>de+' '+t.desde.toFixed(2)+' s '+a+' '+t.hasta.toFixed(2)+' s').join(', ')
 function guia(codigo,d) {
   if (d.entran!==undefined)
     return d.letras+' characters, about '+d.entran+' fit depending on the letters.'+
@@ -270,6 +271,7 @@ function guia(codigo,d) {
     valores.vozSeg=voz.toFixed(cifras)
     valores.escenaSeg=escena.toFixed(cifras)
   }
+  if (codigo==='ORDEN_SIN_VERIFICAR') valores.tramos=tramos(d.ciegos,'from','to')
   if (codigo==='IMAGEN_DETALLE') valores.arreglo=d.movimiento ?
     'Try another velocidad, another tipo of movimiento or another image.' : 'Check the picture and render again.'
   if (codigo==='REGION_FUERA') valores.alternativa=d.modo==='llena'?', modo "entera"':''

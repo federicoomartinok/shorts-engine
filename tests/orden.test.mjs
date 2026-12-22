@@ -9,6 +9,7 @@ import { chequear } from '../src/index.mjs'
 import { componer } from '../src/componer.mjs'
 import { verificar,vistas } from '../src/verificar.mjs'
 import { comparar,lector,CELDAS,DISTINTO,TAM,TOLERANCIA } from '../src/firma.mjs'
+import { aviso } from '../src/errores.mjs'
 import { FORMATOS } from '../src/formatos.mjs'
 import { imagen } from '../src/imagen.mjs'
 import { salidaDe } from './comun.mjs'
@@ -42,9 +43,10 @@ test('sin movimiento el control es el de siempre',()=>{
 
 test('con movimiento, un par ordena si alguna celda cambia más de 13 niveles',()=>{
   const [justo,pasa]=[13,14].map(n=>serie([0,n]))
-  assert.deepEqual(revisar(justo,[justo[0],justo[0]],[escena(0,2)]),
-    [{escena:'e0',comparados:0,sinComparar:1,verificado:false}])
-  assert.deepEqual(revisar(pasa,pasa,[escena(0,2)]),[{escena:'e0',comparados:1,sinComparar:0,verificado:true}])
+  assert.deepEqual(revisar(justo,[justo[0],justo[0]],[escena(0,2)]),[{escena:'e0',comparados:0,sinComparar:1,
+    ciegos:[{inicio:0,fin:2,desde:0,hasta:2/30}],escapan:0,verificado:'nada'}])
+  assert.deepEqual(revisar(pasa,pasa,[escena(0,2)]),[{escena:'e0',comparados:1,sinComparar:0,
+    ciegos:[],escapan:0,verificado:'todo'}])
   assert.throws(()=>revisar(pasa,[pasa[0],pasa[0]],[escena(0,2)]),/cuadro 1 se parece al 0/)
   // Donde el vecino cambia dos niveles o menos pesa la compresión: no ordena.
   const a=serie([0])[0], b=Buffer.from(a).fill(52,0,CELDAS), vista=Buffer.from(a).fill(51,0,CELDAS)
@@ -54,7 +56,7 @@ test('con movimiento, un par ordena si alguna celda cambia más de 13 niveles',(
   revisar([a,b],[vista,b],[escena(0,2)])
   // El corte con otra escena no cuenta como orden verificado.
   const corte=serie([0,0,20,20])
-  assert.deepEqual(revisar(corte,corte,[escena(0,2),escena(2,4)]).map(o=>o.comparados),[0,0])
+  assert.deepEqual(revisar(corte,corte,[escena(0,2),escena(2,4)]).map(o=>[o.comparados,o.verificado]),[[0,'nada'],[0,'nada']])
 })
 
 test('un congelado se nota contra el cuadro más cercano que cambió lo suficiente',()=>{
@@ -65,14 +67,43 @@ test('un congelado se nota contra el cuadro más cercano que cambió lo suficien
   // Cada cuadro con el que está cinco más adelante; los tres vecinos no alcanzan.
   assert.deepEqual([o.comparados,o.sinComparar],[35,38+37+39])
   revisar(cuadros,congelar(10,2),todo)
-  assert.throws(()=>revisar(cuadros,congelar(10,3),todo),/cuadro 12 se parece al 7/)
+  assert.throws(()=>revisar(cuadros,congelar(10,3),todo),/cuadro 12 se parece al 9/)
   assert.throws(()=>revisar(cuadros,cuadros.map((c,f)=>cuadros[Math.max(0,f-3)]),todo),{codigo:'IMAGEN_ORDEN'})
+  assert.equal(o.escapan,2)
   // Hacia adelante, un cuadro que se adelanta.
-  assert.throws(()=>revisar(cuadros,cuadros.with(1,cuadros[4]),todo),/cuadro 1 se parece al 6/)
+  assert.throws(()=>revisar(cuadros,cuadros.with(1,cuadros[4]),todo),/cuadro 1 se parece al 4/)
   // La búsqueda llega a un segundo, no más.
   const lenta=n=>serie([...Array(n).fill(0),14])
   assert.equal(revisar(lenta(30),lenta(30),[escena(0,31)])[0].comparados,30)
   assert.equal(revisar(lenta(31),lenta(31),[escena(0,32)])[0].comparados,30)
+})
+
+test('con el primer cuadro distinto a 14, tres cuadros tarde se notan y dos no',()=>{
+  const cuadros=serie(subir(45,1)), todo=[escena(0,45)]
+  const congelar=(desde,n)=>cuadros.map((c,f)=>f>=desde && f<desde+n?cuadros[desde-1]:c)
+  const [o]=revisar(cuadros,cuadros,todo)
+  assert.deepEqual([o.comparados,o.escapan,o.verificado],[45-14,2,'todo'])
+  // Al medio, y al principio y al final, donde solo hay con qué comparar de un lado.
+  for (const desde of [1,20,42]) {
+    revisar(cuadros,congelar(desde,2),todo)
+    assert.throws(()=>revisar(cuadros,congelar(desde,3),todo),
+      new RegExp('cuadro '+(desde+2)+' se parece al '+(desde-1)+'$'))
+  }
+  assert.throws(()=>revisar(cuadros,cuadros.with(20,cuadros[23]),todo),/cuadro 20 se parece al 23/)
+})
+
+test('los tramos sin nada que se distinga quedan en el informe y en el aviso',()=>{
+  // Quieta dos segundos y después tres niveles por cuadro.
+  const cuadros=serie([...Array(60).fill(0),...subir(20,3)]), [o]=revisar(cuadros,cuadros,[escena(0,80)])
+  // Desde el cuadro 35 hay uno que se distingue a un segundo o menos.
+  assert.deepEqual([o.ciegos,o.verificado],[[{inicio:0,fin:35,desde:0,hasta:35/30}],'en parte'])
+  const a=aviso('ORDEN_SIN_VERIFICAR',{salida:'s',...o})
+  assert.match(a.mensaje,/de 0\.00 s a 1\.17 s/)
+  assert.match(a.ingles,/from 0\.00 s to 1\.17 s/)
+  // A 60 fps el sexto todavía es vecino y no mide para el otro lado: al empezar la
+  // escena, la imagen puede ir hasta cinco cuadros tarde.
+  const rapida=serie(subir(40,2.5).map(Math.floor))
+  assert.equal(revisar(rapida,rapida,[escena(0,40)],60)[0].escapan,5)
 })
 
 test('la búsqueda lejana no sale de la escena con movimiento',()=>{
@@ -174,7 +205,7 @@ test(formato+' a '+fps+' fps: orden en un video con movimiento lento',async t=>{
   }
   const {orden}=await verificar(await render('bueno',f=>f))
   t.diagnostic(JSON.stringify(orden))
-  assert.deepEqual(orden.map(o=>[o.escena,o.verificado]),[['detalle',true],['degradado',false],['lisa',true]])
+  assert.deepEqual(orden.map(o=>[o.escena,o.verificado]),[['detalle','todo'],['degradado','nada'],['lisa','todo']])
 
   const vista=[], mp4=await render('malo',malo)
   await vistas(mp4,formato,b=>vista.push(Buffer.from(b)))

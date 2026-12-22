@@ -64,7 +64,7 @@ Two of these are warnings: `GRABACION_SIN_USO` (a recording no take uses) and
 
 `BLOQUE_LEJOS_DE_LA_VOZ`, `CANDADO_RECUPERADO`, `INDICADOR_ILEGIBLE`, `CORRIDA_AUSENTE`, `LIMPIEZA_FALLIDA`, `ORDEN_SIN_VERIFICAR`
 
-The last one means a scene with movement changes too little between frames to check their order. Watch it before publishing.
+The last one means part of a scene with movement changes too little to check the order of its frames. It says from which second to which. Watch that part before publishing.
 
 ## Cancellation and unexpected failures
 

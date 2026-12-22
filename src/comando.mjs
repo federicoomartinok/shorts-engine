@@ -151,8 +151,11 @@ async function ejecutar({orden,carpeta,out},signal) {
   }
   const {salidas}=await renderizar(escenas,{...opciones,palabras,voces,trabajo:out})
   for(const {id,mp4,informe} of salidas) {
-    for(const {escena,comparados,sinComparar} of informe.orden)
-      linea(id+': scene '+escena+' has movement. Frame order checked in '+comparados+' pairs, not checked in '+sinComparar+'.')
+    for(const {escena,comparados,sinComparar,verificado,escapan} of informe.orden)
+      linea(id+': scene '+escena+' has movement. Frame order '+
+        {todo:'checked',nada:'NOT checked','en parte':'checked only in part'}[verificado]+
+        ' ('+comparados+' pairs compared, '+sinComparar+' not).'+(verificado!=='nada' && escapan ?
+        ' Where it was checked, an image up to '+escapan+' frames late could still pass.' : ''))
     console.log(id+' '+resolve(mp4))
   }
 }

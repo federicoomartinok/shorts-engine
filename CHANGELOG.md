@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- The frame order check has its own rule for scenes with movement. The render report adds `orden`, with the pairs of frames compared and not compared in each of those scenes, and the command prints it. `ORDEN_SIN_VERIFICAR` warns when none could be compared.
+- The frame order check has its own rule for scenes with movement. The render report adds `orden`, with what was compared in each of those scenes, the parts where order could not be checked and how many frames late the image could be elsewhere. The command prints it, and `ORDEN_SIN_VERIFICAR` warns about those parts.
 
 - MP3 recordings below 32 kHz written by FFmpeg are no longer placed up to 66 ms late. An `--out` that runs through a file now says which file. `check` rejects spaces the font cannot draw, such as U+3000. The first failed render of a new folder no longer warns about the approval file. The `loudnorm` event reports the peak of the final mix.
 
