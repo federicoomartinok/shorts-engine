@@ -190,7 +190,7 @@ function contrastar(niveles,fps) {
     const abierta=vista.some((g,f)=>g!==f && promete(f)===Infinity)
     if (!ven.some((n,f)=>n>promete(f) && !(n>lejos && abierta))) return
     // Un salto de golpe a más de lejos, sin ningún cuadro a menos, no se revisa: esas
-    // firmas ya no están en memoria. Va aparte y VERIFICACION.md lo dice.
+    // firmas ya no están en memoria. Va aparte y está documentado.
     const salto=nombre!=='congelar' && vista.every((g,f)=>g===f || Math.abs(g-f)>lejos)
     ;(salto ? saltos : rotas).push(nombre+' '+vista)
   }
