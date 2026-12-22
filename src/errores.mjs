@@ -70,8 +70,8 @@ export const catalogo = Object.freeze({
   FIRMA_LARGO:'The compressed image block has {n} bytes, above the {max} byte limit. Render again.',
   FIRMA_INVALIDA:'The image reference has the wrong size. Render again.',
   IMAGEN_CANTIDAD:'Read {n} frames, expected {cuadros}. Render again.',
-  IMAGEN_DETALLE:'Channel {k} differs from the reference by {rms} RMS, above {max}. Check the picture and render again.',
-  IMAGEN_ORDEN:'The picture matches frame {j} as well as or better than its reference. Check frame order and render again.',
+  IMAGEN_DETALLE:'Channel {k} differs from the reference by {rms} RMS, above {max}. {arreglo}',
+  IMAGEN_ORDEN:'{parecido} Check frame order and render again.',
   AUDIO_BANDA:'Video compression changed the sound. Your recording is fine. Use FFmpeg 9.1. If you already do, report this error (audio band {i}, {rms} RMS, limit {max}).',
   FRASE_AMBIGUA:'We could not confirm when the phrase starts because the take contains a sustained or repeating sound, such as a hum or a tone. Record the take again without that sound. If you hear no such sound, report this error.',
   FRASE_CORRIDA:'The phrase is out of sync in the video. Use FFmpeg 9.1. If you already do, report this error (shift {desfase} samples, limit {tope} samples).',
@@ -149,6 +149,7 @@ export const catalogo = Object.freeze({
   CANDADO_RECUPERADO:'An abandoned render lock was recovered. No action is needed.',
   INDICADOR_ILEGIBLE:'Cleanup stopped because the approval file is unreadable. Check aprobado.json.',
   CORRIDA_AUSENTE:'Cleanup stopped because an approved run is missing. Check the output folder.',
+  ORDEN_SIN_VERIFICAR:'{dudas} Watch those parts of the video before publishing it.',
   LIMPIEZA_FALLIDA:'Old files could not be removed. Close open files and check folder permissions.',
 })
 
@@ -248,6 +249,8 @@ const mensajes={
     '. El motor se prueba con 9.1. Si falla el render, instalá 9.1.',
   INDICADOR_ILEGIBLE:d=>'No se limpia: indicador ilegible '+d.ruta+' '+d.motivo,
   CORRIDA_AUSENTE:d=>'No se limpia: el indicador no nombra una corrida de '+d.ruta,
+  ORDEN_SIN_VERIFICAR:d=>d.salida+' '+d.escena+' '+dudas(d,['de','a','hasta','durante','o más','y otras:'],
+      'La imagen cambia muy poco para revisar el orden de los cuadros','La imagen podría congelarse o atrasarse sin que se note')+' Mirá esas partes del video antes de publicarlo.',
   LIMPIEZA_FALLIDA:d=>'No se pudo limpiar '+d.ruta+' '+d.motivo,
 }
 
@@ -256,6 +259,14 @@ const etiquetas={salida:'Output',escena:'Scene',imagen:'Image',clip:'Clip',campo
 
 const instante=(f,fps)=>f+' ('+(f/fps).toFixed(3)+' s)'
 const citar=v=>v===undefined?'the end of the text':'“'+v+'”'
+// Qué partes de una escena con movimiento quedaron sin revisar del todo. El informe
+// las trae todas; acá van las tres primeras.
+function dudas({ciegos,dudosos},[de,a,hasta,durante,mas,otras],ciega,dudosa) {
+  const cuanto=t=>t.mas ? ' '+durante+' '+t.segundos.toFixed(2)+' s '+mas : t.segundos ? ' '+hasta+' '+t.segundos.toFixed(2)+' s' : ''
+  const partes=l=>l.slice(0,3).map(t=>de+' '+t.desde.toFixed(2)+' s '+a+' '+t.hasta.toFixed(2)+' s'+cuanto(t)).join(', ')+
+    (l.length>3 ? ' '+otras+' '+(l.length-3) : '')
+  return [ciegos.length && ciega+' '+partes(ciegos)+'.',dudosos.length && dudosa+' '+partes(dudosos)+'.'].filter(Boolean).join(' ')
+}
 const PARTES={etiqueta:'the label',texto:'the title',titulo:'the title',sello:'the verdict stamp'}
 const parte=id=>PARTES[id]??(id.startsWith('marcador-')?'the score counter':
   id.startsWith('subtitulo-')?'a caption':id)
@@ -295,6 +306,12 @@ function guia(codigo,d) {
     valores.vozSeg=voz.toFixed(cifras)
     valores.escenaSeg=escena.toFixed(cifras)
   }
+  if (codigo==='IMAGEN_ORDEN') valores.parecido=d.corridos ? 'The picture is about '+d.corridos+' frames away from its place.' :
+    'The picture matches frame '+d.j+' as well as or better than its reference.'
+  if (codigo==='ORDEN_SIN_VERIFICAR') valores.dudas=dudas(d,['from','to','for up to','for','or more','and others:'],
+    'The image changes too little to check frame order','The image could freeze or run late unnoticed')
+  if (codigo==='IMAGEN_DETALLE') valores.arreglo=d.movimiento ?
+    'Try another velocidad, another tipo of movimiento or another image.' : 'Check the picture and render again.'
   if (codigo==='REGION_FUERA') valores.alternativa=d.modo==='llena'?', modo "entera"':''
   if (codigo==='IMAGEN_FALTA') valores.destino=d.formato?' for '+d.formato:''
   if (codigo==='CLIP_FALTA') valores.alternativa=d.archivos?' Convert '+d.archivos+' to MP4 or WebM.':''

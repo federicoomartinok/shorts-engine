@@ -156,6 +156,13 @@ function analizador({escenas,marcas:marcasVideo,cuadros,fps}) {
   }
 }
 
+// Los cuadros del video, cada uno reducido a las celdas de su firma.
+export function vistas(ruta,formato,recibir,config={}) {
+  const {ancho,alto}=FORMATOS[formato]
+  return proceso('firmas',['-hide_banner','-copyts','-i',ruta,'-an','-vf','scale='+ancho/8+':'+alto/8+':flags=area:in_h_chr_pos=128:in_v_chr_pos=128,format=yuv444p',
+    '-fps_mode','passthrough','-f','rawvideo','-'],{...config,bloque:TAM,recibir})
+}
+
 export async function verificar(ruta,dir=dirname(ruta),corrida,config={}) {
   // Tras verificar PTS desde cero y continuidad, cada índice corresponde
   // a su instante de presentación. No se duplican ni eliminan cuadros.
@@ -163,7 +170,7 @@ export async function verificar(ruta,dir=dirname(ruta),corrida,config={}) {
   exigir(!corrida || sondeo.format?.tags?.comment===corrida,'candidato de otra corrida','VIDEO_AJENO')
   const {linea,firmas,mezcla}=await compuesto(dir,corrida)
   pistas(sondeo,linea)
-  const {ancho,alto,marca}=FORMATOS[linea.formato]
+  const {ancho,marca}=FORMATOS[linea.formato]
   const {x,y}=marca(linea.zona)
   const entrada=['-hide_banner','-copyts','-i',ruta]
   const {log}=await etapaAudio('volumen',[...entrada,'-vn','-af','ebur128=peak=true','-f','null','-'],config)
@@ -176,10 +183,9 @@ export async function verificar(ruta,dir=dirname(ruta),corrida,config={}) {
   const sonido=audio.terminar(marcas.datos)
   const referencia=lector(firmas)
   try {
-    const imagen=comparar(referencia,linea.cuadros,ancho/8,linea.fps)
-    await proceso('firmas',[...entrada,'-an','-vf','scale='+ancho/8+':'+alto/8+':flags=area:in_h_chr_pos=128:in_v_chr_pos=128,format=yuv444p',
-      '-fps_mode','passthrough','-f','rawvideo','-'],{...config,bloque:TAM,recibir:imagen.recibir})
-    return {cuadros:linea.cuadros,...niveles,...sonido,imagen:imagen.terminar()}
+    const imagen=comparar(referencia,linea.cuadros,ancho/8,linea.fps,linea.escenas.filter(e=>e.movimiento))
+    await vistas(ruta,linea.formato,imagen.recibir,config)
+    return {cuadros:linea.cuadros,...niveles,...sonido,imagen:imagen.terminar(),orden:imagen.orden()}
   } finally { referencia.cerrar() }
 }
 
