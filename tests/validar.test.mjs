@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { leer, validar } from '../src/leer.mjs'
+import { validar } from '../src/leer.mjs'
+import { leer } from './comun.mjs'
 
 function guion() {
   const {palabras,fuente,huella,...datos}=leer()
