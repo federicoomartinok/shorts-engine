@@ -1,0 +1,250 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { spawnSync } from 'node:child_process'
+import { appendFileSync,readFileSync,rmSync,writeFileSync } from 'node:fs'
+import { setPriority } from 'node:os'
+import { dirname,join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { chequear,renderizar } from '../src/index.mjs'
+import { mezclar } from '../src/audio.mjs'
+import { decodificar } from '../src/grabacion.mjs'
+import { PAUSA_LARGA,conMusica,potencia,prepararMusica,repetir,subidas } from '../src/musica.mjs'
+import { proceso } from '../src/proceso.mjs'
+import { voz,wav } from './voces.mjs'
+import { escenas as guion,palabras,temporal } from './paquete.mjs'
+
+setPriority(10)
+const T=48000
+const db=x=>10*Math.log10(x)
+const tono=(n,hz,vol)=>Float32Array.from({length:n},(_,i)=>vol*Math.sin(2*Math.PI*hz*i/T))
+const conAjustes=(musica,datos=guion)=>({...datos,audio:{...datos.audio,musica}})
+const abrir=(ruta,ajustes)=>prepararMusica({audio:{musica:ajustes}},ruta,{})
+
+async function leer(ruta,total) {
+  const x=new Float32Array(total+1024)
+  let i=0
+  await decodificar(ruta,{},b=>{ x.set(b.subarray(0,x.length-i),i); i+=b.length })
+  return x.subarray(0,total)
+}
+
+test('la potencia usa la ponderación de LUFS y solo las palabras',()=>{
+  // BS.1770: un seno de 997 Hz a fondo de escala da -3,01 LUFS, con -0,691 aparte.
+  const palabra=[{muestra:T,largo:T}]
+  const medir=hz=>db(potencia(tono(3*T,hz,1),palabra))
+  assert.ok(Math.abs(medir(997)-0.691+3.01)<0.02,String(medir(997)))
+  assert.ok(medir(40)<medir(997)-4)
+  const x=tono(3*T,997,1)
+  x.fill(0,0,T).fill(0,2*T)
+  assert.ok(Math.abs(db(potencia(x,palabra))-medir(997))<0.02)
+  assert.ok(db(potencia(x,[{muestra:0,largo:3*T}]))<medir(997)-4)
+})
+
+test('sube solo en pausas largas, sin saltos, y vuelve antes de la voz',()=>{
+  const curva=(palabras,total)=>{ const s=subidas(palabras,total); return Float32Array.from({length:total},(_,i)=>s(i)) }
+  const corta=curva([{muestra:0,largo:T},{muestra:T+PAUSA_LARGA-1,largo:T}],2*T+PAUSA_LARGA)
+  assert.ok(corta.every(v=>v===0))
+  const b=5*T, total=9*T
+  const larga=curva([{muestra:2*T,largo:T/2},{muestra:2.6*T,largo:.4*T},{muestra:b,largo:T}],total)
+  assert.equal(larga[0],1)
+  assert.equal(larga[4*T],1)
+  assert.equal(larga[total-1],1)
+  // Con cada palabra, y desde una décima antes, está abajo.
+  for(const [desde,hasta] of [[2*T-T/10,3*T],[b-T/10,b+T]]) assert.ok(larga.subarray(desde,hasta).every(v=>v===0))
+  let salto=0
+  for(let i=1;i<total;i++) salto=Math.max(salto,Math.abs(larga[i]-larga[i-1]))
+  assert.ok(salto<1/(0.2*T),String(salto))
+  assert.ok(curva([],T/2).every(v=>v===1))
+})
+
+// Una voz de 1 kHz con golpes, que loudnorm no puede subir de manera pareja.
+const PALABRAS=[[1,2],[2.2,3.5],[6.5,8],[8.3,9.5]].map(([a,b])=>({muestra:a*T,largo:Math.round((b-a)*T)}))
+const LINEA={fps:30,cuadros:360,lufs:-17,escenas:[{voz:[{palabras:PALABRAS}]}]}
+const PAUSAS=[{muestra:4.4*T,largo:T}]
+function hablada() {
+  const x=new Float32Array(12*T)
+  for(const {muestra,largo} of PALABRAS) {
+    for(let i=0;i<largo;i++) x[muestra+i]=.12*Math.min(1,i/240,(largo-1-i)/240)*Math.sin(2*Math.PI*1000*i/T)
+    for(let i=4000;i<largo;i+=12000) x[muestra+i]=.69
+  }
+  return x
+}
+const bytes=x=>Buffer.from(Float32Array.from(x).buffer)
+
+test('nivel con voz y en las pausas, con la voz igual que sin música',async t=>{
+  const dir=temporal(t), ruta=join(dir,'musica.wav'), total=12*T
+  wav(ruta,tono(20*T,440,.2))
+  const musica=await abrir(ruta)
+  const medir=async(config,senal,voz)=>{
+    const y=await leer(await mezclar(LINEA,dir,config,senal),total)
+    let p=0,q=0
+    for(const {muestra,largo} of PALABRAS) for(let i=muestra;i<muestra+largo;i++) { p+=voz[i]*y[i]; q+=voz[i]**2 }
+    const g=p/q, resto=y.map((v,i)=>v-g*voz[i]), nivel=db(potencia(voz,PALABRAS)*g*g)
+    return {g,debajo:db(potencia(resto,PALABRAS))-nivel,pausa:db(potencia(resto,PAUSAS))-nivel}
+  }
+  const sola=Float32Array.from(await leer(await mezclar(LINEA,dir,{},bytes(hablada())),total))
+
+  // Antes del volumen final, la suma no toca la voz: lo que se agrega es solo la música.
+  const suma=await conMusica(LINEA,Float32Array.from(sola),musica,{})
+  const agregada=suma.map((v,i)=>v-sola[i])
+  const otra=await conMusica(LINEA,sola.map(v=>-v),musica,{})
+  assert.ok(otra.every((v,i)=>Math.abs(v+sola[i]-agregada[i])<1e-6))
+  const nivel=db(potencia(sola,PALABRAS))
+  assert.ok(Math.abs(db(potencia(agregada,PALABRAS))-nivel+13)<0.05)
+  assert.ok(Math.abs(db(potencia(agregada,PAUSAS))-nivel+8)<0.05)
+
+  const bien=m=>Math.abs(m.debajo+13)<1 && Math.abs(m.pausa+8)<1
+  const con=await medir({musica},bytes(hablada()),sola)
+  t.diagnostic('mezcla: '+JSON.stringify(con))
+  assert.ok(bien(con))
+  // Control negativo: normalizar la voz y la música juntas cambia la diferencia.
+  const juntas=await medir({},bytes(await conMusica(LINEA,hablada(),musica,{})),sola)
+  t.diagnostic('normalizadas juntas: '+JSON.stringify(juntas))
+  assert.ok(!bien(juntas))
+  // Los ajustes mandan.
+  const ajustada=await conMusica(LINEA,Float32Array.from(sola),await abrir(ruta,{volumen:-20,subida:0}),{})
+  const m=ajustada.map((v,i)=>v-sola[i])
+  for(const tramo of [PALABRAS,PAUSAS]) assert.ok(Math.abs(db(potencia(m,tramo))-nivel+20)<0.05)
+})
+
+test('empieza en desde, se corta y termina en silencio',async t=>{
+  const dir=temporal(t), ruta=join(dir,'musica.wav'), total=4*T
+  const x=tono(30*T,300,.3).map((v,i)=>v*(.2+.8*i/(30*T)))
+  wav(ruta,x)
+  const fondo=await repetir(await abrir(ruta,{desde:2.5}),total,{})
+  // Una canción larga solo ocupa lo que dura el video.
+  assert.equal(fondo.length,total)
+  assert.ok(fondo.every((v,i)=>Math.abs(v-x[2.5*T+i])<1e-4))
+  const linea={escenas:[{voz:[]}]}
+  const y=await conMusica(linea,new Float32Array(total),await abrir(ruta),{})
+  assert.equal(y[0],0)
+  assert.equal(y[total-1],0)
+  const niveles=[15,10,5,1].map(d=>db(potencia(y,[{muestra:total-d*T/10,largo:T/10}])))
+  t.diagnostic('final: '+niveles.map(n=>n.toFixed(1)).join(', ')+' dB')
+  assert.ok(niveles.every((n,i)=>!i || n<niveles[i-1]))
+  assert.ok(niveles[3]<niveles[0]-30)
+  assert.ok(db(potencia(fondo,[{muestra:total-T/10,largo:T/10}]))>niveles[0]-3)
+})
+
+// Ruido suave: entre una muestra y la siguiente cambia poco.
+function ruido(n) {
+  const x=new Float32Array(n)
+  let s=7,a=0,b=0
+  for(let i=0;i<n;i++) {
+    s=(Math.imul(1664525,s)+1013904223)>>>0
+    a+=.03*(s/2147483648-1-a)
+    b+=.03*(a-b)
+    x[i]=2*b
+  }
+  return x
+}
+const mayorSalto=x=>x.reduce((m,v,i)=>i?Math.max(m,Math.abs(v-x[i-1])):0,0)
+
+test('la repetición no salta ni cambia de volumen, tampoco con silencio al final del archivo',async t=>{
+  const dir=temporal(t), ruta=join(dir,'musica.wav'), total=14*T
+  const x=ruido(4*T+137)
+  const conSilencio=new Float32Array(x.length+2*T)
+  conSilencio.set(x)
+  const limite=1.5*mayorSalto(x)
+  const pegada=Float32Array.from({length:total},(_,i)=>x[i%x.length])
+  const nivel=(y,i)=>db(potencia(y,[{muestra:i*T/2,largo:T/2}]))
+  const parejo=y=>{ const n=Array.from({length:2*total/T-1},(_,i)=>nivel(y,i+1)); return Math.max(...n)-Math.min(...n) }
+  for(const archivo of [x,conSilencio]) {
+    wav(ruta,archivo)
+    const y=await repetir(await abrir(ruta),total,{})
+    t.diagnostic('salto '+mayorSalto(y).toFixed(4)+' de '+limite.toFixed(4)+', variación '+parejo(y).toFixed(1)+' dB')
+    assert.ok(mayorSalto(y)<=limite)
+    assert.ok(parejo(y)<5)
+  }
+  // Controles negativos: pegar los extremos salta; repetir el silencio deja un hueco.
+  t.diagnostic('pegada: salto '+mayorSalto(pegada).toFixed(4))
+  assert.ok(mayorSalto(pegada)>limite)
+  assert.ok(parejo(Float32Array.from({length:total},(_,i)=>conSilencio[i%conSilencio.length]))>5)
+})
+
+test('errores de la música',async t=>{
+  const dir=temporal(t), ruta=join(dir,'musica.wav')
+  const rechaza=(musica,codigo,datos=guion)=>assert.rejects(chequear(datos,{palabras,musica}),{codigo})
+  wav(ruta,tono(3*T,440,.2))
+  await rechaza(undefined,'MUSICA_FALTA',conAjustes({volumen:-15}))
+  await rechaza(5,'TIPO_INVALIDO')
+  await rechaza(ruta,'LIMITE_INVALIDO',conAjustes({volumen:1}))
+  await rechaza(ruta,'LIMITE_INVALIDO',conAjustes({desde:-1}))
+  await rechaza(ruta,'CAMPO_DESCONOCIDO',conAjustes({pausa:1}))
+  await rechaza(ruta,'MUSICA_CORTA',conAjustes({desde:2.1}))
+  await chequear(conAjustes({desde:2}),{palabras,musica:ruta})
+  await rechaza(join(dir,'no-esta.wav'),'MUSICA_ILEGIBLE')
+  const mala=join(dir,'mala.wav')
+  writeFileSync(mala,'no es audio')
+  await rechaza(mala,'MUSICA_ILEGIBLE')
+  wav(mala,new Float32Array(2*T))
+  await rechaza(mala,'MUSICA_MUDA')
+  wav(mala,{length:3601*T},{hz:8000})
+  await rechaza(mala,'MUSICA_LARGA')
+  // Suena, pero no mientras se habla.
+  const x=tono(12*T,440,.2)
+  x.fill(0,0,10*T)
+  wav(mala,x)
+  await assert.rejects(conMusica(LINEA,hablada(),await abrir(mala),{}),{codigo:'MUSICA_MUDA'})
+})
+
+test('el comando toma musica.* de la carpeta y rechaza dos',async t=>{
+  const dir=temporal(t)
+  writeFileSync(join(dir,'escenas.json'),JSON.stringify(conAjustes({volumen:-15})))
+  writeFileSync(join(dir,'palabras.json'),JSON.stringify(palabras))
+  const correr=()=>spawnSync(process.execPath,[fileURLToPath(new URL('../src/comando.mjs',import.meta.url)),'check',dir],
+    {encoding:'utf8',windowsHide:true})
+  assert.match(correr().stderr,/^MUSICA_FALTA: Field audio\.musica — /m)
+  wav(join(dir,'origen.wav'),tono(2*T,440,.2))
+  for(const nombre of ['musica.mp3','musica.m4a']) {
+    await proceso('copia',['-y','-i',join(dir,'origen.wav'),join(dir,nombre)])
+    const r=correr()
+    if(nombre==='musica.mp3') assert.equal(r.status,0,r.stderr)
+    else assert.match(r.stderr,/^MUSICA_REPETIDA: .*musica\.m4a, musica\.mp3/m)
+  }
+  rmSync(join(dir,'musica.mp3'))
+  assert.equal(correr().status,0)
+})
+
+test('video con voz grabada y música que se repite',async t=>{
+  const dir=temporal(t), musica=join(dir,'musica.wav'), voces={cielo:join(dir,'cielo.wav')}
+  const frase='El rayo llega antes que el trueno.'
+  wav(voces.cielo,voz(frase,2).audio)
+  // Graves fuertes y un acorde sostenido.
+  const acorde=[55,220,277,330].map(hz=>tono(2.5*T,hz,.1))
+  wav(musica,acorde[0].map((_,i)=>acorde.reduce((s,x)=>s+x[i],0)))
+  const {ventana,...escena}=guion.escenas[0]
+  const datos={...guion,escenas:[{...escena,voz:[{toma:'cielo',frase,pausa:2*T}]}]}
+  const [sin]=await chequear(datos,{voces})
+  const [con]=await chequear(datos,{voces,musica})
+  const [otros]=await chequear(conAjustes({volumen:-14},datos),{voces,musica})
+  assert.equal(sin.musica,undefined)
+  assert.equal(new Set([sin,con,otros].map(l=>l.huella)).size,3)
+
+  const trabajo=join(dir,'build')
+  const {salidas:[s]}=await renderizar(datos,{voces,musica,trabajo})
+  t.diagnostic(JSON.stringify(s.informe))
+  const texto=readFileSync(join(dirname(s.mp4),'linea.json'),'utf8')
+  assert.deepEqual(JSON.parse(texto).musica,con.musica)
+  assert.ok(!texto.includes(JSON.stringify(dir).slice(1,-1)))
+
+  await assert.rejects(renderizar(datos,{voces,musica,trabajo,
+    alAvanzar({etapa}) { if(etapa==='salida') appendFileSync(musica,Buffer.alloc(2)) }
+  }),{codigo:'MUSICA_MODIFICADA'})
+  const [cambiada]=await chequear(datos,{voces,musica})
+  assert.notEqual(cambiada.huella,con.huella)
+})
+
+test('sin ninguna frase suena la música sola, sin el tono de prueba',async t=>{
+  const dir=temporal(t), ruta=join(dir,'musica.wav'), total=4*T
+  wav(ruta,tono(5*T,440,.2))
+  const linea={fps:30,cuadros:120,lufs:-17,marcas:[],escenas:[{voz:[]}]}
+  const y=await leer(await mezclar(linea,dir,{musica:await abrir(ruta)}),total)
+  const parte=(x,hz)=>{
+    let a=0,b=0
+    for(let i=T;i<2*T;i++) { a+=x[i]*Math.sin(2*Math.PI*hz*i/T); b+=x[i]*Math.cos(2*Math.PI*hz*i/T) }
+    return Math.hypot(a,b)/(T/2)
+  }
+  assert.ok(parte(y,440)>.05)
+  assert.ok(parte(y,150)<1e-3)
+  assert.ok(parte(await leer(await mezclar(linea,dir),total),150)>.05)
+})

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Add background music with `musica.wav`, `musica.m4a` or `musica.mp3` beside `escenas.json`, or pass `musica` to the API. It stays under the voice, rises in pauses of 1.5 s or more, repeats if it is short and fades out at the end. Adjust it with `audio.musica`.
+
 - `SOLAPE` now says which text to shorten, what it overlaps and about how many characters fit, when there is one you can change.
 
 - A slow computer no longer stops a healthy render with `PLAZO_VENCIDO` while FFmpeg waits for more frames. The error for a tab or a line break in a title or label now says to replace it with a space.

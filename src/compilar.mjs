@@ -105,7 +105,7 @@ function resolver(en, lista, muestras, limite, id, campo='veredicto.en') {
 
 export const VERSION=JSON.parse(readFileSync(new URL('../package.json',import.meta.url))).version
 
-export async function compilar({escenas,total,fps,audio,palabras,salidas,huella,fuente,imagenes},
+export async function compilar({escenas,total,fps,audio,palabras,salidas,huella,fuente,imagenes,musica},
   {salida=salidas[0],marcas=[],modulos=MODULOS,signal,alAvisar}={}) {
   const zona = zonaSegura(salida)
   const paso = porCuadro(fps), cuadro = muestra=>Math.round(muestra/paso)
@@ -115,6 +115,7 @@ export async function compilar({escenas,total,fps,audio,palabras,salidas,huella,
   const linea = {versionMotor:VERSION,huella,fuente,fps,lufs:audio?.lufs??LUFS,salida:salida.id,formato:salida.formato,
     zona,cuadros,escenas:[],eventos:[],avisos:[],marcas:[...marcas]}
   if (imagenes) linea.imagenes=imagenes
+  if (musica) linea.musica=musica
   const errores = [], avisos=[]
   escenas.forEach((escena,i)=>{
     const {id,anim,veredicto,recortarVoz} = escena
