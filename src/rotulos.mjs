@@ -322,8 +322,4 @@ export const conDestacado=(campo,m)=>Object.freeze({...m,
   }})
 
 // El crédito es opcional en los módulos de foto.
-// placa era la caja detrás del texto, que ya no existe.
-export function conCredito(m) {
-  const {placa,...properties}=m.esquema.properties
-  return Object.freeze({...m,esquema:{...m.esquema,properties:{...properties,fuente:texto}}})
-}
+export const conCredito=m=>Object.freeze({...m,esquema:{...m.esquema,properties:{...m.esquema.properties,fuente:texto}}})

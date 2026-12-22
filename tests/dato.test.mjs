@@ -31,7 +31,7 @@ const palabras={a:'The shield faces about 930 degrees'.split(' ')
   .map((palabra,i)=>({palabra,inicio:12000+i*24000,fin:30000+i*24000}))}
 
 function revisar(formato,parametros,{fps=30,anim='dato',idioma='en',ventana=192000,voz=true}={}) {
-  const escena={id:'e',anim,ventana,parametros:{imagen:'foto',...parametros},
+  const escena={id:'e',anim,ventana,parametros:JSON.parse(JSON.stringify({imagen:'foto',...parametros})),
     voz:voz?[{toma:'a',frase:'The shield faces about 930 degrees'}]:[],...(voz && {subtitulos:{palabras:4}})}
   return chequear({version:1,fps,...(idioma && {idioma}),total:0,salidas:[salidaDe(formato)],escenas:[escena]},
     {palabras:voz?palabras:{},imagenes}).then(([l])=>l)
@@ -180,4 +180,17 @@ test('con modo llena el bloque no tapa la región protegida',async()=>{
   const p={...NUMERO,modo:'llena',proteger:{x:0.4,y:0.55,ancho:0.2,alto:0.1}}
   await revisar('vertical',p)
   await assert.rejects(revisar('vertical',{...p,proteger:{x:0,y:0,ancho:1,alto:1}}),/REGION/)
+})
+
+test('dato y cierre llevan planos y clips como imagen, y su en es solo del texto',async()=>{
+  const planos=[{imagen:'foto'},{imagen:'foto',modo:'llena',centro:{x:0.5},en:1}]
+  for (const [anim,textos] of [['dato',{etiqueta:'THE SHIELD',valor:930}],['cierre',{pregunta:'Would you go?'}]]) {
+    const m=MODULOS[anim]
+    assert.deepEqual(m.fondo({clip:'c',inicio:2,velocidad:0.5,en:30,...textos},'vertical').map(p=>[p.clip,p.inicio,p.velocidad,p.en]),
+      [['c',2,0.5,undefined]])
+    assert.deepEqual([{clip:'c'},{imagen:'foto'},{planos}].map(p=>m.mueve(p,'vertical')),[true,false,false])
+    const l=await revisar('vertical',{imagen:undefined,planos,...textos,en:2},{anim})
+    assert.deepEqual([l.escenas[0].parametros.en,l.escenas[0].parametros.planos[1].en],[60,30])
+    await assert.rejects(revisar('vertical',{imagen:undefined,...textos},{anim}),e=>/imagen|clip|planos/.test(e.message))
+  }
 })

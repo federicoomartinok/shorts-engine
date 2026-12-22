@@ -1,6 +1,7 @@
 import { error, ejecutar } from './errores.mjs'
 import { cargar, validarEsquemas } from './leer.mjs'
 import { cargarImagenes, carpetaImagenes } from './imagenes.mjs'
+import { cargarClips, carpetaClips } from './clip.mjs'
 import { preparar, senal } from './grabacion.mjs'
 import { prepararMusica } from './musica.mjs'
 import { componer } from './componer.mjs'
@@ -29,19 +30,20 @@ async function datosDe(escenas,opciones) {
   let palabras=copiar(opciones.palabras,'palabras')
   const voces=copiar(opciones.voces,'voces')
   const imagenes=copiar(opciones.imagenes,'imagenes')
-  const {modulos,grabacion}=opciones
+  const clips=copiar(opciones.clips,'clips')
+  const {modulos,grabacion,ffmpeg,ffprobe,signal,plazo}=opciones
   let musica
-  const entrada=huellas=>cargarImagenes(cargar(escenas,palabras,modulos,huellas,musica?.ficha),
-    modulos,imagenes,opciones[carpetaImagenes])
+  const entrada=async huellas=>cargarClips(await cargarImagenes(cargar(escenas,palabras,modulos,huellas,musica?.ficha),
+    modulos,imagenes,opciones[carpetaImagenes]),modulos,clips,opciones[carpetaClips],{ffmpeg,ffprobe,signal,plazo})
   if(grabacion!==undefined && voces!==undefined) throw error('FUENTES_DE_VOZ',{archivos:'grabacion, voces'})
   if(voces===undefined && grabacion===undefined) {
-    if(imagenes!==undefined || opciones.musica!==undefined)
-      validarEsquemas(escenas,palabras,modulos,undefined,imagenes,opciones.musica)
+    if(imagenes!==undefined || opciones.musica!==undefined || clips!==undefined)
+      validarEsquemas(escenas,palabras,modulos,undefined,imagenes,opciones.musica,clips)
     musica=await prepararMusica(escenas,opciones.musica,opciones)
     return {datos:await entrada(),musica}
   }
   palabras??={}
-  validarEsquemas(escenas,palabras,modulos,grabacion===undefined?voces:{grabacion},imagenes,opciones.musica)
+  validarEsquemas(escenas,palabras,modulos,grabacion===undefined?voces:{grabacion},imagenes,opciones.musica,clips)
   musica=await prepararMusica(escenas,opciones.musica,opciones)
   const listas=await preparar(escenas,palabras,voces,opciones)
   const huellas=Object.fromEntries(Object.entries(listas.grabadas).map(([toma,g])=>

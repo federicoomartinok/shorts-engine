@@ -12,6 +12,7 @@ With this version you can:
 - Show a large number or fact over a photo, and close with a question and two options.
 - Choose the font, colors and size of the text for the whole video.
 - Credit the source of a photo with a small line at the bottom.
+- Use your own video clips as the background of a scene, cropped for each format, and cut between several shots in one scene.
 - Record your voice, in one file or one file per take.
 - Get a horizontal 16:9 video and a vertical 9:16 video with subtitles that highlight each word as it is said, and a true or false stamp and score if you want them.
 - Check the project before rendering. A video is only approved after the finished file is verified.
@@ -20,8 +21,8 @@ With this version you can:
 
 Not yet:
 
-- No video clips. Scenes are text cards or still images.
-- Images do not move, and there are no transitions between scenes.
+- Images do not move, and there are no transitions between scenes or shots.
+- The sound of a video clip is not used.
 - The text style is one for the whole video. It cannot change from scene to scene.
 - It does not write the script or make a voice.
 - It does not recognize speech. Word times are estimated unless you write them, so check the subtitles.
@@ -44,6 +45,8 @@ You need Node 22 or newer and FFmpeg with `libx264`; 9.1 is the tested version. 
 - Background music no longer covers the voice when a quiet song turns loud, in a pause or under the words: any second more than 3 dB over the level you asked for is turned down smoothly. When a song repeats, the silence at its start is skipped.
 
 - Add background music with `musica.wav`, `musica.m4a` or `musica.mp3` beside `escenas.json`, or pass `musica` to the API. It stays under the voice, rises in pauses of 1.5 s or more, repeats if it is short and fades out at the end. Adjust it with `audio.musica`.
+
+- A scene can use video clips as its background, and several shots one after another: `clip`, `inicio`, `velocidad`, `final`, `recorte`, `centro` and `planos` in the `imagen` module. Clips go in `clips/` or in the `clips` option and need FFmpeg; their sound is not used. HDR clips are rejected with `CLIP_HDR`. `ORDEN_SIN_VERIFICAR` is now one warning per output, with the total seconds.
 
 - The frame order check has its own rule for scenes with movement. The render report adds `orden`, with what was compared in each of those scenes, the parts where order could not be checked, and how long a freeze or delay could pass in each part. The command prints it, and `ORDEN_SIN_VERIFICAR` warns about those parts.
 
