@@ -1,9 +1,10 @@
 import { escribir, VISIBLE } from './texto.mjs'
 import { componer, tinta } from './rotulos.mjs'
+import { HACIA } from './fondo.mjs'
 
 // Lo que un formato dice de un plano pisa lo general. Otra foto u otro clip no
 // heredan el encuadre: era del primero.
-const ENCUADRE=['imagen','clip','modo','proteger','recorte','centro','inicio','velocidad','final']
+const ENCUADRE=['imagen','clip','modo','proteger','recorte','centro','inicio','velocidad','final','movimiento']
 function eleccion(p,formato) {
   const {vertical,horizontal,planos,titulo,lugar,placa,...general}=p
   const propia=p[formato]??{}
@@ -33,7 +34,9 @@ const encuadres={
   imagen:{type:'string',pattern:VISIBLE},clip:{type:'string',pattern:VISIBLE},modo:{enum:['entera','llena']},
   proteger:rectangulo,recorte:rectangulo,
   centro:{type:'object',additionalProperties:false,properties:{x:fraccion,y:fraccion}},
-  inicio:{type:'number',minimum:0},velocidad:{type:'number',minimum:0.1,maximum:4},final:{enum:['congelar']}
+  inicio:{type:'number',minimum:0},velocidad:{type:'number',minimum:0.1,maximum:4},final:{enum:['congelar']},
+  movimiento:{type:'object',additionalProperties:false,required:['tipo'],properties:{
+    tipo:{enum:['acercar','alejar',...Object.keys(HACIA)]},velocidad:{type:'number',minimum:1,maximum:10}}}
 }
 const propio={type:'object',additionalProperties:false,properties:encuadres}
 // Hace falta uno de estos. Ajv estricto pide nombrar el campo en cada rama.
@@ -48,8 +51,8 @@ export const imagen=Object.freeze({
   nombre:'imagen',version:1,dibujaCapas:true,ejemplo:{imagen:'foto'},
   fondo,
   imagen:(p,formato)=>fondo(p,formato).map(q=>q.imagen).filter(n=>n!==undefined),
-  // Un clip cambia cuadro a cuadro: su escena lleva el control de orden para movimiento.
-  mueve:(p,formato)=>fondo(p,formato).some(q=>q.clip!==undefined),
+  // Un clip, o una foto que se mueve, cambia cuadro a cuadro: su escena lleva el control de orden para movimiento.
+  mueve:(p,formato)=>fondo(p,formato).some(q=>q.clip!==undefined || q.movimiento),
   esquema:{type:'object',additionalProperties:false,anyOf:alguno('imagen','clip','planos'),
     properties:{
       ...encuadres,vertical:propio,horizontal:propio,planos:{type:'array',minItems:1,items:plano},

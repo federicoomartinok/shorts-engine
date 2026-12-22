@@ -6,7 +6,9 @@ export const catalogo = Object.freeze({
   REGION_FALTA:'modo "llena" crops the image. In {formato}, set proteger to the part that must stay visible.',
   REGION_INVALIDA:'The proteger region for {formato} must be inside the image and have a size. Use fractions: x + ancho and y + alto up to 1, ancho and alto above 0.',
   REGION_FUERA:'Only {porcentaje}% of the proteger region is inside the {formato} safe area. Use a smaller region{alternativa} or another image for {formato}.',
-  REGION_TAPADA:'The text covers the proteger region. Move or shorten the text, use a smaller region or another image for this format.',
+  REGION_TAPADA:'The text covers the proteger region. Move or shorten the text, use a smaller region{alternativa} or another image for this format.',
+  MOVIMIENTO_SIN_LLENA:'movimiento needs modo "llena" in {formato}. Set it, or move movimiento to the format that uses "llena".',
+  MOVIMIENTO_EN_CLIP:'movimiento only works with images. Remove it from this clip in {formato}.',
   IMAGEN_GRANDE:'Image is {ancho} × {alto}. Resize it to at most 64 megapixels.',
   CLIP_FALTA:'Clip missing.{alternativa} Add an MP4, MOV, M4V, WebM or MKV file with this name.',
   CLIP_REPETIDO:'Multiple files match: {archivos}. Keep only one.',
@@ -166,6 +168,7 @@ const camposEvento={subtitulos:'subtitulo','subtitulos/enfasis':'enfasis','vered
 const evento=d=>d.valor===undefined?d.campo:camposEvento[d.campo]+' '+d.valor
 const ubicar=(d,idioma='frase')=>(d.numero?idioma+' '+d.numero+', ':'')+d.segundo+' s ('+d.toma+' “'+d.comienzo+'”)'
 const pistas=(d,texto,idioma)=>d.lugares.length?' '+texto+d.lugares.map(l=>ubicar(l,idioma)).join(', ')+'.':''
+const sinMover=d=>d.movimiento?', menos velocidad, otro tipo':''
 const mensajes={
   IMAGEN_FALTA:d=>d.escena+' IMAGEN_FALTA '+d.imagen+(d.formato?' en '+d.formato:''),
   IMAGEN_REPETIDA:d=>d.escena+' IMAGEN_REPETIDA '+d.archivos,
@@ -174,7 +177,9 @@ const mensajes={
   REGION_FALTA:d=>d.salida+' '+d.escena+' REGION_FALTA '+d.imagen+' en '+d.formato+': modo "llena" recorta, marcá en proteger lo que tiene que verse',
   REGION_INVALIDA:d=>d.salida+' '+d.escena+' REGION_INVALIDA '+d.imagen+' en '+d.formato+': proteger va en fracciones de 0 a 1, dentro de la imagen y con tamaño',
   REGION_FUERA:d=>d.salida+' '+d.escena+' cuadro '+d.cuadro+' REGION_FUERA '+d.imagen+' en '+d.formato+': entra el '+d.porcentaje+
-    ' % de la región en la zona segura. Usá una región más chica'+(d.modo==='llena'?', modo "entera"':'')+' u otra imagen para '+d.formato,
+    ' % de la región en la zona segura. Usá una región más chica'+sinMover(d)+(d.modo==='llena'?', modo "entera"'+(d.movimiento?' sin movimiento':''):'')+' u otra imagen para '+d.formato,
+  MOVIMIENTO_SIN_LLENA:d=>d.salida+' '+d.escena+' MOVIMIENTO_SIN_LLENA '+d.imagen+' en '+d.formato+': movimiento necesita modo "llena". Ponelo o pasá movimiento al formato que usa "llena"',
+  MOVIMIENTO_EN_CLIP:d=>d.salida+' '+d.escena+' MOVIMIENTO_EN_CLIP '+d.clip+' en '+d.formato+': movimiento va solo en fotos. Sacalo de este clip',
   IMAGEN_GRANDE:d=>d.escena+' IMAGEN_GRANDE '+d.imagen,
   CLIP_FALTA:d=>d.escena+' CLIP_FALTA '+d.clip,
   CLIP_REPETIDO:d=>d.escena+' CLIP_REPETIDO '+d.archivos,
@@ -322,6 +327,8 @@ function guia(codigo,d) {
     valores.vozSeg=voz.toFixed(cifras)
     valores.escenaSeg=escena.toFixed(cifras)
   }
+  if (codigo.startsWith('REGION_')) valores.alternativa=(d.movimiento?', a lower velocidad, another tipo':'')+
+    (d.modo==='llena'?', modo "entera"'+(d.movimiento?' without movimiento':''):'')
   if (codigo==='IMAGEN_ORDEN') valores.parecido=d.corridos ? 'The picture is about '+d.corridos+' frames away from its place.' :
     'The picture matches frame '+d.j+' as well as or better than its reference.'
   if (codigo==='ORDEN_SIN_VERIFICAR') valores.dudas=(d.total===undefined?'':'Frame order was not fully checked for '+d.total.toFixed(2)+
@@ -329,7 +336,6 @@ function guia(codigo,d) {
     'The image changes too little to check frame order','The image could freeze or run late unnoticed')
   if (codigo==='IMAGEN_DETALLE') valores.arreglo=d.movimiento ?
     'Try another velocidad, another tipo of movimiento or another image.' : 'Check the picture and render again.'
-  if (codigo==='REGION_FUERA') valores.alternativa=d.modo==='llena'?', modo "entera"':''
   if (codigo==='IMAGEN_FALTA') valores.destino=d.formato?' for '+d.formato:''
   if (codigo==='CLIP_FALTA') valores.alternativa=d.archivos?' Convert '+d.archivos+' to MP4 or WebM.':''
   if (codigo==='IMAGEN_FALTA') valores.alternativa=d.archivos?' Convert '+d.archivos+' to JPEG, PNG or WebP.':''
@@ -397,14 +403,14 @@ export function esquema(e,mensaje,datos) {
   return diagnostico(codigo,info,mensaje)
 }
 
-export const deAjuste = e=>propios.has(e) && ['IMAGEN_CHICA','CLIP_CHICO','CLIP_CORTO','PLANOS_DESORDENADOS','RECORTE_INVALIDO','REGION_FALTA','REGION_INVALIDA','REGION_FUERA','REGION_TAPADA',
+export const deAjuste = e=>propios.has(e) && ['IMAGEN_CHICA','CLIP_CHICO','CLIP_CORTO','PLANOS_DESORDENADOS','RECORTE_INVALIDO','REGION_FALTA','REGION_INVALIDA','REGION_FUERA','REGION_TAPADA','MOVIMIENTO_SIN_LLENA','MOVIMIENTO_EN_CLIP',
   'TEXTO_CHICO','BLOQUE_NO_ENTRA','TEXTO_DESBORDA'].includes(e.codigo)
 
 export function errorTexto(l,e,id,f,codigo,d={}) {
   const detalle={
     TEXTO_CHICO:' '+d.size+' px, mínimo '+d.minimo,
     BLOQUE_NO_ENTRA:' '+d.lineas+' renglones, máximo '+d.maximo,
-    REGION_TAPADA:' tapa la región de proteger. Mové o acortá el texto, achicá la región o usá otra imagen para '+l.formato,
+    REGION_TAPADA:' tapa la región de proteger. Mové o acortá el texto, achicá la región'+sinMover(d)+' o usá otra imagen para '+l.formato,
     TEXTO_SIN_DECLARAR:' "'+d.texto+'"',
     ESCALA_DESPAREJA:' '+d.sx+' por '+d.sy,
     TEXTO_NO_SE_VE:' cambia el '+d.porcentaje+' % de su tinta'
