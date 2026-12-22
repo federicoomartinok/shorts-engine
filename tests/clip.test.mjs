@@ -167,3 +167,27 @@ test('lo que se le pide a FFmpeg para un tramo',()=>{
   assert.deepEqual(args.slice(-5),['-frames:v','45','-f','rawvideo','-'])
   assert.ok(args.includes('-an'))
 })
+
+test('el golpe agranda el plano al entrar y lo deja en su tamaño en 0,3 s',async t=>{
+  const {agrandado,GOLPE}=await import('../src/fondo.mjs')
+  const p={transicion:'golpe',desde:100}
+  assert.equal(agrandado(p,100,30),1+GOLPE.escala)
+  const serie=Array.from({length:12},(_,k)=>agrandado(p,100+k,30))
+  // Baja siempre, rápido al principio, y desde el noveno cuadro ya no hay nada.
+  for (let k=1;k<9;k++) assert.ok(serie[k]<serie[k-1] && serie[k]>1,String(serie))
+  assert.ok(serie[0]-serie[1]>serie[7]-serie[8])
+  assert.deepEqual(serie.slice(9),[1,1,1])
+  assert.equal(agrandado({desde:100},100,30),1)
+  // En pantalla: con el clip a pantalla llena, la mitad azul empieza en el centro. Agrandado
+  // desde el centro, un punto a la izquierda del centro sigue gris y los bordes no quedan vacíos.
+  const planos=[{clip:'rampa',modo:'llena'},{clip:'rampa',inicio:0.4,modo:'llena',transicion:'golpe'}]
+  const [linea]=await revisar({planos})
+  const corte=linea.escenas[0].parametros.planos && tramos(planos,linea.escenas[0]).lista[1].desde
+  assert.equal(cuadroDe(await mirar(t,linea,corte)),10)
+  assert.equal((await mirar(t,linea,corte,0,0))[3],255)
+  // El borde entre las mitades no se mueve: el golpe agranda desde el centro.
+  assert.deepEqual([azul(await mirar(t,linea,corte,940,540)),azul(await mirar(t,linea,corte,980,540))],[false,true])
+  // Una marca fuera del centro sí se corre: se compara el cuadro del golpe con uno ya quieto.
+  const quieto=await mirar(t,linea,corte+10,300,540), golpe=await mirar(t,linea,corte,300,540)
+  assert.equal(cuadroDe(quieto)-cuadroDe(golpe),10)
+})
