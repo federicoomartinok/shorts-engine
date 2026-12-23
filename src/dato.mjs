@@ -15,8 +15,7 @@ export function cifra(n,decimales,idioma='es') {
 }
 
 // Lo que muestra el número en cada tramo de la cuenta. El último es el final.
-function cuenta({valor,prefijo='',sufijo='',decimales=0,countUp=true},e,desde,{fps,idioma}) {
-  if (!countUp) return [{texto:prefijo+cifra(valor,decimales,idioma)+sufijo,desde,hasta:e.fin}]
+function cuenta({valor,prefijo='',sufijo='',decimales=0},e,desde,{fps,idioma}) {
   const cuadros=Math.max(1,Math.round(Math.min(CUENTA*fps,(e.fin-desde)/2)))
   const tramos=[]
   for (let i=0;i<=cuadros;i++) {
@@ -43,7 +42,7 @@ function componer(p,zona,rec) {
     numeros=tramos.map((t,i)=>m.texto(i===tramos.length-1?'numero':'numero-'+i,t.texto,{...grande,nominal:size,minimo:size,maximo:1,
       desde:t.desde,hasta:t.hasta,cx:m.x+(final-rec.medir(t.texto,size).width)/2}))
   } else numeros=[m.texto('valor',valor,grande)]
-  const filas=[{textos:[m.texto('etiqueta',m.mayusculas(etiqueta),{...comun,nominal:medida.etiqueta})]},{textos:m.entrar(numeros,en),antes:linea.estilo?.captions ? 30 : 16}]
+  const filas=[{textos:[m.texto('etiqueta',m.mayusculas(etiqueta),{...comun,nominal:medida.etiqueta})]},{textos:m.entrar(numeros,en),antes:16}]
   if (detalle!==undefined) filas.push({textos:[m.texto('detalle',detalle,{...comun,nominal:medida.detalle})],antes:18})
   return m.cerrar(filas,lugar)
 }
@@ -67,7 +66,7 @@ export const dato=conCredito({
   esquema:{type:'object',additionalProperties:false,required:['etiqueta','valor'],anyOf:algunFondo,
     dependentSchemas:{prefijo:conNumero,sufijo:conNumero,decimales:conNumero},properties:{
     ...foto,etiqueta:texto,valor:{anyOf:[numero,texto]},detalle:texto,
-    prefijo:suelto,sufijo:suelto,countUp:{type:'boolean'},decimales:{type:'integer',minimum:0,maximum:3},
+    prefijo:suelto,sufijo:suelto,decimales:{type:'integer',minimum:0,maximum:3},
     lugar:{enum:['arriba','centro','abajo']},en:{ancla:true}
   }},
   componer:Object.freeze({horizontal:componer,vertical:componer})

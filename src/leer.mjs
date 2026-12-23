@@ -30,7 +30,7 @@ const enfasis = {type:'array',items:texto}
 const renglones = {type:'integer',minimum:1,maximum:4}
 const bloque = objeto({texto,inicio:entero,fin:entero})
 const subtitulos = {anyOf:[
-  objeto({palabras:{type:'integer',minimum:1,maximum:20},renglones,pausa:entero,enfasis,skip:{type:'array',items:texto}},['palabras']),
+  objeto({palabras:{type:'integer',minimum:1,maximum:20},renglones,pausa:entero,enfasis},['palabras']),
   objeto({bloques:{type:'array',minItems:1,items:bloque},renglones,enfasis},['bloques'])
 ]}
 const nombreToma = {type:'string',pattern:'^[a-z0-9]+(?:-[a-z0-9]+)*$'}
@@ -43,15 +43,13 @@ const escena = anims => objeto({
 },['id','anim','voz','parametros'])
 const color = {type:'string',pattern:'^#[0-9a-fA-F]{6}$'}
 const estilo = objeto({letra:texto,tamano:{enum:Object.keys(TAMANOS)},lugar:{enum:LUGARES},entrada:{enum:ENTRADAS},resaltar:{type:'boolean'},
-  // Prototipo: subtítulos en una altura fija para todo el video.
-  captions:objeto({y:{type:'number',minimum:0,maximum:1},size:entero,maxChars:entero}),
   colores:objeto(Object.fromEntries(Object.keys(COLORES).map(k=>[k,color])),[])},[])
 const musica = objeto(Object.fromEntries(Object.entries(RANGO_MUSICA).map(([k,rango])=>[k,{type:'number',...rango}])),[])
 // El guion admite en anim los nombres del registro con el que se lo lee.
 const guiones = new WeakMap()
 function guionDe(modulos) {
   if (!guiones.has(modulos)) guiones.set(modulos,ajv.compile(objeto({
-    version:{const:1}, fps:{enum:FPS}, idioma:{enum:['es','en']}, estilo, header:texto,
+    version:{const:1}, fps:{enum:FPS}, idioma:{enum:['es','en']}, estilo,
     audio:objeto({lufs:{type:'number',minimum:RANGO_LUFS.minimo,maximum:RANGO_LUFS.maximo},musica},[]),
     salidas:{type:'array',minItems:1,items:salida},
     total:entero, escenas:{type:'array',minItems:1,items:escena(Object.keys(modulos))}

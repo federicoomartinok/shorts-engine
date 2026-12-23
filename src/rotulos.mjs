@@ -52,7 +52,7 @@ function mezclar(uno,otro,parte) {
 export function marco(p,zona,rec) {
   const {linea,escena:e,fps,parametros:{fuente}}=p
   const {formato}=linea, vertical=formato==='vertical', piso=FORMATOS[formato].minimo
-  const {colores,escala,lugar:lugarSubtitulos,entrada:modo='golpe',captions}=estiloDe(linea)
+  const {colores,escala,lugar:lugarSubtitulos,entrada:modo='golpe'}=estiloDe(linea)
   const medida={...MEDIDAS[formato]}
   for (const k of ['titulo','subtitulo']) medida[k]=Math.round(medida[k]*escala)
   const x=Math.round((zona.x0+zona.x1)/2), ancho=2*Math.min(x-zona.x0,zona.x1-x)
@@ -135,12 +135,6 @@ export function marco(p,zona,rec) {
     if (!vertical) for (const r of t.renglones) r.x=zona.x1-Math.ceil(rec.anchoDe(r.texto,t.size)/2)-t.borde
     return t
   })
-  // Prototipo: el título chico, igual en todas las escenas.
-  if (linea.header) {
-    const t=texto('header',mayusculas(linea.header),{nominal:60,maximo:1})
-    mover(t,zona.y0-alto(t).c)
-    marcas.push(t)
-  }
   const inicio=Math.max(zona.y0,...marcas.map(t=>alto(t).d+AIRE))
 
   const credito=[]
@@ -149,7 +143,7 @@ export function marco(p,zona,rec) {
   const {credito:chico}=FORMATOS[formato]
   let fin=zona.y1-Math.ceil(chico*1.3)
   if (fuente!==undefined) {
-    const t=texto('fuente',fuente,{nominal:chico,minimo:Math.min(piso,chico),color:mezclar(colores.texto,colores.contorno,0.83)})
+    const t=texto('fuente',fuente,{nominal:chico,minimo:Math.min(piso,chico),color:mezclar(colores.texto,colores.contorno,0.72)})
     mover(t,zona.y1-alto(t).d)
     fin=Math.min(fin,alto(t).c)
     credito.push(t)
@@ -182,17 +176,13 @@ export function marco(p,zona,rec) {
   // no la de cada palabra. El borde de arriba del más alto queda en 0.
   function subtitulos() {
     const textos=e.subtitulos.map((s,i)=>{
-      const t=texto('subtitulo-'+i,s.texto,{nominal:captions?.size??medida.subtitulo,maximo:captions ? 1 : s.renglones??2,partirSiempre:true,
+      const t=texto('subtitulo-'+i,s.texto,{nominal:medida.subtitulo,maximo:s.renglones??2,partirSiempre:true,
         desde:s.inicio,hasta:s.fin,dy:entrada(e,fps,s.inicio,ENTRADA.subtitulo,16)})
       const equis=rec.medir('x',t.size).actualBoundingBoxAscent
       mover(t,-Math.round((t.renglones[0].y-equis+t.renglones.at(-1).y)/2))
       return resaltar(t,(s.enfasis??[]).map(v=>({palabra:v.palabra,desde:v.inicio,hasta:v.fin})))
     })
     if (!textos.length) return {textos,alto:0}
-    if (captions) {
-      for (const t of textos) mover(t,Math.round(captions.y*FORMATOS[formato].alto))
-      return {textos,alto:0,fijo:unir(textos.map(t=>tinta(t,e,rec)))}
-    }
     const {c,d}=unir(textos.map(t=>tinta(t,e,rec)))
     for (const t of textos) mover(t,-c)
     return {textos,alto:d-c}
@@ -211,9 +201,9 @@ export function marco(p,zona,rec) {
   // región protegida. Si nada alcanza, queda el primer intento y el chequeo avisa.
   function cerrar(filas=[],lugar) {
     const bloque=apilar(filas), abajo=subtitulos()
-    const lugares={arriba:vertical && !captions ? limites(inicio+Math.round(0.05*(limite-inicio)),bloque.alto) : inicio,
+    const lugares={arriba:vertical ? limites(inicio+Math.round(0.05*(limite-inicio)),bloque.alto) : inicio,
       medio:Math.round((inicio+limite-bloque.alto)/2),
-      centro:Math.round((zona.y0+zona.y1-bloque.alto)/2),abajo:(captions ? fin : limite)-bloque.alto}
+      centro:Math.round((zona.y0+zona.y1-bloque.alto)/2),abajo:limite-bloque.alto}
     const armar=(b,s)=>[...marcas,...correr(bloque.textos,b),...correr(abajo.textos,s),...sellos,...credito]
     // Todo el lugar por el que pasa la región en cada plano, con sus cuadros. Un
     // movimiento va siempre para el mismo lado: alcanza con las puntas.
@@ -233,26 +223,19 @@ export function marco(p,zona,rec) {
     }
     // Los lugares libres para los subtítulos, del más cercano al que les toca.
     function libres(b,extra) {
-      if (abajo.fijo) {
-        const cerca=(p,q)=>choca({...p,c:p.c-SEPARACION,d:p.d+SEPARACION},q)
-        const juntos=correr(bloque.textos,b).some(t=>abajo.textos.some(s=>t.desde<s.hasta && t.hasta>s.desde && cerca(cajaDe(t),cajaDe(s))))
-        return juntos ? [] : [0]
-      }
       const ocupado=[...correr(bloque.textos,b),...sellos].map(cajaDe)
       const libre=c=>c>=inicio && c+abajo.alto<=fin && !ocupado.some(r=>c<r.d+SEPARACION && c+abajo.alto>r.c-SEPARACION)
       return [quiere,...[...ocupado,...extra].flatMap(r=>bordes(r,abajo.alto))].filter(libre)
         .sort((p,q)=>Math.abs(p-quiere)-Math.abs(q-quiere))
     }
     if (lugar==='conjunto') return centrar()
-    const primero=lugares[lugar??'arriba'], base=armar(primero,captions ? 0 : libres(primero,[])[0]??quiere)
+    const primero=lugares[lugar??'arriba'], base=armar(primero,libres(primero,[])[0]??quiere)
     const region=regiones(base)
     if (!region.length) return base
-    // El bloque solo se acomoda por las regiones que se ven a la vez que él.
-    const suyas=region.filter(r=>bloque.textos.some(t=>t.desde<r.hasta && t.hasta>r.desde))
     const bloques=lugar!==undefined || !bloque.alto ? [primero] :
-      [primero,...suyas.flatMap(r=>bordes(r,bloque.alto)),lugares.centro,lugares.abajo]
+      [primero,...region.flatMap(r=>bordes(r,bloque.alto)),lugares.centro,lugares.abajo]
         .filter(c=>c>=inicio && c+bloque.alto<=fin)
-    for (const b of bloques) for (const s of abajo.alto || abajo.fijo ? libres(b,region) : [0]) {
+    for (const b of bloques) for (const s of abajo.alto ? libres(b,region) : [0]) {
       const textos=armar(b,s), protegidas=regiones(textos)
       if (!textos.some(t=>protegidas.some(r=>tapa(t,r)))) return textos
     }
@@ -280,9 +263,9 @@ export function titular(m,id,contenido,trozo,tiempos) {
 }
 
 export function componer(p,zona,rec) {
-  const {escena:e,fps,parametros:{titulo,destacado,lugar,titleEnd:hasta=e.fin,titleSize}}=p
+  const {escena:e,fps,parametros:{titulo,destacado,lugar}}=p
   const m=marco(p,zona,rec)
-  return m.cerrar(titulo ? [{textos:[titular(m,'titulo',titulo,destacado,{dy:entrada(e,fps,e.inicio),hasta,...(titleSize && {nominal:titleSize})})]}] : [],lugar)
+  return m.cerrar(titulo ? [{textos:[titular(m,'titulo',titulo,destacado,{dy:entrada(e,fps,e.inicio)})]}] : [],lugar)
 }
 
 componer.campos={titulo:'titulo',fuente:'fuente',subtitulos:true}

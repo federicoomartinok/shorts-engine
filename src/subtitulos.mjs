@@ -29,7 +29,7 @@ const BREVE = 28800
 
 // Costo mínimo de cada sufijo en décimas. En empate gana el primer
 // bloque más largo y se aplica el mismo criterio al resto.
-function repartir(tramo,maximo,grupos,letras=Infinity) {
+function repartir(tramo,maximo,grupos) {
   const n=tramo.length
   const signos=tramo.map(p=>/\p{P}$/u.test(p.palabra.trimEnd()))
   const cortes=tramo.map(({palabra},i)=>{
@@ -45,8 +45,7 @@ function repartir(tramo,maximo,grupos,letras=Infinity) {
       const solo=i===j && n>1 ? 3 : 0
       const breve=n>j-i+1 && (tramo[j+1]?.inicio??tramo[j].fin)-tramo[i].inicio<BREVE ? 12 : 0
       const total=10+solo+breve+interior+cortes[j]+costo[j+1]
-      const largo=tramo.slice(i,j+1).map(p=>p.palabra).join(' ').length
-      if (total<=costo[i] && (j===i || largo<=letras)) {
+      if (total<=costo[i]) {
         costo[i]=total
         siguiente[i]=j+1
       }
@@ -56,14 +55,14 @@ function repartir(tramo,maximo,grupos,letras=Infinity) {
   for (let i=0;i<n;i=siguiente[i]) grupos.push(tramo.slice(i,siguiente[i]))
 }
 
-export function agrupar(palabras,{palabras:maximo,pausa=PAUSA,maxChars}) {
+export function agrupar(palabras,{palabras:maximo,pausa=PAUSA}) {
   if (maximo===1) return palabras.map(p=>[p])
   const grupos = []
   let inicio=0
   for (let i=1;i<=palabras.length;i++) {
     const p=palabras[i], anterior=palabras[i-1]
     if (p && p.toma===anterior.toma && p.inicio-anterior.fin<pausa) continue
-    repartir(palabras.slice(inicio,i),maximo,grupos,maxChars)
+    repartir(palabras.slice(inicio,i),maximo,grupos)
     inicio=i
   }
   return grupos
@@ -109,25 +108,11 @@ export function automaticos(juntas,resaltar=true) {
   })
 }
 
-// Prototipo: saca de los subtítulos las frases que ya muestra otro texto. En cortes
-// quedan los instantes en que empiezan.
-export function callar(dichas,frases=[],cortes=[]) {
-  const fuera = new Set()
-  for (const frase of frases) {
-    const busca = separar(frase).map(clave)
-    const i = dichas.findIndex((_,i)=>busca.every((q,k)=>dichas[i+k] && clave(dichas[i+k].palabra)===q))
-    if (i<0) throw Error('skip: no encuentro «'+frase+'»')
-    busca.forEach((_,k)=>fuera.add(i+k))
-    cortes.push(dichas[i].inicio)
-  }
-  return dichas.filter((_,i)=>!fuera.has(i))
-}
-
 // Los bloques de una escena, en muestras desde su comienzo. dichas son las
 // palabras de la toma que entran en la escena. Sin configuración, cada palabra
 // es un bloque. Sin enfasis escrito, y con resaltar, se destaca cada palabra
 // mientras se dice, si se sabe cuándo.
-export function bloquear(escena,dichas,errores,avisos,resaltar=true,maxChars) {
+export function bloquear(escena,dichas,errores,avisos,resaltar=true) {
   const config = escena.subtitulos
   if (!config) return dichas.map(p=>({texto:p.palabra,inicio:p.inicio,fin:p.fin}))
   const {id} = escena
@@ -164,7 +149,7 @@ export function bloquear(escena,dichas,errores,avisos,resaltar=true,maxChars) {
           return sabido ? d : {palabra:d.palabra,entrada:d.entrada}
         })}
     })
-  } else bloques = agrupar(dichas,{...config,maxChars}).map(g=>
+  } else bloques = agrupar(dichas,config).map(g=>
     ({inicio:g[0].inicio,fin:g.at(-1).fin,palabras:g.flatMap(partes)}))
   const seguir = resaltar && !config.enfasis
   const lista = bloques.map(b=>({
