@@ -236,6 +236,41 @@ test('each shot moves on its own, for as long as it lasts',async t=>{
     ({errores:[e]})=>e.codigo==='REGION_FUERA' && e.cuadro===30+sale)
 })
 
+test('the zoom punch goes on top of the movement, without a jump or an empty edge',async t=>{
+  const {foto,revisar}=proyecto(t), CORTE=15, FIN=9
+  const antes=foto('antes',1920,1920,[900,900,120,120])
+  for (const [formato,[W,H]] of Object.entries(MEDIDAS)) for (const tipo of ['acercar','alejar','derecha','abajo']) {
+    // Off center, to notice a punch from any other point.
+    const p={...foto('foto',2880,2880,[1290,1190,600,800]),movimiento:{tipo,velocidad:10}}
+    const [con,sin]=await Promise.all([{...p,transicion:'golpe'},p].map(async x=>{
+      const [l]=await revisar({planos:[antes,{...x,en:CORTE/FPS}]},de(formato,libre),45), d=dibujante(l)
+      return async(f,...zona)=>{
+        await d.preparar(l.escenas[0],f)
+        d.dibujar(f)
+        return Buffer.from(d.ctx.getImageData(...zona).data)
+      }
+    }))
+    // Length and center of the region on each axis, through the center of the frame.
+    const lugar=async(ver,f)=>[medir(await ver(f,0,H/2,W,1)),medir(await ver(f,W/2,0,1,H))]
+    for (const n of [...Array(FIN+1).keys(),29]) {
+      const f=CORTE+n, que=formato+' '+tipo+', frame '+n, k=n<FIN ? 1+.08*(1-n/FIN)**3 : 1
+      if (n<=FIN) {
+        // 8% larger at first, around the center of the frame, from where the movement is by then.
+        const [a,b]=[await lugar(con,f),await lugar(sin,f)]
+        // Sampling the edges moves a length up to half a pixel; the punch adds more than 30.
+        for (const [i,medio] of [W/2,H/2].entries()) {
+          assert.ok(Math.abs(a[i].largo-b[i].largo*k)<.6,que+' length '+a[i].largo+' '+b[i].largo*k)
+          assert.ok(Math.abs(a[i].centro-medio-(b[i].centro-medio)*k)<.21,que+' center')
+        }
+      }
+      // From the end of the punch on, it is the movement alone.
+      if (n===FIN || n===29) assert.ok((await con(f,0,0,W,H)).equals(await sin(f,0,0,W,H)),que)
+      for (const zona of [[0,0,W,1],[0,H-1,W,1],[0,0,1,H],[W-1,0,1,H]])
+        assert.ok((await con(f,...zona)).every((v,i)=>v===(i%4===3 ? 255 : 204)),que+' edge '+zona)
+    }
+  }
+})
+
 test('centro stays still in a zoom, and recorte moves like the image it leaves',async t=>{
   const {foto,revisar,imagenes}=proyecto(t), lista=de('horizontal',libre)
   const mitad=[1200,810,240,200], {proteger,...libreDe}=foto('foto',2880,1620,mitad)

@@ -432,3 +432,34 @@ test(foto+' a 50 fps: el informe cuenta el congelado de tres cuadros que puede p
   t.diagnostic(JSON.stringify({pasa,tramo,escapan:o.escapan}))
   assert.equal(tramo?.escapan,3)
 })
+
+// Dos fotos con corte y golpe: la escena cambia cuadro a cuadro durante 0,3 s.
+test('horizontal a 30 fps: una escena de fotos con golpe se renderiza y se aprueba',async t=>{
+  mkdirSync('build',{recursive:true})
+  const raiz=mkdtempSync('build/golpe-')
+  t.after(()=>rmSync(raiz,{recursive:true,force:true}))
+  const {ancho,alto}=FORMATOS.horizontal
+  writeFileSync(raiz+'/a.png',pintada('detalle',ancho,alto).encodeSync('png'))
+  writeFileSync(raiz+'/b.png',pintada('degradado',ancho,alto).encodeSync('png'))
+  const foto=imagen=>({imagen,modo:'llena',centro:{x:0.5,y:0.5},transicion:'golpe'})
+  const [l]=await chequear({version:1,fps:30,total:0,salidas:[salidaDe('horizontal')],escenas:[
+    {id:'fotos',anim:'imagen',voz:[],ventana:96000,parametros:{planos:[foto('a'),foto('b')]}}
+  ]},{imagenes:{a:raiz+'/a.png',b:raiz+'/b.png'},palabras:{}})
+  const dir=raiz+'/bueno'
+  mkdirSync(dir)
+  await componer(l,dir,{})
+  // Sin clips la escena no lleva el control de movimiento: la aprueba el de las quietas.
+  assert.equal(l.escenas[0].movimiento,undefined)
+  const {orden}=await verificar(dir+'/salida.part.mp4')
+  assert.deepEqual(orden,[])
+  // Sin el golpe en el primer plano, el video no es el que se compuso: se rechaza.
+  const quieto=raiz+'/quieto'
+  mkdirSync(quieto)
+  await componer({...l,escenas:l.escenas.map(e=>({...e,parametros:{planos:[{...foto('a'),transicion:undefined},foto('b')]}}))},quieto,{})
+  const vista=[]
+  await vistas(quieto+'/salida.part.mp4','horizontal',b=>vista.push(Buffer.from(b)))
+  const referencia=lector(dir+'/firmas.bin'), firmas=vista.map(()=>referencia.siguiente())
+  referencia.cerrar()
+  // Con el control de las escenas quietas, que es el que le toca a una escena solo de fotos.
+  assert.throws(()=>revisar(firmas,vista,[],30,ancho/8),e=>{ t.diagnostic(e.message); return /^IMAGEN_(ORDEN|DETALLE)$/.test(e.codigo) })
+})

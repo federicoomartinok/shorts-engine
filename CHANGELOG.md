@@ -11,6 +11,7 @@ With this version you can:
 - Write a short script (`escenas.json`) with text cards or your own photos and drawings.
 - Move a photo slowly while it is on screen: zoom in, zoom out or travel across it.
 - Use your own video clips as the background of a scene, cropped for each format, and cut between several shots in one scene.
+- Mark a cut with a short zoom punch on the incoming shot.
 - Record your voice, in one file or one file per take.
 - Get a horizontal 16:9 video and a vertical 9:16 video with subtitles, and a true or false stamp and score if you want them.
 - Check the project before rendering. A video is only approved after the finished file is verified.
@@ -19,7 +20,7 @@ With this version you can:
 
 Not yet:
 
-- There are no transitions between scenes or shots.
+- The only transition is the zoom punch. There are no crossfades or wipes.
 - The sound of a video clip is not used.
 - Text has one look (one font and one set of colors) that you cannot change.
 - It does not write the script or make a voice.
@@ -35,6 +36,8 @@ You need Node 22 or newer and FFmpeg with `libx264`; 9.1 is the tested version. 
 ### All changes
 
 - An image with `"modo": "llena"` can zoom in, zoom out or travel with `movimiento`, also as one of the `planos`. New codes `MOVIMIENTO_SIN_LLENA` and `MOVIMIENTO_EN_CLIP`.
+- `"transicion": "golpe"` on a shot starts it slightly enlarged and settles it in 0.3 s: a hard cut with a short zoom punch.
+
 - Background music no longer covers the voice when a quiet song turns loud, in a pause or under the words: any second more than 3 dB over the level you asked for is turned down smoothly. When a song repeats, the silence at its start is skipped.
 
 - Add background music with `musica.wav`, `musica.m4a` or `musica.mp3` beside `escenas.json`, or pass `musica` to the API. It stays under the voice, rises in pauses of 1.5 s or more, repeats if it is short and fades out at the end. Adjust it with `audio.musica`.

@@ -1,9 +1,11 @@
 import { escribir, VISIBLE } from './texto.mjs'
 import { componer, tinta } from './rotulos.mjs'
-import { HACIA } from './fondo.mjs'
+
+// Hacia dónde va la vista en cada recorrido.
+export const HACIA={izquierda:[-1,0],derecha:[1,0],arriba:[0,-1],abajo:[0,1]}
 
 // Lo que un formato dice de un plano pisa lo general. Otra foto u otro clip no
-// heredan el encuadre: era del primero.
+// heredan el encuadre: era del primero. La transición es del corte y se queda.
 const ENCUADRE=['imagen','clip','modo','proteger','recorte','centro','inicio','velocidad','final','movimiento']
 function eleccion(p,formato) {
   const {vertical,horizontal,planos,titulo,lugar,placa,...general}=p
@@ -36,7 +38,8 @@ const encuadres={
   centro:{type:'object',additionalProperties:false,properties:{x:fraccion,y:fraccion}},
   inicio:{type:'number',minimum:0},velocidad:{type:'number',minimum:0.1,maximum:4},final:{enum:['congelar']},
   movimiento:{type:'object',additionalProperties:false,required:['tipo'],properties:{
-    tipo:{enum:['acercar','alejar',...Object.keys(HACIA)]},velocidad:{type:'number',minimum:1,maximum:10}}}
+    tipo:{enum:['acercar','alejar',...Object.keys(HACIA)]},velocidad:{type:'number',minimum:1,maximum:10}}},
+  transicion:{enum:['golpe']}
 }
 const propio={type:'object',additionalProperties:false,properties:encuadres}
 // Hace falta uno de estos. Ajv estricto pide nombrar el campo en cada rama.

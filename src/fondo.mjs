@@ -5,6 +5,7 @@ import { colores, FORMATOS } from './formatos.mjs'
 import { diagnostico } from './errores.mjs'
 import { abrirImagen } from './imagenes.mjs'
 import { abrir } from './clip.mjs'
+import { HACIA } from './imagen.mjs'
 
 // Sin los restos de la cuenta, tocar un borde no es pasarse.
 const px=v=>Math.round(v*1e6)/1e6
@@ -30,9 +31,6 @@ function parte(fuente,recorte=ENTERO) {
   const x=Math.round(fuente.ancho*recorte.x), y=Math.round(fuente.alto*recorte.y)
   return {x,y,w:Math.max(1,Math.round(fuente.ancho*recorte.ancho)),h:Math.max(1,Math.round(fuente.alto*recorte.alto))}
 }
-
-// Hacia dónde va la vista en cada recorrido.
-export const HACIA={izquierda:[-1,0],derecha:[1,0],arriba:[0,-1],abajo:[0,1]}
 
 // Dónde cae la fuente en el cuadro y dónde la región, en píxeles. Es la única
 // cuenta: la usan el dibujo y el chequeo. franjas da los lugares libres de texto.
@@ -131,6 +129,14 @@ function achicar(foto,ancho,{x,y,w,h}={x:0,y:0,w:foto.width,h:foto.height}) {
   return k===1 ? lienzo : achicar(lienzo,ancho)
 }
 
+// El golpe de entrada: el plano llega un poco agrandado y vuelve a su tamaño,
+// rápido al principio. Corte seco, sin mezclar con el plano anterior.
+export const GOLPE={escala:0.08,segundos:0.3}
+export function agrandado(p,f,fps) {
+  const n=Math.round(GOLPE.segundos*fps), k=f-p.desde
+  return p.transicion==='golpe' && k<n ? 1+GOLPE.escala*(1-k/n)**3 : 1
+}
+
 const fuenteDe=(linea,p)=>p.clip!==undefined ? linea.clips?.[p.clip] : linea.imagenes?.[p.imagen]
 
 // Los segundos de clip que usa un plano de n cuadros.
@@ -154,10 +160,14 @@ export function ajuste(linea,e,planos,franjas) {
     else if (p.movimiento && p.modo!=='llena') problemas.push(diagnostico('MOVIMIENTO_SIN_LLENA',datos))
     if (p.recorte && !valida(p.recorte)) problemas.push(diagnostico('RECORTE_INVALIDO',datos))
     if (p.clip!==undefined) {
-      // Con el final congelado alcanza con que el plano empiece donde hay imagen.
-      const hace=usa(p,p.final==='congelar' ? 0 : p.hasta-p.desde-1,fps)
-      if (hace>(p.final==='congelar' ? fuente.ultimo : fuente.duracion)) problemas.push(diagnostico('CLIP_CORTO',{...datos,
-        segundos:hace.toFixed(2),duracion:fuente.duracion.toFixed(2)}))
+      // El plano tiene que empezar a más tardar en el último cuadro. Con el final
+      // congelado alcanza con eso.
+      const tarde=(p.inicio??0)>fuente.ultimo
+      const hace=usa(p,tarde || p.final==='congelar' ? 0 : p.hasta-p.desde-1,fps)
+      // Para abajo, así el inicio que se aconseja pasa.
+      const ultimo=(Math.floor(fuente.ultimo*100)/100).toFixed(2)
+      if (tarde || p.final!=='congelar' && hace>fuente.duracion) problemas.push(diagnostico('CLIP_CORTO',{...datos,
+        segundos:hace.toFixed(2),duracion:fuente.duracion.toFixed(2),...(tarde && {ultimo})}))
     }
   }
   return problemas
@@ -214,6 +224,18 @@ export function crear(linea,e,planos,franjas) {
   function dibujar(ctx,f) {
     const s=en(f)
     if (!s) return
+    const k=agrandado(s.p,f,linea.fps)
+    if (k===1) return poner(ctx,s,f)
+    ctx.save()
+    ctx.imageSmoothingQuality='high'
+    ctx.translate(w/2,h/2)
+    ctx.scale(k,k)
+    ctx.translate(-w/2,-h/2)
+    poner(ctx,s,f)
+    ctx.restore()
+  }
+
+  function poner(ctx,s,f) {
     if (s.lugar.en) {
       if (!s.foto) return
       const {corte,escala}=s.lugar, {x,y,ancho,alto}=s.lugar.en(f)
