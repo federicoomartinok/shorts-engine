@@ -196,7 +196,7 @@ test('marcador, título, sello y dos líneas de subtítulos',async t=>{
   foto('foto',1080,1080,'white')
   for (const l of await revisar(['foto'],{}, {veredicto:{valor:'CIERTO',en:0}})) {
     const [e]=l.escenas, vertical=l.formato==='vertical', rec=recursos(l.fuente)
-    e.parametros.titulo='Una casa azul '.repeat(vertical?2:4).trim()
+    e.parametros.titulo='Una casa azul '.repeat(vertical?4:6).trim()
     const texto='Una casa azul '.repeat(vertical?3:6).trim()
     e.subtitulos=[{texto,inicio:0,fin:2,renglones:2,enfasis:[{palabra:0,inicio:0,fin:1}]}]
     await validar(l)

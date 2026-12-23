@@ -5,14 +5,22 @@ import { diagnostico } from './errores.mjs'
 
 // Tamaño de partida de cada texto, en píxeles. Si no entra, se achica.
 const MEDIDAS = {
-  vertical:{titulo:172,subtitulo:112,marcador:48,etiqueta:56,valor:330,detalle:76,sello:84,centro:0.52},
-  horizontal:{titulo:150,subtitulo:100,marcador:40,etiqueta:46,valor:260,detalle:60,sello:64}
+  vertical:{titulo:172,portada:104,subtitulo:88,marcador:48,etiqueta:56,valor:330,detalle:76,sello:84},
+  horizontal:{titulo:150,portada:92,subtitulo:80,marcador:40,etiqueta:46,valor:260,detalle:60,sello:64}
+}
+// La altura del centro de los subtítulos, en porcentaje del alto. Es una sola en todo
+// el video. Las palabras y la de fábrica se corren lo justo para quedar en la zona.
+const CENTROS = {
+  vertical:{fabrica:62,arriba:30,centro:52,abajo:68},
+  horizontal:{fabrica:78,arriba:0,centro:52,abajo:100}
 }
 // Lo más que se achica cada uno. Los que no están llegan al mínimo del formato.
 const MINIMOS = {vertical:{subtitulo:48,palabra:60},horizontal:{subtitulo:44,palabra:60,etiqueta:36}}
 const AIRE = 28
 // Entre el bloque del módulo y los subtítulos, para que se lean como dos cosas.
 const SEPARACION = 52
+// Entre el bloque del módulo y la región protegida, si hay lugar.
+const HOLGURA = 96
 // Grosor del contorno, como parte del tamaño de la letra.
 const CONTORNO = 0.075
 // Cuánto del color del texto lleva el crédito: apagado, para que no se note, pero que
@@ -52,16 +60,14 @@ function mezclar(uno,otro,parte) {
   return '#'+[0,1,2].map(i=>Math.round(canal(uno,i)*parte+canal(otro,i)*(1-parte)).toString(16).padStart(2,'0')).join('')
 }
 
-// Lo común a todos los módulos: cómo es un texto, el crédito abajo de todo, el
-// marcador arriba, el sello y los subtítulos.
-export function marco(p,zona,rec) {
-  const {linea,escena:e,fps,parametros:{fuente}}=p
-  const {formato}=linea, vertical=formato==='vertical', piso=FORMATOS[formato].minimo
-  const {colores,escala,lugar:lugarSubtitulos,entrada:modo='golpe'}=estiloDe(linea)
+// Cómo se arma y se mueve un texto en una escena, y los que no dependen del módulo:
+// el marcador arriba, el crédito abajo de todo y los subtítulos, con el centro en 0.
+function letras(linea,e,zona,rec) {
+  const {formato,fps}=linea, vertical=formato==='vertical', piso=FORMATOS[formato].minimo
+  const {colores,escala}=estiloDe(linea)
   const medida={...MEDIDAS[formato]}, minimos={etiqueta:piso,...MINIMOS[formato]}
-  for (const k of ['titulo','subtitulo']) medida[k]=Math.round(medida[k]*escala)
+  for (const k of ['titulo','portada','subtitulo']) medida[k]=Math.round(medida[k]*escala)
   const x=Math.round((zona.x0+zona.x1)/2), ancho=2*Math.min(x-zona.x0,zona.x1-x)
-  const mayusculas=t=>t.toLocaleUpperCase(linea.idioma??'es')
 
   // Un texto con su tamaño y sus renglones. Falta ubicarlo: la línea de base del
   // primero queda en 0.
@@ -109,6 +115,76 @@ export function marco(p,zona,rec) {
     const cajas=t.renglones.map(r=>conBorde(caja(rec.medir(r.texto,t.size),r.x,r.y),t.borde))
     return {c:Math.floor(Math.min(...cajas.map(r=>r.c))),d:Math.ceil(Math.max(...cajas.map(r=>r.d)))}
   }
+  const marcas=()=>cambios(linea,e).marcador.map((m,i)=>{
+    const t=texto('marcador-'+i,m.texto,{nominal:medida.marcador,maximo:1,...m})
+    mover(t,zona.y0-alto(t).c)
+    if (!vertical) for (const r of t.renglones) r.x=zona.x1-Math.ceil(rec.anchoDe(r.texto,t.size)/2)-t.borde
+    return t
+  })
+  const {credito:chico}=FORMATOS[formato]
+  function credito(fuente) {
+    if (fuente===undefined) return []
+    const t=texto('fuente',fuente,{nominal:chico,minimo:Math.min(piso,chico),color:mezclar(colores.texto,colores.contorno,CREDITO)})
+    mover(t,zona.y1-alto(t).d)
+    return [t]
+  }
+  // Un renglón de subtítulos, a la altura del medio de una minúscula: así no salta
+  // entre una palabra y otra, ni entre uno y dos renglones.
+  function centrar(t) {
+    mover(t,-Math.round((t.renglones[0].y-rec.medir('x',t.size).actualBoundingBoxAscent+t.renglones.at(-1).y)/2))
+    return t
+  }
+  const subtitulos=()=>e.subtitulos.map((s,i)=>{
+    const minimo=s.texto.includes(' ') ? minimos.subtitulo : minimos.palabra
+    const armar=maximo=>texto('subtitulo-'+i,s.texto,{nominal:medida.subtitulo,minimo,maximo,partirSiempre:true,
+      desde:s.inicio,hasta:s.fin,dy:entrada(e,fps,s.inicio,ENTRADA.subtitulo,16)})
+    let t=armar(s.renglones??2)
+    // Sin configurar no hay cantidad que bajar: palabras muy largas van de a una por renglón.
+    if (s.maximo && t.renglones.length>t.maximo) t=armar(s.maximo)
+    return resaltar(centrar(t),(s.enfasis??[]).map(v=>({palabra:v.palabra,desde:v.inicio,hasta:v.fin})))
+  })
+  // El lugar de los subtítulos aunque la escena no tenga: un renglón de fábrica.
+  const renglon=()=>{
+    const {c,d}=alto(centrar(texto('subtitulo','ÁÑgj',{nominal:medida.subtitulo,maximo:1})))
+    return {c,d}
+  }
+  return {formato,vertical,piso,colores,medida,minimos,x,ancho,texto,resaltar,mover,alto,marcas,credito,subtitulos,renglon}
+}
+
+// Si un texto entra en esa cantidad de renglones de subtítulo sin achicarse.
+export function medidor(linea,zona,rec) {
+  const {medida:{subtitulo:nominal},ancho:total}=letras(linea,{},zona,rec), ancho=total-2*grosor(nominal)
+  return (contenido,maximo)=>{
+    const {renglones}=rec.ajustar(contenido,{ancho,nominal,piso:nominal,maximo,interlineado:1.06,partirSiempre:true})
+    return renglones.length<=maximo && renglones.every(r=>rec.anchoDe(r,nominal)<=ancho)
+  }
+}
+
+// El centro de los subtítulos de todo el video, en píxeles, y entre qué porcentajes
+// puede ir: sin salir de la zona ni tocar el marcador o el crédito de ninguna escena.
+export function alturaSubtitulos(linea,zona,rec) {
+  const {alto:total}=FORMATOS[linea.formato]
+  let c=zona.y0, d=zona.y1, sobre=0, bajo=0
+  for (const e of linea.escenas) {
+    const m=letras(linea,e,zona,rec), cajas=[m.renglon(),...m.subtitulos().map(t=>tinta(t,e,rec))]
+    sobre=Math.max(sobre,...cajas.map(r=>-r.c))
+    bajo=Math.max(bajo,...cajas.map(r=>r.d))
+    c=Math.max(c,...m.marcas().map(t=>m.alto(t).d+AIRE))
+    d=Math.min(d,...m.credito(e.parametros?.fuente).map(t=>m.alto(t).c-AIRE))
+  }
+  const primero=Math.ceil(c+sobre), ultimo=Math.floor(d-bajo)
+  const {lugar='fabrica'}=estiloDe(linea), escrito=typeof lugar==='number'
+  const pedido=Math.round(total*(escrito ? lugar : CENTROS[linea.formato][lugar])/100)
+  return {centro:Math.max(primero,Math.min(ultimo,pedido)),minimo:Math.ceil(100*primero/total),maximo:Math.floor(100*ultimo/total),
+    fuera:escrito && primero<=ultimo && (pedido<primero || pedido>ultimo)}
+}
+
+// Lo común a todos los módulos: el bloque propio, donde lo pide lugar, y lo demás.
+export function marco(p,zona,rec) {
+  const {linea,escena:e,fps,parametros:{fuente}}=p
+  const base=letras(linea,e,zona,rec), {formato,vertical,piso,colores,medida,minimos,x,ancho,texto,resaltar,mover,alto}=base
+  const {entrada:modo='golpe'}=estiloDe(linea)
+  const mayusculas=t=>t.toLocaleUpperCase(linea.idioma??'es')
   // La entrada de lo principal, el título o el número: un golpe, o la suave de los
   // demás si el estilo lo apaga. Los textos de una cuenta entran como uno solo.
   function entrar(textos,desde) {
@@ -118,6 +194,11 @@ export function marco(p,zona,rec) {
     for (const t of textos) { delete t.dy; t.golpe={...punto,escalas} }
     return textos
   }
+  const correr=(textos,dy)=>textos.map(t=>{
+    const copia={...t,renglones:t.renglones.map(r=>({...r}))}
+    mover(copia,dy)
+    return copia
+  })
   // Filas apiladas con su separación. Los textos de una fila comparten la altura.
   function apilar(filas) {
     let c=0
@@ -134,149 +215,107 @@ export function marco(p,zona,rec) {
     return {textos:lista,alto:c}
   }
 
-  const {marcador,sello}=cambios(linea,e)
-  const marcas=marcador.map((m,i)=>{
-    const t=texto('marcador-'+i,m.texto,{nominal:medida.marcador,maximo:1,...m})
-    const {c}=alto(t)
-    mover(t,zona.y0-c)
-    if (!vertical) for (const r of t.renglones) r.x=zona.x1-Math.ceil(rec.anchoDe(r.texto,t.size)/2)-t.borde
-    return t
-  })
+  const marcas=base.marcas(), credito=base.credito(fuente), {sello}=cambios(linea,e)
   const inicio=Math.max(zona.y0,...marcas.map(t=>alto(t).d+AIRE))
+  // El renglón del crédito se reserva siempre: nada salta entre una escena con
+  // fuente y otra sin ella.
+  const fin=Math.min(zona.y1-Math.ceil(FORMATOS[formato].credito*1.3),...credito.map(t=>alto(t).c))-AIRE
 
-  const credito=[]
-  // El renglón del crédito se reserva siempre: los subtítulos no saltan entre
-  // una escena con fuente y otra sin ella.
-  const {credito:chico}=FORMATOS[formato]
-  let fin=zona.y1-Math.ceil(chico*1.3)
-  if (fuente!==undefined) {
-    const t=texto('fuente',fuente,{nominal:chico,minimo:Math.min(piso,chico),color:mezclar(colores.texto,colores.contorno,CREDITO)})
-    mover(t,zona.y1-alto(t).d)
-    fin=Math.min(fin,alto(t).c)
-    credito.push(t)
-  }
-  fin-=AIRE
+  // Los subtítulos no se corren por nadie. Lo demás los esquiva, si están a la vez.
+  const centro=linea.centroSubtitulos??alturaSubtitulos(linea,zona,rec).centro
+  const subtitulos=base.subtitulos()
+  for (const t of subtitulos) mover(t,centro)
+  const juntos=(p,q)=>p.desde<q.hasta && p.hasta>q.desde
+  const cajaDe=t=>t.rect??tinta(t,e,rec)
+  // Las franjas ocupadas mientras se ve algo, con su aire.
+  const ocupadas=(cuando,sellos)=>[
+    ...subtitulos.filter(t=>juntos(t,cuando)).map(t=>({...tinta(t,e,rec),aire:SEPARACION})),
+    ...sellos.filter(t=>juntos(t,cuando)).map(t=>({...t.rect,aire:AIRE}))]
 
-  const altoSubtitulos=Math.ceil(medida.subtitulo*2.2)
-  const centros={arriba:0.3,centro:0.52,abajo:0.68}
-  const base=lugarSubtitulos??(vertical?'centro':'abajo')
-  // En horizontal, abajo es el pie de la zona. Todo lo demás queda encima.
-  const alPie=!vertical && base==='abajo'
-  const limites=(c,h)=>Math.max(inicio,Math.min(fin-h,c))
-  const ideal=h=>limites(alPie ? fin-h :
-    !vertical && base==='arriba' ? inicio : Math.round(FORMATOS[formato].alto*centros[base]-h/2),h)
-  const cajon={c:ideal(altoSubtitulos),d:ideal(altoSubtitulos)+altoSubtitulos}
-
+  // El sello va debajo de los subtítulos o, si no entra, encima. El lugar es el
+  // mismo los haya o no.
   const sellos=[]
   if (sello) {
     const t=texto('sello',sello.texto,{nominal:medida.sello,maximo:1,color:colores.contorno,...sello})
     delete t.borde
-    const {c,d}=alto(t), h=d-c+56
-    const arriba=cajon.d+AIRE+h>fin ? cajon.c-AIRE-h : cajon.d+AIRE
-    mover(t,arriba+28-c)
-    const medio=Math.ceil(rec.anchoDe(t.renglones[0].texto,t.size)/2)+44
-    t.rect={a:x-medio,b:x+medio,c:arriba,d:arriba+h}
+    const {c,d}=alto(t), h=d-c+56, medio=Math.ceil(rec.anchoDe(t.renglones[0].texto,t.size)/2)+44
+    const {c:sobre,d:bajo}=base.renglon(), suyos=ocupadas(t,[])
+    const debajo=Math.ceil(Math.max(centro+bajo,...suyos.map(r=>r.d))+AIRE)
+    const encima=Math.floor(Math.min(centro+sobre,...suyos.map(r=>r.c))-AIRE-h)
+    mover(t,28-c)
+    t.rect={a:x-medio,b:x+medio,c:0,d:h}
     t.placa=colores.resaltado
-    sellos.push(t)
-  }
-  const limite=Math.min(cajon.c,...sellos.map(t=>t.rect.c))-AIRE
-
-  // Los subtítulos, todos centrados en la misma línea, con la altura de la letra y
-  // no la de cada palabra. El borde de arriba del más alto queda en 0.
-  function subtitulos() {
-    const textos=e.subtitulos.map((s,i)=>{
-      const minimo=s.texto.includes(' ') ? minimos.subtitulo : minimos.palabra
-      const armar=maximo=>texto('subtitulo-'+i,s.texto,{nominal:medida.subtitulo,minimo,maximo,partirSiempre:true,
-        desde:s.inicio,hasta:s.fin,dy:entrada(e,fps,s.inicio,ENTRADA.subtitulo,16)})
-      let t=armar(s.renglones??2)
-      // Sin configurar no hay cantidad que bajar: palabras muy largas van de a una por renglón.
-      if (s.maximo && t.renglones.length>t.maximo) t=armar(s.maximo)
-      const equis=rec.medir('x',t.size).actualBoundingBoxAscent
-      mover(t,-Math.round((t.renglones[0].y-equis+t.renglones.at(-1).y)/2))
-      return resaltar(t,(s.enfasis??[]).map(v=>({palabra:v.palabra,desde:v.inicio,hasta:v.fin})))
-    })
-    if (!textos.length) return {textos,alto:0}
-    const {c,d}=unir(textos.map(t=>tinta(t,e,rec)))
-    for (const t of textos) mover(t,-c)
-    return {textos,alto:d-c}
+    const lugares=[debajo,encima].filter(y=>y>=inicio && y+h<=fin)
+    for (const y of lugares.length ? lugares : [encima]) sellos.push(correr([t],y)[0])
   }
 
-  // El alto que le queda a un texto junto a las otras filas de su bloque. El sello
-  // va siempre arriba del lugar de los subtítulos, los haya o no.
-  const libre=fin-inicio-(e.subtitulos.length || sello ? altoSubtitulos+SEPARACION : 0)-sellos.reduce((n,{rect:{c,d}})=>n+d-c+AIRE,0)
-  // Con los subtítulos fijos en el medio de un cartel, es el hueco más grande.
-  const fijos=lugarSubtitulos && e.subtitulos.length && !alPie
-  function hueco() {
-    let c=inicio, mejor={c,d:c}
-    for (const r of [{c:cajon.c-SEPARACION,d:cajon.d+SEPARACION},...sellos.map(t=>({c:t.rect.c-AIRE,d:t.rect.d+AIRE})),{c:fin}]
-      .sort((p,q)=>p.c-q.c)) {
-      if (r.c-c>mejor.d-mejor.c) mejor={c,d:r.c}
+  // Los huecos que quedan de arriba a abajo mientras se ve algo.
+  function huecos(cuando) {
+    const lista=[]
+    let c=inicio
+    for (const r of [...ocupadas(cuando,sellos.slice(0,1)).map(r=>({c:r.c-r.aire,d:r.d+r.aire})),{c:fin,d:fin}].sort((p,q)=>p.c-q.c)) {
+      if (r.c>c) lista.push({c,d:r.c})
       c=Math.max(c,r.d)
     }
-    return mejor
+    return lista.sort((p,q)=>q.d-q.c-p.d+p.c)
   }
-  function sobra(filas,{antes=0,conjunto}={}) {
-    const {c,d}=conjunto && fijos ? hueco() : {c:0,d:libre}
+  // El alto que le queda a un texto en el hueco más grande, junto a las otras filas.
+  function sobra(filas,{antes=0,desde=e.inicio,hasta=e.fin}={}) {
+    const {c,d}=huecos({desde,hasta})[0]??{c:0,d:0}
     return d-c-antes-apilar(filas).alto
   }
 
-  const correr=(textos,dy)=>textos.map(t=>{
-    const copia={...t,renglones:t.renglones.map(r=>({...r}))}
-    mover(copia,dy)
-    return copia
-  })
-  const cajaDe=t=>t.rect??tinta(t,e,rec)
-  const choca=(p,q)=>p.a<q.b && p.b>q.a && p.c<q.d && p.d>q.c
+  // La región protegida de cada plano, con los cuadros en que se ve.
+  function regiones(textos) {
+    if (!p.region) return []
+    return (p.recorridos??[{desde:e.inicio,hasta:e.fin}]).flatMap(({desde,hasta})=>
+      [...new Set([desde,Math.floor((desde+hasta-1)/2),hasta-1])].map(f=>{
+        const r=p.region(f,textos)
+        return r && {...r,desde,hasta}
+      }).filter(Boolean))
+  }
+  // Lo que separa a unos textos de las regiones que se ven a la vez. Negativo, las tapan.
+  function distancia(textos,regiones) {
+    return Math.min(Infinity,...textos.flatMap(t=>{
+      const q=cajaDe(t)
+      return regiones.filter(r=>juntos(t,r) && q.a<r.b && q.b>r.a).map(r=>Math.max(r.c-q.d,q.c-r.d))
+    }))
+  }
 
-  // Todo junto: el bloque del módulo donde lo pide lugar y los subtítulos en lo que
-  // queda libre. Sin lugar escrito, el bloque también se corre para no tapar la
-  // región protegida. Si nada alcanza, queda el primer intento y el chequeo avisa.
+  // Todo junto: el bloque del módulo lo más cerca de donde lo pide lugar que se pueda
+  // sin tocar lo demás. Sin lugar escrito, también se corre para no tapar la región
+  // protegida y para no quedar pegado a ella. Si nada alcanza, el chequeo avisa.
   function cerrar(filas=[],lugar) {
-    const bloque=apilar(filas), abajo=subtitulos()
-    const pie=Math.min(fin,...sellos.map(t=>t.rect.c-AIRE),alPie && abajo.alto ? cajon.c-AIRE : fin)
-    // Un bloque más alto que su lugar empieza arriba: choca con lo de abajo, y el
-    // chequeo dice qué texto acortar.
-    const desde=c=>Math.max(inicio,Math.round(c))
-    const lugares={arriba:vertical ? limites(inicio+Math.round(0.05*(limite-inicio)),bloque.alto) : inicio,
-      medio:desde((inicio+limite-bloque.alto)/2),
-      centro:desde(Math.min((zona.y0+zona.y1-bloque.alto)/2,pie-bloque.alto)),abajo:desde(pie-bloque.alto)}
-    const armar=(b,s)=>[...marcas,...correr(bloque.textos,b),...correr(abajo.textos,s),...sellos,...credito]
-    const regiones=textos=>p.region ? [e.inicio,Math.floor((e.inicio+e.fin-1)/2),e.fin-1].map(f=>p.region(f,textos)).filter(Boolean) : []
-    const bordes=(r,h)=>[Math.ceil(r.d+(r.aire??SEPARACION)),Math.floor(r.c-(r.aire??SEPARACION)-h)]
-    const quiere=ideal(abajo.alto)
-    // Sin foto, el bloque, los subtítulos y el sello van juntos al medio.
-    function centrar() {
-      if (fijos) {
-        const {c,d}=hueco()
-        return armar(Math.round((c+d-bloque.alto)/2),quiere)
+    const {textos,alto:h}=apilar(filas)
+    const cuando={desde:Math.min(...textos.map(t=>t.desde)),hasta:Math.max(...textos.map(t=>t.hasta))}
+    const armar=(c,sello)=>{
+      const bloque=correr(textos,c), otros=sello ? [sello] : []
+      return {bloque,sello:otros,todos:[...marcas,...bloque,...subtitulos,...otros,...credito]}
+    }
+    const [mayor]=huecos(cuando), topar=c=>Math.max(inicio,Math.round(c))
+    if (lugar==='conjunto') return armar(mayor ? topar((mayor.c+mayor.d-h)/2) : inicio,sellos[0]).todos
+    const quiere=topar({arriba:inicio,centro:(zona.y0+zona.y1-h)/2,abajo:fin-h}[lugar??'arriba'])
+    const bordes=(r,aire)=>[Math.ceil(r.d+aire),Math.floor(r.c-aire-h)]
+    let mejor
+    for (const sello of sellos.length ? sellos : [undefined]) {
+      const ocupado=textos.length ? ocupadas(cuando,sello ? [sello] : []) : []
+      const libre=c=>c===inicio && !ocupado.length || c>=inicio && c+h<=fin && !ocupado.some(r=>c<Math.ceil(r.d+r.aire) && c>Math.floor(r.c-r.aire-h))
+      const cercanos=lista=>[...new Set(lista)].filter(libre).sort((p,q)=>Math.abs(p-quiere)-Math.abs(q-quiere))
+      const propios=ocupado.flatMap(r=>bordes(r,r.aire))
+      // Donde no choca con nada o, si no hay dónde, donde menos le falta.
+      const primero=cercanos([quiere,...propios])[0]??mayor?.c??inicio
+      const vistas=regiones(armar(primero,sello).todos)
+      const lugares=lugar!==undefined || !textos.length ? [primero] :
+        [primero,...cercanos([...propios,fin-h,...vistas.flatMap(r=>[HOLGURA,SEPARACION,0].flatMap(aire=>bordes(r,aire)))])]
+      for (const c of lugares) {
+        const puesto=armar(c,sello), protegidas=vistas.length ? regiones(puesto.todos) : []
+        const aire=distancia(puesto.bloque,protegidas), tapa=aire<0 || distancia(puesto.sello,protegidas)<0
+        // Vale la pena alejarse de la región, pero no cruzar la pantalla por eso.
+        const costo=Math.abs(c-quiere)+4*Math.max(0,HOLGURA-aire)+(tapa ? 1e6 : 0)
+        if (!mejor || costo<mejor.costo) mejor={costo,todos:puesto.todos}
       }
-      if (!vertical) return armar(lugares.medio,quiere)
-      const juntos=[...correr(bloque.textos,limite-SEPARACION+AIRE-bloque.alto),...correr(abajo.textos,quiere),...sellos]
-      const {c,d}=unir(juntos.map(cajaDe))
-      // Si no entran, cada uno queda en su lugar y el chequeo dice cuál acortar.
-      if (d-c>fin-inicio) return armar(lugares.medio,quiere)
-      const dy=desde(c+(inicio+fin-c-d)/2)-c
-      return [...marcas,...correr(juntos,dy),...credito]
     }
-    // Los lugares libres para los subtítulos, del más cercano al que les toca.
-    function libres(b,extra) {
-      const ocupado=[...correr(bloque.textos,b).map(cajaDe),...sellos.map(t=>({...t.rect,aire:AIRE}))]
-      const libre=c=>c>=inicio && c+abajo.alto<=fin && !ocupado.some(r=>bordes(r,abajo.alto).every((borde,i)=>i ? c>borde : c<borde))
-      return [quiere,...[...ocupado,...extra].flatMap(r=>bordes(r,abajo.alto))].filter(libre)
-        .sort((p,q)=>Math.abs(p-quiere)-Math.abs(q-quiere))
-    }
-    if (lugar==='conjunto') return centrar()
-    const primero=lugares[lugar??'arriba'], base=armar(primero,libres(primero,[])[0]??quiere)
-    const region=regiones(base)
-    if (!region.length) return base
-    const bloques=lugar!==undefined || !bloque.alto ? [primero] :
-      [primero,...region.flatMap(r=>bordes(r,bloque.alto)),lugares.centro,lugares.abajo]
-        .filter(c=>c>=inicio && c+bloque.alto<=fin)
-    for (const b of bloques) for (const s of abajo.alto ? libres(b,region) : [0]) {
-      const textos=armar(b,s), protegidas=regiones(textos)
-      if (!textos.some(t=>protegidas.some(r=>choca(cajaDe(t),r)))) return textos
-    }
-    return base
+    return mejor.todos
   }
   return {x,ancho,piso,vertical,medida,minimos,colores,texto,sobra,entrar,resaltar,mayusculas,cerrar}
 }
@@ -304,8 +343,9 @@ export function titular(m,id,contenido,trozo,{maximo=3,...otros}) {
 
 export function componer(p,zona,rec) {
   const {escena:e,fps,parametros:{titulo,destacado,lugar}}=p
-  const m=marco(p,zona,rec)
-  return m.cerrar(titulo ? [{textos:[titular(m,'titulo',titulo,destacado,{dy:entrada(e,fps,e.inicio),alto:m.sobra([])})]}] : [],lugar)
+  const m=marco(p,zona,rec), hasta=e.tiempos?.titulo??e.fin
+  return m.cerrar(titulo ? [{textos:[titular(m,'titulo',titulo,destacado,
+    {nominal:m.medida.portada,dy:entrada(e,fps,e.inicio),hasta,alto:m.sobra([],{hasta})})]}] : [],lugar)
 }
 
 componer.campos={titulo:'titulo',fuente:'fuente',subtitulos:true}
@@ -322,8 +362,4 @@ export const conDestacado=(campo,m)=>Object.freeze({...m,
   }})
 
 // El crédito es opcional en los módulos de foto.
-// placa era la caja detrás del texto, que ya no existe.
-export function conCredito(m) {
-  const {placa,...properties}=m.esquema.properties
-  return Object.freeze({...m,esquema:{...m.esquema,properties:{...properties,fuente:texto}}})
-}
+export const conCredito=m=>Object.freeze({...m,esquema:{...m.esquema,properties:{...m.esquema.properties,fuente:texto}}})

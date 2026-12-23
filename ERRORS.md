@@ -14,16 +14,37 @@ The first entry sets the error code. Multiple errors also show a count in Englis
 `IMAGEN_FALTA`, `IMAGEN_REPETIDA` (command only), `IMAGEN_ILEGIBLE`, `IMAGEN_GRANDE`, `IMAGEN_CHICA`, `REGION_FALTA`, `REGION_INVALIDA`, `REGION_FUERA`, `REGION_TAPADA`
 
 The engine accepts complete PNG, JPEG and WebP files up to 64 megapixels.
+
+## Video clips
+
+`CLIP_FALTA`, `CLIP_REPETIDO` (command only), `CLIP_ILEGIBLE`, `CLIP_HDR`, `CLIP_CHICO`, `CLIP_CORTO`, `CLIP_MODIFICADO`, `PLANOS_DESORDENADOS`, `RECORTE_INVALIDO`
+
+A clip is read with FFprobe when the script is checked and decoded with FFmpeg when it is drawn. Its sound is not used.
+The length check compares what each shot needs (`inicio` plus its length times `velocidad`) with the length of the clip.
+
 The size error gives the minimum size at the same aspect ratio when fitting or filling the frame would require more than 2× enlargement.
 Each error identifies the scene and image. For duplicate names keep one supported file.
 The four region codes are about `proteger`: missing with `llena`, outside the image or without size, partly outside the safe area, or covered by the text the error names.
 
 ## Style
 
-`LETRA_FALTA`, `LETRA_ILEGIBLE`, `COLOR_SIN_CONTRASTE`, `COLOR_IGUAL`
+`LETRA_FALTA`, `LETRA_ILEGIBLE`, `COLOR_SIN_CONTRASTE`, `COLOR_IGUAL`, `LUGAR_FUERA`
 
 The contrast error compares `texto` and `resaltado` with `contorno` and asks for 4.5 or more.
 The equal color error means the highlighted word would not stand out from the rest. A character your font lacks gets the same error as with the bundled font.
+
+The caption height error gives the lowest and highest percentage where every caption of the video fits.
+
+## Titles and numbers
+
+`DICE_NO_ENCONTRADO`
+
+These four are warnings:
+
+- `VOZ_SIN_SUBTITULO`: words said while the title is on screen have no caption and are not in the title.
+- `TITULO_CON_SUBTITULOS`: a title that stays shares the screen with the captions.
+- `NUMERO_SIN_RECONOCER`: the engine could not tell which words say the number of a `dato`, so the caption stays. Write them in `dice`.
+- `CUENTA_SIN_LUGAR`: the voice says the number too soon to count up to it.
 
 ## Voice recordings
 
@@ -75,7 +96,7 @@ Two of these are warnings: `GRABACION_SIN_USO` (a recording no take uses) and
 
 `BLOQUE_LEJOS_DE_LA_VOZ`, `CANDADO_RECUPERADO`, `INDICADOR_ILEGIBLE`, `CORRIDA_AUSENTE`, `LIMPIEZA_FALLIDA`, `ORDEN_SIN_VERIFICAR`
 
-The last one means the order of the frames could not be fully checked in part of a scene with movement. Either the image changes too little there, or it repeats or changes in a way that could hide a freeze or a delay, even if it changes a lot. It says from which second to which. Watch that part before publishing.
+The last one means the order of the frames could not be fully checked in part of a scene with movement. Either the image changes too little there, or it repeats or changes in a way that could hide a freeze or a delay, even if it changes a lot. A render gives one warning per output, with the total seconds, the scenes and the first parts; the report lists every part. Watch those parts before publishing. With real video clips this is expected in most scenes: the check covers only part of a clip.
 
 ## Cancellation and unexpected failures
 

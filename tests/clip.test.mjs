@@ -1,0 +1,263 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { spawnSync } from 'node:child_process'
+import { appendFileSync,mkdtempSync,readFileSync,rmSync } from 'node:fs'
+import { tmpdir,setPriority } from 'node:os'
+import { join } from 'node:path'
+import { chequear } from '../src/index.mjs'
+import { dibujante } from '../src/lienzo.mjs'
+import { argumentos } from '../src/clip.mjs'
+import { crear,tramos } from '../src/fondo.mjs'
+
+setPriority(10)
+const {salidas}=JSON.parse(readFileSync('ejemplos/demo/escenas.json'))
+const horizontal=salidas.filter(s=>s.formato==='horizontal'), vertical=salidas.filter(s=>s.formato==='vertical')
+
+// Un clip de dos segundos a 25 fps, sin pérdida. El cuadro n es un gris parejo que
+// sube 4 niveles de luma por cuadro, y la mitad derecha tira al azul: de un píxel
+// sale qué cuadro es y de qué lado del clip viene.
+const dir=mkdtempSync(join(tmpdir(),'clip-'))
+test.after(()=>rmSync(dir,{recursive:true,force:true}))
+const RAMPA=join(dir,'rampa.mp4'), CUADROS=50
+function generar(ruta,medida,extra=[],sonido=[]) {
+  const r=spawnSync('ffmpeg',['-v','error','-y','-f','lavfi','-i','color=c=black:s='+medida+':r=25:d=2,format=yuv420p,'+
+    "geq=lum='16+4*N':cb='if(gt(X,W/2),176,128)':cr=128",...sonido,'-c:v','libx264','-qp','0','-pix_fmt','yuv420p',...extra,ruta],
+    {windowsHide:true,encoding:'utf8'})
+  assert.equal(r.status,0,r.stderr)
+}
+generar(RAMPA,'960x540')
+// El mismo, del tamaño que pide el vertical a pantalla llena.
+const GRANDE=join(dir,'grande.mp4')
+generar(GRANDE,'1920x1080',['-frames:v','30'])
+// El mismo con dos segundos y medio de sonido: el archivo dura más que su imagen.
+const SONORO=join(dir,'sonoro.mp4')
+generar(SONORO,'960x540',['-c:a','aac'],['-f','lavfi','-i','sine=f=440:d=2.5'])
+const clips={rampa:RAMPA,grande:GRANDE,sonoro:SONORO}
+// De qué cuadro del clip sale un píxel, y si es de la mitad azul.
+const cuadroDe=([r,g])=>Math.round((g*219/255)/4)
+const azul=([r,g,b])=>b-r>40
+const pixel=(ctx,x,y)=>[...ctx.getImageData(x,y,1,1).data]
+
+const guion=(parametros,ventana=48000,otras=horizontal,fps=25)=>({version:1,fps,salidas:otras,total:0,
+  escenas:[{id:'uno',anim:'imagen',voz:[],ventana,parametros}]})
+const revisar=(parametros,...resto)=>chequear(guion(parametros,...resto),{clips,palabras:{}})
+const codigos=async promesa=>{
+  try { await promesa } catch(e) { return e.errores.map(d=>d.codigo) }
+  return []
+}
+// El lienzo de una línea, con los cuadros que se pidan ya listos.
+// Por defecto mira la mitad gris, lejos del borde con la azul.
+async function mirar(t,linea,f,x=300,y=540) {
+  const lienzo=mirar.lienzos.get(linea) ?? dibujante(linea)
+  if (!mirar.lienzos.has(linea)) {
+    mirar.lienzos.set(linea,lienzo)
+    t.after(()=>lienzo.cerrar())
+  }
+  await lienzo.preparar(linea.escenas.find(e=>e.inicio<=f && f<e.fin),f)
+  lienzo.dibujar(f)
+  return pixel(lienzo.ctx,x,y)
+}
+mirar.lienzos=new Map()
+
+test('un clip de fondo se chequea y la línea no guarda dónde está',async()=>{
+  const [linea]=await revisar({clip:'rampa',modo:'llena'})
+  assert.equal(linea.escenas[0].movimiento,true)
+  const {sha256,...ficha}=linea.clips.rampa
+  assert.match(sha256,/^[0-9a-f]{64}$/)
+  assert.deepEqual(ficha,{ancho:960,alto:540,duracion:2,ultimo:1.96,fps:25,base:[1,12800],arranque:0,matriz:'smpte170m',rango:'tv'})
+  assert.ok(!JSON.stringify(linea).includes('rampa.mp4'))
+  // Una foto sigue sin marcarse como escena que cambia.
+  const [quieta]=await chequear(guion({rotulo:'a',texto:'b'}),{palabras:{}}).catch(()=>[{escenas:[{}]}])
+  assert.equal(quieta.escenas[0].movimiento,undefined)
+})
+
+test('cada cuadro sale del instante del clip que le toca',async t=>{
+  const [linea]=await revisar({clip:'rampa',inicio:0.4,modo:'llena'})
+  for (const f of [0,1,2,3,10,24]) assert.equal(cuadroDe(await mirar(t,linea,f)),10+f,'cuadro '+f)
+})
+
+test('pedir un cuadro anterior o uno lejano da el mismo que leyendo de corrido',async t=>{
+  const [linea]=await revisar({clip:'rampa',inicio:0.2,modo:'llena'},72000)
+  const seguido=[]
+  for (let f=0;f<37;f++) seguido.push(cuadroDe(await mirar(t,linea,f)))
+  assert.deepEqual(seguido,seguido.map((_,f)=>5+f))
+  const [otra]=await revisar({clip:'rampa',inicio:0.2,modo:'llena'},72000)
+  // Hacia atrás, de a un cuadro y con un salto más largo que lo que se lee de corrido.
+  for (const f of [36,3,4,2,35,0]) assert.equal(cuadroDe(await mirar(t,otra,f)),5+f,'cuadro '+f)
+})
+
+test('la velocidad estira el clip y repite cuadros',async t=>{
+  const [linea]=await revisar({clip:'rampa',inicio:0.4,velocidad:0.5,modo:'llena'})
+  const vistos=[]
+  for (let f=0;f<25;f++) vistos.push(cuadroDe(await mirar(t,linea,f)))
+  assert.deepEqual(vistos,[...vistos].sort((a,b)=>a-b))
+  assert.equal(vistos[0],10)
+  // Doce cuadros de clip en un segundo, con uno de margen por el redondeo.
+  assert.ok(Math.abs(vistos.at(-1)-22)<=1,String(vistos))
+  assert.ok(new Set(vistos).size<=14)
+})
+
+test('un clip más corto que su plano se rechaza, salvo que se pida congelar',async t=>{
+  assert.deepEqual(await codigos(revisar({clip:'rampa',inicio:1.5,modo:'llena'})),['CLIP_CORTO'])
+  assert.deepEqual(await codigos(revisar({clip:'rampa',velocidad:2.5,modo:'llena'})),['CLIP_CORTO'])
+  // Justo hasta el final entra: 25 cuadros desde el segundo uno.
+  assert.deepEqual(await codigos(revisar({clip:'rampa',inicio:1,modo:'llena'})),[])
+  const [linea]=await revisar({clip:'rampa',inicio:1.48,final:'congelar',modo:'llena'})
+  assert.equal(cuadroDe(await mirar(t,linea,0)),37)
+  for (const f of [12,13,20,24]) assert.equal(cuadroDe(await mirar(t,linea,f)),CUADROS-1,'cuadro '+f)
+  // Volver a abrir pasado el final también da el último cuadro.
+  const [otra]=await revisar({clip:'rampa',inicio:1.48,final:'congelar',modo:'llena'})
+  assert.equal(cuadroDe(await mirar(t,otra,24)),CUADROS-1)
+})
+
+test('varios planos en una escena: partes iguales, o donde dice en',async t=>{
+  const planos=[{clip:'rampa',modo:'llena'},{clip:'rampa',inicio:1,modo:'llena'},{clip:'rampa',inicio:0.4,modo:'llena'}]
+  const [linea]=await revisar({planos},72000)
+  const e=linea.escenas[0]
+  assert.deepEqual(tramos(planos,e).lista.map(p=>[p.desde,p.hasta]),[[0,13],[13,25],[25,38]])
+  assert.deepEqual([cuadroDe(await mirar(t,linea,12)),cuadroDe(await mirar(t,linea,13)),cuadroDe(await mirar(t,linea,25))],[12,25,10])
+  const conTiempo=[planos[0],{...planos[1],en:0.2},{...planos[2],en:1}]
+  const [otra]=await revisar({planos:conTiempo},72000)
+  assert.deepEqual([4,5,24,25].map(f=>tramos(otra.escenas[0].parametros.planos,otra.escenas[0]).lista
+    .findIndex(p=>p.desde<=f && f<p.hasta)),[0,1,1,2])
+  assert.equal(cuadroDe(await mirar(t,otra,5)),25)
+  for (const mal of [
+    [planos[0],{...planos[1],en:0.5},planos[2]],
+    [{...planos[0],en:0.1},{...planos[1],en:0.5}],
+    [planos[0],{...planos[1],en:1},{...planos[2],en:0.5}]
+  ]) assert.deepEqual(await codigos(revisar({planos:mal},72000)),['PLANOS_DESORDENADOS'])
+})
+
+test('recorte elige la parte del clip y centro qué queda a la vista',async t=>{
+  // Entero, a pantalla llena en horizontal: la mitad derecha es la azul.
+  const [entero]=await revisar({clip:'rampa',modo:'llena'})
+  assert.deepEqual([azul(await mirar(t,entero,0,400,540)),azul(await mirar(t,entero,0,1500,540))],[false,true])
+  const [derecha]=await revisar({clip:'rampa',modo:'entera',recorte:{x:0.5,y:0,ancho:0.5,alto:1}})
+  assert.deepEqual([azul(await mirar(t,derecha,0,300,540)),azul(await mirar(t,derecha,0,1600,540))],[true,true])
+  // En vertical la fuente sobra a los costados: centro decide cuál se ve.
+  const en=x=>revisar({clip:'grande',modo:'llena',centro:{x}},48000,vertical)
+  const [[izq],[der]]=[await en(0),await en(1)]
+  assert.deepEqual([azul(await mirar(t,izq,0,540,960)),azul(await mirar(t,der,0,540,960))],[false,true])
+  assert.deepEqual(await codigos(revisar({clip:'grande',modo:'llena',final:'congelar',recorte:{x:0.5,y:0,ancho:0.6,alto:1}})),['RECORTE_INVALIDO'])
+})
+
+test('en modo entera el clip va completo sobre su propio desenfoque',async t=>{
+  const [linea]=await revisar({clip:'rampa',inicio:0.8,modo:'entera'},48000,vertical)
+  const centro=await mirar(t,linea,0,300,960), arriba=await mirar(t,linea,0,300,60)
+  assert.equal(cuadroDe(centro),20)
+  // Detrás va oscurecido: más bajo que el clip y sin transparencia.
+  assert.ok(arriba[1]<centro[1]-10 && arriba[3]===255,String(arriba))
+  assert.equal(cuadroDe(await mirar(t,linea,5,300,960)),25)
+})
+
+test('un clip que falta, uno chico y uno que no es video dicen qué pasa',async()=>{
+  assert.deepEqual(await codigos(revisar({clip:'otro',modo:'llena'})),['CLIP_FALTA'])
+  const chico=join(dir,'chico.mp4'), roto=join(dir,'roto.mp4')
+  generar(chico,'320x180',['-frames:v','5'])
+  appendFileSync(roto,'esto no es un video')
+  const con=rutas=>chequear(guion({clip:'c',modo:'llena',final:'congelar'}),{clips:rutas,palabras:{}})
+  assert.deepEqual(await codigos(con({c:chico})),['CLIP_CHICO'])
+  assert.deepEqual(await codigos(con({c:roto})),['CLIP_ILEGIBLE'])
+  assert.deepEqual(await codigos(con({c:join(dir,'no-esta.mp4')})),['CLIP_FALTA'])
+})
+
+test('lo que se le pide a FFmpeg para un tramo',()=>{
+  const args=argumentos('a.mp4',{matriz:'bt709',rango:'tv'},{inicio:1.25,velocidad:0.5,fps:30,
+    recorte:{x:10,y:0,w:100,h:50},ancho:1920,alto:960,ventana:{x:420,y:0,w:1080,h:960},cuadros:45})
+  assert.deepEqual(args.slice(args.indexOf('-ss'),args.indexOf('-ss')+4),['-ss','1.250000','-i','a.mp4'])
+  const resto='crop=100:50:10:0,scale=1920:960:flags=bicubic+accurate_rnd+full_chroma_int:in_color_matrix=bt709:in_range=tv,format=rgba,crop=1080:960:420:0'
+  assert.equal(args[args.indexOf('-vf')+1],'tpad=stop_mode=clone:stop=-1,setpts=PTS/0.5,fps=30:start_time=0,'+resto)
+  assert.deepEqual(args.slice(-5),['-frames:v','45','-f','rawvideo','-'])
+  assert.ok(args.includes('-an'))
+  // Al reabrir en el cuadro 300 se busca un segundo antes y se corren los tiempos
+  // lo mismo que la búsqueda, en unidades de la pista. Pasado el final, un segundo
+  // antes del último cuadro.
+  const ficha={matriz:'bt709',rango:'tv',ultimo:9.96,base:[1,12800],arranque:0}
+  const tramo={inicio:1.25,velocidad:0.5,fps:30,recorte:{x:10,y:0,w:100,h:50},ancho:1920,alto:960,ventana:{x:420,y:0,w:1080,h:960},cuadros:45}
+  const lejos=argumentos('a.mp4',ficha,{...tramo,salto:300})
+  assert.equal(lejos[lejos.indexOf('-ss')+1],'5.250000')
+  assert.equal(lejos[lejos.indexOf('-vf')+1],'tpad=stop_mode=clone:stop=-1,setpts=(PTS+51200)/0.5,fps=30:start_time=0,trim=start_frame=300,'+resto)
+  const pasado=argumentos('a.mp4',ficha,{...tramo,salto:900})
+  assert.equal(pasado[pasado.indexOf('-ss')+1],'8.960000')
+  // Cerca del inicio del plano se lee desde ahí, igual que de corrido.
+  const cerca=argumentos('a.mp4',ficha,{...tramo,salto:40})
+  assert.equal(cerca[cerca.indexOf('-ss')+1],'1.250000')
+  assert.equal(cerca[cerca.indexOf('-vf')+1],'tpad=stop_mode=clone:stop=-1,setpts=PTS/0.5,fps=30:start_time=0,trim=start_frame=40,'+resto)
+})
+
+// De corrido y reabriendo en cada cuadro pedido: tiene que salir lo mismo, antes
+// y después del final del clip.
+for (const [velocidad,fps] of [[0.5,25],[1,25],[2,25],[3,25],[4,25],[0.5,30],[1.4,30],[3,60]])
+  test('a velocidad '+velocidad+' y '+fps+' fps, reabrir da el mismo cuadro que leer de corrido y el final queda quieto',async t=>{
+    const parametros={clip:'rampa',inicio:0.2,velocidad,final:'congelar',modo:'llena'}
+    // Lo que tarda el clip en terminarse a esta velocidad, y un segundo y medio más.
+    const cuadros=Math.ceil((1.8/velocidad+1.5)*fps), ventana=cuadros*48000/fps
+    const [linea]=await revisar(parametros,ventana,horizontal,fps)
+    const seguido=[]
+    for (let f=0;f<cuadros;f++) seguido.push(cuadroDe(await mirar(t,linea,f)))
+    // Con el clip acelerado, en el primer cuadro de la salida ya puede tocar el siguiente del clip.
+    assert.ok(seguido[0]===5 || velocidad>2 && seguido[0]===6,String(seguido[0]))
+    assert.equal(seguido.at(-1),CUADROS-1)
+    assert.deepEqual(seguido,[...seguido].sort((a,b)=>a-b))
+    const fin=seguido.indexOf(CUADROS-1)
+    const [otra]=await revisar(parametros,ventana,horizontal,fps)
+    // Cada pedido obliga a abrir de nuevo: hacia atrás o a más de 30 cuadros.
+    for (const f of [cuadros-1,1,fin+2,Math.max(2,fin-3),fin,3,Math.max(4,fin-1)])
+      assert.equal(cuadroDe(await mirar(t,otra,f)),seguido[f],'cuadro '+f)
+  })
+
+test('con el sonido más largo que la imagen, la duración es la de la imagen',async t=>{
+  const [linea]=await revisar({clip:'sonoro',modo:'llena'})
+  assert.equal(linea.clips.sonoro.duracion,2)
+  assert.equal(linea.clips.sonoro.ultimo,1.96)
+  // El plano pide hasta 2,06 s: hay sonido pero no imagen.
+  assert.deepEqual(await codigos(revisar({clip:'sonoro',inicio:1.1,modo:'llena'})),['CLIP_CORTO'])
+  // Empezar donde ya no hay imagen no se puede ni congelando.
+  assert.deepEqual(await codigos(revisar({clip:'sonoro',inicio:2.1,final:'congelar',modo:'llena'})),['CLIP_CORTO'])
+  assert.deepEqual(await codigos(revisar({clip:'sonoro',inicio:1.96,final:'congelar',modo:'llena'})),[])
+  const [quieta]=await revisar({clip:'sonoro',inicio:1.48,final:'congelar',modo:'llena'},96000)
+  assert.equal(cuadroDe(await mirar(t,quieta,0)),37)
+  // Reabrir entre el final de la imagen y el del sonido, y más allá.
+  for (const f of [49,12,40,13]) assert.equal(cuadroDe(await mirar(t,quieta,f)),CUADROS-1,'cuadro '+f)
+})
+
+test('al pasar de un plano al siguiente se cierra el FFmpeg del anterior',async()=>{
+  const planos=[{clip:'rampa',modo:'entera'},{clip:'rampa',inicio:1,modo:'entera'},{clip:'rampa',inicio:0.5,modo:'entera'}]
+  const [linea]=await revisar({planos},72000)
+  const e=linea.escenas[0], fondo=crear(linea,e,planos,()=>[])
+  try {
+    for (const f of [e.inicio,e.inicio+13,e.inicio+26,e.inicio+2]) {
+      await fondo.preparar(f)
+      assert.equal(fondo.abiertos(),1,'cuadro '+f)
+    }
+  } finally { await fondo.cerrar() }
+  assert.equal(fondo.abiertos(),0)
+})
+
+test('un clip HDR se rechaza y uno de píxeles no cuadrados se ve sin deformar',async t=>{
+  const hdr=join(dir,'hdr.mp4'), ancho=join(dir,'ancho.mp4')
+  generar(hdr,'960x540',['-frames:v','5','-color_primaries','bt2020','-color_trc','smpte2084','-colorspace','bt2020nc'])
+  // 720 × 540 con píxeles 4:3: se ve de 960 × 540.
+  generar(ancho,'720x540',['-frames:v','30','-vf','setsar=4/3'])
+  const con=(clip,parametros)=>chequear(guion({clip:'c',modo:'entera',...parametros}),{clips:{c:clip},palabras:{}})
+  assert.deepEqual(await codigos(con(hdr)),['CLIP_HDR'])
+  const [linea]=await con(ancho,{inicio:0.2})
+  assert.deepEqual([linea.clips.c.ancho,linea.clips.c.alto],[960,540])
+  // Llena el cuadro de lado a lado: en el borde izquierdo está el clip y no su desenfoque.
+  for (const x of [4,300,900]) assert.equal(cuadroDe(await mirar(t,linea,3,x)),8,'x '+x)
+  assert.ok(azul(await mirar(t,linea,3,1900)))
+})
+
+test('al cerrar el lienzo, FFmpeg ya soltó el clip',async()=>{
+  // Un clip propio, a medio leer: en Windows no se puede borrar mientras FFmpeg lo tiene abierto.
+  const propio=join(dir,'propio.mp4')
+  generar(propio,'960x540')
+  const [linea]=await chequear(guion({clip:'c',modo:'llena'}),{clips:{c:propio},palabras:{}})
+  const lienzo=dibujante(linea)
+  await lienzo.preparar(linea.escenas[0],3)
+  await lienzo.cerrar()
+  rmSync(propio)
+  // Cerrar dos veces, o sin haber abierto nada, no falla.
+  await lienzo.cerrar()
+  await dibujante(linea).cerrar()
+})

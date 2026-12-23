@@ -47,6 +47,38 @@ To fill the frame, crop the image with `"modo": "llena"`:
 - `proteger`: the part that must stay visible, in fractions from 0 to 1 of the upright image (after EXIF rotation). Required with `llena`. The crop centers it in the free space between the texts. `check` fails if it leaves the safe area or a text covers it, in either mode.
 - `vertical` and `horizontal` replace `imagen`, `modo` and `proteger` in that format. With another `imagen`, `modo` and `proteger` start over. Otherwise the format inherits what it does not name.
 
+### Video clips and shots
+
+Put video clips you own or have permission to use in `clips/` beside `escenas.json` (.mp4, .mov, .m4v, .webm or .mkv) and give `clip` the filename without its extension. With the API, pass `clips: {launch: "video/launch.mp4"}`. Clips need FFmpeg and FFprobe, also for `check`. Their sound is not used. HDR clips (BT.2020, PQ or HLG) are rejected with `CLIP_HDR`: export them as SDR first. A clip with non-square pixels is shown as a player shows it.
+
+```json
+{ "id": "launch", "anim": "imagen", "voz": [], "ventana": 144000,
+  "parametros": { "clip": "launch", "inicio": 12.5, "velocidad": 0.5, "modo": "llena", "centro": { "x": 0.7 } } }
+```
+
+- `inicio`: where the shot starts in the clip, in seconds (default 0).
+- `velocidad`: 1 is normal speed, 0.5 is half speed. From 0.1 to 4. No frames are invented: a slowed clip repeats frames.
+- `final`: a shot that needs more than the clip has fails with `CLIP_CORTO`. Set `"final": "congelar"` to hold the last frame instead. The length of a clip is the length of its picture, even if its sound runs longer.
+- `recorte`: the part of the picture to use, in fractions like `proteger`. Use it to cut out a logo, a caption or black bars.
+- `centro`: with `llena`, the point of the picture to keep in the middle of the frame, as `x` and `y` from 0 to 1 (default 0.5). It also works for images, instead of `proteger`.
+- `modo`, `vertical` and `horizontal` work as for images. `proteger` is optional for a clip.
+
+A scene can show several shots, one after another. Each shot is an image or a clip with its own framing:
+
+```json
+"parametros": { "titulo": "Two shots", "planos": [
+  { "clip": "launch", "inicio": 3, "modo": "llena" },
+  { "clip": "launch", "inicio": 20, "modo": "llena", "en": "@rocket" },
+  { "imagen": "crew", "en": "fin-1.5" }
+] }
+```
+
+The first shot starts with the scene. `en` says when each of the others starts: seconds from the start of the scene, `@word` or `fin-seconds`. Without any `en`, the shots share the scene in equal parts. Shots change with a hard cut.
+
+The frame order check covers only part of a real clip: where the picture barely changes, repeats or is noisy, a freeze cannot be told apart from the clip itself. A render with clips gives one `ORDEN_SIN_VERIFICAR` warning per output with the seconds that were not fully checked; the report lists each part.
+
+### Facts and closings
+
 `imagen` and `dato` take an optional `fuente`: a credit in up to two lines, in the smallest letter size, at the bottom of the safe area. The captions move up to leave room.
 
 `dato` shows a label, a large value and an optional detail over a photo:
@@ -58,7 +90,7 @@ To fill the frame, crop the image with `"modo": "llena"`:
 }
 ```
 
-`valor` is a text or a number. A number counts up from zero in 0.9 s, or in half of what is left of a short scene, with the separators of `idioma`; `prefijo`, `sufijo` and `decimales` (0 to 3) go with numbers only. Use a text for years. `lugar` is `arriba` (default), `centro` or `abajo`, and `en` is when the block comes in (the start of the scene if missing). The photo takes `imagen`, `modo`, `proteger`, `vertical` and `horizontal` as above.
+`valor` is a text or a number. A number counts up from zero in 0.9 s, or in half of what is left of a short scene, with the separators of `idioma`; `prefijo`, `sufijo` and `decimales` (0 to 3) go with numbers only. Use a text for years. `lugar` is `arriba` (default), `centro` or `abajo`, and `en` is when the block comes in (the start of the scene if missing). The background takes the same fields as `imagen`, with clips and shots.
 
 `cierre` asks a question in up to two lines, with two options and a hint, both optional:
 
@@ -66,7 +98,7 @@ To fill the frame, crop the image with `"modo": "llena"`:
 "parametros": { "imagen": "probe", "pregunta": "WOULD YOU GO?", "opciones": ["Yes", "No"], "indicacion": "Pick one" }
 ```
 
-The question comes in at `en` (the start of the scene if missing), and then each option and the hint, 0.4 s apart or closer in a short scene. It takes the photo fields, `lugar` and `fuente` like `dato`.
+The question comes in at `en` (the start of the scene if missing), and then each option and the hint, 0.4 s apart or closer in a short scene. It takes the background fields, `lugar` and `fuente` like `dato`.
 
 `src/modulos.mjs` exports the registry. A module is `{nombre, version, esquema, ejemplo, componer: {horizontal, vertical}, dibujar}`: to add one, create its file and add one line there. The JSON never loads code. The `esquema` (JSON Schema) needs `additionalProperties: false` at the root, and a field that is a point in time is marked with `ancla: true`, only inside `properties` and `items`. The module receives the absolute frame, already resolved; `linea.json` keeps those parameters and the module `version`.
 

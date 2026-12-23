@@ -5,14 +5,31 @@ import { recursos, cajas, visible } from './texto.mjs'
 import { espiar, comparar, comprobarVisibles } from './espia.mjs'
 import { MODULOS } from './modulos.mjs'
 import { imagenDe } from './imagenes.mjs'
+import { ajuste as ajusteFondo, crear as crearFondo, tramos } from './fondo.mjs'
+
+// Los planos del fondo de una escena, si el módulo declara alguno, y los lugares
+// libres de texto donde puede ir una región protegida.
+function fondoDe(l,e,modulo,textos,rec) {
+  const planos=modulo.fondo?.(e.parametros,l.formato)
+  if (!planos?.length) return
+  return {planos,franjas:()=>modulo.franjas?.(textos,l.zona,e,rec)??[{c:l.zona.y0,d:l.zona.y1}]}
+}
 
 function disponer(l,e,rec,modulos) {
   const componer = modulos[e.anim]?.componer[l.formato]
   if (!componer) throw error('COMPOSICION_FALTA',{salida:l.salida,escena:e.id,modulo:e.anim,formato:l.formato})
   // Dónde queda la región protegida con esos textos, para que la esquiven.
-  const region = modulos[e.anim].region && ((f,textos)=>modulos[e.anim].region(f,textos,{linea:l,escena:e,rec}))
+  const modulo = modulos[e.anim], planos = modulo.fondo?.(e.parametros,l.formato)
+  let region = modulo.region && ((f,textos)=>modulo.region(f,textos,{linea:l,escena:e,rec})), recorridos
+  if (!region && planos?.length) {
+    const {lista,ordenados} = tramos(planos,e)
+    if (ordenados && lista.some(p=>p.proteger)) {
+      recorridos = lista.map(({desde,hasta})=>({desde,hasta}))
+      region = (f,textos)=>crearFondo(l,e,planos,fondoDe(l,e,modulo,textos,rec).franjas).region(f)
+    }
+  }
   // Un módulo que no elige letra usa la del video.
-  return componer({parametros:e.parametros,escena:e,fps:l.fps,linea:l,region},l.zona,rec)
+  return componer({parametros:e.parametros,escena:e,fps:l.fps,linea:l,region,recorridos},l.zona,rec)
     .map(t=>({...t,familia:t.familia??rec.familia}))
 }
 
@@ -34,6 +51,9 @@ export async function comprobar(l,modulos=MODULOS,signal,originales) {
     const modulo=modulos[e.anim]
     const {campos}=modulo.componer[l.formato]
     errores.push(...modulo.ajuste?.(l,e,disposiciones[i],rec)??[])
+    const fondo=fondoDe(l,e,modulo,disposiciones[i],rec)
+    const ordenado=fondo && tramos(fondo.planos,e).ordenados
+    if (fondo) errores.push(...ajusteFondo(l,e,fondo.planos,fondo.franjas))
     try {
       validar(e,disposiciones[i],declarados)
     } catch(err) {
@@ -52,18 +72,21 @@ export async function comprobar(l,modulos=MODULOS,signal,originales) {
         }
       }
     }
-    if (modulo.region) errores.push(...revisarRegion(modulo,e,disposiciones[i]))
+    if (modulo.region) errores.push(...revisarRegion(modulo.region,e,disposiciones[i]))
+    else if (ordenado) errores.push(...revisarRegion(crearFondo(l,e,fondo.planos,fondo.franjas).region,e,disposiciones[i]))
   })
   if (errores.length) throw conjunto(errores)
-  await comparar(l,lienzo,declarados)
-  await comprobarVisibles(l,lienzo,disposiciones,signal)
+  try {
+    await comparar(l,lienzo,declarados)
+    await comprobarVisibles(l,lienzo,disposiciones,signal)
+  } finally { await lienzo.cerrar() }
 
   // La región que el módulo protege, cuadro por cuadro: entera en la zona segura
   // y sin textos ni placas encima. Cada problema sale una vez, en su primer cuadro.
-  function revisarRegion(modulo,e,textos) {
+  function revisarRegion(region,e,textos) {
     const problemas=new Map()
     for (let f=e.inicio;f<e.fin;f++) {
-      const r=modulo.region(f,textos,{linea:l,escena:e,rec})
+      const r=region(f,textos,{linea:l,escena:e,rec})
       if (!r) continue
       if (!problemas.has(r.imagen) && (r.a<x0 || r.b>x1 || r.c<y0 || r.d>y1)) {
         const largo=(a,b,desde,hasta)=>Math.max(0,Math.min(b,hasta)-Math.max(a,desde))/(b-a)
@@ -186,15 +209,21 @@ export function dibujante(l,modulos=MODULOS) {
   const rec = recursos(l.fuente)
   const {ancho,alto} = FORMATOS[l.formato], marca = FORMATOS[l.formato].marca(l.zona)
   const canvas = createCanvas(ancho,alto), ctx = canvas.getContext('2d')
-  let actual, disposicion, imagen, cache, preparada, profundidad=0
+  let actual, disposicion, imagen, cache, preparada, fondo, profundidad=0
   // Las dimensiones previas a decode() pueden ignorar la orientación EXIF.
   // Esperar fuera del espía, incluso al volver a muestrear el último cuadro.
-  async function preparar(e) {
-    if (preparada===e) return
-    cache={}
-    imagen=undefined
-    imagen=await imagenDe(l,modulos[e.anim],e)
-    preparada=e
+  // Con f, además deja listo ese cuadro del fondo: un clip se lee hasta ahí.
+  async function preparar(e,f=e.inicio) {
+    if (preparada!==e) {
+      await fondo?.cerrar()
+      cache={}
+      imagen=fondo=preparada=undefined
+      const modulo=modulos[e.anim], declarado=fondoDe(l,e,modulo,disponer(l,e,rec,modulos),rec)
+      if (declarado) fondo=crearFondo(l,e,declarado.planos,declarado.franjas)
+      else imagen=await imagenDe(l,modulo,e)
+      preparada=e
+    }
+    await fondo?.preparar(f)
   }
   const save = ctx.save.bind(ctx), restore = ctx.restore.bind(ctx)
   ctx.save = ()=>{ profundidad++; save() }
@@ -212,6 +241,7 @@ export function dibujante(l,modulos=MODULOS) {
     }
     ctx.fillStyle = colores.fondo
     ctx.fillRect(0,0,ancho,alto)
+    if (preparada===e) fondo?.dibujar(ctx,f)
     ctx.fillStyle = colores.tinta
     modulos[e.anim].dibujar(ctx,f,disposicion,{escena:e,linea:l,rec,imagen,cache})
     if (l.marcas.includes(f)) {
@@ -223,5 +253,5 @@ export function dibujante(l,modulos=MODULOS) {
     if (f===e.fin-1) disposicion = actual = undefined
     return canvas
   }
-  return {dibujar,ctx,preparar}
+  return {dibujar,ctx,preparar,cerrar:async()=>{ await fondo?.cerrar() }}
 }

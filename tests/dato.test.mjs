@@ -31,7 +31,7 @@ const palabras={a:'The shield faces about 930 degrees'.split(' ')
   .map((palabra,i)=>({palabra,inicio:12000+i*24000,fin:30000+i*24000}))}
 
 function revisar(formato,parametros,{fps=30,anim='dato',idioma='en',ventana=192000,voz=true}={}) {
-  const escena={id:'e',anim,ventana,parametros:{imagen:'foto',...parametros},
+  const escena={id:'e',anim,ventana,parametros:JSON.parse(JSON.stringify({imagen:'foto',...parametros})),
     voz:voz?[{toma:'a',frase:'The shield faces about 930 degrees'}]:[],...(voz && {subtitulos:{palabras:4}})}
   return chequear({version:1,fps,...(idioma && {idioma}),total:0,salidas:[salidaDe(formato)],escenas:[escena]},
     {palabras:voz?palabras:{},imagenes}).then(([l])=>l)
@@ -60,7 +60,7 @@ test('el número sigue el idioma del guion',async()=>{
 
 for (const formato of EN_PRUEBA) test(formato+': cuenta, queda quieto y dura lo mismo a cada fps',async()=>{
   for (const fps of FPS) {
-    const l=await revisar(formato,{...NUMERO,en:0.5},{fps})
+    const l=await revisar(formato,{...NUMERO,en:0.5,contar:true},{fps})
     const [e]=l.escenas, lista=textos(l), cuenta=numeros(lista), en=e.parametros.en
     assert.equal(en,e.inicio+Math.round(fps/2))
     assert.equal(dicho(cuenta[0]),'≈ 100 °C')
@@ -111,7 +111,7 @@ for (const formato of EN_PRUEBA) test(formato+': cuenta, queda quieto y dura lo 
 })
 
 test('una escena corta cuenta en la mitad del tiempo',async()=>{
-  const l=await revisar('vertical',NUMERO,{ventana:48000,voz:false})
+  const l=await revisar('vertical',{...NUMERO,contar:true},{ventana:48000,voz:false})
   const final=numeros(textos(l)).at(-1)
   assert.ok(final.desde<=15 && final.hasta===30)
 })
@@ -119,7 +119,7 @@ test('una escena corta cuenta en la mitad del tiempo',async()=>{
 test('la cuenta empieza con las mismas cifras que el final y no cambia de largo',async()=>{
   for (const [valor,decimales,primero,final] of [[930,0,'100','930'],[7,0,'0','7'],[0.85,2,'0.00','0.85'],
     [-1500,0,'-1,000','-1,500'],[12742.5,1,'10,000.0','12,742.5'],[9.96,1,'10.0','10.0'],[1000,0,'1,000','1,000'],[0,0,'0','0']]) {
-    const vistos=numeros(textos(await revisar('vertical',{etiqueta:'A',valor,decimales}))).map(dicho)
+    const vistos=numeros(textos(await revisar('vertical',{etiqueta:'A',valor,decimales,contar:true}))).map(dicho)
     assert.deepEqual([vistos[0],vistos.at(-1)],[primero,final])
     assert.equal(new Set(vistos.map(t=>t.length)).size,1,vistos.join(' '))
   }
@@ -177,7 +177,20 @@ test('la foto toma el crédito y sin él no cambia',async()=>{
 })
 
 test('con modo llena el bloque no tapa la región protegida',async()=>{
-  const p={...NUMERO,modo:'llena',proteger:{x:0.4,y:0.55,ancho:0.2,alto:0.1}}
+  const p={...NUMERO,modo:'llena',proteger:{x:0.4,y:0.16,ancho:0.2,alto:0.1}}
   await revisar('vertical',p)
   await assert.rejects(revisar('vertical',{...p,proteger:{x:0,y:0,ancho:1,alto:1}}),/REGION/)
+})
+
+test('dato y cierre llevan planos y clips como imagen, y su en es solo del texto',async()=>{
+  const planos=[{imagen:'foto'},{imagen:'foto',modo:'llena',centro:{x:0.5},en:1}]
+  for (const [anim,textos] of [['dato',{etiqueta:'THE SHIELD',valor:930}],['cierre',{pregunta:'Would you go?'}]]) {
+    const m=MODULOS[anim]
+    assert.deepEqual(m.fondo({clip:'c',inicio:2,velocidad:0.5,en:30,...textos},'vertical').map(p=>[p.clip,p.inicio,p.velocidad,p.en]),
+      [['c',2,0.5,undefined]])
+    assert.deepEqual([{clip:'c'},{imagen:'foto'},{planos}].map(p=>m.mueve(p,'vertical')),[true,false,false])
+    const l=await revisar('vertical',{imagen:undefined,planos,...textos,en:2},{anim})
+    assert.deepEqual([l.escenas[0].parametros.en,l.escenas[0].parametros.planos[1].en],[60,30])
+    await assert.rejects(revisar('vertical',{imagen:undefined,...textos},{anim}),e=>/imagen|clip|planos/.test(e.message))
+  }
 })

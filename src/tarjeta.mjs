@@ -17,7 +17,7 @@ function componer(p,zona,rec) {
   const arriba=rotulo===undefined ? [] : [{textos:[m.texto('etiqueta',m.mayusculas(rotulo),
     {nominal:m.medida.etiqueta,minimo:m.minimos.etiqueta,dy,color:m.colores.resaltado})]}]
   const antes=arriba.length ? 26 : 0
-  const titulo=titular(m,'texto',texto,destacado,{dy,minimo:MINIMO,maximo:m.vertical?4:3,alto:m.sobra(arriba,{antes,conjunto:true})})
+  const titulo=titular(m,'texto',texto,destacado,{dy,minimo:MINIMO,maximo:m.vertical?4:3,alto:m.sobra(arriba,{antes})})
   return m.cerrar([...arriba,{textos:[titulo],antes}],'conjunto')
 }
 

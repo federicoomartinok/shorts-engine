@@ -83,11 +83,11 @@ export async function cargarImagenes(datos,modulos=MODULOS,rutas={},dir) {
   const usadas=new Map(), errores=[]
   let encontrar,lector
   for (const {id,anim,parametros} of datos.escenas) {
-    const nombre=formato=>modulos[anim].imagen?.(parametros,formato)
-    const distintas=nombre('horizontal')!==nombre('vertical')
+    // Una imagen, o varias cuando el fondo tiene más de un plano.
+    const nombres=formato=>[modulos[anim].imagen?.(parametros,formato)].flat().filter(n=>n!==undefined)
+    const distintas=nombres('horizontal').join('\n')!==nombres('vertical').join('\n')
     // Una vez por imagen, aunque la usen varias salidas.
-    for (const [imagen,formato] of new Map(datos.salidas.map(s=>[nombre(s.formato),s.formato]))) {
-      if (imagen===undefined) continue
+    for (const [imagen,formato] of new Map(datos.salidas.flatMap(s=>nombres(s.formato).map(n=>[n,s.formato])))) {
       encontrar??=dir ? buscar(dir) : nombre=>({ruta:Object.hasOwn(rutas,nombre)?rutas[nombre]:undefined})
       if (!usadas.has(imagen)) {
         usadas.set(imagen,await leer(encontrar(imagen),lector??=new Image()))
@@ -106,6 +106,9 @@ export async function cargarImagenes(datos,modulos=MODULOS,rutas={},dir) {
 }
 
 export function imagenDe(linea,modulo,escena) {
-  const nombre=modulo.imagen?.(escena.parametros,linea.formato)
+  const [nombre]=[modulo.imagen?.(escena.parametros,linea.formato)].flat()
   if (nombre!==undefined) return abrir(archivos.get(linea.imagenes[nombre]))
 }
+
+// La foto de una ficha de la línea, lista para dibujar.
+export const abrirImagen=ficha=>abrir(archivos.get(ficha))
