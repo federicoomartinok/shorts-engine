@@ -22,7 +22,7 @@ Each comparison measures how many frames the image has shifted toward the other 
 | 2 | all | 1 | 1 | 0.11 at 30 fps, 0.08 at 60 | same |
 | 3 | all | 1.5 | 1 | 0.15 at 30 fps, 0.13 at 60 | same |
 | 4 | all | 2 | 2 | 0.20 at 30 fps, 0.23 at 60 | same |
-| 5 to 16 | all | 2.5 | 2 | 0.91 at 30 fps, 1.15 at 60 | same |
+| 5 to 16 | all | 2.5 | 2, and 3 from 13 frames on | 0.91 at 30 fps, 1.15 at 60 | same |
 | 17 to 30 | 30 | 3.2 | 9 | 1.60 | 2.75 with 5 frames, 4.86 with 10; 6 to 9 not measured |
 | 17 to 30 | 60 | 4.4 | 4 | 2.18 | 4.64 with 5 frames |
 | 17 to 30 (24 at 24 fps, 25 at 25) | 24, 25, 50 | 4.4 | 9 | not measured | not measured |
@@ -30,7 +30,7 @@ Each comparison measures how many frames the image has shifted toward the other 
 
 The last frame of a video often measures worse than the rest. It has no exception.
 
-The same limits were then measured at 2 and 3 %/s, at 24, 25, 30, 50 and 60 fps, on Linux and Windows: 960 videos of three seconds from twelve images drawn by code, zooming in and traveling right in both formats. No good video was rejected. The worst good frame reached 61 % of its limit, at 60 fps. In fully checked parts, every freeze or delay of four frames or more was detected. A few of three frames passed: in one texture at 2 %/s and 30 fps, and in two images at 3 %/s and 50 fps, where the report said that at most two could pass. The faults were made by reordering decoded frames, without encoding them again. Speeds above 3 %/s are not measured.
+The same limits were then measured at 2 and 3 %/s, at 24, 25, 30, 50 and 60 fps, on Linux and Windows: 960 videos of three seconds from twelve images drawn by code, zooming in and traveling right in both formats. No good video was rejected. The worst good frame reached 61 % of its limit, at 60 fps. In fully checked parts, every freeze or delay of four frames or more was detected. A few of three frames passed. In one texture at 2 %/s and 30 fps, no cell differed by more than three levels, so the report does not count it. In two images at 3 %/s and 50 fps, compression made the shift measure 2.28 and 2.49 frames against a frame 13 away, under the limit of 2.5. That is why the report counts three frames, not two, when the nearest frame to compare with is 13 to 16 away. The limit did not change. The faults were made by reordering decoded frames, without encoding them again. Speeds above 3 %/s are not measured.
 
 This rule detects less than the one for still scenes. The report has one entry in `orden` for each scene with movement:
 

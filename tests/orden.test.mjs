@@ -4,11 +4,11 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { mkdirSync,mkdtempSync,rmSync,writeFileSync } from 'node:fs'
 import { setPriority } from 'node:os'
-import { createCanvas } from '@napi-rs/canvas'
+import { createCanvas,ImageData } from '@napi-rs/canvas'
 import { chequear } from '../src/index.mjs'
 import { componer } from '../src/componer.mjs'
 import { verificar,vistas } from '../src/verificar.mjs'
-import { comparar,lector,CELDAS,DISTINTO,TAM,TOLERANCIA } from '../src/firma.mjs'
+import { comparar,lector,limite,CELDAS,DISTINTO,TAM,TOLERANCIA } from '../src/firma.mjs'
 import { aviso } from '../src/errores.mjs'
 import { FORMATOS } from '../src/formatos.mjs'
 import { imagen } from '../src/imagen.mjs'
@@ -87,7 +87,8 @@ test('con el primer cuadro distinto a 14, tres cuadros tarde se notan y dos no',
   const cuadros=serie(subir(45,1)), todo=[escena(0,45)]
   const congelar=(desde,n)=>cuadros.map((c,f)=>f>=desde && f<desde+n?cuadros[desde-1]:c)
   const [o]=revisar(cuadros,cuadros,todo)
-  assert.deepEqual([o.comparados,o.escapan,o.verificado],[45-14,2,'todo'])
+  // Acá se nota, pero en un video la compresión puede tapar el tercero: el informe lo dice.
+  assert.deepEqual([o.comparados,o.dudosos.map(t=>[t.inicio,t.fin,t.escapan,t.mas]),o.verificado],[45-14,[[0,45,3,undefined]],'en parte'])
   // Al medio, y al principio y al final, donde solo hay con qué comparar de un lado.
   for (const desde of [1,20,42]) {
     revisar(cuadros,congelar(desde,2),todo)
@@ -107,6 +108,20 @@ test('los tramos sin nada que se distinga quedan en el informe y en el aviso',()
   const a=aviso('ORDEN_SIN_VERIFICAR',{salida:'s',...o})
   assert.match(a.mensaje,/orden de los cuadros de 0\.00 s a 1\.17 s\. .*note de 1\.17 s a 2\.10 s durante 1\.00 s o más\./)
   assert.match(a.ingles,/frame order from 0\.00 s to 1\.17 s\. .*unnoticed from 1\.17 s to 2\.10 s for 1\.00 s or more\./)
+})
+
+test('desde 13 cuadros el informe dice que pueden pasar tres, y el límite es el mismo',()=>{
+  for (const [d,promete] of [[12,2],[13,3],[16,3]]) for (const fps of [24,25,30,50,60]) {
+    // Celdas que cambian de a poco: recién a d cuadros una cambia más de 13 niveles.
+    const paso=13.5/d, cuadros=Array.from({length:60},(_,f)=>{
+      const c=Buffer.alloc(TAM,50)
+      for (let i=0;i<40;i++) c[i]+=Math.floor(paso*f+i/40)
+      return c
+    })
+    const [o]=revisar(cuadros,cuadros,[escena(0,60)],fps), en=o.dudosos.find(t=>t.inicio<=30 && 30<t.fin)
+    assert.equal(en?.escapan ?? o.escapan,promete,d+' cuadros a '+fps+' fps')
+    assert.equal(limite(d,fps),25)
+  }
 })
 
 test('lejos, el tope sube con lo que engaña la compresión y depende de los fps',()=>{
@@ -147,7 +162,7 @@ test('el informe cuenta las fallas que pasan aunque haya cerca un cuadro que se 
   // Acá sí: congelado en 16, el último va tres cuadros tarde y le faltan 12 niveles.
   assert.deepEqual(pasa([0,16,20,24,28,1],[0,16,16,16,16,1]),['en parte',2,[[4,5,3]]])
   // El primero dura 20 cuadros en vez de uno. El 19 se distingue del último, que está al lado.
-  assert.deepEqual(pasa([0,...Array(19).fill(1),15],[...Array(20).fill(0),15],60),['en parte',2,[[0,4,4],[17,20,19]]])
+  assert.deepEqual(pasa([0,...Array(19).fill(1),15],[...Array(20).fill(0),15],60),['en parte',2,[[0,8,4],[17,20,19]]])
   // Nunca más de lo que da la escena.
   const corta=serie([0,1,2,3,16,17,18,19])
   assert.deepEqual(revisar(corta,corta,[escena(0,8)])[0].dudosos.map(t=>[t.inicio,t.fin,t.escapan]),[[3,5,3]])
@@ -354,4 +369,66 @@ test(formato+' a '+fps+' fps: orden en un video con movimiento lento',async t=>{
     assert.throws(()=>revisar(tramo(firmas),tramo(vista),e.movimiento?[escena(0,fps)]:[],fps,ancho/8),
       e2=>{ t.diagnostic(e.id+' '+e2.message); return /^IMAGEN_(ORDEN|DETALLE)$/.test(e2.codigo) },e.id)
   }
+})
+
+// Los dos congelados de 3 cuadros que pasaron con el informe diciendo hasta 2.
+const FOTOS={
+  tenue(c,n,azar) {
+    c.fillStyle='rgb(70,70,70)'
+    c.fillRect(0,0,n,n)
+    for (let i=0;i<60;i++) {
+      c.fillStyle=i%2 ? 'rgb(90,90,90)' : 'rgb(70,70,70)'
+      const x=azar()*n, y=azar()*n, t=n*(.05+azar()*.12)
+      c.beginPath()
+      if (i%4<2) c.rect(x-t,y-t,2*t,2*t)
+      else c.arc(x,y,t,0,7)
+      c.fill()
+    }
+  },
+  // Como una foto: detalle de todos los tamaños y grano.
+  textura(c,n,azar) {
+    const luz=new Float32Array(n*n), suave=v=>v*v*(3-2*v)
+    for (let paso=512,peso=60;paso>=4;paso/=2,peso*=.62) {
+      const a=Math.ceil(n/paso)+2, red=Float32Array.from({length:a*a},()=>azar()*2-1)
+      for (let y=0;y<n;y++) for (let x=0,j=Math.floor(y/paso),v=suave(y/paso-j);x<n;x++) {
+        const i=Math.floor(x/paso), u=suave(x/paso-i), o=j*a+i
+        luz[y*n+x]+=peso*((red[o]*(1-u)+red[o+1]*u)*(1-v)+(red[o+a]*(1-u)+red[o+a+1]*u)*v)
+      }
+    }
+    const datos=new Uint8ClampedArray(n*n*4)
+    for (let i=0;i<n*n;i++) {
+      const g=(azar()-.5)*14
+      datos.set([125+luz[i]+g,118+luz[i]*.9+g,108+luz[i]*.75+g,255],4*i)
+    }
+    c.putImageData(new ImageData(datos,n,n),0,0)
+  }
+}
+for (const [foto,formato,tipo,desde] of [['tenue','horizontal','acercar',83],['textura','vertical','derecha',23]])
+test(foto+' a 50 fps: el informe cuenta el congelado de tres cuadros que puede pasar',async t=>{
+  mkdirSync('build',{recursive:true})
+  const raiz=mkdtempSync('build/orden-')
+  t.after(()=>rmSync(raiz,{recursive:true,force:true}))
+  let s=99+[...foto].reduce((a,c)=>a+c.charCodeAt(0),0)
+  const lado=createCanvas(2400,2400), fps=50
+  FOTOS[foto](lado.getContext('2d'),2400,()=>(s=(Math.imul(s,1664525)+1013904223)>>>0)/2**32)
+  writeFileSync(raiz+'/foto.png',lado.encodeSync('png'))
+  const [l]=await chequear({version:1,fps,total:0,
+    salidas:[{id:'s',formato,zonas:[{nombre:'z',arriba:0,derecha:0,abajo:0,izquierda:0}]}],
+    escenas:[{id:'e',anim:'imagen',voz:[],ventana:144000,parametros:{imagen:'foto',modo:'llena',
+      proteger:{x:.45,y:.45,ancho:.1,alto:.1},movimiento:{tipo,velocidad:3}}}]},{imagenes:{foto:raiz+'/foto.png'},palabras:{}})
+  await componer(l,raiz,{})
+  const vista=[]
+  await vistas(raiz+'/salida.part.mp4',formato,b=>vista.push(Buffer.from(b)))
+  const referencia=lector(raiz+'/firmas.bin'), firmas=vista.map(()=>referencia.siguiente())
+  referencia.cerrar()
+
+  const columnas=FORMATOS[formato].ancho/8, todo=[escena(0,vista.length)]
+  const [o]=revisar(firmas,vista,todo,fps,columnas)
+  // El último de los tres va tres cuadros tarde. Si se rechaza, no hay nada que contar.
+  const malo=vista.with(desde,vista[desde-1]).with(desde+1,vista[desde-1]).with(desde+2,vista[desde-1])
+  let pasa=true
+  try { revisar(firmas,malo,todo,fps,columnas) } catch (e) { assert.equal(e.codigo,'IMAGEN_ORDEN'); pasa=false }
+  const tramo=o.dudosos.find(t=>t.inicio<=desde+2 && desde+2<t.fin)
+  t.diagnostic(JSON.stringify({pasa,tramo,escapan:o.escapan}))
+  assert.equal(tramo?.escapan,3)
 })

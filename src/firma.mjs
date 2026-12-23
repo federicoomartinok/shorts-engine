@@ -145,6 +145,9 @@ export function avance({celdas,pesos,base},vista) {
 // Cerca, el tope es 2,5: el peor cuadro bueno midió 0,91 a 30 fps y 1,15 a 60, y se
 // vieron todas las fallas de 3 cuadros.
 const CERCA=16
+// Desde 13 cuadros la compresión ya hace medir de menos una falla de 3: a 50 fps y
+// 3 %/s se vieron 2,28 y 2,49, que no llegan al tope. El límite no cambia; lo dice el informe.
+const JUSTO=13
 // Lejos la compresión engaña más, y el tope es el doble del peor bueno. Con menos
 // contraste que eso no se compara: es un tramo ciego.
 const LEJOS={
@@ -219,7 +222,7 @@ export function comparar(referencia,cuadros,columnas=240,fps=30,escenas=[]) {
     const orden=pares.toSorted((a,b)=>b.d-a.d)
     for(const [sentido,hay] of [[-1,f-escena.inicio],[1,escena.fin-1-f]]) {
       const medidos=[cerca[sentido],ambos(cerca[-sentido]) ? cerca[-sentido] : undefined].filter(Boolean)
-      const piso=Math.min(hay,...medidos.map(d=>d>CERCA ? escapan : Math.floor(limite(d,fps)/10)))
+      const piso=Math.min(hay,...medidos.map(d=>d>CERCA ? escapan : d>=JUSTO ? 3 : Math.floor(limite(d,fps)/10)))
       let k=Math.min(hay,lejos)
       const pasa=k=>!juzgar(orden,buffer.get(f+sentido*k))
       // Si pasa el más lejano que se guarda, la falla puede seguir más allá.
