@@ -10,6 +10,7 @@ With this version you can:
 
 - Write a short script (`escenas.json`) with text cards or your own photos and drawings.
 - Use your own video clips as the background of a scene, cropped for each format, and cut between several shots in one scene.
+- Mark a cut with a short zoom punch on the incoming shot.
 - Record your voice, in one file or one file per take.
 - Get a horizontal 16:9 video and a vertical 9:16 video with subtitles, and a true or false stamp and score if you want them.
 - Check the project before rendering. A video is only approved after the finished file is verified.
@@ -18,7 +19,8 @@ With this version you can:
 
 Not yet:
 
-- Images do not move, and there are no transitions between scenes or shots.
+- Images do not move.
+- The only transition is the zoom punch. There are no crossfades or wipes.
 - The sound of a video clip is not used.
 - Text has one look (one font and one set of colors) that you cannot change.
 - It does not write the script or make a voice.
@@ -32,6 +34,8 @@ Known limitations:
 You need Node 22 or newer and FFmpeg with `libx264`; 9.1 is the tested version. While the version is 0.x, the script format may change between versions.
 
 ### All changes
+
+- `"transicion": "golpe"` on a shot starts it slightly enlarged and settles it in 0.3 s: a hard cut with a short zoom punch.
 
 - Background music no longer covers the voice when a quiet song turns loud, in a pause or under the words: any second more than 3 dB over the level you asked for is turned down smoothly. When a song repeats, the silence at its start is skipped.
 

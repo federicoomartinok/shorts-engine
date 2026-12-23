@@ -1,9 +1,10 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { appendFileSync,mkdtempSync,readFileSync,rmSync } from 'node:fs'
+import { appendFileSync,mkdtempSync,readFileSync,rmSync,writeFileSync } from 'node:fs'
 import { tmpdir,setPriority } from 'node:os'
 import { join } from 'node:path'
+import { createCanvas } from '@napi-rs/canvas'
 import { chequear } from '../src/index.mjs'
 import { dibujante } from '../src/lienzo.mjs'
 import { argumentos } from '../src/clip.mjs'
@@ -19,9 +20,9 @@ const horizontal=salidas.filter(s=>s.formato==='horizontal'), vertical=salidas.f
 const dir=mkdtempSync(join(tmpdir(),'clip-'))
 test.after(()=>rmSync(dir,{recursive:true,force:true}))
 const RAMPA=join(dir,'rampa.mp4'), CUADROS=50
-function generar(ruta,medida,extra=[],sonido=[]) {
+function generar(ruta,medida,extra=[],sonido=[],filtro='') {
   const r=spawnSync('ffmpeg',['-v','error','-y','-f','lavfi','-i','color=c=black:s='+medida+':r=25:d=2,format=yuv420p,'+
-    "geq=lum='16+4*N':cb='if(gt(X,W/2),176,128)':cr=128",...sonido,'-c:v','libx264','-qp','0','-pix_fmt','yuv420p',...extra,ruta],
+    "geq=lum='16+4*N':cb='if(gt(X,W/2),176,128)':cr=128"+filtro,...sonido,'-c:v','libx264','-qp','0','-pix_fmt','yuv420p',...extra,ruta],
     {windowsHide:true,encoding:'utf8'})
   assert.equal(r.status,0,r.stderr)
 }
@@ -221,6 +222,26 @@ test('con el sonido más largo que la imagen, la duración es la de la imagen',a
   for (const f of [49,12,40,13]) assert.equal(cuadroDe(await mirar(t,quieta,f)),CUADROS-1,'cuadro '+f)
 })
 
+test('un plano corto y lento que empieza después del último cuadro se rechaza',async()=>{
+  const corto=inicio=>codigos(revisar({clip:'rampa',inicio,velocidad:0.1,modo:'llena'},48000*7/25))
+  assert.deepEqual(await corto(1.97),['CLIP_CORTO'])
+  assert.deepEqual(await corto(1.96),[])
+})
+
+test('en un clip con más de un segundo entre dos cuadros, reabrir da el mismo que leer de corrido',async t=>{
+  // Los cuadros 0 a 9 y 40 a 49 del clip de siempre, en su tiempo: 1,24 s sin cuadros.
+  const salteado=join(dir,'salteado.mp4')
+  generar(salteado,'960x540',['-fps_mode','vfr'],[],",select='lt(n,10)+gte(n,40)'")
+  const con=()=>chequear(guion({clip:'c',final:'congelar',modo:'llena'},120000),{clips:{c:salteado},palabras:{}})
+  const [linea]=await con()
+  assert.equal(linea.clips.c.hueco,1.24)
+  const seguido=[]
+  for (let f=0;f<62;f++) seguido.push(cuadroDe(await mirar(t,linea,f)))
+  assert.deepEqual([seguido[9],seguido[38],seguido[41],seguido[61]],[9,9,41,49],String(seguido))
+  const [otra]=await con()
+  for (const f of [38,5,39,45,12,61]) assert.equal(cuadroDe(await mirar(t,otra,f)),seguido[f],'cuadro '+f)
+})
+
 test('al pasar de un plano al siguiente se cierra el FFmpeg del anterior',async()=>{
   const planos=[{clip:'rampa',modo:'entera'},{clip:'rampa',inicio:1,modo:'entera'},{clip:'rampa',inicio:0.5,modo:'entera'}]
   const [linea]=await revisar({planos},72000)
@@ -246,6 +267,64 @@ test('un clip HDR se rechaza y uno de píxeles no cuadrados se ve sin deformar',
   // Llena el cuadro de lado a lado: en el borde izquierdo está el clip y no su desenfoque.
   for (const x of [4,300,900]) assert.equal(cuadroDe(await mirar(t,linea,3,x)),8,'x '+x)
   assert.ok(azul(await mirar(t,linea,3,1900)))
+})
+
+test('el golpe agranda el plano al entrar y lo deja en su tamaño en 0,3 s',async t=>{
+  const {agrandado,GOLPE}=await import('../src/fondo.mjs')
+  const p={transicion:'golpe',desde:100}
+  assert.equal(agrandado(p,100,30),1+GOLPE.escala)
+  const serie=Array.from({length:12},(_,k)=>agrandado(p,100+k,30))
+  // Baja siempre, rápido al principio, y desde el noveno cuadro ya no hay nada.
+  for (let k=1;k<9;k++) assert.ok(serie[k]<serie[k-1] && serie[k]>1,String(serie))
+  assert.ok(serie[0]-serie[1]>serie[7]-serie[8])
+  assert.deepEqual(serie.slice(9),[1,1,1])
+  assert.equal(agrandado({desde:100},100,30),1)
+})
+
+test('en pantalla, el golpe corre lo que está fuera del centro y no deja bordes vacíos',async t=>{
+  // Verde con un cuadrado blanco de 40 px arriba a la izquierda, lejos del centro.
+  const lienzo=createCanvas(1920,1080), c=lienzo.getContext('2d')
+  c.fillStyle='rgb(0,160,0)'
+  c.fillRect(0,0,1920,1080)
+  c.fillStyle='#fff'
+  c.fillRect(400,300,40,40)
+  const marca=join(dir,'marca.png')
+  writeFileSync(marca,lienzo.encodeSync('png'))
+  const foto={imagen:'marca',modo:'llena',centro:{x:0.5,y:0.5}}
+  const con=async transicion=>{
+    const planos=[foto,{...foto,...transicion}]
+    const [linea]=await chequear(guion({planos}),{imagenes:{marca},palabras:{}})
+    return [linea,tramos(planos,linea.escenas[0]).lista[1].desde]
+  }
+  const [sin,corte]=await con({}), [golpe]=await con({transicion:'golpe'})
+  const blanco=p=>p[0]>200 && p[2]>200, verde=p=>p[0]<40 && p[1]>120 && p[2]<40
+  // El mismo cuadro, el del corte. Agrandado 8 % desde el centro, el cuadrado
+  // queda entre x 355 y 398 e y 281 y 324.
+  for (const [x,y,quieto,agrandado] of [[377,302,false,true],[436,336,true,false],[420,320,true,false]]) {
+    assert.equal(blanco(await mirar(t,sin,corte,x,y)),quieto,'sin golpe '+x)
+    assert.equal(blanco(await mirar(t,golpe,corte,x,y)),agrandado,'con golpe '+x)
+  }
+  // Las esquinas siguen cubiertas por la foto, no por el fondo.
+  for (const [x,y] of [[0,0],[1919,0],[0,1079],[1919,1079]]) assert.ok(verde(await mirar(t,golpe,corte,x,y)),x+','+y)
+  // Pasados los 0,3 s está donde va, y antes del corte el primer plano no se agranda.
+  assert.ok(blanco(await mirar(t,golpe,corte+8,420,320)))
+  assert.ok(blanco(await mirar(t,golpe,corte-1,420,320)))
+})
+
+test('la transición de un plano vale aunque un formato use otra foto',async()=>{
+  const {imagen}=await import('../src/imagen.mjs')
+  const p={imagen:'a',modo:'llena',centro:{x:0.2},transicion:'golpe',vertical:{imagen:'b'}}
+  assert.deepEqual(imagen.fondo(p,'vertical'),[{modo:'entera',transicion:'golpe',imagen:'b'}])
+  assert.deepEqual(imagen.fondo(p,'horizontal'),[{imagen:'a',modo:'llena',centro:{x:0.2},transicion:'golpe'}])
+})
+
+test('el aviso de un plano que empieza tarde dice dónde está el último cuadro',async()=>{
+  const e=await revisar({clip:'rampa',inicio:1.97,velocidad:0.1,modo:'llena'},48000*7/25).catch(e=>e)
+  const [d]=e.errores
+  assert.equal(d.ultimo,'1.96')
+  assert.match(d.ingles,/starts at 1\.97 s and the last frame of the clip is at 1\.96 s/)
+  const [largo]=(await revisar({clip:'rampa',inicio:1.5,modo:'llena'}).catch(e=>e)).errores
+  assert.match(largo.ingles,/needs the clip up to 2\.46 s and the clip is 2\.00 s long/)
 })
 
 test('al cerrar el lienzo, FFmpeg ya soltó el clip',async()=>{
