@@ -1,11 +1,13 @@
-import { error, diagnostico, conjunto } from './errores.mjs'
+import { aviso, error, diagnostico, conjunto } from './errores.mjs'
 import { readFileSync } from 'node:fs'
 import { comprobar } from './lienzo.mjs'
 import { zonaSegura } from './formatos.mjs'
-import { automaticos, bloquear, sostener, separar, clave, ancla } from './subtitulos.mjs'
+import { automaticos, bloquear, callar, sostener, separar, clave, ancla } from './subtitulos.mjs'
 import { porCuadro } from './reloj.mjs'
 import { LUFS } from './volumen.mjs'
 import { MODULOS } from './modulos.mjs'
+import { alturaSubtitulos, medidor } from './rotulos.mjs'
+import { recursos } from './texto.mjs'
 import { convertir, revisarParametros, capasSinDibujo } from './registro.mjs'
 
 export function intervalos(largos,paso) {
@@ -130,6 +132,9 @@ export async function compilar({escenas,total,fps,idioma,estilo,audio,palabras,s
   if (musica) linea.musica=musica
   if (clips) linea.clips=clips
   const errores = [], avisos=[]
+  // Un grupo que no entra en sus renglones se corta en menos palabras, no se achica.
+  let medir
+  const entra = (texto,renglones=1)=>(medir??=medidor(linea,zona,recursos(fuente)))(texto,renglones)
   escenas.forEach((escena,i)=>{
     const {id,anim,veredicto,recortarVoz} = escena
     const modulo = Object.hasOwn(modulos,anim) ? modulos[anim] : undefined
@@ -175,12 +180,23 @@ export async function compilar({escenas,total,fps,idioma,estilo,audio,palabras,s
       }
       comienzo = completas.at(-1).fin+pausa
     }
+    const deParametros = []
+    const parametros = resolverParametros(escena.parametros,modulo.esquema,{fps,id,lista,muestras,
+      limite:recortarVoz ? limite : Infinity,inicio,fin,instante,errores:deParametros})
+    // El módulo dice cuándo se va lo suyo y qué palabras ya muestra. Con los tiempos
+    // escritos a mano en bloques no se calla nada.
+    const escritos = escena.subtitulos?.bloques, todas = porToma.flat()
+    const guia = !deParametros.length && modulo.guiar?.({parametros,palabras:todas,bloques:escritos,estilo,limite,instante,inicio,fps,idioma}) || {}
+    avisos.push(...(guia.avisos??[]).map(([codigo,d])=>aviso(codigo,{salida:salida.id,escena:id,...d})))
+    deParametros.push(...(guia.errores??[]).map(([codigo,d])=>diagnostico(codigo,{escena:id,...d})))
+    const fuera = new Set(escritos ? [] : guia.callar), {tramos:sueltos,cortes} = callar(porToma,fuera)
     // Sin quien los dibuje no hay subtítulos automáticos; la voz queda igual.
     const bloques = !modulo.dibujaCapas ? [] :
-      escena.subtitulos ? bloquear(escena,porToma.flat(),errores,avisos,estilo?.resaltar) :
-      porToma.flatMap(dichas=>automaticos(agrupar(dichas,instante),estilo?.resaltar))
+      escena.subtitulos ? bloquear(escena,sueltos.flat(),errores,avisos,{resaltar:estilo?.resaltar,calladas:todas.filter((_,i)=>fuera.has(i)),entra}) :
+      sueltos.flatMap(dichas=>automaticos(agrupar(dichas,instante),{resaltar:estilo?.resaltar,entra}))
     // Los tiempos escritos a mano en bloques se respetan.
-    const mostrados = escena.subtitulos?.bloques ? bloques : sostener(bloques,limite)
+    const mostrados = escritos ? bloques : sostener(bloques,limite)
+      .map(b=>({...b,visible:Math.min(b.visible,...cortes.filter(c=>c>=b.fin))}))
     const subtitulos = mostrados.map(b=>{
       const desde = instante(b.inicio), hasta = instante(b.visible??b.fin)
       // Cuenta lo que se dice, no el rato de más que queda en pantalla.
@@ -205,16 +221,18 @@ export async function compilar({escenas,total,fps,idioma,estilo,audio,palabras,s
         linea.eventos.push({escena:id,valor,cuadro:f})
       }
     }
-    const parametros = resolverParametros(escena.parametros,modulo.esquema,{fps,id,lista,muestras,
-      limite:recortarVoz ? limite : Infinity,inicio,fin,instante,errores})
+    errores.push(...deParametros)
     linea.escenas.push({...tramo,muestras,id,anim,version:modulo.version,parametros,voz,subtitulos,
-      ...(modulo.mueve?.(parametros,salida.formato) && {movimiento:true})})
+      ...(guia.tiempos && {tiempos:guia.tiempos}),...(modulo.mueve?.(parametros,salida.formato) && {movimiento:true})})
   })
   const veredictos=linea.eventos.filter(e=>e.valor!=='?').length
   if (veredictos!==total) errores.push(diagnostico('TOTAL_INCORRECTO',{campo:'total',total,veredictos}))
   if (errores.length) throw conjunto(errores)
+  const {centro,minimo,maximo,fuera} = alturaSubtitulos(linea,zona,recursos(fuente))
+  if (fuera) throw error('LUGAR_FUERA',{salida:salida.id,campo:'estilo.lugar',lugar:estilo.lugar,minimo,maximo})
+  linea.centroSubtitulos = centro
   await comprobar(linea,modulos,signal,escenas)
   linea.avisos=avisos.map(a=>a.mensaje)
-  for(const aviso of avisos) await alAvisar?.(aviso)
+  for(const a of avisos) await alAvisar?.(a)
   return linea
 }

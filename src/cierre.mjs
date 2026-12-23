@@ -27,7 +27,7 @@ function componer(p,zona,rec) {
   }
   if (indicacion!==undefined)
     filas.push({antes:40,textos:[m.texto('indicacion',indicacion,{...turno(),nominal:medida.etiqueta})]})
-  const q=titular(m,'pregunta',pregunta,destacado,{...primera,minimo:vertical?56:44,alto:m.sobra(filas)})
+  const q=titular(m,'pregunta',pregunta,destacado,{...primera,minimo:vertical?56:44,alto:m.sobra(filas,{desde:en})})
   return m.cerrar([{textos:[q]},...filas],lugar)
 }
 

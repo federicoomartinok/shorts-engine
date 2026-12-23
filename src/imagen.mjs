@@ -1,5 +1,6 @@
 import { escribir, VISIBLE } from './texto.mjs'
 import { componer, tinta } from './rotulos.mjs'
+import { guiarTitulo } from './guia.mjs'
 
 // Lo que un formato dice de un plano pisa lo general. Otra foto u otro clip no
 // heredan el encuadre: era del primero.
@@ -59,6 +60,7 @@ export const imagen=Object.freeze({
   }},
   // Las franjas libres de texto, para ubicar la región protegida.
   franjas,
+  guiar:guiarTitulo,
   componer:{horizontal:componer,vertical:componer},
   dibujar(ctx,f,textos,{escena}) {
     for (const t of textos) escribir(ctx,t,f,escena)

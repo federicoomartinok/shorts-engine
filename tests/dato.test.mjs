@@ -60,7 +60,7 @@ test('el número sigue el idioma del guion',async()=>{
 
 for (const formato of EN_PRUEBA) test(formato+': cuenta, queda quieto y dura lo mismo a cada fps',async()=>{
   for (const fps of FPS) {
-    const l=await revisar(formato,{...NUMERO,en:0.5},{fps})
+    const l=await revisar(formato,{...NUMERO,en:0.5,contar:true},{fps})
     const [e]=l.escenas, lista=textos(l), cuenta=numeros(lista), en=e.parametros.en
     assert.equal(en,e.inicio+Math.round(fps/2))
     assert.equal(dicho(cuenta[0]),'≈ 100 °C')
@@ -111,7 +111,7 @@ for (const formato of EN_PRUEBA) test(formato+': cuenta, queda quieto y dura lo 
 })
 
 test('una escena corta cuenta en la mitad del tiempo',async()=>{
-  const l=await revisar('vertical',NUMERO,{ventana:48000,voz:false})
+  const l=await revisar('vertical',{...NUMERO,contar:true},{ventana:48000,voz:false})
   const final=numeros(textos(l)).at(-1)
   assert.ok(final.desde<=15 && final.hasta===30)
 })
@@ -119,7 +119,7 @@ test('una escena corta cuenta en la mitad del tiempo',async()=>{
 test('la cuenta empieza con las mismas cifras que el final y no cambia de largo',async()=>{
   for (const [valor,decimales,primero,final] of [[930,0,'100','930'],[7,0,'0','7'],[0.85,2,'0.00','0.85'],
     [-1500,0,'-1,000','-1,500'],[12742.5,1,'10,000.0','12,742.5'],[9.96,1,'10.0','10.0'],[1000,0,'1,000','1,000'],[0,0,'0','0']]) {
-    const vistos=numeros(textos(await revisar('vertical',{etiqueta:'A',valor,decimales}))).map(dicho)
+    const vistos=numeros(textos(await revisar('vertical',{etiqueta:'A',valor,decimales,contar:true}))).map(dicho)
     assert.deepEqual([vistos[0],vistos.at(-1)],[primero,final])
     assert.equal(new Set(vistos.map(t=>t.length)).size,1,vistos.join(' '))
   }
@@ -177,7 +177,7 @@ test('la foto toma el crédito y sin él no cambia',async()=>{
 })
 
 test('con modo llena el bloque no tapa la región protegida',async()=>{
-  const p={...NUMERO,modo:'llena',proteger:{x:0.4,y:0.55,ancho:0.2,alto:0.1}}
+  const p={...NUMERO,modo:'llena',proteger:{x:0.4,y:0.16,ancho:0.2,alto:0.1}}
   await revisar('vertical',p)
   await assert.rejects(revisar('vertical',{...p,proteger:{x:0,y:0,ancho:1,alto:1}}),/REGION/)
 })

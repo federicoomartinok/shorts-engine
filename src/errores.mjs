@@ -99,6 +99,12 @@ export const catalogo = Object.freeze({
   COLOR_SIN_CONTRASTE:'{color} is hard to read against the outline {contorno}: contrast {contraste}, minimum {minimo}. Use a lighter or darker color, or change contorno.',
   COLOR_IGUAL:'{color} looks almost the same as the text color {otro}, so the highlight would not show. Choose a more different color.',
   DESTACADO_NO_ENCONTRADO:'“{trozo}” is not in {en}. Copy the words exactly as they appear there.',
+  LUGAR_FUERA:'Captions do not fit in the safe area at {lugar}% of the height. Set estilo.lugar from {minimo} to {maximo}.',
+  TITULO_CON_SUBTITULOS:'The title and the captions are on screen at the same time. Check that both can be read, or remove estilo.titulo to let the title leave before the first caption.',
+  VOZ_SIN_SUBTITULO:'Nobody reads “{dicho}”: it is said while the title is on screen and the title does not contain it. Add it to titulo, or shorten estilo.titulo.dura.',
+  NUMERO_SIN_RECONOCER:'Could not tell which spoken words say the number {valor}, so its caption stays: “{dicho}”. Copy those words into dice, for example “nine hundred thirty degrees”.',
+  DICE_NO_ENCONTRADO:'“{dicho}” is not said while the number is on screen. Copy the words exactly as they appear in frase, or move en earlier.',
+  CUENTA_SIN_LUGAR:'The voice says {valor} too soon after it appears, so it does not count up. Move en earlier or remove contar.',
   FUENTE_FALTA:'The bundled font is missing. Reinstall the engine.',
   FUENTE_INVALIDA:'The bundled font has changed. Reinstall the engine.',
   FUENTE_INCOMPATIBLE:'The font cannot display the expected characters. Reinstall the bundled font.',
@@ -224,6 +230,12 @@ const mensajes={
   COLOR_SIN_CONTRASTE:d=>d.campo+' COLOR_SIN_CONTRASTE '+d.color+' sobre '+d.contorno+': '+d.contraste+', mínimo '+d.minimo,
   COLOR_IGUAL:d=>d.campo+' COLOR_IGUAL '+d.color+' casi no se distingue de '+d.otro,
   DESTACADO_NO_ENCONTRADO:d=>d.escena+' DESTACADO_NO_ENCONTRADO “'+d.trozo+'” no está en '+d.en,
+  LUGAR_FUERA:d=>d.salida+' estilo.lugar LUGAR_FUERA '+d.lugar+' %: los subtítulos entran entre '+d.minimo+' y '+d.maximo,
+  TITULO_CON_SUBTITULOS:d=>d.salida+' '+d.escena+' TITULO_CON_SUBTITULOS el título y los subtítulos se ven a la vez',
+  VOZ_SIN_SUBTITULO:d=>d.salida+' '+d.escena+' VOZ_SIN_SUBTITULO “'+d.dicho+'” se dice con el título en pantalla y no está en él',
+  NUMERO_SIN_RECONOCER:d=>d.salida+' '+d.escena+' NUMERO_SIN_RECONOCER no sé qué palabras dicen '+d.valor+' en “'+d.dicho+'”: copialas en dice, como dice: "novecientos treinta grados"',
+  DICE_NO_ENCONTRADO:d=>d.escena+' DICE_NO_ENCONTRADO “'+d.dicho+'” no se dice mientras el número está en pantalla',
+  CUENTA_SIN_LUGAR:d=>d.salida+' '+d.escena+' CUENTA_SIN_LUGAR la voz dice '+d.valor+' apenas aparece: no cuenta',
   FUENTE_FALTA:()=>'ENTORNO falta fuente',
   FUENTE_INCOMPATIBLE:()=>'ENTORNO cmap incompatible',
   FUENTE_REGISTRO:()=>'ENTORNO fuente',
@@ -309,6 +321,11 @@ function guia(codigo,d) {
     return choque+d.letras+' characters, about '+d.entran+' fit depending on the letters.'+
       (d.larga?' The first word is too long.':'')+
       (bloque?' Split this block into two or more blocks.':d.bajar?' Lower subtitulos.palabras.':' Shorten the text.')
+  // Los subtítulos no se corren: el arreglo está en lo demás.
+  if (codigo==='REGION_TAPADA' && d.id?.startsWith('subtitulo-'))
+    return 'The captions cover the proteger region. They stay at one height in the whole video: change estilo.lugar, use a smaller region or another image for this format.'
+  if (codigo==='SOLAPE' && [d.id,d.con].some(id=>id?.startsWith('subtitulo-')))
+    return choque+'The captions stay at one height in the whole video and there is no room left for this text. Shorten it, change estilo.lugar or make the captions shorter.'
   if (codigo==='SOLAPE' && d.con) return choque+'Move the elements apart or shorten the text.'
   if(codigo==='VOLUMEN_INVALIDO' && !Number.isFinite(d.lufs))
     return 'Could not measure loudness. Check the audio track and render again.'
