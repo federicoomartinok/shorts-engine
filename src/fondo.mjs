@@ -132,7 +132,7 @@ export function ajuste(linea,e,planos,franjas) {
       const tarde=(p.inicio??0)>fuente.ultimo
       const hace=usa(p,tarde || p.final==='congelar' ? 0 : p.hasta-p.desde-1,fps)
       if (tarde || p.final!=='congelar' && hace>fuente.duracion) problemas.push(diagnostico('CLIP_CORTO',{...datos,
-        segundos:hace.toFixed(2),duracion:fuente.duracion.toFixed(2)}))
+        segundos:hace.toFixed(2),duracion:fuente.duracion.toFixed(2),...(tarde && {ultimo:fuente.ultimo.toFixed(2)})}))
     }
   }
   return problemas

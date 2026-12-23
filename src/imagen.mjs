@@ -2,8 +2,8 @@ import { escribir, VISIBLE } from './texto.mjs'
 import { componer, tinta } from './rotulos.mjs'
 
 // Lo que un formato dice de un plano pisa lo general. Otra foto u otro clip no
-// heredan el encuadre: era del primero.
-const ENCUADRE=['imagen','clip','modo','proteger','recorte','centro','inicio','velocidad','final','transicion']
+// heredan el encuadre: era del primero. La transición es del corte y se queda.
+const ENCUADRE=['imagen','clip','modo','proteger','recorte','centro','inicio','velocidad','final']
 function eleccion(p,formato) {
   const {vertical,horizontal,planos,titulo,lugar,placa,...general}=p
   const propia=p[formato]??{}

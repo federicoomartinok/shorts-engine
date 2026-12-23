@@ -61,7 +61,7 @@ Put video clips you own or have permission to use in `clips/` beside `escenas.js
 - `final`: a shot that needs more than the clip has fails with `CLIP_CORTO`. Set `"final": "congelar"` to hold the last frame instead. The length of a clip is the length of its picture, even if its sound runs longer.
 - `recorte`: the part of the picture to use, in fractions like `proteger`. Use it to cut out a logo, a caption or black bars.
 - `centro`: with `llena`, the point of the picture to keep in the middle of the frame, as `x` and `y` from 0 to 1 (default 0.5). It also works for images, instead of `proteger`.
-- `transicion`: `"golpe"` makes the shot enter slightly enlarged and settle in 0.3 s.
+- `transicion`: `"golpe"` makes the shot enter slightly enlarged and settle in 0.3 s. During those 0.3 s the picture is up to 8 % larger than its framing, so the edge of a `proteger` region can be cut or covered by text for a moment.
 - `modo`, `vertical` and `horizontal` work as for images. `proteger` is optional for a clip.
 
 A scene can show several shots, one after another. Each shot is an image or a clip with its own framing:
