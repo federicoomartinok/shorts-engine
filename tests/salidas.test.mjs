@@ -8,7 +8,7 @@ import { hash } from '../scripts/reglas.mjs'
 import { compilar } from '../src/compilar.mjs'
 import { componer } from '../src/componer.mjs'
 import { mezclar } from '../src/audio.mjs'
-import { leer, EN_PRUEBA, salidaDe, demo, MARCAS_DEMO, vigente, atrasar } from './comun.mjs'
+import { dichas, leer, EN_PRUEBA, salidaDe, demo, MARCAS_DEMO, vigente, atrasar } from './comun.mjs'
 import { carpeta } from './carpetas.mjs'
 
 setPriority(10)
@@ -79,7 +79,7 @@ test('las dos salidas de un mismo guion',async t=>{
     for(const l of lineas) {
       assert.deepEqual(l.marcas,[30,180,330])
       assert.deepEqual(l.eventos.map(e=>e.cuadro),[330])
-      assert.deepEqual(l.escenas.map(e=>e.subtitulos.map(s=>[s.inicio,s.fin])),[
+      assert.deepEqual(l.escenas.map(e=>dichas(e).map(([,inicio,fin])=>[inicio,fin])),[
         [[30,45],[54,75],[84,99],[108,129],[138,156]],
         [[180,195],[201,219],[231,243],[249,267],[273,288],[294,315],[330,348]]
       ])
@@ -132,7 +132,7 @@ test('las dos salidas de un mismo guion',async t=>{
 
   await t.test('un error de composición en la segunda impide tocar la primera',async()=>{
     const antes=EN_PRUEBA.map(huella), datos=leer()
-    datos.escenas[0].parametros.texto='W'.repeat(9)
+    datos.escenas[0].parametros.texto='W'.repeat(12)
     await assert.rejects(demo(dir,datos),/vertical pregunta texto/)
     assert.deepEqual(EN_PRUEBA.map(huella),antes)
   })

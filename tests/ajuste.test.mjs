@@ -28,11 +28,11 @@ test('el título horizontal comparte la tarjeta con todas las capas',async()=>{
     await chequear(datos,{palabras})
   }
   datos.salidas=datos.salidas.filter(s=>s.formato==='horizontal')
-  e.parametros.texto='Una casa azul '.repeat(5).slice(0,58)
+  e.parametros.texto='Una casa azul '.repeat(8).slice(0,97)
   await chequear(datos,{palabras})
-  e.parametros.texto='Una casa azul '.repeat(5).slice(0,59)
+  e.parametros.texto='Una casa azul '.repeat(8).slice(0,99)
   await assert.rejects(chequear(datos,{palabras}),err=>
-    err.errores.some(d=>d.salida==='horizontal' && d.entran===58))
+    err.errores.some(d=>d.salida==='horizontal' && d.entran===97))
 })
 
 test('un informe, un recorte por texto y salida',async()=>{
@@ -85,7 +85,7 @@ test('solo un veredicto puntuable muestra el cero desde el comienzo',async()=>{
       const {formato,zona,fuente,fps,escenas:[escena]}=linea
       const textos=tarjeta.componer[formato]({escena,parametros:escena.parametros,linea,fps},zona,recursos(fuente))
       const marcador=textos.find(t=>t.id==='marcador-0')
-      assert.equal(marcador?.renglones[0].texto,datos.total?'PUNTOS   0':undefined)
+      assert.equal(marcador?.renglones[0].texto,datos.total?'PUNTOS 0':undefined)
     }
   }
 })

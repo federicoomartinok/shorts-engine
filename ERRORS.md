@@ -29,10 +29,23 @@ The last two are about `movimiento`: the format shows the whole image, and it ne
 
 ## Style
 
-`LETRA_FALTA`, `LETRA_ILEGIBLE`, `COLOR_SIN_CONTRASTE`, `COLOR_IGUAL`
+`LETRA_FALTA`, `LETRA_ILEGIBLE`, `COLOR_SIN_CONTRASTE`, `COLOR_IGUAL`, `LUGAR_FUERA`
 
-`COLOR_SIN_CONTRASTE` compares `texto` and `resaltado` with `contorno` and asks for a contrast of 4.5 or more.
-`COLOR_IGUAL` means the highlighted word would not stand out from the rest. If your font lacks a character you get `GLIFO_FALTA`.
+The contrast error compares `texto` and `resaltado` with `contorno` and asks for 4.5 or more.
+The equal color error means the highlighted word would not stand out from the rest. A character your font lacks gets the same error as with the bundled font.
+
+The caption height error gives the lowest and highest percentage where every caption of the video fits.
+
+## Titles and numbers
+
+`DICE_NO_ENCONTRADO`
+
+These four are warnings:
+
+- `VOZ_SIN_SUBTITULO`: words said while the title is on screen have no caption and are not in the title.
+- `TITULO_CON_SUBTITULOS`: a title that stays shares the screen with the captions.
+- `NUMERO_SIN_RECONOCER`: the engine could not tell which words say the number of a `dato`, so the caption stays. Write them in `dice`.
+- `CUENTA_SIN_LUGAR`: the voice says the number too soon to count up to it.
 
 ## Voice recordings
 

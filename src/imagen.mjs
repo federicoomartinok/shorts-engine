@@ -1,6 +1,7 @@
 import { escribir, VISIBLE } from './texto.mjs'
 import { componer, tinta } from './rotulos.mjs'
 import { HACIA } from './fondo.mjs'
+import { guiarTitulo } from './guia.mjs'
 
 // Lo que un formato dice de un plano pisa lo general. Otra foto u otro clip no
 // heredan el encuadre: era del primero. La transición es del corte y se queda.
@@ -46,7 +47,7 @@ const alguno=(...campos)=>campos.map(c=>({required:[c],properties:{[c]:{}}}))
 const plano={type:'object',additionalProperties:false,anyOf:alguno('imagen','clip'),
   properties:{...encuadres,vertical:propio,horizontal:propio,en:{ancla:true}}}
 
-// Lo que otro módulo con fondo suma a su esquema.
+// Lo que suma a su esquema un módulo con fondo.
 export const conFondo={anyOf:alguno('imagen','clip','planos'),
   properties:{...encuadres,vertical:propio,horizontal:propio,planos:{type:'array',minItems:1,items:plano}}}
 
@@ -58,13 +59,12 @@ export const imagen=Object.freeze({
   imagen:(p,formato)=>fondo(p,formato).map(q=>q.imagen).filter(n=>n!==undefined),
   // Un clip, o una foto que se mueve, cambia cuadro a cuadro: su escena lleva el control de orden para movimiento.
   mueve:(p,formato)=>fondo(p,formato).some(q=>q.clip!==undefined || q.movimiento),
-  esquema:{type:'object',additionalProperties:false,anyOf:conFondo.anyOf,
-    properties:{
-      ...conFondo.properties,
-      titulo:{type:'string',pattern:VISIBLE},lugar:{enum:['arriba','centro','abajo']}
-    }},
+  esquema:{type:'object',additionalProperties:false,anyOf:conFondo.anyOf,properties:{
+    ...conFondo.properties,titulo:{type:'string',pattern:VISIBLE},lugar:{enum:['arriba','centro','abajo']}
+  }},
   // Las franjas libres de texto, para ubicar la región protegida.
   franjas,
+  guiar:guiarTitulo,
   componer:{horizontal:componer,vertical:componer},
   dibujar(ctx,f,textos,{escena}) {
     for (const t of textos) escribir(ctx,t,f,escena)

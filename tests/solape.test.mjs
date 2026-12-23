@@ -9,7 +9,7 @@ import { MODULOS } from '../src/modulos.mjs'
 import { diagnostico } from '../src/errores.mjs'
 import { recursos } from '../src/texto.mjs'
 
-const leer=nombre=>JSON.parse(readFileSync(new URL('corpus/solapa-con-el-marcador/'+nombre,import.meta.url)))
+const leer=nombre=>JSON.parse(readFileSync(new URL('corpus/solapa-con-el-sello/'+nombre,import.meta.url)))
 const revisar=escenas=>chequear(escenas,{palabras:leer('palabras.json')})
 async function solape(escenas) {
   const e=await revisar(escenas).then(()=>assert.fail('pasó'),e=>e)
@@ -21,17 +21,17 @@ test('SOLAPE nombra el texto a acortar, con quién choca y cuánto entra',async 
   const escenas=leer('escenas.json')
   const e=await solape(escenas)
   const [d]=e.errores
-  assert.deepEqual([d.campo,d.id,d.con],['parametros.rotulo','etiqueta','marcador-0'])
-  const rotulo=escenas.escenas[0].parametros.rotulo
-  assert.equal(d.letras,[...rotulo].length)
+  assert.deepEqual([d.campo,d.id,d.con],['parametros.texto','texto','sello'])
+  const {texto}=escenas.escenas[0].parametros
+  assert.equal(d.letras,[...texto].length)
   assert.ok(d.entran>0 && d.entran<d.letras,String(d.entran))
-  assert.equal(e.ingles,'Output horizontal, Scene respuesta, Field parametros.rotulo, Text ID etiqueta, Frame 0 (0.000 s)'+
-    ' — It overlaps the score counter. '+d.letras+' characters, about '+d.entran+' fit depending on the letters. Shorten the text.')
+  assert.equal(e.ingles,'Output horizontal, Scene respuesta, Field parametros.texto, Text ID texto, Frame 30 (1.000 s)'+
+    ' — It overlaps the verdict stamp. '+d.letras+' characters, about '+d.entran+' fit depending on the letters. Shorten the text.')
   // Con lo que dice que entra, el guion pasa; con la palabra siguiente entera, no.
-  const corto=[...rotulo].slice(0,d.entran).join('').trimEnd()
-  escenas.escenas[0].parametros.rotulo=corto
+  const corto=[...texto].slice(0,d.entran).join('').trimEnd()
+  escenas.escenas[0].parametros.texto=corto
   await revisar(escenas)
-  escenas.escenas[0].parametros.rotulo=[...rotulo].slice(0,d.entran+2).join('')
+  escenas.escenas[0].parametros.texto=[...texto].slice(0,d.entran+2).join('')
   await solape(escenas)
 })
 
@@ -40,9 +40,9 @@ test('SOLAPE sin un texto del guion que acortar queda como estaba',async ()=>{
   const {componer}=MODULOS.tarjeta
   const modulos={tarjeta:{...MODULOS.tarjeta,componer:{horizontal:(...a)=>componer.horizontal(...a),vertical:componer.vertical}}}
   await assert.rejects(()=>chequear(leer('escenas.json'),{palabras:leer('palabras.json'),modulos}),e=>{
-    assert.equal(e.ingles,'Output horizontal, Scene respuesta, Text ID marcador-0, Frame 0 (0.000 s)'+
-      ' — It overlaps the label. Move the elements apart or shorten the text.')
-    assert.equal(e.message,'horizontal respuesta marcador-0 cuadro 0 SOLAPE')
+    assert.equal(e.ingles,'Output horizontal, Scene respuesta, Text ID sello, Frame 30 (1.000 s)'+
+      ' — It overlaps the title. Move the elements apart or shorten the text.')
+    assert.equal(e.message,'horizontal respuesta sello cuadro 30 SOLAPE')
     return true
   })
 })
@@ -60,7 +60,7 @@ test('SOLAPE no manda acortar un subtítulo que sale de lo que se dice',async ()
   assert.doesNotMatch(suelto.ingles,/characters/)
   // En grupos sí: se baja la cantidad de palabras.
   const grupos=await error(escenas({subtitulos:{palabras:4}}))
-  assert.match(grupos.ingles,/Field subtitulos, .*It overlaps the title\. .*Lower subtitulos\.palabras\./)
+  assert.match(grupos.ingles,/Field subtitulos, .*It overlaps the label\. .*Lower subtitulos\.palabras\./)
 })
 
 function foto(dir) {
@@ -86,12 +86,13 @@ const chocan={arriba:200,abajo:630}
 
 test('un bloque escrito que choca pide partirlo, y partido pasa',async ()=>{
   const resto='y además su sangre es de un color azul intenso', frase=FRASE+' '+resto
-  const zona={arriba:200,abajo:498}, corte=FRASE.split(' ').length*24000, fin=frase.split(' ').length*24000
+  const zona={arriba:200,abajo:498}, fin=frase.split(' ').length*24000
   const e=await falla(guion(frase,{...zona,bloques:[{texto:frase,inicio:0,fin}]}))
   assert.equal(e.codigo,'SOLAPE',e.message)
   assert.match(e.ingles,/Field subtitulos\.bloques\[0\]\.texto, .*It overlaps the title\. 89 characters, about \d+ fit depending on the letters\. Split this block into two or more blocks\.$/)
-  const partido=guion(frase,{...zona,bloques:[
-    {texto:FRASE,inicio:0,fin:corte},{texto:resto,inicio:corte,fin}]})
+  const [a,b]=[5,10].map(n=>n*24000), palabras=frase.split(' ')
+  const partido=guion(frase,{...zona,bloques:[[0,a],[a,b],[b,fin]].map(([inicio,fin])=>
+    ({texto:palabras.slice(inicio/24000,fin/24000).join(' '),inicio,fin}))})
   await chequear(partido.escenas,{palabras:partido.palabras})
 })
 

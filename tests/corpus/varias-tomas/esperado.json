@@ -2,14 +2,10 @@
   "duracion": 6,
   "bloques": [
     [
-      "Primero",
-      "llueve",
-      "Luego",
-      "sale",
-      "el",
-      "sol",
-      "Es",
-      "cierto"
+      "Primero llueve",
+      "Luego sale",
+      "el sol",
+      "Es cierto"
     ]
   ],
   "veredictos": [

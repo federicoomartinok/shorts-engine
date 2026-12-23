@@ -8,7 +8,8 @@ import { join } from 'node:path'
 import { chequear } from '../src/index.mjs'
 import { dibujante } from '../src/lienzo.mjs'
 import { MODULOS } from '../src/modulos.mjs'
-import { recursos, trozos, caja, visible } from '../src/texto.mjs'
+import { recursos, cajas, visible } from '../src/texto.mjs'
+import { tinta } from '../src/rotulos.mjs'
 import { FPS } from '../src/reloj.mjs'
 import { EN_PRUEBA, salidaDe } from './comun.mjs'
 
@@ -44,17 +45,18 @@ for (const formato of EN_PRUEBA) test(formato+': entran de a una, a los mismos s
     propios.forEach((t,i)=>assert.equal(t.desde,en+i*Math.floor(0.4*fps),t.id+' '+fps))
     for (const t of propios) {
       assert.equal(t.hasta,e.fin)
-      assert.equal(t.dy[t.desde-e.inicio],24)
-      assert.equal(t.dy[t.desde-e.inicio+Math.ceil(0.35*fps)],0)
+      // La pregunta entra creciendo; lo demás sube 24 px.
+      const i=t.desde-e.inicio
+      if (t.id==='pregunta') assert.deepEqual([t.dy,t.golpe.escalas[i].toFixed(6),t.golpe.escalas[i+Math.ceil(0.2*fps)]],[undefined,'0.700000',1])
+      else assert.deepEqual([t.golpe,t.dy[i],t.dy[i+Math.ceil(0.3*fps)]],[undefined,24,0])
     }
-    const [q,uno,dos]=propios
+    const [,uno,dos]=propios, eje=Math.round((l.zona.x0+l.zona.x1)/2)
     assert.equal(uno.rect.c,dos.rect.c)
     assert.equal(uno.rect.b-uno.rect.a,dos.rect.b-dos.rect.a)
-    assert.equal(dos.rect.a-uno.rect.b,24)
-    assert.equal(uno.rect.a,q.rect.a)
-    assert.equal(dos.rect.b,q.rect.b)
+    assert.equal(dos.rect.a-uno.rect.b,28)
+    assert.ok(Math.abs(eje-uno.rect.a-(dos.rect.b-eje))<=1)
     for (let f=e.inicio;f<e.fin;f++) for (const t of lista.filter(t=>visible(t,f)))
-      for (const p of trozos(t,f,e)) for (const c of [caja(rec.medir(p.texto,t.size),p.x,p.y),t.rect])
+      for (const c of [...cajas(t,f,e,rec.medir,t.borde),...(t.rect ? [t.rect] : [])])
         assert.ok(c.a>=l.zona.x0 && c.b<=l.zona.x1 && c.c>=l.zona.y0 && c.d<=l.zona.y1,t.id+' '+f)
   }
 })
@@ -64,20 +66,20 @@ for (const formato of EN_PRUEBA) test(formato+': la segunda opción todavía no 
   const [,uno,dos]=textos(l)
   const d=dibujante(l)
   await d.preparar(l.escenas[0])
-  const esquina=(f,t)=>[...d.dibujar(f).getContext('2d').getImageData(t.rect.a+2,t.rect.c+2,1,1).data]
-  const tinta=[255,241,203,255]
-  assert.deepEqual(esquina(uno.desde,uno),tinta)
-  assert.notDeepEqual(esquina(uno.desde,dos),tinta)
-  assert.deepEqual(esquina(dos.desde,dos),tinta)
+  const esquina=(f,t)=>d.dibujar(f).getContext('2d').getImageData(t.rect.a+2,t.rect.c+2,1,1).data[0]
+  // La placa oscura sobre la foto blanca, o sobre su fondo apagado en horizontal.
+  assert.ok(esquina(uno.desde,uno)<60)
+  assert.ok(esquina(uno.desde,dos)>100)
+  assert.ok(esquina(dos.desde,dos)<60)
 })
 
 for (const formato of EN_PRUEBA) test(formato+': sin opciones y en cada lugar',async()=>{
   const posiciones=[]
   for (const lugar of ['arriba','centro','abajo']) {
-    const lista=textos(await revisar(formato,{pregunta:'Would you go to the Sun if you could come back?',lugar}))
+    const l=await revisar(formato,{pregunta:'Would you go to the Sun if you could come back?',lugar}), lista=textos(l)
     assert.deepEqual(lista.map(t=>t.id),['pregunta'])
-    assert.ok(lista[0].renglones.length<=2)
-    posiciones.push(lista[0].rect.c)
+    assert.ok(lista[0].renglones.length<=3)
+    posiciones.push(tinta(lista[0],l.escenas[0],recursos(l.fuente)).c)
   }
   assert.ok(posiciones[0]<posiciones[1] && posiciones[1]<posiciones[2],String(posiciones))
   assert.equal(textos(await revisar(formato,{pregunta:'Go?',indicacion:'Comment below'})).length,2)

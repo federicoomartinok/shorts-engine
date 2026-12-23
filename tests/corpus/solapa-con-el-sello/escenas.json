@@ -1,0 +1,9 @@
+{
+  "version": 1, "fps": 30, "total": 1,
+  "salidas": [
+    {"id": "horizontal", "formato": "horizontal", "zonas": [{"nombre": "general", "arriba": 54, "derecha": 96, "abajo": 420, "izquierda": 96}]}
+  ],
+  "escenas": [
+    {"id": "respuesta", "anim": "tarjeta", "parametros": {"texto": "La luna y el mar de noche cuando sale el sol sobre la casa azul"}, "voz": [{"toma": "si", "frase": "Es cierto"}], "veredicto": {"valor": "CIERTO", "en": "@cierto"}}
+  ]
+}

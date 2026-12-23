@@ -1,5 +1,6 @@
 import { imagen, conFondo } from './imagen.mjs'
 import { marco, entrada, conCredito } from './rotulos.mjs'
+import { guiarNumero } from './guia.mjs'
 import { VISIBLE } from './texto.mjs'
 
 // Lo que dura la cuenta, como mucho. En una escena corta usa la mitad de lo que
@@ -14,12 +15,21 @@ export function cifra(n,decimales,idioma='es') {
   return signo+entero.replace(/\B(?=(\d{3})+$)/g,miles)+(resto?coma+resto:'')
 }
 
-// Lo que muestra el número en cada tramo de la cuenta. El último es el final.
-function cuenta({valor,prefijo='',sufijo='',decimales=0},e,desde,{fps,idioma}) {
-  const cuadros=Math.max(1,Math.round(Math.min(CUENTA*fps,(e.fin-desde)/2)))
+// Desde dónde cuenta: el primer número con las mismas cifras que el final, así el
+// texto no cambia de largo ni de lugar. Con una sola cifra, desde cero.
+function origen(valor,decimales) {
+  const cifras=Math.abs(valor).toFixed(decimales).split('.')[0].length
+  return cifras>1 ? Math.sign(valor)*10**(cifras-1) : 0
+}
+
+// Lo que muestra el número en cada tramo. El último es el final, y sin contar es el
+// único. La cuenta termina antes de que la voz empiece a decirlo.
+function cuenta({valor,prefijo='',sufijo='',decimales=0,contar},e,desde,{fps,idioma}) {
+  const primero=origen(valor,decimales)
+  const cuadros=contar ? Math.round(Math.min(CUENTA*fps,e.tiempos?.cuenta===undefined ? (e.fin-desde)/2 : e.tiempos.cuenta-desde)) : 0
   const tramos=[]
   for (let i=0;i<=cuadros;i++) {
-    const texto=prefijo+cifra(valor*(1-(1-i/cuadros)**3),decimales,idioma)+sufijo
+    const texto=prefijo+cifra(i===cuadros ? valor : valor+(primero-valor)*(1-i/cuadros)**3,decimales,idioma)+sufijo
     if (tramos.at(-1)?.texto!==texto) tramos.push({texto,desde:desde+i})
   }
   return tramos.map((t,i)=>({...t,hasta:tramos[i+1]?.desde??e.fin}))
@@ -30,8 +40,11 @@ function componer(p,zona,rec) {
   const {etiqueta,valor,detalle,lugar,en=e.inicio}=parametros
   const m=marco(p,zona,rec), {medida,colores,ancho,vertical}=m
   const dy=entrada(e,fps,en), comun={desde:en,dy}
+  const antes=30, arriba={textos:[m.texto('etiqueta',m.mayusculas(etiqueta),{...comun,nominal:medida.etiqueta})]}
+  const abajo=detalle===undefined ? [] : [{textos:[m.texto('detalle',detalle,{...comun,nominal:medida.detalle})],antes:18}]
   // La cuenta son varios textos, uno por vez. Cada fila es una altura del bloque.
-  const grande={...comun,nominal:medida.valor,minimo:vertical?72:60,interlineado:1,color:colores.resaltado}
+  const grande={...comun,nominal:medida.valor,minimo:vertical?72:60,interlineado:1,color:colores.resaltado,
+    alto:m.sobra([arriba,...abajo],{antes,desde:en})}
   let numeros
   if (typeof valor==='number') {
     const tramos=cuenta(parametros,e,en,linea)
@@ -42,31 +55,29 @@ function componer(p,zona,rec) {
     numeros=tramos.map((t,i)=>m.texto(i===tramos.length-1?'numero':'numero-'+i,t.texto,{...grande,nominal:size,minimo:size,maximo:1,
       desde:t.desde,hasta:t.hasta,cx:m.x+(final-rec.medir(t.texto,size).width)/2}))
   } else numeros=[m.texto('valor',valor,grande)]
-  const filas=[{textos:[m.texto('etiqueta',m.mayusculas(etiqueta),{...comun,nominal:medida.etiqueta})]},{textos:m.entrar(numeros,en),antes:16}]
-  if (detalle!==undefined) filas.push({textos:[m.texto('detalle',detalle,{...comun,nominal:medida.detalle})],antes:18})
-  return m.cerrar(filas,lugar)
+  return m.cerrar([arriba,{textos:m.entrar(numeros,en),antes},...abajo],lugar)
 }
 
 componer.campos={etiqueta:'etiqueta',valor:'valor',detalle:'detalle',fuente:'fuente',subtitulos:true}
 
 // El fondo, con los ganchos del módulo imagen. Acá en es del texto, no de un plano.
-export const sobreFoto=Object.freeze({imagen:imagen.imagen,mueve:imagen.mueve,franjas:imagen.franjas,dibujar:imagen.dibujar,
+export const sobreFondo=Object.freeze({imagen:imagen.imagen,mueve:imagen.mueve,franjas:imagen.franjas,dibujar:imagen.dibujar,
   fondo:({en,...p},formato)=>imagen.fondo(p,formato)})
-export const {anyOf:algunFondo,properties:foto}=conFondo
 
 const texto={type:'string',pattern:VISIBLE}
 const suelto={type:'string'}
 const numero={type:'number',minimum:-1e12,maximum:1e12}
-// Prefijo, sufijo y decimales son de un número: con un texto no harían nada.
+// Prefijo, sufijo, decimales y contar son de un número: con un texto no harían nada.
 const conNumero={properties:{valor:{type:'number'}}}
 
 export const dato=conCredito({
-  nombre:'dato',version:1,dibujaCapas:true,...sobreFoto,
+  nombre:'dato',version:1,dibujaCapas:true,...sobreFondo,guiar:guiarNumero,
   ejemplo:{imagen:'foto',etiqueta:'Etiqueta',valor:'Valor'},
-  esquema:{type:'object',additionalProperties:false,required:['etiqueta','valor'],anyOf:algunFondo,
-    dependentSchemas:{prefijo:conNumero,sufijo:conNumero,decimales:conNumero},properties:{
-    ...foto,etiqueta:texto,valor:{anyOf:[numero,texto]},detalle:texto,
+  esquema:{type:'object',additionalProperties:false,required:['etiqueta','valor'],anyOf:conFondo.anyOf,
+    dependentSchemas:{prefijo:conNumero,sufijo:conNumero,decimales:conNumero,contar:conNumero},properties:{
+    ...conFondo.properties,etiqueta:texto,valor:{anyOf:[numero,texto]},detalle:texto,
     prefijo:suelto,sufijo:suelto,decimales:{type:'integer',minimum:0,maximum:3},
+    contar:{type:'boolean'},dice:texto,
     lugar:{enum:['arriba','centro','abajo']},en:{ancla:true}
   }},
   componer:Object.freeze({horizontal:componer,vertical:componer})

@@ -28,7 +28,9 @@ function disponer(l,e,rec,modulos) {
       region = (f,textos)=>crearFondo(l,e,planos,fondoDe(l,e,modulo,textos,rec).franjas).region(f)
     }
   }
+  // Un módulo que no elige letra usa la del video.
   return componer({parametros:e.parametros,escena:e,fps:l.fps,linea:l,region,recorridos},l.zona,rec)
+    .map(t=>({...t,familia:t.familia??rec.familia}))
 }
 
 const pisa = (p,q)=>p.a<q.b && p.b>q.a && p.c<q.d && p.d>q.c

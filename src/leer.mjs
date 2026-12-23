@@ -42,7 +42,8 @@ const escena = anims => objeto({
   veredicto:objeto({valor:{enum:['CIERTO','FALSO','?']},en:{ancla:true}})
 },['id','anim','voz','parametros'])
 const color = {type:'string',pattern:'^#[0-9a-fA-F]{6}$'}
-const estilo = objeto({letra:texto,tamano:{enum:Object.keys(TAMANOS)},lugar:{enum:LUGARES},entrada:{enum:ENTRADAS},resaltar:{type:'boolean'},
+const estilo = objeto({letra:texto,tamano:{enum:Object.keys(TAMANOS)},lugar:{anyOf:[{enum:LUGARES},{type:'number',minimum:0,maximum:100}]},
+  titulo:objeto({dura:{anyOf:[{type:'number',minimum:0.5,maximum:60},{const:'escena'}]}}),entrada:{enum:ENTRADAS},resaltar:{type:'boolean'},
   colores:objeto(Object.fromEntries(Object.keys(COLORES).map(k=>[k,color])),[])},[])
 const musica = objeto(Object.fromEntries(Object.entries(RANGO_MUSICA).map(([k,rango])=>[k,{type:'number',...rango}])),[])
 // El guion admite en anim los nombres del registro con el que se lo lee.

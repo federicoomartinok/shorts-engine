@@ -84,6 +84,8 @@ Each image in `planos` can have its own `movimiento`, which lasts as long as its
 
 The frame order check covers only part of a real clip: where the picture barely changes, repeats or is noisy, a freeze cannot be told apart from the clip itself. A render with clips gives one `ORDEN_SIN_VERIFICAR` warning per output with the seconds that were not fully checked; the report lists each part.
 
+### Facts and closings
+
 `imagen` and `dato` take an optional `fuente`: a credit in up to two lines, in the smallest letter size, at the bottom of the safe area. The captions move up to leave room.
 
 `dato` shows a label, a large value and an optional detail over an image, a clip or several shots:
@@ -95,7 +97,7 @@ The frame order check covers only part of a real clip: where the picture barely 
 }
 ```
 
-`valor` is a text or a number. A number counts up from zero in 0.9 s, or in half of what is left of a short scene, with the separators of `idioma`; `prefijo`, `sufijo` and `decimales` (0 to 3) go with numbers only. Use a text for years. `lugar` is `arriba` (default), `centro` or `abajo`, and `en` is when the block comes in (the start of the scene if missing). The background takes the same fields as in `imagen`: an image, a clip or `planos`.
+`valor` is a text or a number. A number counts up from zero in 0.9 s, or in half of what is left of a short scene, with the separators of `idioma`; `prefijo`, `sufijo` and `decimales` (0 to 3) go with numbers only. Use a text for years. `lugar` is `arriba` (default), `centro` or `abajo`, and `en` is when the block comes in (the start of the scene if missing). The background takes the same fields as `imagen`, with clips, shots, `movimiento` and `transicion`.
 
 `cierre` asks a question in up to two lines, with two options and a hint, both optional:
 
@@ -103,7 +105,7 @@ The frame order check covers only part of a real clip: where the picture barely 
 "parametros": { "imagen": "probe", "pregunta": "WOULD YOU GO?", "opciones": ["Yes", "No"], "indicacion": "Pick one" }
 ```
 
-The question comes in at `en` (the start of the scene if missing), and then each option and the hint, 0.4 s apart or closer in a short scene. It takes the photo fields, `lugar` and `fuente` like `dato`.
+The question comes in at `en` (the start of the scene if missing), and then each option and the hint, 0.4 s apart or closer in a short scene. It takes the background fields, `lugar` and `fuente` like `dato`.
 
 `src/modulos.mjs` exports the registry. A module is `{nombre, version, esquema, ejemplo, componer: {horizontal, vertical}, dibujar}`: to add one, create its file and add one line there. The JSON never loads code. The `esquema` (JSON Schema) needs `additionalProperties: false` at the root, and a field that is a point in time is marked with `ancla: true`, only inside `properties` and `items`. The module receives the absolute frame, already resolved; `linea.json` keeps those parameters and the module `version`.
 
