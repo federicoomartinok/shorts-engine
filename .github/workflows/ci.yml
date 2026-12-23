@@ -4,11 +4,12 @@ on:
 permissions:
   contents: read
 jobs:
-  variantes:
+  filtro:
     strategy:
       fail-fast: false
       matrix:
         fps: [24, 25, 30, 50, 60]
+        que: [tarjetas, fondos]
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
@@ -57,6 +58,5 @@ jobs:
           ./ffmpeg -version
       - name: Medir
         run: |
-          mkdir -p build m/d4ac021
-          git archive d4ac021 | tar -x -C m/d4ac021; ln -s "$PWD/node_modules" m/d4ac021/node_modules
-          MAPA=1 node scripts/medir.mjs variantes ${{ matrix.fps }}
+          mkdir -p build
+          node scripts/medir.mjs filtro ${{ matrix.fps }} ${{ matrix.que }}
