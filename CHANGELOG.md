@@ -13,6 +13,7 @@ With this version you can:
 - Choose the font, colors and size of the text for the whole video.
 - Credit the source of a photo with a small line at the bottom.
 - Use your own video clips as the background of a scene, cropped for each format, and cut between several shots in one scene.
+- Mark a cut with a short zoom punch on the incoming shot.
 - Record your voice, in one file or one file per take.
 - Get a horizontal 16:9 video and a vertical 9:16 video with subtitles that highlight each word as it is said, and a true or false stamp and score if you want them.
 - Check the project before rendering. A video is only approved after the finished file is verified.
@@ -21,7 +22,8 @@ With this version you can:
 
 Not yet:
 
-- Images do not move, and there are no transitions between scenes or shots.
+- Images do not move.
+- The only transition is the zoom punch. There are no crossfades or wipes.
 - The sound of a video clip is not used.
 - The text style is one for the whole video. It cannot change from scene to scene.
 - It does not write the script or make a voice.
@@ -41,6 +43,7 @@ You need Node 22 or newer and FFmpeg with `libx264`; 9.1 is the tested version. 
 - `anim: "cierre"` closes a video with a question, two options that come in one at a time and an optional hint, over a photo.
 
 - `anim: "dato"` shows a label, a large value and a detail over a photo; a number counts up to its value. `imagen` and `dato` take an optional `fuente`, a credit line at the bottom.
+- `"transicion": "golpe"` on a shot starts it slightly enlarged and settles it in 0.3 s: a hard cut with a short zoom punch.
 
 - Background music no longer covers the voice when a quiet song turns loud, in a pause or under the words: any second more than 3 dB over the level you asked for is turned down smoothly. When a song repeats, the silence at its start is skipped.
 

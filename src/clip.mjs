@@ -66,6 +66,9 @@ async function leer({ruta,codigo,archivos:nombres},config) {
     if (t>fin) [fin,paso]=[t,Number(p.duration_time)]
   }
   const ultimo=micros(fin-arranque)
+  // El mayor tiempo entre dos cuadros seguidos: hay clips que solo guardan los cambios.
+  const tiempos=(sondeo.packets??[]).map(p=>Number(p.pts_time)).filter(Number.isFinite).sort((a,b)=>a-b)
+  const hueco=micros(tiempos.reduce((m,t,i)=>i ? Math.max(m,t-tiempos[i-1]) : m,0))
   if (!v || !(v.width>0 && v.height>0 && ultimo>=0 && fps>0)) return {codigo:'CLIP_ILEGIBLE'}
   if (v.color_space?.startsWith('bt2020') || v.color_primaries==='bt2020' ||
     ['smpte2084','arib-std-b67'].includes(v.color_transfer)) return {codigo:'CLIP_HDR'}
@@ -79,7 +82,7 @@ async function leer({ruta,codigo,archivos:nombres},config) {
   const [num,den]=String(v.time_base).split('/').map(Number)
   // duracion es hasta donde hay imagen y ultimo, el momento del último cuadro.
   const ficha={sha256:await huellaDe(ruta),ancho,alto,duracion:micros(ultimo+(paso>0 ? paso : 1/fps)),ultimo,
-    fps:Math.round(fps*1000)/1000,...(estirado && {estirado}),
+    fps:Math.round(fps*1000)/1000,...(estirado && {estirado}),...(hueco>MARGEN/2 && {hueco}),
     ...(num>0 && den>0 && {base:[num,den],arranque:Math.round(arranque*1e6)}),
     // Sin color declarado, lo usual: BT.709 desde 720 líneas y BT.601 por debajo.
     matriz:['bt709','bt470bg','smpte170m'].includes(v.color_space) ? v.color_space : alto>=720 ? 'bt709' : 'smpte170m',
@@ -111,6 +114,7 @@ export async function cargarClips(datos,modulos=MODULOS,rutas={},dir,config={}) 
 }
 
 // Cuántos segundos antes del cuadro pedido se empieza a decodificar al reabrir.
+// Si el clip tiene cuadros más separados que la mitad de esto, se suma esa separación.
 const MARGEN=1
 // El paso de microsegundos a unidades de la pista, con el redondeo de FFmpeg.
 const unidades=(us,[num,den])=>Math.sign(us)*Math.round(Math.abs(us)*den/(num*1e6))
@@ -121,7 +125,7 @@ const unidades=(us,[num,den])=>Math.sign(us)*Math.round(Math.abs(us)*den/(num*1e
 // los tiempos lo mismo que corrió la búsqueda y se descartan los cuadros previos.
 export function argumentos(ruta,ficha,{inicio,velocidad,fps,recorte,ancho,alto,ventana,cuadros,salto=0}) {
   const micro=s=>Math.round(s*1e6)
-  const pedido=micro(Math.min(inicio+salto*velocidad/fps,ficha.ultimo??ficha.duracion)-MARGEN)
+  const pedido=micro(Math.min(inicio+salto*velocidad/fps,ficha.ultimo??ficha.duracion)-MARGEN-(ficha.hueco??0))
   // Sin la unidad de tiempo de la pista se lee desde el inicio del plano.
   const desde=salto && ficha.base && pedido>micro(inicio) ? pedido : micro(inicio)
   const corrido=desde===micro(inicio) ? 0 :
