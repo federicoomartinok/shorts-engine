@@ -162,10 +162,12 @@ export function ajuste(linea,e,planos,franjas) {
     else if (p.movimiento && p.modo!=='llena') problemas.push(diagnostico('MOVIMIENTO_SIN_LLENA',datos))
     if (p.recorte && !valida(p.recorte)) problemas.push(diagnostico('RECORTE_INVALIDO',datos))
     if (p.clip!==undefined) {
-      // Con el final congelado alcanza con que el plano empiece donde hay imagen.
-      const hace=usa(p,p.final==='congelar' ? 0 : p.hasta-p.desde-1,fps)
-      if (hace>(p.final==='congelar' ? fuente.ultimo : fuente.duracion)) problemas.push(diagnostico('CLIP_CORTO',{...datos,
-        segundos:hace.toFixed(2),duracion:fuente.duracion.toFixed(2)}))
+      // El plano tiene que empezar a más tardar en el último cuadro. Con el final
+      // congelado alcanza con eso.
+      const tarde=(p.inicio??0)>fuente.ultimo
+      const hace=usa(p,tarde || p.final==='congelar' ? 0 : p.hasta-p.desde-1,fps)
+      if (tarde || p.final!=='congelar' && hace>fuente.duracion) problemas.push(diagnostico('CLIP_CORTO',{...datos,
+        segundos:hace.toFixed(2),duracion:fuente.duracion.toFixed(2),...(tarde && {ultimo:fuente.ultimo.toFixed(2)})}))
     }
   }
   return problemas
