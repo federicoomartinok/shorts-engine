@@ -14,7 +14,7 @@ The root mean square (RMS) of the errors is taken in each region of 16×16 cells
 
 Scenes with movement use another order rule, because compression leaves sharp edges up to half a pixel away from their place and a good frame can look like its neighbor. A pair of frames is compared only when some cell differs by more than 13 levels, and only the cells that differ by more than two levels count. These are levels of luma (Y); color does not take part in the order. If no neighbor on one side differs that much, the check goes on to the nearest frame of the scene that does, up to 30 frames and never more than one second away. That keeps at most 61 references in memory, about 6 MB.
 
-Each comparison measures how many frames the image has shifted toward the other frame, and rejects from half the distance between them, up to a cap. From the fourth frame on it also rejects a shift the other way, which matters at the start and end of a scene. The numbers were chosen with eleven images at 1 %/s, and are provisional until other images confirm them. Faster motion is not measured:
+Each comparison measures how many frames the image has shifted toward the other frame, and rejects from half the distance between them, up to a cap. From the fourth frame on it also rejects a shift the other way, which matters at the start and end of a scene. The numbers were chosen with eleven images at 1 %/s, and the table shows that measurement:
 
 | Distance to the other frame | fps | Limit in frames | Fault assumed to pass | Worst good frame | Smallest shift measured in a fault |
 |---|---|---|---|---|---|
@@ -29,6 +29,8 @@ Each comparison measures how many frames the image has shifted toward the other 
 | 31 or more | 60 | not compared | any | 5.26 | |
 
 The last frame of a video often measures worse than the rest. It has no exception.
+
+The same limits were then measured at 2 and 3 %/s, at 24, 25, 30, 50 and 60 fps, on Linux and Windows: 960 videos of three seconds from twelve images drawn by code, zooming in and traveling right in both formats. No good video was rejected. The worst good frame reached 61 % of its limit, at 60 fps. In fully checked parts, every freeze or delay of four frames or more was detected. A few of three frames passed: in one texture at 2 %/s and 30 fps, and in two images at 3 %/s and 50 fps, where the report said that at most two could pass. The faults were made by reordering decoded frames, without encoding them again. Speeds above 3 %/s are not measured.
 
 This rule detects less than the one for still scenes. The report has one entry in `orden` for each scene with movement:
 
