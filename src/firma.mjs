@@ -146,7 +146,7 @@ export function avance({celdas,pesos,base},vista) {
 // vieron todas las fallas de 3 cuadros.
 const CERCA=16
 // Desde 13 cuadros la compresión ya hace medir de menos una falla de 3: a 50 fps y
-// 3 %/s se vieron 2,28 y 2,49, que no llegan al tope. El límite no cambia; lo dice el informe.
+// 3 %/s se vieron 2,44 y 2,48, que no llegan al tope. El límite no cambia; lo dice el informe.
 const JUSTO=13
 // Lejos la compresión engaña más, y el tope es el doble del peor bueno. Con menos
 // contraste que eso no se compara: es un tramo ciego.
