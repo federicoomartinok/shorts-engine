@@ -33,7 +33,10 @@ generar(GRANDE,'1920x1080',['-frames:v','30'])
 // El mismo con dos segundos y medio de sonido: el archivo dura más que su imagen.
 const SONORO=join(dir,'sonoro.mp4')
 generar(SONORO,'960x540',['-c:a','aac'],['-f','lavfi','-i','sine=f=440:d=2.5'])
-const clips={rampa:RAMPA,grande:GRANDE,sonoro:SONORO}
+// Los primeros 50 cuadros de la rampa a 30 fps, sin sonido.
+const TREINTA=join(dir,'treinta.mp4')
+generar(TREINTA,'960x540',['-frames:v','50','-r','30'],[],',setpts=N/(30*TB)')
+const clips={rampa:RAMPA,grande:GRANDE,sonoro:SONORO,treinta:TREINTA}
 // De qué cuadro del clip sale un píxel, y si es de la mitad azul.
 const cuadroDe=([r,g])=>Math.round((g*219/255)/4)
 const azul=([r,g,b])=>b-r>40
@@ -168,7 +171,7 @@ test('lo que se le pide a FFmpeg para un tramo',()=>{
   assert.deepEqual(args.slice(args.indexOf('-ss'),args.indexOf('-ss')+4),['-ss','1.250000','-i','a.mp4'])
   const resto='crop=100:50:10:0,scale=1920:960:flags=bicubic+accurate_rnd+full_chroma_int:in_color_matrix=bt709:in_range=tv,format=rgba,crop=1080:960:420:0'
   assert.equal(args[args.indexOf('-vf')+1],'tpad=stop_mode=clone:stop=-1,setpts=PTS/0.5,fps=30:start_time=0,'+resto)
-  assert.deepEqual(args.slice(-5),['-frames:v','45','-f','rawvideo','-'])
+  assert.deepEqual(args.slice(-7),['-fps_mode','passthrough','-frames:v','45','-f','rawvideo','-'])
   assert.ok(args.includes('-an'))
   // Al reabrir en el cuadro 300 se busca un segundo antes y se corren los tiempos
   // lo mismo que la búsqueda, en unidades de la pista. Pasado el final, un segundo
@@ -205,6 +208,32 @@ for (const [velocidad,fps] of [[0.5,25],[1,25],[2,25],[3,25],[4,25],[0.5,30],[1.
     // Cada pedido obliga a abrir de nuevo: hacia atrás o a más de 30 cuadros.
     for (const f of [cuadros-1,1,fin+2,Math.max(2,fin-3),fin,3,Math.max(4,fin-1)])
       assert.equal(cuadroDe(await mirar(t,otra,f)),seguido[f],'cuadro '+f)
+  })
+
+// Después de reabrir se sigue leyendo de corrido: esos cuadros también tienen que
+// ser los de la lectura seguida. Con un clip que trae sonido, FFmpeg repetía el
+// cuadro reabierto y los siguientes salían atrasados.
+// Con otros fps de salida que los del clip, también: es donde se nota si FFmpeg
+// pierde el ritmo del video después de reabrir.
+for (const [clip,de,velocidad,fps] of [['sonoro',25,0.5,30],['sonoro',25,1,25],['sonoro',25,3,60],['treinta',30,1,60],['treinta',30,1,30]])
+  test(clip+' a velocidad '+velocidad+' y '+fps+' fps: los cuadros que siguen a una reapertura son los de la lectura de corrido',async t=>{
+    const parametros={clip,velocidad,final:'congelar',modo:'llena'}
+    // Los cuadros de salida que caen dentro del clip, y algunos más.
+    const dentro=Math.floor(CUADROS/de*fps/velocidad), cuadros=dentro+10, ventana=cuadros*48000/fps
+    const revisar=(p,v)=>chequear(guion(p,v,horizontal,fps),{clips,palabras:{}})
+    const [linea]=await revisar(parametros,ventana)
+    assert.equal(linea.clips[clip].fps,de)
+    const seguido=[]
+    for (let f=0;f<cuadros;f++) seguido.push(cuadroDe(await mirar(t,linea,f)))
+    const [otra]=await revisar(parametros,ventana)
+    // Una reapertura hacia atrás y, si el plano da, otra a más de 30 cuadros;
+    // después de cada una, varios cuadros seguidos y salteados.
+    const pedidos=[dentro-2,3,4,5,8,11,...(dentro>=50 ? [dentro-5,dentro-4,dentro-2,dentro-1] : [])]
+    const vistos=[]
+    for (const f of pedidos) vistos.push(cuadroDe(await mirar(t,otra,f)))
+    assert.deepEqual(vistos,pedidos.map(f=>seguido[f]),'pedidos '+pedidos)
+    // La comparación sirve: entre los pedidos seguidos el clip avanza.
+    assert.ok(seguido[11]>seguido[3] && seguido[dentro-1]>seguido[11],String(seguido))
   })
 
 test('con el sonido más largo que la imagen, la duración es la de la imagen',async t=>{
