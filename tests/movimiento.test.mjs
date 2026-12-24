@@ -110,11 +110,11 @@ test('a region that leaves halfway fails in that frame, and passes when slower',
   })
   await probar(4.8)
 
-  // The title plate ends at 169 and the region, which starts at 180, grows from its
-  // center: it touches the plate when half its height goes from 350 to 361.
-  const alta=foto('alta',1920,1080,[900,180,120,700])
-  await revisar({...alta,titulo:'Una casa'},de('horizontal'))
-  await assert.rejects(revisar({...alta,titulo:'Una casa',movimiento:{tipo:'acercar',velocidad:10}},de('horizontal')),({errores})=>{
+  // The title is fixed at the top and ends at 134. The region starts at 145 and grows from its
+  // center: it touches the title when half its height goes from 350 to 361.
+  const alta={...foto('alta',1920,1080,[900,145,120,700]),titulo:'Una casa',lugar:'arriba'}
+  await revisar(alta,de('horizontal'))
+  await assert.rejects(revisar({...alta,movimiento:{tipo:'acercar',velocidad:10}},de('horizontal')),({errores})=>{
     const e=errores.find(e=>e.codigo==='REGION_TAPADA')
     assert.equal(e.cuadro,Math.ceil(FPS*Math.log(361/350)/Math.log(1.1)))
     assert.match(e.mensaje+e.ingles,/menos velocidad.*a lower velocidad/)
