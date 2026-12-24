@@ -36,6 +36,8 @@ You need Node 22 or newer and FFmpeg with `libx264`; 9.1 is the tested version. 
 ### All changes
 
 - An image with `"modo": "llena"` can zoom in, zoom out or travel with `movimiento`, also as one of the `planos`. New codes `MOVIMIENTO_SIN_LLENA` and `MOVIMIENTO_EN_CLIP`.
+- Videos with large letters that come in quickly no longer fail with `IMAGEN_DETALLE`. The engine now encodes without x264's deblocking filter, which blurred those edges while they moved.
+
 - `"transicion": "golpe"` on a shot starts it slightly enlarged and settles it in 0.3 s: a hard cut with a short zoom punch.
 
 - Background music no longer covers the voice when a quiet song turns loud, in a pause or under the words: any second more than 3 dB over the level you asked for is turned down smoothly. When a song repeats, the silence at its start is skipped.

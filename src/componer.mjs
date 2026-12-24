@@ -23,7 +23,10 @@ export async function componer(l,dir,config={},senal) {
     '-r',String(l.fps),'-i','pipe:0','-i',mezcla,'-vf','scale=out_color_matrix=bt709:out_range=tv,format=yuv420p',
     '-colorspace','bt709','-color_primaries','bt709','-color_trc','bt709','-color_range','tv',
     '-c:v','libx264','-preset','veryfast','-threads:v','4','-crf','16',
-    '-x264-params','colorprim=bt709:transfer=bt709:colormatrix=bt709',
+    // Sin el filtro de bloques: suaviza el borde de las letras grandes mientras
+    // entran, y la verificación rechaza esos cuadros. Más suave (deblock -3:-3)
+    // pasa, pero a veces cerca del límite.
+    '-x264-params','colorprim=bt709:transfer=bt709:colormatrix=bt709:no-deblock=1',
     // El AAC de FFmpeg 9.1 falla de dos maneras a 192k en mono. El modo
     // predeterminado puede colgarse al salir del silencio
     // (https://code.ffmpeg.org/FFmpeg/FFmpeg/issues/25580) y -aac_coder fast
