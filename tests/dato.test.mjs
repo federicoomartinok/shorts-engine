@@ -157,6 +157,25 @@ for (const formato of EN_PRUEBA) test(formato+': lo que no entra dice qué acort
     e=>e.errores.some(d=>d.codigo==='TEXTO_DESBORDA' && d.id.startsWith('numero')))
 })
 
+test('without decimales, the number shows those of valor, also while counting',async()=>{
+  for (const [valor,primero,final] of [[3.8,'0.0','3.8'],[0.4,'0.0','0.4'],[-0.25,'0.00','-0.25'],
+    [1930.125,'1,000.000','1,930.125'],[930,'100','930'],[0,'0','0'],[1e12,'1,000,000,000,000','1,000,000,000,000']]) {
+    const vistos=async contar=>numeros(textos(await revisar('vertical',{etiqueta:'A',valor,contar}))).map(dicho)
+    assert.deepEqual(await vistos(false),[final])
+    const cuenta=await vistos(true)
+    assert.deepEqual([cuenta[0],cuenta.at(-1)],[primero,final])
+    assert.equal(new Set(cuenta.map(t=>t.split('.')[1]?.length??0)).size,1,cuenta.join(' '))
+  }
+})
+
+test('more than 3 decimals are rejected unless the script says how many to show',async()=>{
+  const mostrado=async(valor,decimales)=>numeros(textos(await revisar('vertical',{etiqueta:'A',valor,decimales}))).map(dicho)
+  for (const valor of [0.1234,-0.1234,1e-7,0.1+0.2]) await assert.rejects(mostrado(valor),{codigo:'DECIMALES_DE_MAS',
+    ingles:'Scene e, Field parametros.valor, Value '+valor+' — This number has more than 3 decimal places. Round valor, or set decimales (0 to 3) to choose how many to show.'})
+  // Con decimales, se muestran esos aunque redondeen.
+  assert.deepEqual([await mostrado(0.1234,3),await mostrado(3.8,0)],[['0.123'],['4']])
+})
+
 test('prefijo, sufijo y decimales son solo de un número',async()=>{
   for (const extra of [{prefijo:'≈ '},{sufijo:' °C'},{decimales:1}]) {
     await assert.rejects(revisar('vertical',{etiqueta:'A',valor:'text',...extra}),/valor must be number/)
