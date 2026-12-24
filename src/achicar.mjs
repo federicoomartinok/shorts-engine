@@ -33,10 +33,22 @@ export function achicar(foto,ancho,{x,y,w,h}={x:0,y:0,w:foto.width,h:foto.height
   }
   const columnas=pesos(w,W,paso), filas=pesos(h,H,paso)
   // Con el color multiplicado por la opacidad, un píxel transparente no mancha.
-  const suma=new Float32Array(W*H*4), renglon=new Float32Array(W*4)
+  const datos=new Uint8ClampedArray(W*H*4), renglon=new Float32Array(W*4)
+  // Las filas que el filtro todavía suma, en orden. Son pocas: la que termina pasa a los
+  // datos y deja su lugar a otra, para no guardar toda la foto con decimales.
+  const abiertas=[], libres=[]
+  let abrir=0
+  function terminar({fila,suma}) {
+    for (let i=0,o=fila*W*4;i<suma.length;i+=4) {
+      const a=suma[i+3]
+      if (a<=0) continue
+      for (let q=0;q<3;q++) datos[o+i+q]=suma[i+q]/a
+      datos[o+i+3]=a
+    }
+    libres.push(suma.fill(0))
+  }
   // De a franjas, para no tener la foto entera dos veces en memoria.
   const ALTO=64, franja=createCanvas(w,ALTO), c=franja.getContext('2d',{willReadFrequently:true})
-  let primera=0
   for (let y0=0;y0<h;y0+=ALTO) {
     const n=Math.min(ALTO,h-y0)
     c.clearRect(0,0,w,ALTO)
@@ -59,19 +71,14 @@ export function achicar(foto,ancho,{x,y,w,h}={x:0,y:0,w:foto.width,h:foto.height
         renglon[4*i+3]=a
       }
       const fila=y0+j
-      while (primera<H && filas[primera].desde+filas[primera].lista.length<=fila) primera++
-      for (let f=primera;f<H && filas[f].desde<=fila;f++) {
-        const t=filas[f].lista[fila-filas[f].desde]
-        for (let i=0,o=f*W*4;i<renglon.length;i++) suma[o+i]+=t*renglon[i]
+      for (;abrir<H && filas[abrir].desde<=fila;abrir++)
+        abiertas.push({fila:abrir,...filas[abrir],suma:libres.pop() ?? new Float32Array(W*4)})
+      for (const {desde,lista,suma} of abiertas) {
+        const t=lista[fila-desde]
+        for (let i=0;i<suma.length;i++) suma[i]+=t*renglon[i]
       }
+      while (abiertas.length && abiertas[0].desde+abiertas[0].lista.length===fila+1) terminar(abiertas.shift())
     }
-  }
-  const datos=new Uint8ClampedArray(suma.length)
-  for (let i=0;i<suma.length;i+=4) {
-    const a=suma[i+3]
-    if (a<=0) continue
-    for (let q=0;q<3;q++) datos[i+q]=suma[i+q]/a
-    datos[i+3]=a
   }
   ctx.putImageData(new ImageData(datos,W,H),0,0)
   return lienzo
