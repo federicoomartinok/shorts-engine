@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { agrupar } from '../src/subtitulos.mjs'
+import { agrupar, automaticos } from '../src/subtitulos.mjs'
 
 const decir=texto=>texto.split(' ').map((palabra,i)=>({palabra,inicio:i*5,fin:i*5+3}))
 
@@ -40,9 +40,9 @@ test('un demostrativo va con lo que señala y no queda una palabra suelta que ca
   const palabras='Es la abuela, de la aldea, y estas imágenes viejas las tomó ella, cerca del río.'.split(' ')
   const cortes=[0,13440,22080,48960,74880,82560,96000,129600,139200,166080,192000,201600,220800,238080,268800,280320,293760]
   const dichas=palabras.map((palabra,i)=>({palabra,inicio:cortes[i],fin:cortes[i+1]}))
-  const partir=opciones=>agrupar(dichas,{palabras:3,...opciones}).map(g=>g.map(p=>p.palabra).join(' ')).join('|')
-  assert.equal(partir(),'Es la abuela,|de la aldea,|y estas imágenes|viejas|las tomó ella,|cerca del río.')
-  assert.equal(partir({extra:1}),'Es la abuela,|de la aldea,|y estas imágenes viejas|las tomó ella,|cerca del río.')
+  assert.equal(agrupar(dichas,{palabras:3}).map(g=>g.map(p=>p.palabra).join(' ')).join('|'),'Es la abuela,|de la aldea,|y estas imágenes|viejas|las tomó ella,|cerca del río.')
+  // Sin configurar puede ir una palabra más, si entra.
+  assert.equal(automaticos(dichas.map(p=>[p])).map(b=>b.texto).join('|'),'Es la abuela,|de la aldea,|y estas imágenes viejas|las tomó ella,|cerca del río.')
 })
 
 test('ninguna palabra que pide la que sigue cierra un grupo',()=>{

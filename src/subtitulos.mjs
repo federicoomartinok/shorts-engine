@@ -24,8 +24,10 @@ export { ayudaAncla } from './errores.mjs'
 // Las palabras de una entrada de la toma, que puede traer varias.
 const partes = p => separar(p.palabra).map(palabra=>({...p,palabra,entrada:p.palabra}))
 
-// Un grupo que se ve menos que esto no se llega a leer: 0,6 s.
+// Un grupo que se ve menos que esto no se llega a leer: 0,6 s. Con menos de 0,4 s
+// casi no se ve.
 const BREVE = 28800
+const FUGAZ = 19200
 
 // Palabras que quedan colgadas al final de un grupo porque piden la que sigue. Las
 // que también cierran una idea, como «eso» o «solo», no van.
@@ -66,9 +68,8 @@ function repartir(tramo,maximo,grupos,entra=()=>true,extra=0) {
       junto+=(junto && ' ')+tramo[j].palabra
       if (j>i && !entra(junto)) break
       const solo=i===j && n>1 ? 3 : 0
-      // Cuanto menos se ve, peor.
       const dura=(tramo[j+1]?.inicio??tramo[j].fin)-tramo[i].inicio
-      const breve=n>j-i+1 && dura<BREVE ? 12+Math.round(12*(1-dura/BREVE)) : 0
+      const breve=n===j-i+1 || dura>=BREVE ? 0 : dura<FUGAZ ? 20 : 12
       const larga=j-i>=maximo ? 26 : 0
       const total=10+larga+solo+breve+interior+cortes[j]+costo[j+1]
       if (total<=costo[i]) {
