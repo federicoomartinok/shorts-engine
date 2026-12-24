@@ -82,7 +82,7 @@ The first shot starts with the scene. `en` says when each of the others starts: 
 
 Each image in `planos` can have its own `movimiento`, which lasts as long as its shot. Then the whole scene uses the frame order check for movement, also in its still shots.
 
-The frame order check covers only part of a real clip: where the picture barely changes, repeats or is noisy, a freeze cannot be told apart from the clip itself. A render with clips gives one `ORDEN_SIN_VERIFICAR` warning per output with the seconds that were not fully checked; the report lists each part.
+The frame order check covers only part of a real clip: where the picture barely changes, repeats or is noisy, a freeze cannot be told apart from the clip itself. The same happens with images that move, above all in a scene that mixes a still shot with a moving one. A render with parts like these gives one `ORDEN_SIN_VERIFICAR` warning per output with the seconds that were not fully checked; the report lists each part.
 
 `src/modulos.mjs` exports the registry. A module is `{nombre, version, esquema, ejemplo, componer: {horizontal, vertical}, dibujar}`: to add one, create its file and add one line there. The JSON never loads code. The `esquema` (JSON Schema) needs `additionalProperties: false` at the root, and a field that is a point in time is marked with `ancla: true`, only inside `properties` and `items`. The module receives the absolute frame, already resolved; `linea.json` keeps those parameters and the module `version`.
 
