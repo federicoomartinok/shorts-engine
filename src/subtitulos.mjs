@@ -24,23 +24,54 @@ export { ayudaAncla } from './errores.mjs'
 // Las palabras de una entrada de la toma, que puede traer varias.
 const partes = p => separar(p.palabra).map(palabra=>({...p,palabra,entrada:p.palabra}))
 
+// Un grupo que se ve menos que esto no se llega a leer: 0,6 s. Con menos de 0,4 s
+// casi no se ve.
+const BREVE = 28800
+const FUGAZ = 19200
+
+// Palabras que quedan colgadas al final de un grupo porque piden la que sigue. Las
+// que también cierran una idea, como «eso» o «solo», no van.
+const ENLACES = new Set([
+  // Conjunciones, preposiciones y relativos
+  'y e o u ni que si como cuando donde mientras porque pero sino aunque de del a al en con por para sin sobre entre',
+  'desde hasta hacia tras según ante bajo contra durante',
+  'and or but nor that if than as when while where because until who which',
+  'of to in on at by for from with without into onto about after before under over through between',
+  // Artículos, demostrativos y posesivos
+  'el la los las lo un una unos unas este esta estos estas ese esa esos esas aquel aquella aquellos aquellas',
+  'mi mis tu tus su sus nuestro nuestra nuestros nuestras',
+  'the a an this these those my your his her its our their',
+  // Cantidad y grado, y los adjetivos que solo van delante
+  'cada otro otra otros otras algún alguna algunos algunas ningún ninguna cualquier todo toda todos todas',
+  'muy más menos tan casi gran buen primer tercer',
+  'each every some any no all both another such very more most less so too',
+  // Pronombres y auxiliares pegados al verbo
+  'me te se nos le les no he ha han hemos i we she they'
+].flatMap(v=>v.split(' ')))
+
 // Costo mínimo de cada sufijo en décimas. En empate gana el primer
 // bloque más largo y se aplica el mismo criterio al resto.
-function repartir(tramo,maximo,grupos) {
+function repartir(tramo,maximo,grupos,entra=()=>true,extra=0) {
   const n=tramo.length
   const signos=tramo.map(p=>/\p{P}$/u.test(p.palabra.trimEnd()))
   const cortes=tramo.map(({palabra},i)=>{
     const letras=palabra.match(/\p{L}/gu)?.length ?? 0
-    return i<n-1 && !signos[i] && letras>0 && letras<=3 ? 15 : 0
+    return i===n-1 || signos[i] || !letras ? 0 : ENLACES.has(clave(separar(palabra).at(-1))) ? 40 : letras<=3 ? 15 : 0
   })
   const costo=[], siguiente=[]
   costo[n]=0
   for (let i=n-1;i>=0;i--) {
     costo[i]=Infinity
-    let interior=0
-    for (let j=i;j<n && j<i+maximo;j++) {
+    let interior=0, junto=''
+    for (let j=i;j<n && j<i+maximo+extra;j++) {
+      // Más de lo que entra, nunca; salvo una palabra que ya sola no entra.
+      junto+=(junto && ' ')+tramo[j].palabra
+      if (j>i && !entra(junto)) break
       const solo=i===j && n>1 ? 3 : 0
-      const total=10+solo+interior+cortes[j]+costo[j+1]
+      const dura=(tramo[j+1]?.inicio??tramo[j].fin)-tramo[i].inicio
+      const breve=n===j-i+1 || dura>=BREVE ? 0 : dura<FUGAZ ? 20 : 12
+      const larga=j-i>=maximo ? 26 : 0
+      const total=10+larga+solo+breve+interior+cortes[j]+costo[j+1]
       if (total<=costo[i]) {
         costo[i]=total
         siguiente[i]=j+1
@@ -51,29 +82,96 @@ function repartir(tramo,maximo,grupos) {
   for (let i=0;i<n;i=siguiente[i]) grupos.push(tramo.slice(i,siguiente[i]))
 }
 
-export function agrupar(palabras,{palabras:maximo,pausa=PAUSA}) {
+export function agrupar(palabras,{palabras:maximo,pausa=PAUSA,entra,extra}) {
   if (maximo===1) return palabras.map(p=>[p])
   const grupos = []
   let inicio=0
   for (let i=1;i<=palabras.length;i++) {
     const p=palabras[i], anterior=palabras[i-1]
-    if (p && p.toma===anterior.toma && p.inicio-anterior.fin<pausa) continue
-    repartir(palabras.slice(inicio,i),maximo,grupos)
+    if (p && !p.corte && p.toma===anterior.toma && p.inicio-anterior.fin<pausa) continue
+    repartir(palabras.slice(inicio,i),maximo,grupos,entra,extra)
     inicio=i
   }
   return grupos
 }
 
+// Un grupo muy corto se une al vecino con el que queda más chico, si no los separa
+// una pausa y el resultado sigue entrando en un renglón.
+function juntar(grupos,entra) {
+  const lista = [...grupos]
+  const dura = i=>(lista[i+1]?.[0].inicio??Infinity)-lista[i][0].inicio
+  const seguidos = (a,b)=>a && b && b[0].inicio-a.at(-1).fin<PAUSA && a.length+b.length<=PALABRAS+1 &&
+    entra([...a,...b].map(p=>p.palabra).join(' '))
+  for (let i=0;i<lista.length;i++) {
+    const propio = Math.min(dura(i),lista[i].at(-1).fin-lista[i][0].inicio+COLA)
+    if (propio>=BREVE) continue
+    const [antes,despues] = [i-1,i+1].map(k=>k>=0 ? lista[k] : undefined)
+    const con = [seguidos(antes,lista[i]) && {en:i-1,n:antes.length},seguidos(lista[i],despues) && {en:i,n:despues.length}]
+      .filter(Boolean).sort((a,b)=>a.n-b.n)[0]
+    if (!con) continue
+    lista.splice(con.en,2,[...lista[con.en],...lista[con.en+1]])
+    i = con.en-1
+  }
+  return lista
+}
+
+// Un grupo queda en pantalla hasta que entra el que sigue. Si viene una pausa, se
+// va un rato después de la última palabra: 0,4 s. Entre uno y otro, la pantalla
+// queda vacía al menos ese tiempo o nada, así no parpadea.
+const COLA = 19200
+export const sostener = (bloques,limite)=>bloques.map((b,i)=>{
+  const sigue = bloques[i+1]?.inicio??limite
+  return {...b,visible:Math.max(b.fin,sigue-b.fin<2*COLA ? sigue : b.fin+COLA)}
+})
+
+// Sin configuración: de a dos o tres palabras, con la que se dice resaltada. Va una
+// más si así el grupo no termina en una preposición o un artículo. Cada
+// grupo que llega son palabras que se muestran juntas porque alguna no llega a un cuadro.
+const PALABRAS = 3
+export function automaticos(juntas,{resaltar=true,entra=()=>true}={}) {
+  const entradas = juntas.map(g=>({...g[0],palabra:g.map(p=>p.palabra).join(' '),fin:g.at(-1).fin}))
+  return juntar(agrupar(entradas,{palabras:PALABRAS,extra:1,entra}),entra).map(g=>{
+    const palabras = g.flatMap(partes)
+    return {seguida:true,texto:palabras.map(p=>p.palabra).join(' '),inicio:g[0].inicio,fin:g.at(-1).fin,renglones:RENGLONES,maximo:palabras.length,
+      enfasis:resaltar ? palabras.map(({inicio,fin},palabra)=>({palabra,inicio,fin})) : []}
+  })
+}
+
+// Lo que no se subtitula porque ya lo muestra otro texto. fuera trae los números de
+// las palabras calladas. Quedan los tramos que sí van, cada uno sin huecos, y las
+// muestras en que empieza cada silencio: ahí se va el subtítulo anterior.
+export function callar(tomas,fuera) {
+  const tramos = [], cortes = []
+  let n = 0, corte = false
+  for (const dichas of tomas) {
+    let tramo
+    for (const p of dichas) {
+      if (fuera.has(n++)) {
+        if (!corte) cortes.push(p.inicio)
+        corte = true
+        tramo = undefined
+        continue
+      }
+      if (!tramo) tramos.push(tramo=[])
+      tramo.push(corte ? {...p,corte} : p)
+      corte = false
+    }
+  }
+  return {tramos,cortes}
+}
+
 // Los bloques de una escena, en muestras desde su comienzo. dichas son las
 // palabras de la toma que entran en la escena. Sin configuración, cada palabra
-// es un bloque.
-export function bloquear(escena,dichas,errores,avisos) {
+// es un bloque. Sin enfasis escrito, y con resaltar, se destaca cada palabra
+// mientras se dice, si se sabe cuándo.
+export function bloquear(escena,dichas,errores,avisos,{resaltar=true,calladas=[],entra=()=>true}={}) {
   const config = escena.subtitulos
   if (!config) return dichas.map(p=>({texto:p.palabra,inicio:p.inicio,fin:p.fin}))
   const {id} = escena
   const marcadas = new Set((config.enfasis??[]).map(v=>clave(separar(v).join(' '))))
   if (marcadas.has("")) errores.push(diagnostico('ENFASIS_INVALIDO',{escena:id}))
-  const halladas = new Set()
+  // Lo que se pidió resaltar y no se subtitula no es una palabra mal escrita.
+  const halladas = new Set(calladas.flatMap(p=>[p.palabra,...separar(p.palabra)]).map(clave))
   // Las palabras de cada bloque, cada una con sus tiempos si la toma los tiene.
   let bloques
   if (config.bloques) {
@@ -104,12 +202,18 @@ export function bloquear(escena,dichas,errores,avisos) {
           return sabido ? d : {palabra:d.palabra,entrada:d.entrada}
         })}
     })
-  } else bloques = agrupar(dichas,config).map(g=>
+  } else bloques = agrupar(dichas,{...config,entra:texto=>entra(texto,config.renglones)}).map(g=>
     ({inicio:g[0].inicio,fin:g.at(-1).fin,palabras:g.flatMap(partes)}))
+  const seguir = resaltar && !config.enfasis
   const lista = bloques.map(b=>({
+    ...(seguir && {seguida:true}),
     texto:b.palabras.map(p=>p.palabra).join(' '), inicio:b.inicio, fin:b.fin,
     renglones:config.renglones??RENGLONES,
     enfasis:b.palabras.flatMap((p,palabra)=>{
+      if (seguir) {
+        const inicio = Math.max(p.inicio,b.inicio), fin = Math.min(p.fin,b.fin)
+        return inicio<fin ? [{palabra,inicio,fin}] : []
+      }
       // Se pide una palabra o una entrada entera: entonces van todas las suyas.
       const pedidas = [p.palabra,p.entrada??p.palabra].map(clave).filter(c=>marcadas.has(c))
       if (!pedidas.length) return []

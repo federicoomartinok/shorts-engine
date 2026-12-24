@@ -4,38 +4,32 @@ import fc from 'fast-check'
 import { createCanvas } from '@napi-rs/canvas'
 import { validar } from '../src/leer.mjs'
 import { compilar, intervalos } from '../src/compilar.mjs'
-import { estado, preparar, tarjeta } from '../src/tarjeta.mjs'
+import { estado, tarjeta } from '../src/tarjeta.mjs'
 import { dibujante } from '../src/lienzo.mjs'
 import { recursos } from '../src/texto.mjs'
 import { zonaSegura } from '../src/formatos.mjs'
 import { FPS } from '../src/reloj.mjs'
 import { readFileSync } from 'node:fs'
 import { hash } from '../scripts/reglas.mjs'
-import { leer, EN_PRUEBA, salidaDe } from './comun.mjs'
+import { dichas, leer, EN_PRUEBA, salidaDe } from './comun.mjs'
 
-for (const formato of EN_PRUEBA) test(formato+': el borde del sello cuenta aunque su texto quede libre',async t=>{
+for (const formato of EN_PRUEBA) test(formato+': el borde del sello cuenta aunque su texto quede libre',async ()=>{
   const datos=leer(), salida=salidaDe(formato)
-  const linea=await compilar(datos,{salida}), escena=linea.escenas[1]
-  const disposicion=tarjeta.componer[formato]({parametros:escena.parametros,escena,fps:linea.fps,linea},
-    zonaSegura(salida),recursos(datos.fuente))
-  const ultimo=disposicion.find(d=>d.id==='texto').renglones.at(-1)
-  const {rect}=disposicion.find(d=>d.id==='sello')
-  const prototipo=Object.getPrototypeOf(createCanvas(1,1).getContext('2d'))
-  const medir=prototipo.measureText
-  let descenso=rect.c-ultimo.y // Justo al borde superior del fondo.
-  t.mock.method(prototipo,'measureText',function(texto) {
-    const m=medir.call(this,texto)
-    if (texto!==ultimo.texto) return m
-    return {
-      actualBoundingBoxLeft:m.actualBoundingBoxLeft,
-      actualBoundingBoxRight:m.actualBoundingBoxRight,
-      actualBoundingBoxAscent:m.actualBoundingBoxAscent,
-      actualBoundingBoxDescent:descenso
-    }
+  const linea=await compilar(datos,{salida}), escena=linea.escenas[1], rec=recursos(datos.fuente)
+  const disposicion=tarjeta.componer[formato]({parametros:escena.parametros,escena,fps:linea.fps,linea},zonaSegura(salida),rec)
+  const {rect}=disposicion.find(d=>d.id==='sello'), titulo=disposicion.find(d=>d.id==='texto')
+  const ultimo=titulo.renglones.at(-1)
+  // Lo que falta desde el contorno del título hasta el borde de arriba del fondo del sello.
+  const hueco=Math.floor(rect.c-ultimo.y-rec.medir(ultimo.texto,titulo.size).actualBoundingBoxDescent-titulo.borde)
+  // Sin subtítulos, que quedan entre los dos, y con el título quieto.
+  const bajar=dy=>({tarjeta:{...tarjeta,componer:{...tarjeta.componer,[formato]:(...a)=>tarjeta.componer[formato](...a)
+    .filter(t=>!t.id.startsWith('subtitulo-'))
+    .map(t=>t.id!=='texto' ? t : {...t,golpe:undefined,renglones:t.renglones.map(r=>({...r,y:r.y+dy}))})}}})
+  await compilar(datos,{salida,modulos:bajar(hueco)})
+  await assert.rejects(()=>compilar(datos,{salida,modulos:bajar(hueco+1)}),({errores:[e]})=>{
+    assert.deepEqual([e.codigo,e.escena,e.id,e.con,e.cuadro],['SOLAPE','respuesta','sello','texto',330])
+    return true
   })
-  await compilar(datos,{salida})
-  descenso++
-  await assert.rejects(()=>compilar(datos,{salida}),/respuesta texto cuadro 330 SOLAPE con sello parametros\.texto/)
 })
 
 // Lo que lee el esquema, sin lo que agrega leer().
@@ -50,7 +44,7 @@ test('esquemas, identidad de toma y tiempos',()=>{
     [e=>e.voz[0].toma='otra',/desconocida/],
     [e=>e.anim='libre',/anim must be equal to one of the allowed values/],
     [e=>e.extra=1,/additional/],
-    [e=>delete e.parametros.rotulo,/rotulo/],
+    [e=>delete e.parametros.texto,/texto/],
     [(_,p)=>p[1].inicio=50000,/desordenados/],
     [(_,p)=>p.at(-1).fin=288001,/VOZ_NO_ENTRA/],
     [(_,p)=>p[0].palabra='Otro',/equivocada/],
@@ -101,7 +95,6 @@ for (const formato of EN_PRUEBA) test(formato+': sello y punto se mueven juntos'
     for(const s of l.escenas) for(const p of s.subtitulos)
       assert.ok(s.inicio<=p.inicio && p.inicio<p.fin && p.fin<=s.fin)
     assert.deepEqual(await compilar(d,{salida}),l)
-    assert.ok(Object.isFrozen(preparar(e,l.fps)))
   }
   d.escenas[1].veredicto.valor='?'
   await assert.rejects(()=>compilar(d,{salida}),/Total/)
@@ -126,14 +119,13 @@ for (const formato of EN_PRUEBA) test(formato+': idioma elige lo que escribe el 
     ctx.fillText=(texto,...lugar)=>{ escritos.push(texto); pintar(texto,...lugar) }
     dibujar(330)
     assert.ok(escritos.includes(sello),idioma+' '+valor)
-    assert.equal(escritos.includes(puntos+'   1'),valor!=='?')
+    assert.equal(escritos.includes(puntos+' 1'),valor!=='?')
     assert.equal(linea.eventos[0].valor,valor)
   }
 })
 
 for (const formato of EN_PRUEBA) test(formato+': errores antes de dibujar',async ()=>{
-  // En horizontal diecisiete W al piso solo se salen mientras el texto rebota.
-  const ancho=formato==='horizontal' ? [17,/texto cuadro [1-9]\d* TEXTO_DESBORDA/] : [12,/texto cuadro \d+ TEXTO_DESBORDA/]
+  const anchas=formato==='horizontal' ? 22 : 12
   for(const [cambiar,error] of [
     [d=>d.escenas[1].veredicto.en='fin-0.01',/respuesta veredicto .* cuadro 360 EVENTO_FUERA_DE_ESCENA/],
     [d=>d.escenas[1].veredicto.en='@cierto-1',/EVENTO_FUERA_DE_ESCENA/],
@@ -144,12 +136,27 @@ for (const formato of EN_PRUEBA) test(formato+': errores antes de dibujar',async
     [d=>d.palabras.lado=[{palabra:'Un',inicio:48000,fin:48001}],/pregunta Un PALABRA_SIN_CUADRO cuadro 30/],
     [d=>d.palabras.lado.at(-1).fin=300000,/EVENTO_FUERA_DE_ESCENA/],
     [d=>d.escenas[0].parametros.texto='😀',/GLIFO_FALTA/],
-    [d=>d.escenas[0].parametros.texto='W'.repeat(ancho[0]),ancho[1]]
+    [d=>d.escenas[0].parametros.texto='W'.repeat(anchas),/texto cuadro \d+ TEXTO_DESBORDA/]
   ]) {
     const d=leer()
     cambiar(d)
     await assert.rejects(()=>compilar(d,{salida:salidaDe(formato,d)}),error)
   }
+})
+
+for (const formato of EN_PRUEBA) test(formato+': un texto que se sale solo mientras se mueve no compila',async ()=>{
+  const d=leer(), salida=salidaDe(formato,d), linea=await compilar(d,{salida}), [escena]=linea.escenas, rec=recursos(d.fuente)
+  const f=escena.inicio+40, titulo=tarjeta.componer[formato]({parametros:escena.parametros,escena,fps:linea.fps,linea},linea.zona,rec).find(t=>t.id==='texto')
+  const borde=Math.max(...titulo.renglones.map(r=>r.x+rec.medir(r.texto,titulo.size).actualBoundingBoxRight))+titulo.borde
+  // En un solo cuadro del medio, el título se corre hasta el borde de la zona o un píxel más.
+  const correr=n=>({tarjeta:{...tarjeta,componer:{...tarjeta.componer,[formato]:(p,...a)=>tarjeta.componer[formato](p,...a)
+    .map(t=>t.id!=='texto' || p.escena.id!==escena.id ? t : {...t,dx:Array.from({length:escena.duracion},(_,i)=>i===40 ? n : 0)})}}})
+  const hueco=Math.floor(linea.zona.x1-borde)
+  await compilar(d,{salida,modulos:correr(hueco)})
+  await assert.rejects(()=>compilar(d,{salida,modulos:correr(hueco+1)}),({errores:[e]})=>{
+    assert.deepEqual([e.codigo,e.escena,e.id,e.cuadro],['TEXTO_DESBORDA',escena.id,'texto',f])
+    return true
+  })
 })
 
 test('dibujo sin reloj ni azar',()=>{
@@ -201,7 +208,7 @@ test('la horizontal achicada no sirve de vertical',async ()=>{
 
 test('un texto que solo se sale en vertical',async ()=>{
   const d=leer()
-  d.escenas[0].parametros.texto='W'.repeat(9)
+  d.escenas[0].parametros.texto='W'.repeat(12)
   await compilar(d,{salida:salidaDe('horizontal',d)})
   await assert.rejects(()=>vertical(d),/vertical pregunta texto cuadro \d+ TEXTO_DESBORDA/)
 })
@@ -219,7 +226,7 @@ test('la marca vertical va en el eje del texto',async ()=>{
 test('con dos redes manda el mayor margen de cada lado',async ()=>{
   const d=leer(), salida=salidaDe('vertical',d)
   assert.deepEqual(zonaSegura(salida),{x0:80,y0:200,x1:940,y1:1440})
-  d.escenas[0].parametros.texto='W'.repeat(7)
+  d.escenas[0].parametros.texto='W'.repeat(9)
   const red=(nombre,lado)=>({nombre,arriba:200,derecha:lado,abajo:400,izquierda:lado})
   salida.zonas=[red('ancha',60)]
   await vertical(d)
@@ -257,7 +264,7 @@ for (const formato of EN_PRUEBA) test(formato+': la duración sale de la ventana
   assert.throws(()=>validar(datos,palabras),/sola VOZ_NO_ENTRA/)
   const recortada=corta(4,{ventana:144000,recortarVoz:true})
   assert.equal((await linea(recortada)).cuadros,90)
-  assert.deepEqual((await linea(recortada)).escenas[0].subtitulos.map(s=>[s.inicio,s.fin]),[[0,15],[30,90]])
+  assert.deepEqual(dichas((await linea(recortada)).escenas[0]),[['Hola',0,15],['hola',30,90]])
   // Si el recorte no deja ni una palabra, no hay frase que decir.
   const muda=corta(4,{ventana:1600,recortarVoz:true})
   muda.palabras.voz[0].inicio=4800

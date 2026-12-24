@@ -1,6 +1,6 @@
 # Script format (escenas.json)
 
-The script requires `version` (always `1`), `fps`, `salidas` (outputs), `total` and `escenas` (scenes); `audio` and `idioma` are optional. `total` is the number of `CIERTO` or `FALSO` verdicts in the script (`?` does not count). See [`ejemplos/demo/escenas.json`](../ejemplos/demo/escenas.json) for a working one.
+The script requires `version` (always `1`), `fps`, `salidas` (outputs), `total` and `escenas` (scenes); `audio`, `idioma` and `estilo` are optional. `total` is the number of `CIERTO` or `FALSO` verdicts in the script (`?` does not count). See [`ejemplos/demo/escenas.json`](../ejemplos/demo/escenas.json) for a working one.
 
 - `fps`: 24, 25, 30, 50 or 60.
 - `idioma`: the language of the words the engine draws. `"en"` draws TRUE, FALSE and SCORE; `"es"` (default) draws CIERTO, FALSO and PUNTOS. `valor` is always `CIERTO`, `FALSO` or `?`.
@@ -13,8 +13,10 @@ The script requires `version` (always `1`), `fps`, `salidas` (outputs), `total` 
   `volumen` is its level under speech, in dB relative to the voice (-40 to 0, default -13). `subida` is how many dB it rises in pauses of 1.5 s or more (0 to 12, default 5). `desde` is the second of the file where it starts (default 0).
   A short file repeats with a crossfade and the music fades out at the end of the video.
 - `salidas[]`: `id`, `formato` (`horizontal` or `vertical`) and `zonas`, the margins in pixels (`arriba`, `derecha`, `abajo`, `izquierda`) that the app's buttons cover. The text stays inside the safe area; without `zonas` you get `ZONA_FALTA`.
-- `escenas[]`: `id`, `anim` (`tarjeta` or `imagen`), `parametros` (for `tarjeta`: `rotulo`, the label, and `texto`), `voz`, and optionally `ventana` (fixed length in samples), `recortarVoz`, `subtitulos` and `veredicto`.
+- `escenas[]`: `id`, `anim` (`tarjeta`, `imagen`, `dato` or `cierre`), `parametros` (for `tarjeta`: `texto`, and optionally `rotulo`, a small label above it, and `destacado`), `voz`, and optionally `ventana` (fixed length in samples), `recortarVoz`, `subtitulos` and `veredicto`.
 - `voz`: the takes of the scene, such as `"voz": [{"toma":"a","frase":"one","pausa":8000},{"toma":"b","frase":"two"}]`. Each take starts after the last word before it plus its `pausa`, in samples at 48 kHz. Take names use lowercase `a`–`z`, digits and hyphens. A silent scene is `"voz": []` with `ventana` and no subtitles.
+
+- `estilo`: the look of the text in the whole video. See [Text style](#text-style).
 
 **Animations and parameters.** Each scene picks its animation with `anim` and passes it `parametros`:
 
@@ -27,10 +29,12 @@ For a still image, put a photo or drawing you own or have permission to use in `
 
 ```json
 { "id": "one", "anim": "imagen", "voz": [], "ventana": 48000,
-  "parametros": { "imagen": "octopus", "titulo": "Three hearts", "lugar": "arriba", "placa": true } }
+  "parametros": { "imagen": "octopus", "titulo": "Three hearts", "destacado": "hearts", "lugar": "arriba" } }
 ```
 
-The whole image stays centered. A blurred copy fills any gaps. Aim for 1080 × 1920 or larger in vertical and 1920 × 1080 or larger in horizontal. The title is optional. Place it at the top (`arriba`, default), middle (`centro`) or bottom (`abajo`). Set `placa` to `false` to remove the dark backing behind the title, score and subtitles.
+The whole image stays centered. A blurred copy fills any gaps. Aim for 1080 × 1920 or larger in vertical and 1920 × 1080 or larger in horizontal. The title is optional. Place it at the top (`arriba`, default), middle (`centro`) or bottom (`abajo`). `destacado` colors part of the title: write those words as they appear in it, in capitals or not.
+
+The title comes in with the scene and leaves before the first caption, after 2 s at most. If the sentence being said ends earlier, and at least 1 s has passed, it leaves there. What the voice says while the title is on screen gets no caption if the title has the same words in the same order; numbers can be said in words, and a word counts if at least half of it is said before the title leaves. Otherwise the title leaves before the first word it does not have. If it would be on screen for less than 1 s, it stays, the captions are shown at the same time, and `VOZ_SIN_SUBTITULO` lists the words. `estilo.titulo` changes how long it stays.
 
 To fill the frame, crop the image with `"modo": "llena"`:
 
@@ -84,19 +88,75 @@ Each image in `planos` can have its own `movimiento`, which lasts as long as its
 
 The frame order check covers only part of a real clip: where the picture barely changes, repeats or is noisy, a freeze cannot be told apart from the clip itself. The same happens with images that move, above all in a scene that mixes a still shot with a moving one. A render with parts like these gives one `ORDEN_SIN_VERIFICAR` warning per output with the seconds that were not fully checked; the report lists each part.
 
-`src/modulos.mjs` exports the registry. A module is `{nombre, version, esquema, ejemplo, componer: {horizontal, vertical}, dibujar}`: to add one, create its file and add one line there. The JSON never loads code. The `esquema` (JSON Schema) needs `additionalProperties: false` at the root, and a field that is a point in time is marked with `ancla: true`, only inside `properties` and `items`. The module receives the absolute frame, already resolved; `linea.json` keeps those parameters and the module `version`.
+### Facts and closings
+
+`imagen`, `dato` and `cierre` take an optional `fuente`: a small, muted credit in up to two lines at the bottom of the safe area.
+
+`dato` shows a label, a large value and an optional detail over a photo:
+
+```json
+"parametros": {
+  "imagen": "probe", "etiqueta": "THE SHIELD", "valor": 930, "prefijo": "≈ ", "sufijo": " °C",
+  "detalle": "carbon foam", "fuente": "Illustration: your source", "lugar": "arriba", "en": "@shield"
+}
+```
+
+- `valor`: a text or a number. A number uses the separators of `idioma`. Use a text for years.
+- `prefijo`, `sufijo` and `decimales` (0 to 3) go with numbers only.
+- `contar`: `true` makes a number count up to its value while the voice gets to it. If the voice says it too soon, it appears at its final value and you get `CUENTA_SIN_LUGAR`. Without `contar`, the final value is there from the start.
+- `dice`: the words the voice uses for the value, such as `"nine hundred thirty"`. The caption leaves out the number while it is on screen, and the engine finds most numbers by itself, in digits or in words. With a unit on screen, the voice must say that unit too. If the engine is not sure, the caption stays and you get `NUMERO_SIN_RECONOCER`: for example, the voice says no unit or another one, “five and a half”, “five to seven”, “five out of ten”, or the same value twice without a unit. Units are compared with their capital letters: `mW` is not `MW`. Write `dice` then. Those words must be said once while the number is on screen; if they are said more than once, the caption stays and you get `DICE_REPETIDO`. Every word the voice says is in a caption unless it is on screen at that moment; `dice` is the only exception.
+- `lugar`: `arriba` (default), `centro` or `abajo`.
+- `en`: when the block comes in (the start of the scene if missing).
+
+The background takes the same fields as `imagen`, with clips and shots.
+
+`cierre` asks a question in up to two lines, with two options and a hint, both optional:
+
+```json
+"parametros": { "imagen": "probe", "pregunta": "WOULD YOU GO?", "opciones": ["Yes", "No"], "indicacion": "Pick one" }
+```
+
+The question comes in at `en` (the start of the scene if missing), and then each option and the hint, 0.4 s apart or closer in a short scene. It takes the background fields, `lugar` and `fuente` like `dato`, and `destacado` like a title.
+
+### Text style
+
+`estilo` changes the look of every scene. All its fields are optional; these are the defaults, except `letra`:
+
+```json
+"estilo": {
+  "letra": "MyFont.ttf",
+  "tamano": "normal",
+  "lugar": 62,
+  "titulo": { "dura": 2 },
+  "entrada": "golpe",
+  "resaltar": true,
+  "colores": { "texto": "#FFFFFF", "contorno": "#0E0F13", "resaltado": "#4CC9FF", "fondo": "#16181D" }
+}
+```
+
+- `letra`: your own .ttf or .otf file, up to 64 MB, next to `escenas.json`. Without it, the bundled Archivo SemiCondensed Black is used.
+- `tamano`: `chico`, `normal` or `grande`, for titles and captions.
+- `lugar`: the height of the middle of the captions, from 0 (top) to 100 (bottom), or `arriba`, `centro` or `abajo`. The default is 62 in vertical and 78 in horizontal. Captions stay at that height in the whole video, and the other texts and the photo move around them. If something still overlaps them, `check` fails and says what to change. A number that does not fit gives `LUGAR_FUERA` with the range that does.
+- `titulo.dura`: the longest a title over an image or a clip stays, in seconds (0.5 to 60), or `"escena"` for the whole scene.
+- `entrada`: how titles and values come in. `golpe` grows quickly into place; `suave` rises a little.
+- `resaltar`: `false` stops coloring the word being said.
+- `colores`: `texto`, `contorno` (the outline), `resaltado` (the highlight) and `fondo` (the background of `tarjeta`), as `#RRGGBB`. Text and highlight need enough contrast with the outline (`COLOR_SIN_CONTRASTE`) and must differ from each other (`COLOR_IGUAL`).
+
+`src/modulos.mjs` exports the registry. A module is `{nombre, version, esquema, ejemplo, componer: {horizontal, vertical}, dibujar}`: to add one, create its file and add one line there. The JSON never loads code. The `esquema` (JSON Schema) needs `additionalProperties: false` at the root, and a field that is a point in time is marked with `ancla: true`, only inside `properties` and `items`. An optional `guiar` function says when the module's own text leaves and which spoken words need no caption, because the module already shows them. The module receives the absolute frame, already resolved; `linea.json` keeps those parameters and the module `version`.
 
 Among the marked fields of one object, `en` is an instant inside the scene, `desde` and `hasta` bound an action, and `sale` is the frame from which it is no longer shown (the end of the scene if missing). After the action ends at `hasta`, what was drawn stays on screen until `sale`. Times out of order give `TIEMPOS_DESORDENADOS`.
 
 With the demo margins and font, repeating "A blue house" without a score gives these approximate character counts, including spaces. Width depends on the letters.
 
-- Horizontal: about 58 in `parametros.texto` (up to two lines) and 110 in `parametros.rotulo`.
-- Vertical: about 63 in `parametros.texto` and 51 in `parametros.rotulo`.
+- Horizontal: about 101 in `parametros.texto` and 163 in `parametros.rotulo`.
+- Vertical: about 57 in `parametros.texto` and 78 in `parametros.rotulo`.
 
 The score appears from the start if any verdict awards a point.
 
-Both `tarjeta` and `imagen` draw subtitles, score and stamp. A module without `dibujaCapas` rejects `veredicto` and `subtitulos` (`CAPA_SIN_DIBUJO`) and gets no automatic subtitles.
+The four animations draw subtitles, score and stamp. A module without `dibujaCapas` rejects `veredicto` and `subtitulos` (`CAPA_SIN_DIBUJO`) and gets no automatic subtitles.
 
 **Anchors.** An anchor is a number (seconds from the start of the scene), a word such as `@true`, `fin` or `fin-0.5`. `veredicto.en`, which says when the verdict appears, and the marked parameters take one. `@true` is the first time that word is said, `@true$` the last, `@true#2` the second. `@true#2+0.3` adds 0.3 s. Words with digits or signs go in single quotes: `@'C++'#2+0.3`, `@'C#'$`, `@'-2'`. A word with an apostrophe works with or without quotes (`@isn't`, `@'dogs''`), and `'` matches `’`. A leading `'` needs the quotes: `@''cause'`, `@''90s'`. To search one take: `@voice-32:true`. Matching ignores case, NFC/NFD form and punctuation at the edges, so `True?` matches `true`.
 
-**Subtitles.** `"subtitulos": {"palabras": 3, "enfasis": ["square"]}` groups up to three words and breaks at a pause (`pausa`, default 19 200 samples = 0.4 s). Automatic grouping favors breaks after punctuation and avoids ending blocks on words of up to three letters. Longer first blocks win ties. `renglones` sets one to four lines (default two). For hand-set timing use `"subtitulos": {"bloques": [{"texto": "A square", "inicio": 40000, "fin": 120000}]}`, with times in samples from the start of the scene. The text must match the spoken words, in order. A block far from its voice shows `BLOQUE_LEJOS_DE_LA_VOZ` in the console and in `linea.avisos`.
+**Subtitles.** Without `subtitulos`, captions show two or three words on one line and color the one being said. A fourth word joins when that keeps an article or a preposition with what follows.
+
+`"subtitulos": {"palabras": 3, "enfasis": ["square"]}` groups up to three words and breaks at a pause (`pausa`, default 19 200 samples = 0.4 s). `enfasis` colors only the words you list, while they are said. Automatic grouping favors breaks after punctuation and avoids ending on articles, prepositions and other words that need the next one, or showing a word too briefly. A group that does not fit is split into fewer words. `renglones` sets one to four lines (default two). For hand-set timing use `"subtitulos": {"bloques": [{"texto": "A square", "inicio": 40000, "fin": 120000}]}`, with times in samples from the start of the scene. The text must match the spoken words, in order. A block far from its voice shows `BLOQUE_LEJOS_DE_LA_VOZ` in the console and in `linea.avisos`.

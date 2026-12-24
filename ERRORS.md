@@ -27,6 +27,27 @@ Each error identifies the scene and image. For duplicate names keep one supporte
 The four region codes are about `proteger`: missing with `llena`, outside the image or without size, partly outside the safe area, or covered by the text the error names.
 The last two are about `movimiento`: the format shows the whole image, and it needs `llena`; or it was set on a clip, and it only works with images.
 
+## Style
+
+`LETRA_FALTA`, `LETRA_ILEGIBLE`, `LETRA_PESADA`, `COLOR_SIN_CONTRASTE`, `COLOR_IGUAL`, `LUGAR_FUERA`
+
+The contrast error compares `texto` and `resaltado` with `contorno` and asks for 4.5 or more.
+The equal color error means the highlighted word would not stand out from the rest. A character your font lacks gets the same error as with the bundled font.
+
+The caption height error gives the lowest and highest percentage where every caption of the video fits.
+
+## Titles and numbers
+
+`DICE_NO_ENCONTRADO`
+
+These four are warnings:
+
+- `VOZ_SIN_SUBTITULO`: the voice says something that is not in the title while the title is on screen, so its captions are shown at the same time.
+- `TITULO_CON_SUBTITULOS`: a title that stays shares the screen with the captions.
+- `NUMERO_SIN_RECONOCER`: the engine could not tell which words say the number of a `dato`, so the caption stays. Write them in `dice`.
+- `DICE_REPETIDO`: the words in `dice` are said more than once while the number is on screen, so the caption stays. Copy more words, such as the unit.
+- `CUENTA_SIN_LUGAR`: the voice says the number too soon to count up to it.
+
 ## Voice recordings
 
 `GRABACION_FALTA`, `GRABACION_REPETIDA` (command only), `GRABACION_ILEGIBLE`, `GRABACION_MUDA`, `GRABACION_LARGA`, `GRABACION_MODIFICADA`
@@ -69,7 +90,7 @@ Two of these are warnings: `GRABACION_SIN_USO` (a recording no take uses) and
 
 ## Drawing
 
-`TEXTO_POR_OTRO_CAMINO`, `ID_DE_TEXTO`, `TEXTO_CHICO`, `BLOQUE_NO_ENTRA`, `SOLAPE`, `TEXTO_DESBORDA`, `RESTORE_SIN_SAVE`, `SAVE_SIN_RESTORE`, `ESCALA_DESPAREJA`, `TEXTO_SIN_DECLARAR`, `CAJA_DISTINTA`, `TEXTO_NO_DIBUJADO`, `TEXTO_NO_SE_VE`
+`TEXTO_POR_OTRO_CAMINO`, `ID_DE_TEXTO`, `TEXTO_CHICO`, `BLOQUE_NO_ENTRA`, `SOLAPE`, `TEXTO_DESBORDA`, `RESTORE_SIN_SAVE`, `SAVE_SIN_RESTORE`, `ESCALA_DESPAREJA`, `TEXTO_SIN_DECLARAR`, `CAJA_DISTINTA`, `TEXTO_NO_DIBUJADO`, `TEXTO_NO_SE_VE`, `DESTACADO_NO_ENCONTRADO`
 
 ## Warnings
 

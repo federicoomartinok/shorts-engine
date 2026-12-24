@@ -36,7 +36,7 @@ A check that never fails proves nothing. This changes the text color in the clon
 (
   cd "CLONE" || exit 1
   test "$(git rev-parse --show-toplevel)" != "$(git -C "$OLDPWD" rev-parse --show-toplevel)" || exit 1   # not your repository
-  node -e "const f='src/formatos.mjs',fs=require('fs');fs.writeFileSync(f,fs.readFileSync(f,'utf8').replace('#FFF1CB','#FFE0CB'))" || exit 1
+  node -e "const f='src/formatos.mjs',fs=require('fs');fs.writeFileSync(f,fs.readFileSync(f,'utf8').replace('#FFFFFF','#FFE0CB'))" || exit 1
   if git diff --quiet -- src/formatos.mjs; then echo "BROKEN: nothing changed"; exit 1; fi
   if node --test tests/oro.test.mjs > ../sabotage.log 2>&1; then echo "BROKEN: the comparison passed"; exit 1; fi
   grep -E "píxeles|niveles" ../sabotage.log || exit 1   # it must fail because of the pixels

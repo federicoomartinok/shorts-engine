@@ -7,6 +7,9 @@ import { join } from 'node:path'
 import { chequear } from '../src/index.mjs'
 import { dibujante } from '../src/lienzo.mjs'
 import { ajuste } from '../src/fondo.mjs'
+import { imagen } from '../src/imagen.mjs'
+import { tinta } from '../src/rotulos.mjs'
+import { recursos } from '../src/texto.mjs'
 
 setPriority(10)
 const {salidas}=JSON.parse(readFileSync('ejemplos/demo/escenas.json'))
@@ -110,13 +113,16 @@ test('a region that leaves halfway fails in that frame, and passes when slower',
   })
   await probar(4.8)
 
-  // The title plate ends at 169 and the region, which starts at 180, grows from its
-  // center: it touches the plate when half its height goes from 350 to 361.
-  const alta=foto('alta',1920,1080,[900,180,120,700])
+  // The region starts 11 px below the title and grows from its center, at 530: it
+  // touches the title when half its height has grown by those 11 px.
+  const [sola]=await revisar({imagen:'foto',titulo:'Una casa'},de('horizontal')), {escenas:[e]}=sola, rec=recursos(sola.fuente)
+  const [titulo]=imagen.componer.horizontal({escena:e,linea:sola,parametros:e.parametros,fps:FPS},sola.zona,rec)
+  const medio=530-Math.ceil(tinta(titulo,e,rec).d)-11
+  const alta=foto('alta',1920,1080,[900,530-medio,120,2*medio])
   await revisar({...alta,titulo:'Una casa'},de('horizontal'))
   await assert.rejects(revisar({...alta,titulo:'Una casa',movimiento:{tipo:'acercar',velocidad:10}},de('horizontal')),({errores})=>{
     const e=errores.find(e=>e.codigo==='REGION_TAPADA')
-    assert.equal(e.cuadro,Math.ceil(FPS*Math.log(361/350)/Math.log(1.1)))
+    assert.equal(e.cuadro,Math.ceil(FPS*Math.log((medio+11)/medio)/Math.log(1.1)))
     assert.match(e.mensaje+e.ingles,/menos velocidad.*a lower velocidad/)
     return true
   })

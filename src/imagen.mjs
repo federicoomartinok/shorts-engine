@@ -1,5 +1,6 @@
 import { escribir, VISIBLE } from './texto.mjs'
 import { componer, tinta } from './rotulos.mjs'
+import { guiarTitulo } from './guia.mjs'
 
 // Hacia dónde va la vista en cada recorrido.
 export const HACIA={izquierda:[-1,0],derecha:[1,0],arriba:[0,-1],abajo:[0,1]}
@@ -8,7 +9,7 @@ export const HACIA={izquierda:[-1,0],derecha:[1,0],arriba:[0,-1],abajo:[0,1]}
 // heredan el encuadre: era del primero. La transición es del corte y se queda.
 const ENCUADRE=['imagen','clip','modo','proteger','recorte','centro','inicio','velocidad','final','movimiento']
 function eleccion(p,formato) {
-  const {vertical,horizontal,planos,titulo,lugar,placa,...general}=p
+  const {vertical,horizontal,planos,titulo,lugar,...general}=p
   const propia=p[formato]??{}
   if (['imagen','clip'].some(k=>propia[k]!==undefined && propia[k]!==p[k]))
     for (const k of ENCUADRE) delete general[k]
@@ -48,6 +49,10 @@ const alguno=(...campos)=>campos.map(c=>({required:[c],properties:{[c]:{}}}))
 const plano={type:'object',additionalProperties:false,anyOf:alguno('imagen','clip'),
   properties:{...encuadres,vertical:propio,horizontal:propio,en:{ancla:true}}}
 
+// Lo que suma a su esquema un módulo con fondo.
+export const conFondo={anyOf:alguno('imagen','clip','planos'),
+  properties:{...encuadres,vertical:propio,horizontal:propio,planos:{type:'array',minItems:1,items:plano}}}
+
 // El fondo lo dibuja el motor (src/fondo.mjs) antes de llamar a dibujar: acá
 // solo van los textos.
 export const imagen=Object.freeze({
@@ -56,13 +61,12 @@ export const imagen=Object.freeze({
   imagen:(p,formato)=>fondo(p,formato).map(q=>q.imagen).filter(n=>n!==undefined),
   // Un clip, o una foto que se mueve, cambia cuadro a cuadro: su escena lleva el control de orden para movimiento.
   mueve:(p,formato)=>fondo(p,formato).some(q=>q.clip!==undefined || q.movimiento),
-  esquema:{type:'object',additionalProperties:false,anyOf:alguno('imagen','clip','planos'),
-    properties:{
-      ...encuadres,vertical:propio,horizontal:propio,planos:{type:'array',minItems:1,items:plano},
-      titulo:{type:'string',pattern:VISIBLE},lugar:{enum:['arriba','centro','abajo']},placa:{type:'boolean'}
-    }},
+  esquema:{type:'object',additionalProperties:false,anyOf:conFondo.anyOf,properties:{
+    ...conFondo.properties,titulo:{type:'string',pattern:VISIBLE},lugar:{enum:['arriba','centro','abajo']}
+  }},
   // Las franjas libres de texto, para ubicar la región protegida.
   franjas,
+  guiar:guiarTitulo,
   componer:{horizontal:componer,vertical:componer},
   dibujar(ctx,f,textos,{escena}) {
     for (const t of textos) escribir(ctx,t,f,escena)

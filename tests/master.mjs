@@ -32,7 +32,7 @@ export const master=formato=>test(formato+': máster, fallos de pistas y candida
   console.log('Demo',formato,linea.hashAudio,linea.hashFirmas)
   if(process.platform==='win32') {
     assert.ok(linea.hashAudio.startsWith('cb4d453f'))
-    assert.ok(linea.hashFirmas.startsWith(formato==='horizontal'?'c677202f':'f02e3197'))
+    assert.ok(linea.hashFirmas.startsWith(formato==='horizontal'?'0d170788':'6ed43405'))
   }
   pistas(datos,linea)
   for (const [cambiar,error] of [

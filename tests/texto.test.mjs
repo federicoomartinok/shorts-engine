@@ -8,7 +8,8 @@ import { compilar } from '../src/compilar.mjs'
 import { agrupar, clave } from '../src/subtitulos.mjs'
 import { sintetizar } from '../src/audio.mjs'
 import { dibujante } from '../src/lienzo.mjs'
-import { tarjeta, colores } from '../src/tarjeta.mjs'
+import { tarjeta } from '../src/tarjeta.mjs'
+import { COLORES } from '../src/formatos.mjs'
 import { escribir } from '../src/texto.mjs'
 import { hash } from '../scripts/reglas.mjs'
 import { leer, EN_PRUEBA, salidaDe } from './comun.mjs'
@@ -19,14 +20,14 @@ const linea=(formato,d=leer(),opciones)=>compilar(d,{salida:salidaDe(formato,d),
 
 // El módulo de tarjetas con otro dibujo, o con su disposición retocada.
 const conDibujo=dibujar=>({tarjeta:{...tarjeta,
-  dibujar:(ctx,f,disposicion,{escena})=>dibujar(ctx,f,disposicion,escena)}})
+  dibujar:(ctx,f,disposicion,resto)=>dibujar(ctx,f,disposicion,resto.escena,resto)}})
 function conDisposicion(cambiar) {
   const componer=Object.fromEntries(Object.entries(tarjeta.componer).map(([formato,f])=>
     [formato,(...a)=>f(...a).map(cambiar)]))
   return {tarjeta:{...tarjeta,componer}}
 }
-const despues=extra=>conDibujo((ctx,f,disposicion,e)=>{
-  tarjeta.dibujar(ctx,f,disposicion,{escena:e})
+const despues=extra=>conDibujo((ctx,f,disposicion,e,resto)=>{
+  tarjeta.dibujar(ctx,f,disposicion,resto)
   extra(ctx,f,disposicion,e)
 })
 // Envuelve el dibujo del título con un estado propio del contexto.
@@ -89,9 +90,9 @@ for (const formato of EN_PRUEBA) test(formato+': la caja dibujada es la declarad
     for (const t of d) escribir(ctx,t.id!=='texto' ? t : {...t,size:t.size-4},f,e)
   }),/texto cuadro 0 CAJA_DISTINTA/)
   // Mover el texto desde dibujar tampoco cambia lo que se midió.
-  await falla(formato,conDibujo((ctx,f,d,e)=>{
+  await falla(formato,conDibujo((ctx,f,d,e,resto)=>{
     if (f===e.inicio) for (const r of tituloDe(d).renglones) r.x+=5
-    tarjeta.dibujar(ctx,f,d,{escena:e})
+    tarjeta.dibujar(ctx,f,d,resto)
   }),/texto cuadro 0 CAJA_DISTINTA/)
 })
 
@@ -108,10 +109,10 @@ for (const formato of EN_PRUEBA) test(formato+': la escala es la misma en los do
 const tapar=parte=>despues((ctx,f,d)=>{
   const t=tituloDe(d)
   const medir=createCanvas(1,1).getContext('2d')
-  medir.font=t.size+'px MotorBold'
+  medir.font=t.size+'px '+t.familia
   const ancho=Math.max(...t.renglones.map(r=>medir.measureText(r.texto).width))
-  const x=t.renglones[0].x-ancho/2, y=t.renglones[0].y-t.size
-  ctx.fillStyle=colores.fondo
+  const x=t.renglones[0].x-ancho/2, y=t.renglones[0].y-t.size*0.8
+  ctx.fillStyle=COLORES.fondo
   ctx.fillRect(x,y,ancho*parte,t.renglones.at(-1).y-y+t.size/2)
 })
 
@@ -123,20 +124,20 @@ for (const formato of EN_PRUEBA) test(formato+': un texto tapado no compila',asy
   await falla(formato,titulo(ctx=>ctx.globalAlpha=0.1),/TEXTO_NO_SE_VE/)
 })
 
-// Un punto del camino entre el color del fondo y el de la tinta.
+// Un punto del camino entre el color del contorno, que rodea la letra, y el de la tinta.
 const entre=q=>'#'+[1,3,5].map(i=>{
-  const [a,b]=[colores.fondo,colores.tinta].map(c=>parseInt(c.slice(i,i+2),16))
+  const [a,b]=[COLORES.contorno,COLORES.texto].map(c=>parseInt(c.slice(i,i+2),16))
   return Math.round(a+(b-a)*q).toString(16).padStart(2,'0')
 }).join('')
 
-for (const formato of EN_PRUEBA) test(formato+': un texto casi del color del fondo no compila',async ()=>{
+for (const formato of EN_PRUEBA) test(formato+': un texto casi del color de su contorno no compila',async ()=>{
   const color=(id,c)=>conDisposicion(t=>t.id===id ? {...t,color:c} : t)
   for (const q of [0,0.03,0.2])
     await falla(formato,color('texto',entre(q)),/pregunta texto cuadro 89 TEXTO_NO_SE_VE cambia el 0 %/)
   // Apagado pero legible sí pasa.
   await linea(formato,leer(),{modulos:color('texto',entre(0.35))})
   // El sello se mide contra su propio fondo, no contra el de la escena.
-  await falla(formato,color('sello',colores.tinta),/respuesta sello cuadro \d+ TEXTO_NO_SE_VE/)
+  await falla(formato,color('sello',COLORES.resaltado),/respuesta sello cuadro \d+ TEXTO_NO_SE_VE/)
 })
 
 // La demo con subtítulos agrupados en sus dos escenas.
@@ -153,7 +154,8 @@ test('los grupos y sus tiempos son idénticos en los dos formatos',async ()=>{
   const [a,b]=[await linea(EN_PRUEBA[0],d),await linea(EN_PRUEBA[1],d)]
   assert.deepEqual(b.escenas.map(e=>e.subtitulos),a.escenas.map(e=>e.subtitulos))
   assert.deepEqual(textos(a),[['Un cuadrado tiene','cuatro lados'],['Es cierto','los cuatro son iguales','cierto']])
-  assert.deepEqual(a.escenas[0].subtitulos.map(s=>[s.inicio,s.fin]),[[30,99],[108,156]])
+  assert.deepEqual(a.escenas[0].subtitulos.map(s=>[s.inicio,s.fin]),[[30,108],[108,168]])
+  // Cada grupo queda hasta el que sigue; el último, 0,4 s después de su voz.
   // La palabra clave se destaca mientras se dice.
   assert.deepEqual(a.escenas[0].subtitulos[0].enfasis,[{palabra:1,inicio:54,fin:75}])
   assert.deepEqual(a.escenas[1].subtitulos.map(s=>s.enfasis.map(v=>v.palabra)),[[1],[],[0]])
@@ -251,18 +253,19 @@ test('esquema de los subtítulos',async ()=>{
     /pregunta triángulo ENFASIS_NO_ENCONTRADO/)
 })
 
-// Palabras largas y seguidas, para que no alcancen los renglones.
-function largas(renglones) {
-  const d=agrupada({palabras:20,renglones,pausa:480000},{palabras:2})
-  d.palabras.lado=Array.from({length:12},(_,i)=>({palabra:'extraordinario',inicio:i*19200,fin:i*19200+9600}))
-  d.escenas[0].voz[0].frase=d.palabras.lado.map(p=>p.palabra).join(' ')
+// Un bloque escrito de palabras largas, para que no alcancen los renglones. Los
+// automáticos no sirven: se cortan en menos palabras hasta que entran.
+function largas(renglones,length=20) {
+  const lado=Array.from({length},(_,i)=>({palabra:'extraordinario',inicio:i*12000,fin:i*12000+9600}))
+  const frase=lado.map(p=>p.palabra).join(' ')
+  const d=agrupada({renglones,bloques:[{texto:frase,inicio:0,fin:length*12000}]},{palabras:2})
+  d.palabras.lado=lado
+  d.escenas[0].voz[0].frase=frase
   return d
 }
 
 for (const formato of EN_PRUEBA) test(formato+': un bloque que no entra',async ()=>{
-  const corto=largas(2)
-  corto.palabras.lado.length=3
-  await linea(formato,corto)
+  await linea(formato,largas(2,3))
   await assert.rejects(()=>linea(formato,largas(1)),
     /pregunta subtitulo-0 cuadro 0 BLOQUE_NO_ENTRA \d+ renglones, máximo 1/)
   await assert.rejects(()=>linea(formato,largas(2)),/subtitulo-0 cuadro 0 BLOQUE_NO_ENTRA \d+ renglones, máximo 2/)
@@ -274,11 +277,13 @@ for (const formato of EN_PRUEBA) test(formato+': un bloque que no entra',async (
 
 for (const formato of EN_PRUEBA) test(formato+': la palabra destacada cambia de color y tiene que verse',async ()=>{
   const d=agrupada({palabras:3,enfasis:['cuadrado']},{palabras:3})
+  // El rótulo lleva el mismo color: sin él, lo destacado es solo la palabra.
+  delete d.escenas[0].parametros.rotulo
   const l=await linea(formato,d)
   const [marca]=l.escenas[0].subtitulos[0].enfasis
   const destacados=f=>{
     const rgba=dibujante(l).dibujar(f).data()
-    const [r,g,b]=[1,3,5].map(i=>parseInt(colores.enfasis.slice(i,i+2),16))
+    const [r,g,b]=[1,3,5].map(i=>parseInt(COLORES.resaltado.slice(i,i+2),16))
     let n=0
     for (let i=0;i<rgba.length;i+=4) if (rgba[i]===r && rgba[i+1]===g && rgba[i+2]===b) n++
     return n
@@ -287,7 +292,7 @@ for (const formato of EN_PRUEBA) test(formato+': la palabra destacada cambia de 
   assert.ok(destacados(marca.inicio)>100 && destacados(marca.fin-1)>100)
   assert.equal(destacados(marca.fin),0)
   const apagado=conDisposicion(t=>t.destacado ? {...t,destacado:entre(0.03)} : t)
-  await assert.rejects(()=>linea(formato,d,{modulos:apagado}),/subtitulo-0 cuadro 64 TEXTO_NO_SE_VE/)
+  await assert.rejects(()=>linea(formato,d,{modulos:apagado}),/subtitulo-0 cuadro 68 TEXTO_NO_SE_VE/)
 })
 
 // La demo con la primera entrada de la toma cambiada y la frase ajustada.
@@ -310,10 +315,12 @@ for (const formato of EN_PRUEBA) test(formato+': con una entrada de varias palab
   // La entrada entera destaca todas sus palabras.
   assert.deepEqual(await pedir('un gran'),['Un','gran'])
   // Lo pintado es lo pedido: el trozo de otro color es esa palabra.
-  const l=await linea(formato,primeraEntrada('Un gran',{palabras:3,enfasis:['cuadrado']}))
+  const guion=primeraEntrada('Un gran',{palabras:3,enfasis:['cuadrado']})
+  delete guion.escenas[0].parametros.rotulo
+  const l=await linea(formato,guion)
   const pintados=[]
   const d=dibujante(l), pintar=d.ctx.fillText.bind(d.ctx)
-  d.ctx.fillText=(s,x,y)=>{ if (d.ctx.fillStyle===colores.enfasis.toLowerCase()) pintados.push(s); pintar(s,x,y) }
+  d.ctx.fillText=(s,x,y)=>{ if (d.ctx.fillStyle===COLORES.resaltado.toLowerCase()) pintados.push(s); pintar(s,x,y) }
   d.dibujar(l.escenas[0].subtitulos[0].enfasis[0].inicio)
   assert.deepEqual(pintados,['cuadrado'])
   // En bloques escritos, la entrada tiene que caber en el suyo para saber cuándo se dice.
@@ -329,11 +336,11 @@ for (const formato of EN_PRUEBA) test(formato+': los espacios de más en una ent
     assert.deepEqual((await linea(formato,d)).escenas[0].subtitulos,limpia.escenas[0].subtitulos)
     const {fuente,huella,palabras,...datos}=d
     validar(datos,palabras)
-    // También sin tocar la frase, y palabra por palabra.
+    // También sin tocar la frase, y sin configurar los subtítulos.
     datos.escenas[0].voz[0].frase=leer().escenas[0].voz[0].frase
     validar(datos,palabras)
     delete d.escenas[0].subtitulos
-    assert.equal((await linea(formato,d)).escenas[0].subtitulos[0].texto,'Un')
+    assert.equal((await linea(formato,d)).escenas[0].subtitulos[0].texto,'Un cuadrado tiene')
   }
   // Un renglón sin tinta se rechaza con un error propio.
   const vacio=conDisposicion(t=>t.id==='etiqueta' ? {...t,renglones:[{...t.renglones[0],texto:''}]} : t)
@@ -347,9 +354,11 @@ for (const formato of EN_PRUEBA) test(formato+': el título respeta el máximo d
     return d
   }
   // En horizontal entran dos palabras por renglón, en vertical una.
+  if (formato==='horizontal') {
+    await linea(formato,conTitulo(6))
+    return await assert.rejects(()=>linea(formato,conTitulo(7)),/pregunta texto cuadro 0 BLOQUE_NO_ENTRA 4 renglones, máximo 3/)
+  }
   await linea(formato,conTitulo(4))
-  if (formato==='horizontal')
-    return await assert.rejects(()=>linea(formato,conTitulo(5)),/pregunta texto cuadro 0 BLOQUE_NO_ENTRA 3 renglones, máximo 2/)
   await assert.rejects(()=>linea(formato,conTitulo(5)),/pregunta texto cuadro 0 BLOQUE_NO_ENTRA 5 renglones, máximo 4/)
 })
 
@@ -393,15 +402,16 @@ for (const modo of ['tapa','transparencia',30,45,330]) test('visibilidad tempora
   }
   const modulos=conDibujo((ctx,f,disposicion,e)=>{
     const ocultar=typeof modo==='string' ? f<90 && f!==44 : f===modo
-    for (const t of disposicion) {
+    // La tapa va sobre el título y debajo de lo demás.
+    for (const t of disposicion.toSorted((a,b)=>(b.id==='texto')-(a.id==='texto'))) {
       ctx.save()
       if (ocultar && t.id==='texto' && modo==='transparencia') ctx.globalAlpha=0
       escribir(ctx,t,f,e)
       ctx.restore()
-    }
-    if (ocultar && modo!=='transparencia') {
-      ctx.fillStyle=colores.fondo
-      ctx.fillRect(0,350,1920,380)
+      if (ocultar && t.id==='texto' && modo!=='transparencia') {
+        ctx.fillStyle=COLORES.fondo
+        ctx.fillRect(0,350,1920,380)
+      }
     }
   })
   await linea('horizontal',d)

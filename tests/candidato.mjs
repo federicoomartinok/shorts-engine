@@ -34,9 +34,9 @@ async lineas(t,{formato,dir,master,part,base,corrida}) {
   })
   const vertical=formato==='vertical'
   for (const [nombre,x,y,w,h,cuando] of vertical ? [
-    ['sello durante el último segundo',378,1167,264,2,'gte(n,330)'],
-    ['horizontal sobre texto',378,1166,264,2,'eq(n,359)'],
-    ['vertical sobre texto',509,1095,2,140,'eq(n,330)'],
+    ['sello durante el último segundo',378,1040,264,2,'gte(n,330)'],
+    ['horizontal sobre texto',378,1039,264,2,'eq(n,359)'],
+    ['vertical sobre texto',509,983,2,116,'eq(n,330)'],
     ['horizontal sobre fondo',0,3,264,2,'eq(n,0)'],
     ['vertical sobre fondo',1075,816,2,264,'eq(n,173)']
   ] : [

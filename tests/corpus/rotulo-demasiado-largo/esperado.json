@@ -1,5 +1,5 @@
 {
-  "codigo": "TEXTO_DESBORDA",
+  "codigo": "BLOQUE_NO_ENTRA",
   "escena": "respuesta",
   "campo": "parametros.rotulo"
 }

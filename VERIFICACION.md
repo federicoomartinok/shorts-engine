@@ -33,7 +33,7 @@ The last frame of a video often measures worse than the rest. It has no exceptio
 The table was measured before the deblocking filter was turned off and the image reduction changed. With both changes, the same limits were measured at 2 and 3 %/s, at 24, 25, 30, 50 and 60 fps, on Linux and Windows: 960 videos of three seconds from twelve images drawn by code, zooming in and traveling right in both formats. No good video was rejected. The worst good frame reached 64 % of its limit, at 60 fps. No fault that passed was longer than the report says:
 
 - In fully checked parts, every freeze or delay of three frames or more was detected.
-- In doubtful parts, 1236 of 1436 faults of three frames were detected, 1378 of 1456 of four, 1484 of 1486 of five, and all from six on.
+- In doubtful parts, 1236 of 1436 faults of three frames were detected, 1378 of 1456 of four, 1484 of 1486 of five, and all from six on. These counts add the order check and the RMS limits below. The order check alone detected 1232, 1350 and 1484.
 - In blind parts the order detects almost nothing, and most faults of up to ten frames pass.
 
 The report counts three frames, not two, when the nearest frame to compare with is 13 to 16 away, because compression can make that shift measure less than the limit of 2.5. At 3 %/s and 50 fps, in an image of faint shapes and in a texture, some freezes of three frames measured 2.48 and 2.44 against a frame 13 away and passed. Others in the same videos were rejected.
@@ -54,28 +54,30 @@ This rule detects less than the one for still scenes. The report has one entry i
 
 A video with blind or doubtful parts is still approved. The engine warns with `ORDEN_SIN_VERIFICAR` and says from which second to which. The RMS limits below apply to every scene.
 
-The RMS limits are **1.55 for Y and 3.60 for Cb and Cr**. When the candidate is downscaled, the chroma centers are set at half a sample on both axes (`in_h_chr_pos=128:in_v_chr_pos=128`). Without that adjustment, even with lossless x264 the maximum error on saturated edges reached 3.50 and 4.02 in Cb and Cr. The demo's encoding is left unchanged.
+The RMS limits are **1.55 for Y and 3.60 for Cb and Cr**. When the candidate is downscaled, the chroma centers are set at half a sample on both axes (`in_h_chr_pos=128:in_v_chr_pos=128`). Without that adjustment, even with lossless x264 the maximum error on saturated edges reached 3.50 and 4.02 in Cb and Cr.
 
-The engine encodes with x264's deblocking filter off (`no-deblock=1`). With the filter on, the hard edges of large letters blurred while they came in: 8 of 90 text cards went over the Y limit, up to 1.90. Without it, none did and the worst was 0.97. A softer filter (`deblock=-3,-3`) reached 1.41.
+The engine encodes with x264's deblocking filter off (`no-deblock=1`). With the filter on, the hard edges of large letters blurred while they came in: 8 of 90 text cards went over the Y limit, up to 1.90. Without it, none did and the worst was 0.97. A softer filter (`deblock=-3,-3`) reached 1.41. Those cards were measured on a separate branch, with the filter as the only change and the large letters of [#71](https://github.com/federicoomartinok/shorts-engine/pull/71).
+
+The demo was measured in both formats, with the same results on Linux and Windows. The table shows the format closest to being misjudged: the highest values of the two rows that must pass, and the lowest of the three that must fail.
 
 | Check in FFmpeg 9.1 | Y | Cb | Cr |
 |---|---:|---:|---:|
-| Faithful demo | 0.62 | 1.13 | 1.03 |
-| Demo re-encoded with x264 veryfast CRF 16 | 0.95 | 1.57 | 1.33 |
+| Faithful demo | 0.78 | 1.03 | 1.15 |
+| Demo re-encoded with x264 veryfast CRF 16 | 1.44 | 1.32 | 1.43 |
 | Saturated edges, x264 lossless | 0.40 | 1.02 | 1.34 |
-| Moving texture | 0.67 | 0.76 | 0.75 |
-| Fine noise in RGB | 0.82 | 1.72 | 1.77 |
-| Demo in grayscale | 0.95 | 13.09 | 17.00 |
-| Demo with BT.601 matrix | 3.05 | 1.84 | 1.78 |
-| Demo with full range | 13.56 | 2.20 | 4.00 |
+| Moving texture | 0.65 | 0.76 | 0.77 |
+| Fine noise in RGB | 0.82 | 1.72 | 1.79 |
+| Demo in grayscale | 1.12 | 21.68 | 34.00 |
+| Demo with BT.601 matrix | 2.36 | 1.95 | 3.12 |
+| Demo with full range | 15.77 | 2.62 | 4.90 |
 
-The three color errors are rejected even with BT.709 labels. On the texture and the noise, respectively, the wrong matrix gave 1.91 and 2.03 in Y, the wrong range gave 6.42 and 2.60 in Y, and grayscale gave 4.89 and 5.98 in Cb. The calibration covers the engine's profile. A second encoding with larger losses (for example CRF 28, Y 2.17) can fail even without editing.
+The three color errors are rejected even with BT.709 labels. On the texture and the noise, respectively, the wrong matrix gave 1.97 and 2.03 in Y, the wrong range gave 6.43 and 2.60 in Y, and grayscale gave 4.89 and 5.98 in Cb. The calibration covers the engine's profile. A second encoding can fail even without editing: at CRF 16 the vertical demo reached 1.44 of the 1.55 allowed in Y, and with larger losses, at CRF 28, both formats failed (Y 2.18 and 2.36).
 
-In the demo, these are rejected: a damaged area of 96×64 (Y 44.03), a repeated moving frame (123.38), and a black line of 264×2 over the stamp for one second (8.62). In a single frame, a horizontal 264×2 stroke and a vertical 2×96 stroke over the stamp gave 5.96. The contrast between the black and the stamp's light background is around 207 Y levels. On texture and noise, the horizontal line gave 7.68 and 6.94. On a dark background, white is tested, with about 186 levels of contrast. Black on the same dark background has about 33 levels of contrast and can pass.
+In the demo, these are rejected in both formats. The numbers are Y, horizontal and vertical: a damaged area of 96 pixels wide (53.09 and 28.92), a repeated moving frame (47.58 and 24.74), and a black line of 264×2 over the stamp for one second (9.52 and 6.25). In a single frame over the stamp, a horizontal 264×2 stroke gave 6.57 and 4.27, and a vertical one 2 pixels wide gave 3.37 and 4.43. The contrast between the black and the stamp's blue background is around 153 Y levels. On texture and noise, the horizontal line gave 7.71 and 6.94. On a dark background, white is tested, with about 198 levels of contrast. Black on the same dark background has about 21 levels of contrast and can pass.
 
 A two-pixel stroke with 160 Y levels of contrast that crosses a whole cell changes its mean by 40 levels if both rows fall inside the cell. If it crosses the border between two cells, it contributes 20 to each. The RMS depends on the length inside the region. Changes of opposite sign inside a cell can cancel out. The relevant contrast is the one that survives encoding.
 
-The difference also depends on the shape of the letter. In two unencoded signatures with the demo font, at (160, 200) on a horizontal canvas, changing 8 to 9 at 28 px gave 1.02 RMS in Y and stayed below the floor. Changing 1 to 8 gave 4.82. At 38 px, 2.50 and 9.44 were measured, respectively. The 38 px size is a simulation of a letter size, not validated on a vertical video.
+The difference also depends on the shape of the letter. In two unencoded signatures with the font the demo used then, Archivo SemiCondensed Bold, at (160, 200) on a horizontal canvas, changing 8 to 9 at 28 px gave 1.02 RMS in Y and stayed below the floor. Changing 1 to 8 gave 4.82. At 38 px, 2.50 and 9.44 were measured, respectively. The 38 px size is a simulation of a letter size, not validated on a vertical video.
 
 ## Audio
 

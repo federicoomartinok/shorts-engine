@@ -1,0 +1,108 @@
+// Qué dice la voz mientras un texto está en pantalla: cuándo se va el título y qué
+// palabras no van en los subtítulos porque ya se ven en grande.
+import { PAUSA } from './subtitulos.mjs'
+import { esNumero, iguales, menciones, vista } from './numeros.mjs'
+
+const TASA = 48000
+// El título dura hasta 2 s. Con menos de 1 s no se llega a leer.
+const TITULO = {dura:2,minimo:1}
+const FIN_DE_FRASE = /[.!?…]["'”’»)]*$/
+
+// Suelta en una frase, una «A» es la preposición y no los amperios.
+const igual = (palabra,exacta=false)=>vista(palabra,exacta).replace(/^A$/,'a')
+// Un signo suelto no se parece a otro.
+const misma = (a,b,exacta)=>a===b || igual(a,exacta)!=='' && igual(a,exacta)===igual(b,exacta)
+const decir = palabras=>palabras.map(p=>p.palabra).join(' ')
+
+// Una entrada de la toma puede traer varias palabras. de dice de cuál salió cada una.
+const sueltas = entradas=>entradas.flatMap((p,de)=>p.palabra.split(' ').map(palabra=>({...p,palabra,de})))
+// Si después de la palabra i la voz hace una pausa o cambia de toma.
+const pausas = palabras=>i=>palabras[i+1]!==undefined && palabras[i+1].de!==palabras[i].de &&
+  (palabras[i+1].toma!==palabras[i].toma || palabras[i+1].inicio-palabras[i].fin>=PAUSA)
+
+// Si lo que se dice en las primeras n entradas está escrito en el título, en el mismo orden
+// y seguido. Un número con la palabra que lo sigue, como «20 min», también se puede decir
+// «veinte minutos».
+function dentro(titulo,entradas,idioma) {
+  const palabras = sueltas(entradas), textos = palabras.map(p=>p.palabra), propias = titulo.split(/\s+/).filter(Boolean), corta = pausas(palabras)
+  const exacta = propias.map((_,t)=>t>0 && esNumero(propias[t-1],idioma)), formas = propias.map((p,t)=>/\d/.test(p) ? [2,1].map(n=>[n,iguales(textos,{valor:propias.slice(t,t+n).join(' ')},idioma,corta)]) : [])
+  return n=>{
+    // Cada par se prueba una sola vez: con números repetidos, los caminos se multiplican.
+    const hasta = palabras.filter(p=>p.de<n).length, probados = new Set()
+    const seguir = (i,t)=>{
+      const par = i+' '+t
+      if (i===hasta) return true
+      if (i>hasta || t>=propias.length || probados.has(par)) return false
+      probados.add(par)
+      return misma(textos[i],propias[t],exacta[t]) && seguir(i+1,t+1) || formas[t].some(([n,f])=>f.desde(i).some(k=>seguir(i+k,t+n)))
+    }
+    return propias.some((_,t)=>seguir(0,t))
+  }
+}
+
+// El título se va cuando empieza la frase que sigue o, si no llega ninguna a los 2 s, antes
+// de la primera palabra que él no contiene. Lo dicho hasta ahí no se subtitula: de cada
+// palabra, al menos la mitad se dice con él en pantalla. Si él no lo dice todo, los
+// subtítulos salen igual, a la vez que él, y se avisa.
+export function guiarTitulo({parametros:{titulo},palabras,bloques,estilo,limite,instante,idioma}) {
+  if (!titulo) return
+  const dura = estilo?.titulo?.dura??TITULO.dura, hay = bloques?.length || palabras.length
+  const conviven = hay ? [['TITULO_CON_SUBTITULOS',{}]] : []
+  if (dura==='escena') return {avisos:conviven}
+  const tope = Math.min(limite,Math.round(dura*TASA)), minimo = Math.min(TITULO.minimo*TASA,tope)
+  if (bloques) {
+    // Los tiempos escritos a mano mandan: el título se corre si puede.
+    const {inicio} = bloques[0]
+    return inicio<minimo ? {tiempos:{titulo:instante(tope)},avisos:conviven} : {tiempos:{titulo:instante(Math.min(tope,inicio))}}
+  }
+  const comienzo = n=>palabras[n]?.inicio??Infinity
+  const corta = n=>!n || n===palabras.length || FIN_DE_FRASE.test(palabras[n-1].palabra) ||
+    palabras[n-1].toma!==palabras[n].toma || comienzo(n)-palabras[n-1].fin>=PAUSA
+  const lugares = Array.from({length:palabras.length+1},(_,n)=>n).filter(n=>comienzo(n)>=minimo)
+  const enTiempo = lugares.filter(n=>comienzo(n)<=tope), frases = lugares.filter(n=>corta(n) && (!n || palabras[n-1].fin<=tope))
+  const seVe = dentro(titulo,palabras,idioma), final = instante(tope)
+  const mitad = p=>instante(p.inicio)<final && 2*(Math.min(final,instante(p.fin))-instante(p.inicio))>=instante(p.fin)-instante(p.inicio)
+  const n = frases.find(seVe) ?? enTiempo.findLast(seVe) ?? frases[0] ?? enTiempo.at(-1) ?? palabras.filter(mitad).length
+  const dichas = palabras.slice(0,n), hasta = comienzo(n)<minimo ? final : instante(Math.min(tope,comienzo(n))), tiempos = {titulo:hasta}
+  if (!seVe(n)) return {tiempos,avisos:[['VOZ_SIN_SUBTITULO',{dicho:decir(dichas)}]]}
+  return {tiempos,callar:dichas.map((_,i)=>i),...(instante(comienzo(n))<hasta && {avisos:conviven})}
+}
+
+// Una cuenta más corta que esto no se ve.
+const CUENTA_MINIMA = 0.2
+
+// Mientras el número está en pantalla, no va el subtítulo que lo dice. Solo se
+// calla lo que coincide palabra por palabra con lo que se ve; dice es la única excepción,
+// porque lo elige la persona. Ante la duda va en el subtítulo, con un aviso.
+export function guiarNumero({parametros,palabras:entradas,bloques,instante,inicio,fps,idioma}) {
+  const {dice,contar,en=inicio} = parametros
+  const palabras = sueltas(entradas), textos = palabras.map(p=>p.palabra)
+  // Un tramo se calla si se dice entero con el número ya en pantalla.
+  const entero = t=>instante(palabras[t.desde].inicio)>=en, enParte = t=>instante(palabras[t.hasta-1].fin)>en
+  const errores = [], avisos = []
+  let tramos, dudas = false
+  if (dice!==undefined) {
+    const busca = dice.split(/\s+/).map(p=>igual(p)).filter(Boolean)
+    tramos = textos.flatMap((_,i)=>busca.length && busca.every((q,k)=>i+k<textos.length && igual(textos[i+k])===q) ? [{desde:i,hasta:i+busca.length}] : [])
+      .filter(entero)
+    if (!tramos.length) errores.push(['DICE_NO_ENCONTRADO',{campo:'parametros.dice',dicho:dice}])
+    // Dicho más de una vez, no se sabe cuál es el número.
+    if (tramos.length>1) {
+      tramos = []
+      if (!bloques) avisos.push(['DICE_REPETIDO',{campo:'parametros.dice',dicho:dice,valor:String(parametros.valor)}])
+    }
+  } else {
+    const hallado = menciones(textos,parametros,idioma,{corta:pausas(palabras)})
+    tramos = hallado.tramos.filter(entero)
+    dudas = !tramos.length && [...hallado.tramos,...hallado.dudosos].some(enParte)
+  }
+  // De una entrada con otras palabras no se sabe cuándo se dice el número.
+  const enteros = tramos.filter(({desde,hasta})=>palabras[desde-1]?.de!==palabras[desde].de && palabras[hasta]?.de!==palabras[hasta-1].de)
+  if (enteros.length<tramos.length) dudas = true
+  if (dudas && !bloques) avisos.push(['NUMERO_SIN_RECONOCER',{valor:String(parametros.valor),dicho:decir(entradas.filter(p=>instante(p.fin)>en))}])
+  const dicho = tramos.length ? Math.max(en,instante(palabras[tramos[0].desde].inicio)) : undefined
+  const lugar = dicho===undefined || dicho-en>=CUENTA_MINIMA*fps
+  if (contar && !lugar) avisos.push(['CUENTA_SIN_LUGAR',{campo:'parametros.en',valor:String(parametros.valor)}])
+  return {errores,avisos,callar:enteros.flatMap(({desde,hasta})=>palabras.slice(desde,hasta).map(p=>p.de)),
+    ...(contar && dicho!==undefined && {tiempos:{cuenta:lugar ? dicho : en}})}
+}

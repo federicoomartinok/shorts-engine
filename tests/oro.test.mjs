@@ -49,8 +49,8 @@ for (const formato of EN_PRUEBA) test(formato+': oro y desplazamiento de 1 px',a
   }
   const original=Buffer.from(d.dibujar(330).data())
   const pintar=d.ctx.fillText.bind(d.ctx)
-  // En vertical el texto va partido en renglones.
-  const titulo=l.escenas[1].parametros.texto, renglones=[titulo,...titulo.split(' ')]
+  // El título va en mayúsculas y en vertical, partido en renglones.
+  const titulo=l.escenas[1].parametros.texto.toUpperCase(), renglones=[titulo,...titulo.split(' ')]
   d.ctx.fillText=(s,x,y)=>pintar(s,x+Number(renglones.includes(s)),y)
   const movido=d.dibujar(330).data()
   assert.throws(()=>comparar(original,movido),/niveles|píxeles/)
@@ -120,7 +120,7 @@ function paisaje(w,h,dibujo=false) {
   return c.encodeSync('png')
 }
 
-test('imagen: paisajes y transparencia',async t=>{
+test('módulos de foto: paisajes y transparencia',async t=>{
   const dir=mkdtempSync(join(tmpdir(),'oro-'))
   t.after(()=>rmSync(dir,{recursive:true,force:true}))
   const imagenes={}
@@ -128,18 +128,22 @@ test('imagen: paisajes y transparencia',async t=>{
     imagenes[id]=join(dir,id+'.png')
     writeFileSync(imagenes[id],paisaje(...args))
   }
-  const escenas=[{imagen:'ancha',titulo:'El lago'},{imagen:'alta',titulo:'La cima',placa:false},
-    {imagen:'dibujo'}].map((parametros,i)=>({id:'e'+i,anim:'imagen',voz:[],ventana:3200,parametros}))
+  const escenas=[['ancha','imagen',{imagen:'ancha',titulo:'El lago',destacado:'lago'}],
+    ['alta','imagen',{imagen:'alta',titulo:'La cima'}],['dibujo','imagen',{imagen:'dibujo'}],
+    ['dato','dato',{imagen:'ancha',etiqueta:'Altura',valor:1250.5,decimales:1,sufijo:' m',detalle:'sobre el lago',fuente:'Foto: archivo'}],
+    ['cierre','cierre',{imagen:'alta',pregunta:'¿Subirías a la cima?',destacado:'la cima?',opciones:['Sí','No'],indicacion:'Elegí una',fuente:'Foto: archivo'}]
+  ].map(([id,anim,parametros])=>({id,anim,voz:[],ventana:96000,parametros}))
   escenas[2].veredicto={valor:'CIERTO',en:0}
   const datos={version:1,fps:30,salidas:leer().salidas,total:1,escenas}
   for(const l of await chequear(datos,{imagenes,palabras:{}})) {
     const d=dibujante(l), {ancho,alto}=FORMATOS[l.formato]
     for(const e of l.escenas) {
       const {inicio,fin}=e
-      if(e.parametros.imagen==='dibujo') e.subtitulos=[{inicio,fin,texto:'Luz de tarde',enfasis:[{palabra:0,inicio,fin}]}]
+      if(e.id==='dibujo') e.subtitulos=[{inicio,fin,texto:'Luz de tarde',enfasis:[{palabra:0,inicio,fin}]}]
       await d.preparar(e)
-      const ruta='tests/oro/win32-x64/imagen/'+l.formato+'-'+e.parametros.imagen+'.png'
-      const actual=d.dibujar(inicio)
+      const ruta='tests/oro/win32-x64/imagen/'+l.formato+'-'+e.id+'.png'
+      // El último cuadro: con todo adentro y quieto.
+      const actual=d.dibujar(fin-1)
       const ref=createCanvas(ancho,alto)
       ref.getContext('2d').drawImage(await loadImage(ruta),0,0)
       try {
@@ -150,7 +154,7 @@ test('imagen: paisajes y transparencia',async t=>{
         comparar(ref.data(),actual.data(),true)
         throw err
       }
-      if(l.formato==='horizontal' && e.parametros.imagen==='alta')
+      if(l.formato==='horizontal' && e.id==='alta')
         await variantes(t,l,e,Buffer.from(actual.data()))
     }
   }
@@ -174,7 +178,7 @@ async function variantes(t,l,e,original) {
       t.mock.setter(proto,caso,function(v){ set.call(this,v===antes?despues:v) })
     }
     try {
-      const cambio=d.dibujar(e.inicio).data()
+      const cambio=d.dibujar(e.fin-1).data()
       assert.throws(()=>comparar(original,cambio),/niveles|píxeles/,caso)
       assert.throws(()=>comparar(original,cambio,true),/píxeles/,caso)
     } finally {

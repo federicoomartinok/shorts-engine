@@ -1,7 +1,7 @@
 {
   "barco": [
-    {"palabra": "Un", "inicio": 0, "fin": 24000},
-    {"palabra": "barco", "inicio": 24000, "fin": 48000},
-    {"palabra": "pasa", "inicio": 48000, "fin": 72000}
+    {"palabra": "Un", "inicio": 96000, "fin": 112000},
+    {"palabra": "barco", "inicio": 112000, "fin": 128000},
+    {"palabra": "pasa", "inicio": 128000, "fin": 144000}
   ]
 }

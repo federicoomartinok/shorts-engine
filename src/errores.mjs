@@ -96,6 +96,19 @@ export const catalogo = Object.freeze({
   PROCESO_FALLIDO:'{programa} failed during {paso}. Check the installation and available disk space, then retry.',
   ENTRADA_NO_COPIABLE:'Could not copy {campo}. Use plain JSON data without functions.',
   TRABAJO_FALTA:'The output folder is missing. Set trabajo to a folder path.',
+  LETRA_FALTA:'Cannot find the font {archivo}. Put it next to escenas.json or correct estilo.letra.',
+  LETRA_ILEGIBLE:'Cannot open the font {archivo}. Use a .ttf or .otf file that opens on this computer.',
+  LETRA_PESADA:'The font {archivo} is {pesa} MB and the limit is {tope} MB. Use a version of the font with fewer characters.',
+  COLOR_SIN_CONTRASTE:'{color} is hard to read against the outline {contorno}: contrast {contraste}, minimum {minimo}. Use a lighter or darker color, or change contorno.',
+  COLOR_IGUAL:'{color} looks almost the same as the text color {otro}, so the highlight would not show. Choose a more different color.',
+  DESTACADO_NO_ENCONTRADO:'“{trozo}” is not in {en}. Copy the words as they appear there.',
+  LUGAR_FUERA:'Captions do not fit in the safe area at {lugar}% of the height. Set estilo.lugar from {minimo} to {maximo}.',
+  TITULO_CON_SUBTITULOS:'The title and the captions are on screen at the same time. Check that both can be read, or remove estilo.titulo to let the title leave before the first caption.',
+  VOZ_SIN_SUBTITULO:'The voice says “{dicho}” while the title is on screen, and the title does not have it word for word, so both the title and those captions are shown. Write those words in titulo, or shorten estilo.titulo.dura.',
+  NUMERO_SIN_RECONOCER:'Could not tell which spoken words say the number {valor}, so its caption stays: “{dicho}”. Copy those words into dice, for example “nine hundred thirty degrees”.',
+  DICE_NO_ENCONTRADO:'“{dicho}” is not said while the number is on screen. Copy the words exactly as they appear in frase, or move en earlier.',
+  DICE_REPETIDO:'“{dicho}” is said more than once while the number {valor} is on screen, so its caption stays. Copy more of the words that say it into dice, such as its unit.',
+  CUENTA_SIN_LUGAR:'The voice says {valor} too soon after it appears, so it does not count up. Move en earlier or remove contar.',
   FUENTE_FALTA:'The bundled font is missing. Reinstall the engine.',
   FUENTE_INVALIDA:'The bundled font has changed. Reinstall the engine.',
   FUENTE_INCOMPATIBLE:'The font cannot display the expected characters. Reinstall the bundled font.',
@@ -153,7 +166,7 @@ export const catalogo = Object.freeze({
   TEXTO_SIN_DECLARAR:'The animation drew undeclared text. Declare it before drawing.',
   CAJA_DISTINTA:'The text moved outside its declared box. Match the declared and drawn positions.',
   TEXTO_NO_DIBUJADO:'Declared text was not drawn. Draw it during its declared frames.',
-  TEXTO_NO_SE_VE:'Only {porcentaje}% of the text is visible. Increase contrast or move covering elements.{consejo}',
+  TEXTO_NO_SE_VE:'Only {porcentaje}% of the text is visible. Increase contrast or move covering elements.',
   BLOQUE_LEJOS_DE_LA_VOZ:'The caption misses the spoken words. Adjust its start and end times.',
   VERSION_NO_PROBADA:'{programa} version: {version}. The engine is tested with version 9.1. If rendering fails, install version 9.1.',
   CANDADO_RECUPERADO:'An abandoned render lock was recovered. No action is needed.',
@@ -219,6 +232,19 @@ const mensajes={
   JSON_INVALIDO:d=>'JSON inválido '+d.archivo+' en '+d.ruta,
   ENTRADA_NO_COPIABLE:d=>'No se pudo copiar '+d.campo,
   TRABAJO_FALTA:()=>'Falta trabajo',
+  LETRA_FALTA:d=>'estilo.letra LETRA_FALTA '+d.archivo,
+  LETRA_ILEGIBLE:d=>'estilo.letra LETRA_ILEGIBLE '+d.archivo,
+  LETRA_PESADA:d=>'estilo.letra LETRA_PESADA '+d.archivo+': '+d.pesa+' MB, máximo '+d.tope,
+  COLOR_SIN_CONTRASTE:d=>d.campo+' COLOR_SIN_CONTRASTE '+d.color+' sobre '+d.contorno+': '+d.contraste+', mínimo '+d.minimo,
+  COLOR_IGUAL:d=>d.campo+' COLOR_IGUAL '+d.color+' casi no se distingue de '+d.otro,
+  DESTACADO_NO_ENCONTRADO:d=>d.escena+' DESTACADO_NO_ENCONTRADO “'+d.trozo+'” no está en '+d.en,
+  LUGAR_FUERA:d=>d.salida+' estilo.lugar LUGAR_FUERA '+d.lugar+' %: los subtítulos entran entre '+d.minimo+' y '+d.maximo,
+  TITULO_CON_SUBTITULOS:d=>d.salida+' '+d.escena+' TITULO_CON_SUBTITULOS el título y los subtítulos se ven a la vez',
+  VOZ_SIN_SUBTITULO:d=>d.salida+' '+d.escena+' VOZ_SIN_SUBTITULO “'+d.dicho+'” se dice con el título en pantalla y no está igual en él: va también en los subtítulos',
+  NUMERO_SIN_RECONOCER:d=>d.salida+' '+d.escena+' NUMERO_SIN_RECONOCER no sé qué palabras dicen '+d.valor+' en “'+d.dicho+'”: copialas en dice, como dice: "novecientos treinta grados"',
+  DICE_NO_ENCONTRADO:d=>d.escena+' DICE_NO_ENCONTRADO “'+d.dicho+'” no se dice mientras el número está en pantalla',
+  DICE_REPETIDO:d=>d.salida+' '+d.escena+' DICE_REPETIDO “'+d.dicho+'” se dice más de una vez con el número '+d.valor+' en pantalla: copiá más palabras en dice, como la unidad',
+  CUENTA_SIN_LUGAR:d=>d.salida+' '+d.escena+' CUENTA_SIN_LUGAR la voz dice '+d.valor+' apenas aparece: no cuenta',
   FUENTE_FALTA:()=>'ENTORNO falta fuente',
   FUENTE_INCOMPATIBLE:()=>'ENTORNO cmap incompatible',
   FUENTE_REGISTRO:()=>'ENTORNO fuente',
@@ -280,6 +306,9 @@ const etiquetas={salida:'Output',escena:'Scene',imagen:'Image',clip:'Clip',campo
 
 const instante=(f,fps)=>f+' ('+(f/fps).toFixed(3)+' s)'
 const citar=v=>v===undefined?'the end of the text':'“'+v+'”'
+const PARTES={etiqueta:'the label',texto:'the title',titulo:'the title',sello:'the verdict stamp',
+  valor:'the value',detalle:'the detail',fuente:'the credit',
+  pregunta:'the question',indicacion:'the hint','opcion-1':'the first option','opcion-2':'the second option'}
 // Qué partes de una escena con movimiento quedaron sin revisar del todo. El informe
 // las trae todas; acá van las tres primeras.
 function dudas({ciegos,dudosos},[de,a,hasta,durante,mas,otras],ciega,dudosa) {
@@ -288,9 +317,9 @@ function dudas({ciegos,dudosos},[de,a,hasta,durante,mas,otras],ciega,dudosa) {
     (l.length>3 ? ' '+otras+' '+(l.length-3) : '')
   return [ciegos.length && ciega+' '+partes(ciegos)+'.',dudosos.length && dudosa+' '+partes(dudosos)+'.'].filter(Boolean).join(' ')
 }
-const PARTES={etiqueta:'the label',texto:'the title',titulo:'the title',sello:'the verdict stamp'}
 const parte=id=>PARTES[id]??(id.startsWith('marcador-')?'the score counter':
-  id.startsWith('subtitulo-')?'a caption':id)
+  id.startsWith('subtitulo-')?'a caption':
+  /^numero(-\d+)?$/.test(id)?'the number':id)
 
 function guia(codigo,d) {
   const choque=d.con?'It overlaps '+parte(d.con)+'. ':''
@@ -301,6 +330,11 @@ function guia(codigo,d) {
     return choque+d.letras+' characters, about '+d.entran+' fit depending on the letters.'+
       (d.larga?' The first word is too long.':'')+
       (bloque?' Split this block into two or more blocks.':d.bajar?' Lower subtitulos.palabras.':' Shorten the text.')
+  // Los subtítulos no se corren: el arreglo está en lo demás.
+  if (codigo==='REGION_TAPADA' && d.id?.startsWith('subtitulo-'))
+    return 'The captions cover the proteger region. They stay at one height in the whole video: change estilo.lugar, use a smaller region or another image for this format.'
+  if (codigo==='SOLAPE' && [d.id,d.con].some(id=>id?.startsWith('subtitulo-')))
+    return choque+'The captions stay at one height in the whole video and there is no room left for this text. Shorten it, change estilo.lugar or make the captions shorter.'
   if (codigo==='SOLAPE' && d.con) return choque+'Move the elements apart or shorten the text.'
   if(codigo==='VOLUMEN_INVALIDO' && !Number.isFinite(d.lufs))
     return 'Could not measure loudness. Check the audio track and render again.'
@@ -309,12 +343,17 @@ function guia(codigo,d) {
   if (d.motivo && /^[A-Z][A-Z0-9_]+$/.test(d.motivo)) return '('+d.motivo+') '+catalogo[codigo]
   if (codigo==='GLIFO_FALTA' && d.faltan?.every(c=>/[\t\r\n]/.test(c)))
     return 'The text has a tab or a line break that the font cannot draw. Replace it with a space.'
+  if (codigo==='GLIFO_FALTA' && d.letra)
+    return 'Your font cannot display '+d.faltan.map(citar).join(', ')+'. Replace these characters or choose another font in estilo.letra.'
+  if (codigo==='CAMPO_DESCONOCIDO' && d.additionalProperty==='placa')
+    return 'Text has no box behind it anymore. Remove placa; change the look with estilo.'
+  if (codigo==='PATRON_INVALIDO' && d.campo.startsWith('estilo/colores')) return 'Write the color as # and six digits, such as #4CC9FF.'
   if (d.puntuacion) return 'An anchor cannot contain punctuation alone. Choose a spoken word.'
   if (codigo==='PALABRA_SIN_CUADRO' && d.cuadro===undefined)
     return 'The word starts after the last frame. Extend the scene or move the word earlier.'
   if (d.alternativas) return 'Choose one caption format. Set either palabras or bloques in subtitulos.'
   if (d.minItems) return 'The list is too short. Add at least '+d.minItems+(d.minItems===1?' item.':' items.')
-  const valores={consejo:'',...d}
+  const valores={...d}
   if(codigo==='CORTES_DUDOSOS') valores.pistas=pistas(d,'Check these possible locations first. They are uncertain: ','phrase')
   if(codigo==='RITMOS_DISTINTOS') {
     valores.lenta=ubicar(d.lenta,'phrase')
@@ -418,8 +457,6 @@ export function errorTexto(l,e,id,f,codigo,d={}) {
     ESCALA_DESPAREJA:' '+d.sx+' por '+d.sy,
     TEXTO_NO_SE_VE:' cambia el '+d.porcentaje+' % de su tinta'
   }[codigo]??''
-  if (codigo==='TEXTO_NO_SE_VE' && e.parametros?.placa===false)
-    d.consejo=' Remove "placa": false from this scene.'
   const origen=codigo==='TEXTO_POR_OTRO_CAMINO'?{texto:id}:{id}
   const pista=d.entran===undefined?'':(d.con?' con '+d.con:'')+' '+d.campo+' ('+d.letras+' letras, entran unas '+d.entran+' según las letras).'+
     (d.larga?' La primera palabra es demasiado larga.':'')+(d.bajar?' Bajá subtitulos.palabras.':'')
