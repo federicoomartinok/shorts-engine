@@ -17,12 +17,8 @@
       "id": "sun", "anim": "imagen",
       "parametros": {
         "titulo": "Touching the Sun", "destacado": "Sun",
-        "planos": [
-          { "imagen": "sun", "recorte": {"x": 0, "y": 0, "ancho": 1, "alto": 0.94}, "modo": "llena",
-            "centro": {"x": 0.62, "y": 0.5}, "movimiento": {"tipo": "acercar", "velocidad": 8}, "transicion": "golpe" },
-          { "clip": "probe", "inicio": 10.5, "modo": "llena", "centro": {"x": 0.72}, "transicion": "golpe", "en": "@This" },
-          { "clip": "probe", "inicio": 13.2, "modo": "llena", "centro": {"x": 0.6}, "transicion": "golpe", "en": "@its" }
-        ]
+        "imagen": "sun", "recorte": {"x": 0, "y": 0, "ancho": 1, "alto": 0.94}, "modo": "llena",
+        "centro": {"x": 0.62, "y": 0.5}
       },
       "voz": [
         {"toma": "title", "frase": "Touching the Sun."},
@@ -31,7 +27,7 @@
     },
     {
       "id": "shield", "anim": "imagen",
-      "parametros": { "clip": "probe", "inicio": 14.6, "velocidad": 0.68, "modo": "llena", "centro": {"x": 0.52}, "transicion": "golpe",
+      "parametros": { "clip": "probe", "inicio": 14.45, "velocidad": 0.75, "modo": "llena", "centro": {"x": 0.52}, "transicion": "golpe",
         "vertical": { "centro": {"x": 0.46} } },
       "voz": [{"toma": "shield", "frase": "Its shield reaches about", "pausa": 14400}]
     },
@@ -39,11 +35,11 @@
       "id": "heat", "anim": "dato",
       "parametros": {
         "etiqueta": "About", "valor": 1700, "sufijo": " °F", "en": "@one", "lugar": "abajo",
-        "clip": "probe", "inicio": 16.95, "velocidad": 0.2,
-        "recorte": {"x": 0.06, "y": 0.11, "ancho": 0.89, "alto": 0.89}, "modo": "llena",
+        "clip": "probe", "inicio": 16.85, "velocidad": 0.25,
+        "recorte": {"x": 0.08, "y": 0.11, "ancho": 0.89, "alto": 0.89}, "modo": "llena",
         "proteger": {"x": 0.06, "y": 0.05, "ancho": 0.165, "alto": 0.68},
-        "vertical": { "recorte": {"x": 0.06, "y": 0, "ancho": 0.6, "alto": 1}, "modo": "entera",
-          "proteger": {"x": 0.06, "y": 0.13, "ancho": 0.29, "alto": 0.62} }
+        "vertical": { "recorte": {"x": 0.04, "y": 0, "ancho": 0.86, "alto": 1}, "modo": "entera",
+          "proteger": {"x": 0.06, "y": 0.13, "ancho": 0.2, "alto": 0.62} }
       },
       "voz": [{"toma": "heat", "frase": "one thousand seven hundred degrees Fahrenheit.", "pausa": 0}]
     },

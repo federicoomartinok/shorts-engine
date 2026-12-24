@@ -1,18 +1,17 @@
 // Escribe assets/diagramas/recorrido.gif: el recorrido del motor para el README,
 // con material real. Arma el proyecto de ejemplos/nasa, lo chequea, lo renderiza en
-// los dos formatos y pasa al GIF los cuadros de esos MP4, sin retocarlos.
+// los dos formatos y pasa al GIF los cuadros de esos MP4 y la salida de los comandos.
 //
 //   npm run gif -- <carpeta>            la carpeta con los dos archivos de MATERIAL
 //   npm run gif -- <carpeta> --reusar   con el chequeo y los MP4 de la vez anterior
 //
-// Necesita FFmpeg y FFprobe. Después, copiar en assets.json el sha256 que imprime.
+// Necesita FFmpeg, FFprobe y la fuente Cascadia Mono, que trae Windows 11. Después, copiar en assets.json el sha256 que imprime.
 import { spawn, spawnSync } from 'node:child_process'
 import { once } from 'node:events'
 import { copyFileSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { setPriority } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { createCanvas, GlobalFonts, ImageData } from '@napi-rs/canvas'
-import { colores } from '../src/formatos.mjs'
 import { voz, wav } from '../tests/voces.mjs'
 import { hash } from './reglas.mjs'
 
@@ -27,19 +26,14 @@ const MATERIAL = [
 ]
 
 const SALIDA = 'assets/diagramas/recorrido.gif'
-const ANCHO = 800, ALTO = 600, FPS = 25, MARGEN = 56, FUNDIDO = 5
-// Papel claro y la tinta de la demo: sus cuadros se destacan, y el único color es el de ellos.
-const papel = '#F3F4F6', tinta = colores.fondo
-
 // Bajar la prioridad ayuda, no es un requisito. FFmpeg la hereda.
 try { setPriority(10) } catch {}
-if (!GlobalFonts.registerFromPath('assets/archivo/ArchivoSemiCondensed-Black.ttf', 'Recorrido'))
-  throw Error('No se pudo cargar la fuente')
 
 const [origen, opcion] = process.argv.slice(2)
 const salir = mensaje => { console.error(mensaje); process.exit(1) }
 const SIN_FFMPEG = 'Falta FFmpeg. Instalalo o indicá su ruta con MOTOR_FFMPEG.'
 if (!origen || (opcion && opcion !== '--reusar')) salir('Uso: npm run gif -- <carpeta con el material> [--reusar]')
+if (!GlobalFonts.has('Cascadia Mono')) salir('Falta la fuente Cascadia Mono: https://github.com/microsoft/cascadia-code')
 const base = resolve('build/gif'), proyecto = join(base, 'my-video')
 const guion = JSON.parse(readFileSync('ejemplos/nasa/escenas.json', 'utf8'))
 
@@ -62,161 +56,139 @@ function armar(carpeta, datos) {
   writeFileSync(join(carpeta, 'palabras.json'), JSON.stringify(palabras, null, 2))
 }
 armar(proyecto, guion)
-const lineasGuion = ['On screen: "' + guion.escenas[0].parametros.titulo + '"', 'Spoken: "' + guion.escenas[0].voz[1].frase + '"']
 
 const comando = resolve('src/comando.mjs')
-const guardado = join(base, 'check.txt'), FORMATOS = ['horizontal', 'vertical']
-async function correr(args, salida) {
-  const p = spawn(process.execPath, [comando, ...args], { cwd: base, stdio: ['ignore', salida, salida], windowsHide: true })
+async function correr(orden) {
+  const p = spawn(process.execPath, [comando, orden, 'my-video'], { cwd: base, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true })
   let texto = ''
-  for (const s of [p.stderr, p.stdout]) s?.setEncoding('utf8').on('data', t => { texto += t })
+  for (const s of [p.stderr, p.stdout]) s.setEncoding('utf8').on('data', t => { texto += t })
   const [codigo] = await once(p, 'close')
-  if (codigo !== 0) salir('Falló ' + args.join(' ') + '\n' + texto)
-  return texto
+  if (codigo !== 0) salir('Falló ' + orden + '\n' + texto)
+  writeFileSync(join(base, orden + '.txt'), texto)
 }
-// El chequeo que se muestra es del guion entero; cada formato se renderiza en su proceso.
-if (!opcion) await Promise.all([
-  correr(['check', 'my-video'], 'pipe').then(texto => writeFileSync(guardado, texto)),
-  ...FORMATOS.map(formato => {
-    armar(join(base, formato), { ...guion, salidas: guion.salidas.filter(s => s.formato === formato) })
-    return correr(['render', formato], 'inherit')
-  })
-])
-const lineasChequeo = readFileSync(guardado, 'utf8').trim().split(/\r?\n/)
+if (!opcion) await Promise.all(['check', 'render'].map(correr))
+// Lo que dijo cada comando. De render, las etapas de cada video: el resto son avisos
+// largos y las rutas de esta PC.
+const dijo = orden => readFileSync(join(base, orden + '.txt'), 'utf8').trim().split(/\r?\n/)
+const chequeo = dijo('check'), etapas = dijo('render').filter(l => /: (encoding|verifying) video$/.test(l))
 
-const [mp4H, mp4V] = FORMATOS.map(formato => {
-  const { salidas: [{ id, corrida }] } = JSON.parse(readFileSync(join(base, formato, 'build/aprobado.json')))
-  return join(base, formato, 'build', id, 'corridas', corrida, 'salida.mp4')
+const { salidas } = JSON.parse(readFileSync(join(proyecto, 'build/aprobado.json')))
+const [mp4H, mp4V] = ['horizontal', 'vertical'].map(formato => {
+  const { id, corrida } = salidas.find(s => s.id === formato)
+  return join(proyecto, 'build', id, 'corridas', corrida, 'salida.mp4')
 })
+const { fps, escenas } = JSON.parse(readFileSync(join(dirname(mp4H), 'linea.json')))
+const segundo = id => escenas.find(e => e.id === id).inicio / fps
 
-// Un tramo seguido del MP4, achicado: `cuadros` imágenes a VIVO por segundo.
-// Con más colores el archivo pasa los 3 MB.
-const COLORES = 64
-const VIVO = FPS / 3
-function tramo(mp4, desde, dura, w, h) {
-  const r = spawnSync(process.env.MOTOR_FFMPEG || 'ffmpeg', ['-v', 'error', '-threads', '2', '-ss', String(desde), '-i', mp4,
-    '-t', String(dura), '-vf', `fps=${VIVO}:round=down,scale=${w}:${h}:flags=area`, '-f', 'rawvideo', '-pix_fmt', 'rgba', 'pipe:1'],
+const FPS = 12.5, ESCALA = 1.4, ANCHO = Math.round(700 * ESCALA), ALTO = Math.round(210 * ESCALA)
+// El video entero, sin los créditos: van en el README.
+const DURA = segundo('credits') - 1.8
+const px = n => 2 * Math.round(n * ESCALA / 2)
+
+// Un cambio que no se nota no se escribe: queda el color del cuadro anterior, y el GIF
+// pesa mucho menos. Si la imagen se aquieta, se pone el color justo, para no dejar rastros.
+const UMBRAL = 26
+function aquietar(datos, largo) {
+  const original = Uint8Array.from(datos)
+  const distancia = (a, i, b, j) => Math.max(Math.abs(a[i] - b[j]), Math.abs(a[i + 1] - b[j + 1]), Math.abs(a[i + 2] - b[j + 2]))
+  for (let i = largo; i < datos.length; i += 4) {
+    const falta = distancia(datos, i, datos, i - largo)
+    if (falta < UMBRAL && (falta < 8 || distancia(original, i, original, i - largo) > 1))
+      for (let k = i; k < i + 3; k++) datos[k] = datos[k - largo]
+  }
+}
+
+// El comienzo del MP4, achicado.
+function tramo(mp4, w, h) {
+  const r = spawnSync(process.env.MOTOR_FFMPEG || 'ffmpeg', ['-v', 'error', '-threads', '2', '-i', mp4,
+    '-t', String(DURA), '-vf', `fps=${FPS},scale=${w}:${h}:flags=lanczos`, '-f', 'rawvideo', '-pix_fmt', 'rgba', 'pipe:1'],
   { maxBuffer: 2 ** 30, windowsHide: true })
   if (r.error?.code === 'ENOENT') salir(SIN_FFMPEG)
   if (r.status !== 0) throw Error('No se pudo leer ' + mp4 + ': ' + (r.error?.message ?? r.stderr))
-  return Array.from({ length: r.stdout.length / (w * h * 4) }, (_, i) => {
-    const lienzo = createCanvas(w, h)
-    lienzo.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(r.stdout.subarray(i * w * h * 4, (i + 1) * w * h * 4)), w, h), 0, 0)
-    return lienzo
+  const largo = w * h * 4
+  aquietar(r.stdout, largo)
+  return Array.from({ length: r.stdout.length / largo }, (_, i) => {
+    const cuadro = createCanvas(w, h)
+    cuadro.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(r.stdout.subarray(i * largo, (i + 1) * largo)), w, h), 0, 0)
+    return cuadro
   })
 }
-const H = { x: MARGEN, y: 140, w: 440, h: 248 }, V = { x: 519, y: 140, w: 225, h: 400 }, GRANDE = { x: MARGEN, y: 124, w: 688, h: 387 }
-// El número: desde un poco antes de que empiece su escena.
-const { fps, escenas } = JSON.parse(readFileSync(join(dirname(mp4H), 'linea.json')))
-const APERTURA = 0.3, NUMERO = escenas.find(e => e.id === 'heat').inicio / fps - 0.5
-const numero = tramo(mp4H, NUMERO, 2.6, GRANDE.w, GRANDE.h)
-const abreH = tramo(mp4H, APERTURA, 3.2, H.w, H.h), abreV = tramo(mp4V, APERTURA, 3.2, V.w, V.h)
 
+// Una ventana oscura que se distingue sobre GitHub claro y oscuro.
+const FONDO = '#0F141B', BORDE = '#30363D', CLARO = '#E6EDF3', GRIS = '#9DA7B3', VERDE = '#3FB950'
 const lienzo = createCanvas(ANCHO, ALTO), ctx = lienzo.getContext('2d')
-ctx.imageSmoothingQuality = 'high'
-
-function texto(contenido, x, y, cuerpo, color = tinta) {
-  ctx.font = cuerpo + 'px Recorrido'
+ctx.scale(ESCALA, ESCALA)
+function caja(x, y, w, h, radio, relleno, borde) {
+  ctx.beginPath()
+  ctx.roundRect(x, y, w, h, radio)
+  if (relleno) { ctx.fillStyle = relleno; ctx.fill() }
+  if (borde) { ctx.strokeStyle = borde; ctx.lineWidth = 1; ctx.stroke() }
+}
+function texto(contenido, x, y, cuerpo, color, alineado = 'left') {
+  ctx.font = cuerpo + 'px "Cascadia Mono"'
+  ctx.textAlign = alineado
   ctx.fillStyle = color
-  if (x + ctx.measureText(contenido).width > ANCHO - MARGEN) throw Error('No entra: ' + contenido)
   ctx.fillText(contenido, x, y)
 }
-function panel(y, alto) {
-  ctx.fillStyle = tinta
-  ctx.fillRect(MARGEN, y, ANCHO - 2 * MARGEN, alto)
-}
-function tilde(x, y, lado) {
-  ctx.strokeStyle = tinta
-  ctx.lineWidth = lado / 5
+function video(cuadros, n, { x, y, w, h }) {
+  ctx.save()
   ctx.beginPath()
-  ctx.moveTo(x, y - lado * 0.35)
-  ctx.lineTo(x + lado * 0.35, y)
-  ctx.lineTo(x + lado, y - lado * 0.7)
-  ctx.stroke()
+  ctx.roundRect(x, y, w, h, 4)
+  ctx.clip()
+  ctx.drawImage(cuadros[Math.min(n, cuadros.length - 1)], x, y, w, h)
+  ctx.restore()
 }
-// Pasado el final del tramo, queda su último cuadro.
-const video = (cuadros, s, { x, y }) => ctx.drawImage(cuadros[Math.min(Math.floor(s * VIVO), cuadros.length - 1)], x, y)
 
-// El orden es el de src/trabajo.mjs: se chequea todo, cada formato se renderiza y
-// se controla, y recién al final se aprueban los dos. s: segundos dentro del paso.
-const CORTE = 2.4
-const PASOS = [
-  { titulo: 'Your script and voice', dura: 3, dibujar() {
-    texto('Script', MARGEN, 176, 34)
-    const [pantalla, dicho] = lineasGuion, corte = dicho.lastIndexOf(' ', 28)
-    const lineas = [pantalla, dicho.slice(0, corte), dicho.slice(corte + 1)]
-    panel(196, 216)
-    lineas.forEach((linea, i) => texto(linea, MARGEN + 28, 254 + i * 58, 38, papel))
-    texto('+ your recording', MARGEN, 470, 34)
-  } },
-  { titulo: 'Check before rendering', dura: 3.2, dibujar(s) {
-    panel(140, 370)
-    texto('$ shorts-engine check my-video', MARGEN + 28, 208, 36, papel)
-    lineasChequeo.slice(0, Math.floor(s / 0.25)).forEach((linea, i) =>
-      texto(linea, MARGEN + 28, 280 + i * 60, 36, papel))
-  } },
-  { titulo: 'Render each format', dura: 2 * CORTE, videos(s) {
-    if (s < CORTE) return video(numero, s, GRANDE)
-    video(abreH, 0, H)
-    video(abreV, s - CORTE, V)
-  }, dibujar(s) {
-    if (s < CORTE) return texto('16:9', MARGEN, 550, 36)
-    texto('16:9', MARGEN, 462, 52)
-    texto('9:16', MARGEN, 526, 52)
-  } },
-  { titulo: 'Check each video', dura: 2.8, videos() {
-    video(abreH, 0, H)
-    video(abreV, 0, V)
-  }, dibujar(s) {
-    ['Picture', 'Sound', 'Sync', 'Loudness'].forEach((nombre, i) => {
-      const x = MARGEN + (i % 2) * 210, y = 456 + (i >> 1) * 64
-      if (s >= 0.3 + i * 0.25) tilde(x, y, 28)
-      texto(nombre, x + 42, y, 38)
-    })
-  } },
-  { titulo: 'Two approved videos', dura: 3.2, videos(s) {
-    video(abreH, s, H)
-    video(abreV, s, V)
-  }, dibujar() {
-    ['16:9', '9:16'].forEach((formato, i) => {
-      tilde(MARGEN, 462 + i * 64, 38)
-      texto(formato, MARGEN + 60, 462 + i * 64, 52)
-    })
-  } }
-]
+// A la izquierda, la terminal; a la derecha, los dos videos, que corren a la vez.
+const TERMINAL = 237, H = { x: 251, y: 15, w: 320, h: 180 }, V = { x: 585, y: 15, w: 101, h: 180 }
+const LETRA = 11.5, RENGLON = 16.5
+const cuadrosH = tramo(mp4H, px(H.w), px(H.h)), cuadrosV = tramo(mp4V, px(V.w), px(V.h))
 
-function dibujar(indice, n, total) {
-  const paso = PASOS[indice], s = n / FPS
-  const entra = Math.min(1, (n + 1) / FUNDIDO), sale = Math.min(1, (total - n) / FUNDIDO)
-  ctx.globalAlpha = 1
-  ctx.fillStyle = papel
-  ctx.fillRect(0, 0, ANCHO, ALTO)
-  // Los videos no se funden: cada cuadro intermedio pesa como uno entero.
-  if (paso.videos && (sale === 1 || PASOS[indice + 1]?.videos)) paso.videos(s)
-  ctx.globalAlpha = Math.min(entra, sale)
-  texto(paso.titulo, MARGEN, 98, 60)
-  paso.dibujar(s)
-  const hueco = 8, ancho = (ANCHO - 2 * MARGEN - 4 * hueco) / 5
-  ctx.fillStyle = tinta
-  PASOS.forEach((_, i) => {
-    ctx.globalAlpha = i === indice ? 1 : 0.2
-    ctx.fillRect(MARGEN + i * (ancho + hueco), 564, ancho, 6)
+// Los renglones con el momento en que aparece cada uno, en segundos.
+const renglones = []
+let reloj = 0.3
+function orden(nombre, dichas, cada) {
+  renglones.push({ texto: '$ shorts-engine ' + nombre + ' my-video', color: CLARO, desde: reloj, hasta: reloj + 0.7 })
+  reloj += 1
+  for (const linea of dichas) {
+    renglones.push({ texto: linea, color: linea === 'Check passed.' ? VERDE : GRIS, desde: reloj, hasta: reloj })
+    reloj += cada
+  }
+}
+orden('check', chequeo, 0.16)
+renglones.push({ texto: '', desde: reloj, hasta: reloj })
+reloj += 0.4
+orden('render', etapas, 0.45)
+const TOTAL = Math.round((DURA + reloj) * FPS)
+// Cada video aparece cuando termina su control.
+const listo = formato => renglones.findIndex(r => r.texto.startsWith(formato + ': verifying')) + 1
+const aparece = formato => renglones[listo(formato)]?.desde ?? reloj
+
+function dibujar(n) {
+  // El ciclo empieza con todo hecho y los videos andando; después se escribe de nuevo.
+  const s = n / FPS, escribe = s >= DURA, t = escribe ? s - DURA : Infinity
+  // Esquinas rectas: con transparencia, cada cuadro del GIF se guarda entero.
+  caja(0, 0, 700, 210, 0, FONDO)
+  caja(0.5, 0.5, 699, 209, 0, '', BORDE)
+  ctx.fillStyle = BORDE
+  ctx.fillRect(TERMINAL, 0, 1, 210)
+  renglones.forEach(({ texto: linea, color, desde, hasta }, i) => {
+    if (t < desde) return
+    const visto = t >= hasta ? linea.length : Math.floor(linea.length * (t - desde) / (hasta - desde))
+    texto(linea.slice(0, visto), 14, 26 + i * RENGLON, LETRA, color)
   })
+  for (const [formato, cuadros, lugar] of [['horizontal', cuadrosH, H], ['vertical', cuadrosV, V]]) {
+    if (t >= aparece(formato)) video(cuadros, escribe ? 0 : n, lugar)
+    else caja(lugar.x + 0.5, lugar.y + 0.5, lugar.w - 1, lugar.h - 1, 4, '', BORDE)
+  }
   return lienzo.data()
 }
-
-const orden = PASOS.flatMap(({ dura }, i) => {
-  const total = Math.round(dura * FPS)
-  return Array.from({ length: total }, (_, n) => [i, n, total])
-})
-// El primer cuadro es el paso 1 ya completo; su entrada cierra el ciclo.
-orden.push(...orden.splice(0, FUNDIDO))
 
 // Se escribe aparte y se renombra al final: una falla no toca el GIF anterior.
 const temporal = SALIDA + '.tmp'
 const ffmpeg = spawn(process.env.MOTOR_FFMPEG || 'ffmpeg', ['-hide_banner', '-loglevel', 'error', '-y',
   '-filter_complex_threads', '2', '-f', 'rawvideo', '-pix_fmt', 'rgba', '-s', `${ANCHO}x${ALTO}`, '-r', String(FPS), '-i', 'pipe:0',
-  '-filter_complex', `[0:v]split[a][b];[a]palettegen=max_colors=${COLORES}[p];[b][p]paletteuse=dither=none:diff_mode=rectangle`,
+  '-filter_complex', `[0:v]split[a][b];[a]palettegen=max_colors=128[p];[b][p]paletteuse=dither=none:diff_mode=rectangle`,
   '-threads', '2', '-loop', '0', '-fflags', '+bitexact', '-flags:v', '+bitexact', '-f', 'gif', temporal],
 { stdio: ['pipe', 'inherit', 'inherit'], windowsHide: true })
 // Vacío si salió bien; si no, qué pasó.
@@ -229,9 +201,9 @@ const fin = new Promise(listo => {
 // Si FFmpeg se cierra antes, lo informa su código de salida.
 ffmpeg.stdin.on('error', () => {})
 try {
-  for (const cuadro of orden) {
+  for (let n = 0; n < TOTAL; n++) {
     if (falla !== undefined) break
-    if (!ffmpeg.stdin.write(Buffer.from(dibujar(...cuadro)))) await Promise.race([once(ffmpeg.stdin, 'drain').catch(() => fin), fin])
+    if (!ffmpeg.stdin.write(Buffer.from(dibujar(n)))) await Promise.race([once(ffmpeg.stdin, 'drain').catch(() => fin), fin])
   }
   ffmpeg.stdin.end()
   if (await fin) {
@@ -240,7 +212,7 @@ try {
   } else {
     renameSync(temporal, SALIDA)
     const gif = readFileSync(SALIDA)
-    console.log(SALIDA, gif.length, 'bytes', orden.length / FPS, 's')
+    console.log(SALIDA, gif.length, 'bytes', TOTAL / FPS, 's')
     console.log('sha256', hash(gif))
   }
 } finally {
