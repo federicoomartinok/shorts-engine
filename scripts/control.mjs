@@ -1,8 +1,9 @@
 import { readFileSync } from 'node:fs'
 import { execFileSync } from 'node:child_process'
-import { mensaje, privacidad, tamano, licencias, recurso, cambiosEnTests } from './reglas.mjs'
+import { mensaje, privacidad, privacidadArchivo, tamano, licencias, recurso, cambiosEnTests } from './reglas.mjs'
 
-const git = (...args) => execFileSync('git',args,{windowsHide:true})
+// Sin maxBuffer, Node corta en 1 MB y un archivo registrado más pesado no se puede controlar.
+const git = (...args) => execFileSync('git',args,{windowsHide:true,maxBuffer:64*1024**2})
 const modo = process.argv[2]
 if (modo === 'mensaje') {
   mensaje(readFileSync(process.argv[3],'utf8'),true)
@@ -18,7 +19,7 @@ if (modo === 'mensaje') {
       privacidad(ruta)
       tamano(ruta,datos.length,item)
       if (item || /^(assets|tests\/oro)\/|\.(ttf|png)$/i.test(ruta)) recurso(item,datos)
-      if (!/\.(png|ttf)$/i.test(ruta)) privacidad(datos.toString())
+      privacidadArchivo(ruta,datos,item)
     } catch (e) { throw Error(e.message+' en archivo '+archivos.indexOf(ruta)) }
   }
   for (const item of recursos) if (!archivos.includes(item.ruta)) throw Error('Falta recurso')

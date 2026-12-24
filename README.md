@@ -5,7 +5,7 @@ Turn a short script and your voice into a checked video, in 16:9 and 9:16.
 [![CI](../../actions/workflows/ci.yml/badge.svg?branch=main)](../../actions/workflows/ci.yml?query=branch%3Amain)
 [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue)](LICENSE)
 
-![Second card of the demo](tests/oro/win32-x64/330.png)
+![How a video is made, in five steps. 1: your script, with the text on screen and the spoken phrase, and your recording. 2: the check before rendering, which ends with Check passed. 3: each format is rendered, 16:9 and then 9:16. 4: each video is checked for picture, sound, sync and loudness. 5: two approved videos, 16:9 and 9:16. The frames come from a video made with the engine about a probe that flew through the atmosphere of the Sun, with test tones instead of a voice. Images: NASA/GSFC/SDO and NASA GSFC/CIL/Brian Monroe.](assets/diagramas/recorrido.gif)
 
 The demo is two cards (`ejemplos/demo/`) rendered in both formats: 12 s, 1080p, 30 fps.
 

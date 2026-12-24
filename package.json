@@ -18,7 +18,8 @@
     "test": "node --test --test-concurrency=1",
     "grupo": "node scripts/grupos.mjs",
     "demo": "node src/demo.mjs",
-    "diagrama": "node scripts/diagrama.mjs"
+    "diagrama": "node scripts/diagrama.mjs",
+    "gif": "node scripts/gif.mjs"
   },
   "dependencies": {
     "@napi-rs/canvas": "1.2.1",
