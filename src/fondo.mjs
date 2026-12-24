@@ -5,6 +5,7 @@ import { colores, FORMATOS } from './formatos.mjs'
 import { diagnostico } from './errores.mjs'
 import { abrirImagen } from './imagenes.mjs'
 import { abrir } from './clip.mjs'
+import { achicar } from './achicar.mjs'
 import { HACIA } from './imagen.mjs'
 
 // Sin los restos de la cuenta, tocar un borde no es pasarse.
@@ -118,17 +119,6 @@ export function cuadro(foto,{width:w,height:h},{x,y,ancho,alto,corte}) {
   return lienzo
 }
 
-// La foto lista para moverse sin parpadear. Pasa siempre a un lienzo: una foto
-// recién abierta se dibuja sin hacer caso de imageSmoothingQuality. Si es mucho
-// más grande que ancho se achica a mitades, sin llegar a la medida justa: ahí la
-// nitidez cambia con cada fracción de píxel.
-function achicar(foto,ancho,{x,y,w,h}={x:0,y:0,w:foto.width,h:foto.height}) {
-  const k=w>=2.8*ancho ? 2 : 1
-  const lienzo=createCanvas(Math.ceil(w/k),Math.ceil(h/k))
-  lienzo.getContext('2d').drawImage(foto,x,y,w,h,0,0,lienzo.width,lienzo.height)
-  return k===1 ? lienzo : achicar(lienzo,ancho)
-}
-
 // El golpe de entrada: el plano llega un poco agrandado y vuelve a su tamaño,
 // rápido al principio. Corte seco, sin mezclar con el plano anterior.
 export const GOLPE={escala:0.08,segundos:0.3}
@@ -239,7 +229,9 @@ export function crear(linea,e,planos,franjas) {
     if (s.lugar.en) {
       if (!s.foto) return
       const {corte,escala}=s.lugar, {x,y,ancho,alto}=s.lugar.en(f)
-      s.movil??=achicar(s.foto,(corte?.w ?? s.fuente.ancho)*escala,corte)
+      // Un zoom la muestra en muchas medidas y se prepara para la del medio: para la
+      // más chica quedaría blanda al final, y para la más grande titilaría al principio.
+      s.movil??=achicar(s.foto,Math.sqrt(s.lugar.ancho*(corte?.w ?? s.fuente.ancho)*escala),corte)
       ctx.save()
       ctx.imageSmoothingQuality='high'
       ctx.drawImage(s.movil,x,y,ancho,alto)

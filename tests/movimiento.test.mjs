@@ -207,6 +207,31 @@ test('an image larger than the frame does not flicker',async t=>{
   }
 })
 
+test('stripes too thin for the screen do not flicker, and those that fit keep their contrast',async t=>{
+  const {foto,revisar,imagenes}=proyecto(t)
+  // Width of the image, period of the stripes and the levels they may span: 1.44 and
+  // 1.37 px on screen are almost even gray, 2.9 px are plain stripes.
+  for (const [a,periodo,desde,hasta] of [[4000,3,0,45],[7000,5,0,45],[4000,6,200,255]]) {
+    const b=a*9/16, p=foto('foto',a,b,[a/2-100,b/2-70,200,140])
+    const c=createCanvas(a,b), ctx=c.getContext('2d')
+    ctx.fillStyle='#fff'
+    ctx.fillRect(0,0,a,b)
+    ctx.fillStyle='#000'
+    for (let x=0;x<a;x+=periodo) ctx.fillRect(x,0,Math.ceil(periodo/2),b)
+    writeFileSync(imagenes.foto,c.encodeSync('png'))
+    for (const tipo of ['acercar','derecha']) {
+      const [l]=await revisar({...p,movimiento:{tipo}},de('horizontal'))
+      const ver=await lienzo(l), datos=[0,1,2,N-1].map(f=>ver(f,600,540,720,1).filter((_,i)=>i%4===0))
+      const que=[a,periodo,tipo].join(' '), todos=Buffer.concat(datos).sort(), rango=todos.at(-1)-todos[0]
+      assert.ok(rango>=desde && rango<=hasta,que+' range '+rango)
+      // From one frame to the next, on average.
+      const cambio=datos[0].reduce((s,v,i)=>s+Math.abs(v-datos[1][i]),0)/720
+      t.diagnostic(que+' range '+rango+', change '+cambio.toFixed(1))
+      if (!desde) assert.ok(cambio<=4,que+' change '+cambio)
+    }
+  }
+})
+
 test('each shot moves on its own, for as long as it lasts',async t=>{
   const {foto,revisar}=proyecto(t), lista=de('horizontal',libre)
   const p=foto('foto',3600,1800,[1500,900,240,200])
