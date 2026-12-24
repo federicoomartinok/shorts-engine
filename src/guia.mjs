@@ -1,7 +1,7 @@
 // Qué dice la voz mientras un texto está en pantalla: cuándo se va el título y qué
 // palabras no van en los subtítulos porque ya se ven en grande.
 import { PAUSA } from './subtitulos.mjs'
-import { esNumero, iguales, menciones, vista } from './numeros.mjs'
+import { decimalesDe, esNumero, iguales, menciones, vista } from './numeros.mjs'
 
 const TASA = 48000
 // El título dura hasta 2 s. Con menos de 1 s no se llega a leer.
@@ -75,7 +75,10 @@ const CUENTA_MINIMA = 0.2
 // calla lo que coincide palabra por palabra con lo que se ve; dice es la única excepción,
 // porque lo elige la persona. Ante la duda va en el subtítulo, con un aviso.
 export function guiarNumero({parametros,palabras:entradas,bloques,instante,inicio,fps,idioma}) {
-  const {dice,contar,en=inicio} = parametros
+  const {valor,dice,contar,en=inicio} = parametros
+  // Redondear sin que lo pidan mostraría otro dato.
+  if (typeof valor==='number' && decimalesDe(parametros)===undefined)
+    return {errores:[['DECIMALES_DE_MAS',{campo:'parametros.valor',valor:String(valor)}]]}
   const palabras = sueltas(entradas), textos = palabras.map(p=>p.palabra)
   // Un tramo se calla si se dice entero con el número ya en pantalla.
   const entero = t=>instante(palabras[t.desde].inicio)>=en, enParte = t=>instante(palabras[t.hasta-1].fin)>en

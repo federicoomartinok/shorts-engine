@@ -38,7 +38,9 @@ The caption height error gives the lowest and highest percentage where every cap
 
 ## Titles and numbers
 
-`DICE_NO_ENCONTRADO`
+`DICE_NO_ENCONTRADO`, `DECIMALES_DE_MAS`
+
+The second one is about a `dato` number with more than 3 decimal places and no `decimales`.
 
 These four are warnings:
 

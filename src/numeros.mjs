@@ -4,6 +4,9 @@
 import { separar } from './subtitulos.mjs'
 
 const lista = texto=>texto.split(' ')
+// Cuántos decimales muestra un número: los que pide el guion o, si no, los que tiene, hasta
+// 3. Con más no hay respuesta.
+export const decimalesDe = ({valor,decimales})=>decimales ?? [0,1,2,3].find(d=>Number(valor.toFixed(d))===valor)
 const CHICOS = {
   es:lista('cero uno dos tres cuatro cinco seis siete ocho nueve diez once doce trece catorce quince dieciseis diecisiete dieciocho diecinueve veinte veintiuno veintidos veintitres veinticuatro veinticinco veintiseis veintisiete veintiocho veintinueve'),
   en:lista('zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen')
@@ -121,11 +124,11 @@ const esUnidad = afijo=>!!DICHO[afijo] || /[\p{L}\p{N}\p{Sc}]/u.test(afijo)
 
 // Todo lo que se puede decir por lo que hay en pantalla: el número con lo que lo acompaña.
 // valor es un número o el texto que se ve. Sin nada que se pueda decir, no hay formas.
-function decibles({valor,decimales=0,prefijo='',sufijo=''},idioma) {
+function decibles({valor,decimales,prefijo='',sufijo=''},idioma) {
   const idiomas = idioma ? [idioma] : ['es','en']
   let numero, negativo, antes = vista(prefijo), despues = vista(sufijo)
   if (typeof valor==='number') {
-    numero = Math.abs(valor).toFixed(decimales)
+    numero = Math.abs(valor).toFixed(decimalesDe({valor,decimales}))
     negativo = valor<0 && Number(numero)!==0
   } else {
     const escrito = vista(valor), [,signo,delante,cifras,detras] = /^([-−]?)([^\p{L}\p{N}]*)(\d[\d.,]*)(.*)$/u.exec(escrito) ?? []

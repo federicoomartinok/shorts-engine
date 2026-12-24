@@ -2,6 +2,7 @@ import { imagen, conFondo } from './imagen.mjs'
 import { marco, entrada, conCredito } from './rotulos.mjs'
 import { guiarNumero } from './guia.mjs'
 import { VISIBLE } from './texto.mjs'
+import { decimalesDe } from './numeros.mjs'
 
 // Lo que dura la cuenta, como mucho. En una escena corta usa la mitad de lo que
 // queda, para que el número también se pueda leer quieto.
@@ -24,7 +25,8 @@ function origen(valor,decimales) {
 
 // Lo que muestra el número en cada tramo. El último es el final, y sin contar es el
 // único. La cuenta termina antes de que la voz empiece a decirlo.
-function cuenta({valor,prefijo='',sufijo='',decimales=0,contar},e,desde,{fps,idioma}) {
+function cuenta(parametros,e,desde,{fps,idioma}) {
+  const {valor,prefijo='',sufijo='',contar}=parametros, decimales=decimalesDe(parametros)
   const primero=origen(valor,decimales)
   const cuadros=contar ? Math.round(Math.min(CUENTA*fps,e.tiempos?.cuenta===undefined ? (e.fin-desde)/2 : e.tiempos.cuenta-desde)) : 0
   const tramos=[]

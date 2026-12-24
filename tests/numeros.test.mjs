@@ -49,6 +49,12 @@ test('reconoce el número y su unidad en inglés, en cifras o en palabras',()=>r
   ['this happened once here',{valor:11}]
 ],'en'))
 
+test('sin decimales, la voz dice los que tiene el valor',()=>{
+  const cm={valor:3.8,sufijo:' cm'}
+  revisar([['it is [three point eight centimeters] wide',cm],['it is [3.8 centimeters] wide',cm]],'en')
+  revisar([['mide [tres coma ocho centímetros] de ancho',cm],['mide [3,8 centímetros] de ancho',cm]],'es')
+})
+
 test('otra cantidad no es el número: queda, y se avisa que hay dudas',()=>{
   revisar([['son tres mil personas',{valor:3},true],['casi mil grados',{valor:930,sufijo:' °C'},true],
     ['media docena de huevos',{valor:6},true]],'es')

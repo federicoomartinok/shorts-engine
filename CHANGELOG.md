@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- A number in `dato` without `decimales` now shows the decimals of its `valor`, up to 3. Before, `3.8` showed as `4`.
+- A `valor` with more than 3 decimal places and no `decimales` is now rejected with `DECIMALES_DE_MAS`.
+
 ## 0.2.0 - 2026-12-24
 
 This is the first published version: a GitHub release with the package attached. It is not on npm.
