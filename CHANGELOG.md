@@ -2,14 +2,14 @@
 
 ## Unreleased
 
-## 0.2.0 - not released yet
+## 0.2.0 - 2026-12-24
 
-This will be the first published version: a GitHub release with the package attached. It will not be on npm.
+This is the first published version: a GitHub release with the package attached. It is not on npm.
 
 With this version you can:
 
 - Write a short script (`escenas.json`) with text cards or your own photos and drawings.
-- Show a large number or fact over a photo, and close with a question and two options.
+- Show a large number or fact over a photo or a clip, and close with a question and two options.
 - Choose the font, colors and size of the text for the whole video.
 - Credit the source of a photo with a small line at the bottom.
 - Move a photo slowly while it is on screen: zoom in, zoom out or travel across it.
