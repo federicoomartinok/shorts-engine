@@ -97,7 +97,7 @@ for(const tipo of ['bordes','foto','ruido']) test('referencia BT.709 sobre '+tip
   try {
     await proceso('textura',['-y','-f','rawvideo','-pix_fmt','rgba','-s','1920x1080','-r','30',
       '-i','pipe:0','-vf',scale,'-c:v','libx264','-preset','veryfast','-threads:v','4',
-      '-crf',tipo==='bordes'?'0':'16',ruta+'.mp4'],{cuadros:{total,dibujar}})
+      '-crf',tipo==='bordes'?'0':'16','-x264-params','no-deblock=1',ruta+'.mp4'],{cuadros:{total,dibujar}})
   } finally { w.cerrar() }
   console.log(tipo,statSync(ruta+'.bin').size/total,'bytes por cuadro')
   async function verificar(filtro) {
