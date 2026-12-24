@@ -61,19 +61,23 @@ test('un informe, un recorte por texto y salida',async()=>{
   }
 })
 
-test('subtítulos automáticos indican qué bajar',async()=>{
+test('subtítulos automáticos que no entran se cortan en menos palabras',async()=>{
   const {datos,palabras}=proyecto()
   const e=datos.escenas[0]
   palabras.a=Array.from({length:12},(_,i)=>({palabra:'ejemplo',inicio:i*2000,fin:(i+1)*2000}))
   e.voz[0].frase=Array(12).fill('ejemplo').join(' ')
   e.subtitulos={palabras:12,renglones:1}
+  for (const l of await chequear(datos,{palabras})) {
+    const grupos=l.escenas[0].subtitulos.map(b=>b.texto.split(' ')).filter(g=>g[0]==='ejemplo')
+    assert.equal(grupos.flat().length,12)
+    assert.ok(grupos.length>1 && grupos.length<12,l.formato+': '+grupos.length)
+  }
+  // Una entrada de varias palabras no se puede cortar.
+  palabras.a=[{palabra:e.voz[0].frase,inicio:0,fin:24000}]
   await assert.rejects(chequear(datos,{palabras}),err=>{
-    assert.equal(err.errores.length,2)
-    for (const d of err.errores) assert.match(d.ingles,/Lower subtitulos.palabras/)
+    assert.deepEqual(err.errores.map(d=>d.codigo),['BLOQUE_NO_ENTRA','BLOQUE_NO_ENTRA'])
     return true
   })
-  e.subtitulos.palabras=1
-  await chequear(datos,{palabras})
 })
 
 test('solo un veredicto puntuable muestra el cero desde el comienzo',async()=>{

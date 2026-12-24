@@ -51,7 +51,7 @@ test('SOLAPE no manda acortar un subtítulo que sale de lo que se dice',async ()
   const frase='Los pulpos tienen tres corazones de verdad'
   const palabras={voz:frase.split(' ').map((palabra,i)=>({palabra,inicio:i*24000,fin:(i+1)*24000}))}
   const escenas=subtitulos=>({version:1,fps:30,total:0,salidas:[{id:'uno',formato:'horizontal',zonas:[
-    {nombre:'general',arriba:54,derecha:96,abajo:774,izquierda:96}]}],
+    {nombre:'general',arriba:54,derecha:96,abajo:786,izquierda:96}]}],
   escenas:[{id:'a',anim:'tarjeta',parametros:{rotulo:'01',texto:'Corazones'},voz:[{toma:'voz',frase}],...subtitulos}]})
   const error=datos=>chequear(datos,{palabras}).then(()=>assert.fail('pasó'),e=>e)
   // Palabra por palabra no hay nada escrito que acortar.
@@ -60,7 +60,7 @@ test('SOLAPE no manda acortar un subtítulo que sale de lo que se dice',async ()
   assert.doesNotMatch(suelto.ingles,/characters/)
   // En grupos sí: se baja la cantidad de palabras.
   const grupos=await error(escenas({subtitulos:{palabras:4}}))
-  assert.match(grupos.ingles,/Field subtitulos, .*It overlaps the label\. .*Lower subtitulos\.palabras\./)
+  assert.match(grupos.ingles,/Field subtitulos, .*It overlaps the title\. .*Lower subtitulos\.palabras\./)
 })
 
 function foto(dir) {
@@ -86,7 +86,7 @@ const chocan={arriba:200,abajo:630}
 
 test('un bloque escrito que choca pide partirlo, y partido pasa',async ()=>{
   const resto='y además su sangre es de un color azul intenso', frase=FRASE+' '+resto
-  const zona={arriba:200,abajo:498}, fin=frase.split(' ').length*24000
+  const zona={arriba:200,abajo:580}, fin=frase.split(' ').length*24000
   const e=await falla(guion(frase,{...zona,bloques:[{texto:frase,inicio:0,fin}]}))
   assert.equal(e.codigo,'SOLAPE',e.message)
   assert.match(e.ingles,/Field subtitulos\.bloques\[0\]\.texto, .*It overlaps the title\. 89 characters, about \d+ fit depending on the letters\. Split this block into two or more blocks\.$/)
@@ -104,17 +104,19 @@ test('un bloque de una palabra no se puede partir ni acortar: va el mensaje gene
 })
 
 test('si entran menos de cinco letras no se aconseja acortar',async ()=>{
-  const e=await falla(guion(FRASE,{titulo:'Tres corazones',arriba:400,abajo:432}))
+  const e=await falla(guion(FRASE,{titulo:'Tres corazones',arriba:400,abajo:480}))
   assert.equal(e.codigo,'SOLAPE',e.message)
-  assert.match(e.ingles,/ — It overlaps the title\. Move the elements apart or shorten the text\.$/)
+  assert.match(e.ingles,/ — It overlaps the title\. The captions stay at one height in the whole video and there is no room left for this text\. Shorten it, change estilo\.lugar or make the captions shorter\.$/)
 })
 
 test('el título de una imagen se nombra en inglés',async t=>{
   const dir=mkdtempSync(join(tmpdir(),'solape-'))
   t.after(()=>rmSync(dir,{recursive:true,force:true}))
-  const g=guion(FRASE+' y también sangre de color azul',{arriba:500,modulo:{anim:'imagen',
+  const g=guion(FRASE+' y también sangre de color azul',{arriba:680,modulo:{anim:'imagen',
     parametros:{imagen:'foto',titulo:'Corazones',lugar:'centro'},subtitulos:{palabras:8,renglones:4}}})
   Object.assign(g.escenas.salidas[0].zonas[0],{izquierda:700,derecha:700})
+  // El título solo coincide con los subtítulos si se pide que dure la escena.
+  g.escenas.estilo={titulo:{dura:'escena'}}
   const e=await falla(g,{imagenes:{foto:foto(dir)}})
   assert.equal(e.codigo,'SOLAPE',e.message)
   assert.match(e.ingles,/Field subtitulos, .*It overlaps the title\./)

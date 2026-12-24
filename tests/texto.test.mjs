@@ -253,18 +253,19 @@ test('esquema de los subtítulos',async ()=>{
     /pregunta triángulo ENFASIS_NO_ENCONTRADO/)
 })
 
-// Palabras largas y seguidas, para que no alcancen los renglones.
-function largas(renglones) {
-  const d=agrupada({palabras:20,renglones,pausa:480000},{palabras:2})
-  d.palabras.lado=Array.from({length:20},(_,i)=>({palabra:'extraordinario',inicio:i*12000,fin:i*12000+9600}))
-  d.escenas[0].voz[0].frase=d.palabras.lado.map(p=>p.palabra).join(' ')
+// Un bloque escrito de palabras largas, para que no alcancen los renglones. Los
+// automáticos no sirven: se cortan en menos palabras hasta que entran.
+function largas(renglones,length=20) {
+  const lado=Array.from({length},(_,i)=>({palabra:'extraordinario',inicio:i*12000,fin:i*12000+9600}))
+  const frase=lado.map(p=>p.palabra).join(' ')
+  const d=agrupada({renglones,bloques:[{texto:frase,inicio:0,fin:length*12000}]},{palabras:2})
+  d.palabras.lado=lado
+  d.escenas[0].voz[0].frase=frase
   return d
 }
 
 for (const formato of EN_PRUEBA) test(formato+': un bloque que no entra',async ()=>{
-  const corto=largas(2)
-  corto.palabras.lado.length=3
-  await linea(formato,corto)
+  await linea(formato,largas(2,3))
   await assert.rejects(()=>linea(formato,largas(1)),
     /pregunta subtitulo-0 cuadro 0 BLOQUE_NO_ENTRA \d+ renglones, máximo 1/)
   await assert.rejects(()=>linea(formato,largas(2)),/subtitulo-0 cuadro 0 BLOQUE_NO_ENTRA \d+ renglones, máximo 2/)
@@ -401,15 +402,16 @@ for (const modo of ['tapa','transparencia',30,45,330]) test('visibilidad tempora
   }
   const modulos=conDibujo((ctx,f,disposicion,e)=>{
     const ocultar=typeof modo==='string' ? f<90 && f!==44 : f===modo
-    for (const t of disposicion) {
+    // La tapa va sobre el título y debajo de lo demás.
+    for (const t of disposicion.toSorted((a,b)=>(b.id==='texto')-(a.id==='texto'))) {
       ctx.save()
       if (ocultar && t.id==='texto' && modo==='transparencia') ctx.globalAlpha=0
       escribir(ctx,t,f,e)
       ctx.restore()
-    }
-    if (ocultar && modo!=='transparencia') {
-      ctx.fillStyle=COLORES.fondo
-      ctx.fillRect(0,350,1920,380)
+      if (ocultar && t.id==='texto' && modo!=='transparencia') {
+        ctx.fillStyle=COLORES.fondo
+        ctx.fillRect(0,350,1920,380)
+      }
     }
   })
   await linea('horizontal',d)

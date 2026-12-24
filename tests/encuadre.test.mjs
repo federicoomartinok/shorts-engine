@@ -102,9 +102,10 @@ for (const formato of Object.keys(MEDIDAS)) test(formato+': llena cubre sin defo
 test('la región queda centrada entre los textos de arriba y de abajo, igual en toda la escena',async t=>{
   const {foto,revisar}=proyecto(t), region=[400,1400,200,200]
   foto('foto',1000,3000,marcar(region))
-  const palabras={a:[{palabra:'uno',inicio:24000,fin:40000}]}
+  // La palabra se dice cuando el título ya se fue.
+  const palabras={a:[{palabra:'uno',inicio:96000,fin:120000}]}
   for (const l of await revisar({imagen:'foto',modo:'llena',titulo:'Una casa',proteger:fraccion(region,1000,3000)},
-    {voz:[{toma:'a',frase:'uno'}],palabras})) {
+    {voz:[{toma:'a',frase:'uno'}],ventana:144000,palabras})) {
     const {x0,x1,y0,y1}=ZONAS[l.formato], {titulo,'subtitulo-0':sub}=cajasDe(l)
     // La franja libre más alta de las tres.
     const [[c,d]]=[[y0,titulo.c],[titulo.d,sub.c],[sub.d,y1]].sort((p,q)=>q[1]-q[0]-p[1]+p[0])
@@ -161,15 +162,14 @@ const quieto=Object.fromEntries(Object.entries(imagen.componer).map(([formato,f]
 
 test('cada texto que pisa la región falla en su cuadro, por un píxel de su contorno o su placa',async t=>{
   const {foto,revisar}=proyecto(t)
-  const otros={voz:[{toma:'a',frase:'uno'}],palabras:{a:[{palabra:'uno',inicio:16000,fin:40000}]},
+  const otros={voz:[{toma:'a',frase:'uno'}],ventana:144000,palabras:{a:[{palabra:'uno',inicio:96000,fin:120000}]},
     veredicto:{valor:'CIERTO',en:0.5}}
   for (const [formato,[W,H]] of Object.entries(MEDIDAS)) {
     foto('foto',W,H,liso('#204060'))
     const p={imagen:'foto',titulo:'Una casa'}
     const [l]=await revisar(p,otros,salida(formato))
-    // El título llega creciendo a ese píxel en el cuadro 4, o en el 5 con dos renglones,
-    // y el subtítulo sube hasta él en tres.
-    for (const [id,abajo,fallos] of [['titulo',true,[['titulo',formato==='vertical'?5:4]]],['subtitulo-0',false,[['subtitulo-0',13]]],
+    // El título llega creciendo a ese píxel en el cuadro 4, y el subtítulo sube hasta él en tres.
+    for (const [id,abajo,fallos] of [['titulo',true,[['titulo',4]]],['subtitulo-0',false,[['subtitulo-0',63]]],
       ['sello',false,[['sello',15]]],['marcador-1',true,[['marcador-0',0],['marcador-1',15]]]])
       for (const modo of ['entera','llena']) {
         const {a,b,c,d}=cajasDe(l)[id]
@@ -185,8 +185,9 @@ test('cada texto que pisa la región falla en su cuadro, por un píxel de su con
           })
           return true
         })
-        // El título y los subtítulos se corren solos; el marcador y el sello no.
-        if (['titulo','subtitulo-0'].includes(id)) await probar(1)
+        // El título se corre solo. Los subtítulos van a una sola altura en todo el
+        // video, y el marcador y el sello tienen su lugar: esos fallan.
+        if (id==='titulo') await probar(1)
         else await assert.rejects(probar(1),{codigo:'REGION_TAPADA'})
       }
   }

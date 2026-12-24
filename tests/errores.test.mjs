@@ -120,7 +120,7 @@ for (const [codigo,cambiar] of [
     e.subtitulos={enfasis:['uno'],bloques:[bloque('uno',0,12000),bloque('tres',12000,24000),bloques[1]]}
   }],
   ['COMPOSICION_FALTA',(e,m,p,d,s,r)=>r.tarjeta={...r.tarjeta,componer:{}}],
-  ['SOLAPE',(e,m,p,d,s)=>{d.total=1; e.veredicto={valor:'CIERTO',en:0}; s.zonas[0].abajo=420; e.parametros={texto:'Una casa azul '.repeat(4).trim()}}],
+  ['SOLAPE',(e,m,p,d,s)=>{d.total=1; e.veredicto={valor:'CIERTO',en:0}; s.zonas[0].abajo=600; e.parametros={texto:'Una casa azul '.repeat(4).trim()}}],
   ['TEXTO_DESBORDA',e=>e.parametros.texto='W'.repeat(60)],
   ['BLOQUE_NO_ENTRA',(e,m,p)=>{
     p.a[0].palabra=e.voz[0].frase='extraordinario '.repeat(12).trim()
