@@ -85,16 +85,14 @@ const FPS = 12.5, ESCALA = 1.4, ANCHO = Math.round(700 * ESCALA), ALTO = Math.ro
 const DURA = segundo('credits') - 1.8
 const px = n => 2 * Math.round(n * ESCALA / 2)
 
-// Un cambio que no se nota no se escribe: queda el color del cuadro anterior, y el GIF
-// pesa mucho menos. Si la imagen se aquieta, se pone el color justo, para no dejar rastros.
-const UMBRAL = 26
-function aquietar(datos, largo) {
-  const original = Uint8Array.from(datos)
-  const distancia = (a, i, b, j) => Math.max(Math.abs(a[i] - b[j]), Math.abs(a[i + 1] - b[j + 1]), Math.abs(a[i + 2] - b[j + 2]))
-  for (let i = largo; i < datos.length; i += 4) {
-    const falta = distancia(datos, i, datos, i - largo)
-    if (falta < UMBRAL && (falta < 8 || distancia(original, i, original, i - largo) > 1))
-      for (let k = i; k < i + 3; k++) datos[k] = datos[k - largo]
+// Un píxel casi igual al de su izquierda toma ese color, y el GIF pesa la mitad. Nunca se
+// copia del cuadro anterior: dejaba marcado lo que ya se había ido.
+const TOLERANCIA = 6, COLORES = 256
+function alisar(datos, w) {
+  for (let i = 4; i < datos.length; i += 4) {
+    if (i % (w * 4) === 0) continue
+    const j = i - 4
+    if ([0, 1, 2].every(k => Math.abs(datos[i + k] - datos[j + k]) <= TOLERANCIA)) datos.copyWithin(i, j, j + 3)
   }
 }
 
@@ -106,7 +104,7 @@ function tramo(mp4, w, h) {
   if (r.error?.code === 'ENOENT') salir(SIN_FFMPEG)
   if (r.status !== 0) throw Error('No se pudo leer ' + mp4 + ': ' + (r.error?.message ?? r.stderr))
   const largo = w * h * 4
-  aquietar(r.stdout, largo)
+  alisar(r.stdout, w)
   return Array.from({ length: r.stdout.length / largo }, (_, i) => {
     const cuadro = createCanvas(w, h)
     cuadro.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(r.stdout.subarray(i * largo, (i + 1) * largo)), w, h), 0, 0)
@@ -177,9 +175,11 @@ function dibujar(n) {
     const visto = t >= hasta ? linea.length : Math.floor(linea.length * (t - desde) / (hasta - desde))
     texto(linea.slice(0, visto), 14, 26 + i * RENGLON, LETRA, color)
   })
+  // Mientras se escribe queda el final de la vuelta anterior, atenuado.
   for (const [formato, cuadros, lugar] of [['horizontal', cuadrosH, H], ['vertical', cuadrosV, V]]) {
-    if (t >= aparece(formato)) video(cuadros, escribe ? 0 : n, lugar)
-    else caja(lugar.x + 0.5, lugar.y + 0.5, lugar.w - 1, lugar.h - 1, 4, '', BORDE)
+    const nuevo = t >= aparece(formato)
+    video(cuadros, escribe && nuevo ? 0 : n, lugar)
+    if (!nuevo) caja(lugar.x, lugar.y, lugar.w, lugar.h, 4, FONDO + 'A6')
   }
   return lienzo.data()
 }
@@ -188,7 +188,7 @@ function dibujar(n) {
 const temporal = SALIDA + '.tmp'
 const ffmpeg = spawn(process.env.MOTOR_FFMPEG || 'ffmpeg', ['-hide_banner', '-loglevel', 'error', '-y',
   '-filter_complex_threads', '2', '-f', 'rawvideo', '-pix_fmt', 'rgba', '-s', `${ANCHO}x${ALTO}`, '-r', String(FPS), '-i', 'pipe:0',
-  '-filter_complex', `[0:v]split[a][b];[a]palettegen=max_colors=128[p];[b][p]paletteuse=dither=none:diff_mode=rectangle`,
+  '-filter_complex', `[0:v]split[a][b];[a]palettegen=max_colors=${COLORES}[p];[b][p]paletteuse=dither=none:diff_mode=rectangle`,
   '-threads', '2', '-loop', '0', '-fflags', '+bitexact', '-flags:v', '+bitexact', '-f', 'gif', temporal],
 { stdio: ['pipe', 'inherit', 'inherit'], windowsHide: true })
 // Vacío si salió bien; si no, qué pasó.
