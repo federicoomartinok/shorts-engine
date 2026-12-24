@@ -32,7 +32,7 @@ For a still image, put a photo or drawing you own or have permission to use in `
   "parametros": { "imagen": "octopus", "titulo": "Three hearts", "destacado": "hearts", "lugar": "arriba" } }
 ```
 
-The whole image stays centered. A blurred copy fills any gaps. Aim for 1080 × 1920 or larger in vertical and 1920 × 1080 or larger in horizontal. The title is optional. Place it at the top (`arriba`, default), middle (`centro`) or bottom (`abajo`). `destacado` colors part of the title: write those words exactly as they appear in it.
+The whole image stays centered. A blurred copy fills any gaps. Aim for 1080 × 1920 or larger in vertical and 1920 × 1080 or larger in horizontal. The title is optional. Place it at the top (`arriba`, default), middle (`centro`) or bottom (`abajo`). `destacado` colors part of the title: write those words as they appear in it, in capitals or not.
 
 The title comes in with the scene and leaves before the first caption, after 2 s at most. If the sentence being said ends earlier, and at least 1 s has passed, it leaves there. What the voice says while the title is on screen gets no caption; if the title does not contain those words, `VOZ_SIN_SUBTITULO` lists them. `estilo.titulo` changes how long it stays.
 

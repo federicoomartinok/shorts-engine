@@ -358,10 +358,10 @@ export function marco(p,zona,rec) {
   return {x,ancho,piso,vertical,medida,minimos,colores,texto,sobra,entrar,resaltar,mayusculas,cerrar}
 }
 
-// El lugar que ocupa una parte del texto, en palabras. Sin ella, nada.
+// El lugar que ocupa una parte del texto, en palabras, sin mirar mayúsculas. Sin ella, nada.
 export function parte(contenido,trozo) {
   if (trozo===undefined) return
-  const palabras=t=>t.split(/\s+/).filter(Boolean), todas=palabras(contenido), busca=palabras(trozo)
+  const palabras=t=>t.toLocaleUpperCase('es').split(/\s+/).filter(Boolean), todas=palabras(contenido), busca=palabras(trozo)
   const desde=!busca.length ? -1 : todas.findIndex((_,i)=>busca.every((q,k)=>todas[i+k]===q))
   return desde<0 ? undefined : {desde,hasta:desde+busca.length}
 }
@@ -369,7 +369,7 @@ export function parte(contenido,trozo) {
 // El título grande, en mayúsculas, con una parte destacada si se pide.
 // Va en tres renglones o menos; en más, solo si el módulo lo admite y no hay otra.
 export function titular(m,id,contenido,trozo,{maximo=3,...otros}) {
-  const texto=m.mayusculas(contenido), destacado=parte(texto,trozo && m.mayusculas(trozo))
+  const texto=m.mayusculas(contenido), destacado=parte(contenido,trozo)
   const armar=maximo=>m.texto(id,texto,{nominal:m.medida.titulo,maximo,interlineado:1,destacado,juntar:true,...otros})
   let t=armar(3)
   if (t.renglones.length>3 && maximo>3) t=armar(maximo)

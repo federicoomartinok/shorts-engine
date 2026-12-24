@@ -100,7 +100,7 @@ export const catalogo = Object.freeze({
   LETRA_ILEGIBLE:'Cannot open the font {archivo}. Use a .ttf or .otf file that opens on this computer.',
   COLOR_SIN_CONTRASTE:'{color} is hard to read against the outline {contorno}: contrast {contraste}, minimum {minimo}. Use a lighter or darker color, or change contorno.',
   COLOR_IGUAL:'{color} looks almost the same as the text color {otro}, so the highlight would not show. Choose a more different color.',
-  DESTACADO_NO_ENCONTRADO:'“{trozo}” is not in {en}. Copy the words exactly as they appear there.',
+  DESTACADO_NO_ENCONTRADO:'“{trozo}” is not in {en}. Copy the words as they appear there.',
   LUGAR_FUERA:'Captions do not fit in the safe area at {lugar}% of the height. Set estilo.lugar from {minimo} to {maximo}.',
   TITULO_CON_SUBTITULOS:'The title and the captions are on screen at the same time. Check that both can be read, or remove estilo.titulo to let the title leave before the first caption.',
   VOZ_SIN_SUBTITULO:'Nobody reads “{dicho}”: it is said while the title is on screen and the title does not contain it. Add it to titulo, or shorten estilo.titulo.dura.',
