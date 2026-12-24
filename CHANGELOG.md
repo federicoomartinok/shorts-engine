@@ -40,7 +40,7 @@ You need Node 22 or newer and FFmpeg with `libx264`; 9.1 is the tested version. 
 
 - Text has a new look, without a box: heavy letters with a dark outline and one accent color. Captions show two or three words and highlight the one being said. A new `estilo` block changes the font, colors, size, caption position, entrance and highlight of the whole video, and `destacado` colors part of a title. `placa` no longer exists; remove it from your script.
 
-- A title over an image or a clip leaves before the first caption, after 2 s at most. What the voice says during that time gets no caption, and neither does a number while `dato` shows it. `estilo.titulo` changes how long the title stays.
+- A title over an image or a clip leaves before the first caption, after 2 s at most. What the voice says gets no caption while the title or the number of a `dato` shows those same words; everything else does. `estilo.titulo` changes how long the title stays.
 
 - Captions stay at one height in the whole video: 62 % of the frame in vertical and 78 % in horizontal, or the number in `estilo.lugar`. They avoid ending on an article, a preposition or another word that needs the next one.
 
