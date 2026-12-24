@@ -144,6 +144,21 @@ for (const formato of EN_PRUEBA) test(formato+': errores antes de dibujar',async
   }
 })
 
+for (const formato of EN_PRUEBA) test(formato+': un texto que se sale solo mientras se mueve no compila',async ()=>{
+  const d=leer(), salida=salidaDe(formato,d), linea=await compilar(d,{salida}), [escena]=linea.escenas, rec=recursos(d.fuente)
+  const f=escena.inicio+40, titulo=tarjeta.componer[formato]({parametros:escena.parametros,escena,fps:linea.fps,linea},linea.zona,rec).find(t=>t.id==='texto')
+  const borde=Math.max(...titulo.renglones.map(r=>r.x+rec.medir(r.texto,titulo.size).actualBoundingBoxRight))+titulo.borde
+  // En un solo cuadro del medio, el título se corre hasta el borde de la zona o un píxel más.
+  const correr=n=>({tarjeta:{...tarjeta,componer:{...tarjeta.componer,[formato]:(p,...a)=>tarjeta.componer[formato](p,...a)
+    .map(t=>t.id!=='texto' || p.escena.id!==escena.id ? t : {...t,dx:Array.from({length:escena.duracion},(_,i)=>i===40 ? n : 0)})}}})
+  const hueco=Math.floor(linea.zona.x1-borde)
+  await compilar(d,{salida,modulos:correr(hueco)})
+  await assert.rejects(()=>compilar(d,{salida,modulos:correr(hueco+1)}),({errores:[e]})=>{
+    assert.deepEqual([e.codigo,e.escena,e.id,e.cuadro],['TEXTO_DESBORDA',escena.id,'texto',f])
+    return true
+  })
+})
+
 test('dibujo sin reloj ni azar',()=>{
   const impuro=/\bDate\b|performance|Math\.random/
   for (const nombre of ['tarjeta','imagen','capas','lienzo','texto','espia','subtitulos'])
