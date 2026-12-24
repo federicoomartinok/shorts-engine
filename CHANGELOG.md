@@ -44,9 +44,9 @@ You need Node 22 or newer and FFmpeg with `libx264`; 9.1 is the tested version. 
 
 - Captions stay at one height in the whole video: 62 % of the frame in vertical and 78 % in horizontal, or the number in `estilo.lugar`. They avoid ending on an article, a preposition or another word that needs the next one.
 
-- `anim: "cierre"` closes a video with a question, two options that come in one at a time and an optional hint, over a photo.
+- `anim: "cierre"` closes a video with a question, two options that come in one at a time and an optional hint, over a photo or a clip.
 
-- `anim: "dato"` shows a label, a large value and a detail over a photo. `contar` makes a number count up to its value. `imagen` and `dato` take an optional `fuente`, a credit line at the bottom.
+- `anim: "dato"` shows a label, a large value and a detail over a photo or a clip. `contar` makes a number count up to its value. `imagen` and `dato` take an optional `fuente`, a credit line at the bottom.
 
 - An image with `"modo": "llena"` can zoom in, zoom out or travel with `movimiento`, also as one of the `planos`. New codes `MOVIMIENTO_SIN_LLENA` and `MOVIMIENTO_EN_CLIP`.
 
