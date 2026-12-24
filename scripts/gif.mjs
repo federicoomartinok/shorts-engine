@@ -16,12 +16,12 @@ import { hash } from './reglas.mjs'
 
 const SALIDA = 'assets/diagramas/recorrido.gif'
 const ANCHO = 800, ALTO = 600, FPS = 20, MARGEN = 56, FUNDIDO = 4
-// Los dos colores de la demo, invertidos: así sus cuadros se destacan del fondo.
-const papel = colores.tinta, tinta = colores.fondo
+// Papel claro y la tinta de la demo: sus cuadros se destacan, y el único color es el de ellos.
+const papel = '#F3F4F6', tinta = colores.fondo
 
 // Bajar la prioridad ayuda, no es un requisito. FFmpeg la hereda.
 try { setPriority(10) } catch {}
-if (!GlobalFonts.registerFromPath('assets/archivo/ArchivoSemiCondensed-Bold.ttf', 'Recorrido'))
+if (!GlobalFonts.registerFromPath('assets/archivo/ArchivoSemiCondensed-Black.ttf', 'Recorrido'))
   throw Error('No se pudo cargar la fuente')
 
 // Los textos salen del guion. Los campos del formato están en español: acá van en inglés.
@@ -39,7 +39,7 @@ try {
 if (chequeo.status !== 0) throw Error('El chequeo falló: ' + chequeo.stderr)
 const lineasChequeo = (chequeo.stderr + chequeo.stdout).trim().split(/\r?\n/)
 
-const cuadros = carpeta => Promise.all([30, 180, 330].map(n => loadImage(`tests/oro/win32-x64/${carpeta}${n}.png`)))
+const cuadros = carpeta => Promise.all([30, 329, 330].map(n => loadImage(`tests/oro/win32-x64/${carpeta}${n}.png`)))
 const horizontal = { imagenes: await cuadros(''), x: MARGEN, y: 140, w: 440, h: 247.5 }
 const vertical = { imagenes: await cuadros('vertical/'), x: 519, y: 140, w: 225, h: 400 }
 
