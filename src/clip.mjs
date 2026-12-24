@@ -136,7 +136,9 @@ export function argumentos(ruta,ficha,{inicio,velocidad,fps,recorte,ancho,alto,v
     'tpad=stop_mode=clone:stop=-1',
     ...(ficha.estirado ? ['scale='+ficha.ancho+':'+ficha.alto,'setsar=1'] : []),
     'setpts='+(corrido ? '(PTS+'+corrido+')' : 'PTS')+'/'+velocidad,'fps='+fps+':start_time=0',
-    ...(salto ? ['trim=start_frame='+salto] : []),
+    // Los tiempos vuelven a cero: si no, en un clip con sonido FFmpeg rellena el
+    // hueco repitiendo el primer cuadro y los siguientes salen atrasados.
+    ...(salto ? ['trim=start_frame='+salto,'setpts=PTS-STARTPTS'] : []),
     ...(recorte ? ['crop='+[recorte.w,recorte.h,recorte.x,recorte.y].join(':')] : []),
     // Sin accurate_rnd y full_chroma_int la conversión a RGB sale dos niveles oscura.
     'scale='+ancho+':'+alto+':flags=bicubic+accurate_rnd+full_chroma_int:in_color_matrix='+ficha.matriz+':in_range='+ficha.rango,'format=rgba',

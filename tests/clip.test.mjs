@@ -177,13 +177,13 @@ test('lo que se le pide a FFmpeg para un tramo',()=>{
   const tramo={inicio:1.25,velocidad:0.5,fps:30,recorte:{x:10,y:0,w:100,h:50},ancho:1920,alto:960,ventana:{x:420,y:0,w:1080,h:960},cuadros:45}
   const lejos=argumentos('a.mp4',ficha,{...tramo,salto:300})
   assert.equal(lejos[lejos.indexOf('-ss')+1],'5.250000')
-  assert.equal(lejos[lejos.indexOf('-vf')+1],'tpad=stop_mode=clone:stop=-1,setpts=(PTS+51200)/0.5,fps=30:start_time=0,trim=start_frame=300,'+resto)
+  assert.equal(lejos[lejos.indexOf('-vf')+1],'tpad=stop_mode=clone:stop=-1,setpts=(PTS+51200)/0.5,fps=30:start_time=0,trim=start_frame=300,setpts=PTS-STARTPTS,'+resto)
   const pasado=argumentos('a.mp4',ficha,{...tramo,salto:900})
   assert.equal(pasado[pasado.indexOf('-ss')+1],'8.960000')
   // Cerca del inicio del plano se lee desde ahí, igual que de corrido.
   const cerca=argumentos('a.mp4',ficha,{...tramo,salto:40})
   assert.equal(cerca[cerca.indexOf('-ss')+1],'1.250000')
-  assert.equal(cerca[cerca.indexOf('-vf')+1],'tpad=stop_mode=clone:stop=-1,setpts=PTS/0.5,fps=30:start_time=0,trim=start_frame=40,'+resto)
+  assert.equal(cerca[cerca.indexOf('-vf')+1],'tpad=stop_mode=clone:stop=-1,setpts=PTS/0.5,fps=30:start_time=0,trim=start_frame=40,setpts=PTS-STARTPTS,'+resto)
 })
 
 // De corrido y reabriendo en cada cuadro pedido: tiene que salir lo mismo, antes
@@ -205,6 +205,28 @@ for (const [velocidad,fps] of [[0.5,25],[1,25],[2,25],[3,25],[4,25],[0.5,30],[1.
     // Cada pedido obliga a abrir de nuevo: hacia atrás o a más de 30 cuadros.
     for (const f of [cuadros-1,1,fin+2,Math.max(2,fin-3),fin,3,Math.max(4,fin-1)])
       assert.equal(cuadroDe(await mirar(t,otra,f)),seguido[f],'cuadro '+f)
+  })
+
+// Después de reabrir se sigue leyendo de corrido: esos cuadros también tienen que
+// ser los de la lectura seguida. Con un clip que trae sonido, FFmpeg repetía el
+// cuadro reabierto y los siguientes salían atrasados.
+for (const velocidad of [0.5,1,3])
+  test('a velocidad '+velocidad+', los cuadros que siguen a una reapertura son los de la lectura de corrido',async t=>{
+    const parametros={clip:'sonoro',velocidad,final:'congelar',modo:'llena'}
+    // Los cuadros de salida que caen dentro del clip, y algunos más.
+    const dentro=Math.floor(CUADROS/velocidad), cuadros=dentro+10
+    const [linea]=await revisar(parametros,cuadros*1920)
+    const seguido=[]
+    for (let f=0;f<cuadros;f++) seguido.push(cuadroDe(await mirar(t,linea,f)))
+    const [otra]=await revisar(parametros,cuadros*1920)
+    // Una reapertura hacia atrás y, si el plano da, otra a más de 30 cuadros;
+    // después de cada una, varios cuadros seguidos y salteados.
+    const pedidos=[dentro-2,3,4,5,8,11,...(dentro>=50 ? [dentro-5,dentro-4,dentro-2,dentro-1] : [])]
+    const vistos=[]
+    for (const f of pedidos) vistos.push(cuadroDe(await mirar(t,otra,f)))
+    assert.deepEqual(vistos,pedidos.map(f=>seguido[f]),'pedidos '+pedidos)
+    // La comparación sirve: entre los pedidos seguidos el clip avanza.
+    assert.ok(seguido[11]>seguido[3] && seguido[dentro-1]>seguido[11],String(seguido))
   })
 
 test('con el sonido más largo que la imagen, la duración es la de la imagen',async t=>{
