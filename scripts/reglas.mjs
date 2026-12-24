@@ -44,9 +44,11 @@ function privacidadGif(datos) {
   sinMail(datos.toString())
   for (const parte of [...partes,...textos]) privacidad(parte.toString())
 }
-export function privacidadArchivo(ruta, datos) {
-  if (/^GIF8[79]a$/.test(datos.toString('latin1',0,6))) privacidadGif(datos)
-  else if (!/\.(png|ttf)$/i.test(ruta)) privacidad(datos.toString())
+// La excepción de los cuadros es solo para un GIF registrado en assets.json.
+export function privacidadArchivo(ruta, datos, registrado) {
+  const gif = /^GIF8[79]a$/.test(datos.toString('latin1',0,6))
+  if (gif) privacidadGif(datos)
+  if (gif ? !registrado : !/\.(png|ttf)$/i.test(ruta)) privacidad(datos.toString())
 }
 
 export function mensaje(texto, commit=false) {

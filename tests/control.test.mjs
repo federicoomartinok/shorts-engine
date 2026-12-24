@@ -69,7 +69,7 @@ test('datos privados en un GIF',()=>{
   const cuadro=(...datos)=>Buffer.concat([byte(0x2c,0,0,0,0,1,0,1,0,0,2),trozos(...datos)])
   const cabeza=Buffer.concat([Buffer.from('GIF89a'),byte(1,0,1,0,0x80,0,0,0,0,0,255,255,255)])
   const gif=(...bloques)=>Buffer.concat([cabeza,...bloques,byte(0x3b)])
-  const revisar=(datos,nombre='a.gif')=>privacidadArchivo(nombre,datos)
+  const revisar=(datos,nombre='a.gif',item={ruta:nombre})=>privacidadArchivo(nombre,datos,item)
   revisar(gif(app('\x01\0\0'),comentario('hola'),cuadro('LQ'),cuadro('x '+mail+' x')))
   // El mismo mail pasa solo en los cuadros. Una ruta, en ningún lado.
   for(const malo of [
@@ -84,6 +84,9 @@ test('datos privados en un GIF',()=>{
   // Se reconoce por lo que tiene adentro, no por el nombre.
   assert.throws(()=>revisar(gif(comentario(mail)),'a.png'),/Privacidad/)
   revisar(gif(cuadro(mail)),'a.dat')
+  // Sin registrar, un GIF se lee entero con todas las reglas.
+  assert.throws(()=>revisar(gif(cuadro(mail)),'a.dat',null),/Privacidad/)
+  revisar(sano,'a.dat',null)
 })
 test('firmas automáticas',()=>{
   const firma='Signed-off-by: dependabot[bot] <support'+'@github.com>'
