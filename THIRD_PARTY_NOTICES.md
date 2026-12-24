@@ -9,6 +9,9 @@
   - The SBOM does not declare a license for anstyle 1.0.14, canvas 0.1.0, clap 4.6.7, clap_builder 4.6.7, clap_lex 1.1.1, cxxbridge-cmd 1.0.205, skia-fontations 0.0.0 or strsim 0.11.1, and it does not name Skia.
 - @napi-rs/canvas 1.2.1 on Linux x64: the native package `@napi-rs/canvas-linux-x64-gnu` 1.2.1 has its own SBOM at https://unpkg.com/@napi-rs/canvas-linux-x64-gnu@1.2.1/sbom.cdx.json. Apart from the name of the binary, `skia.linux-x64-gnu.node`, it declares the same components and licenses as the Windows one, so what follows about the FTL and the MPL-2.0 applies to both.
 - FFmpeg and FFprobe are external programs from https://ffmpeg.org/. The build with libx264 uses GPL. They are not redistributed.
+- assets/diagramas/recorrido.gif shows a video made with the engine from two NASA files. NASA content is generally not subject to copyright in the United States and is used under the [NASA media usage guidelines](https://www.nasa.gov/nasa-brand-center/images-and-media/). NASA does not endorse this project. The original files are not redistributed.
+  - `ParkerBeauty_HD1080.mp4`, an animation of Parker Solar Probe. Credit: NASA GSFC/CIL/Brian Monroe. https://svs.gsfc.nasa.gov/13003
+  - `PIA22661`, "Twisting Prominences", a photo of the Sun. Credit: NASA/GSFC/Solar Dynamics Observatory. https://images.nasa.gov/details/PIA22661
 - The test PNGs are our own renders under Apache-2.0.
 - The word-time estimate in src/grabacion.mjs rewrites the method of ShortForge (https://github.com/federicoomartinok/shortforge, `cli/lib/cuts.mjs` and `engine/captions.mjs`), Apache-2.0.
 - [test-design](https://github.com/openai/jillclimb/blob/0ebfe1cd020ea3e119eb54b6032e7ad606cece77/.agents/skills/test-design/SKILL.md), Copyright 2026 OpenAI, Apache-2.0. Modified for shorts-engine.

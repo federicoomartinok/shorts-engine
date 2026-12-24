@@ -1,0 +1,58 @@
+{
+  "version": 1,
+  "fps": 30,
+  "idioma": "en",
+  "total": 0,
+  "estilo": { "tamano": "grande" },
+  "salidas": [
+    { "id": "horizontal", "formato": "horizontal", "zonas": [
+      {"nombre": "general", "arriba": 54, "derecha": 96, "abajo": 54, "izquierda": 96}
+    ] },
+    { "id": "vertical", "formato": "vertical", "zonas": [
+      {"nombre": "general", "arriba": 200, "derecha": 140, "abajo": 400, "izquierda": 60}
+    ] }
+  ],
+  "escenas": [
+    {
+      "id": "sun", "anim": "imagen",
+      "parametros": {
+        "titulo": "Touching the Sun", "destacado": "Sun",
+        "planos": [
+          { "imagen": "sun", "recorte": {"x": 0, "y": 0, "ancho": 1, "alto": 0.94}, "modo": "llena",
+            "centro": {"x": 0.62, "y": 0.5}, "movimiento": {"tipo": "acercar", "velocidad": 8}, "transicion": "golpe" },
+          { "clip": "probe", "inicio": 10.5, "modo": "llena", "centro": {"x": 0.72}, "transicion": "golpe", "en": "@This" },
+          { "clip": "probe", "inicio": 13.2, "modo": "llena", "centro": {"x": 0.6}, "transicion": "golpe", "en": "@its" }
+        ]
+      },
+      "voz": [
+        {"toma": "title", "frase": "Touching the Sun."},
+        {"toma": "probe", "frase": "This probe flew through its atmosphere.", "pausa": 9600}
+      ]
+    },
+    {
+      "id": "shield", "anim": "imagen",
+      "parametros": { "clip": "probe", "inicio": 14.6, "velocidad": 0.68, "modo": "llena", "centro": {"x": 0.52}, "transicion": "golpe",
+        "vertical": { "centro": {"x": 0.46} } },
+      "voz": [{"toma": "shield", "frase": "Its shield reaches about", "pausa": 14400}]
+    },
+    {
+      "id": "heat", "anim": "dato",
+      "parametros": {
+        "etiqueta": "About", "valor": 1700, "sufijo": " °F", "en": "@one", "lugar": "abajo",
+        "clip": "probe", "inicio": 16.95, "velocidad": 0.2,
+        "recorte": {"x": 0.06, "y": 0.11, "ancho": 0.89, "alto": 0.89}, "modo": "llena",
+        "proteger": {"x": 0.06, "y": 0.05, "ancho": 0.165, "alto": 0.68},
+        "vertical": { "recorte": {"x": 0.06, "y": 0, "ancho": 0.6, "alto": 1}, "modo": "entera",
+          "proteger": {"x": 0.06, "y": 0.13, "ancho": 0.29, "alto": 0.62} }
+      },
+      "voz": [{"toma": "heat", "frase": "one thousand seven hundred degrees Fahrenheit.", "pausa": 0}]
+    },
+    {
+      "id": "credits", "anim": "imagen", "ventana": 72000, "voz": [],
+      "parametros": {
+        "titulo": "Images: NASA", "clip": "probe", "inicio": 20, "modo": "llena",
+        "fuente": "Sun: NASA/GSFC/SDO. Animation: NASA GSFC/CIL/Brian Monroe"
+      }
+    }
+  ]
+}

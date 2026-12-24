@@ -2,9 +2,51 @@ import { createHash } from 'node:crypto'
 
 export const hash = datos => createHash('sha256').update(datos).digest('hex')
 
-export function privacidad(texto) {
-  if (/(?:[a-z]:[\\/]+users|\/home|\/users)[\\/]+[^\s/\\]+|[\w.+-]+@[\w.-]+\.[a-z]{2,}|\b[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}\b|\b(?:task|ctx|msg|term)_[a-f0-9]{8,}|\bUC[\w-]{22}\b/i.test(texto))
+const MAIL = /[\w.+-]+@[\w.-]+\.[a-z]{2,}/i
+function sinMail(texto) {
+  if (/(?:[a-z]:[\\/]+users|\/home|\/users)[\\/]+[^\s/\\]+|\b[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}\b|\b(?:task|ctx|msg|term)_[a-f0-9]{8,}|\bUC[\w-]{22}\b/i.test(texto))
     throw Error('Privacidad')
+}
+export function privacidad(texto) {
+  if (MAIL.test(texto)) throw Error('Privacidad')
+  sinMail(texto)
+}
+
+// En los datos comprimidos de los cuadros de un GIF aparecen por azar letras con forma
+// de mail: ahí, y solo ahí, no se busca ese patrón. Lo demás se lee con todas las reglas,
+// como está y con los trozos de cada bloque unidos.
+function privacidadGif(datos) {
+  const partes = [], textos = []
+  let p = 0, desde = 0
+  const avanzar = n => { if ((p+=n) > datos.length) throw Error('GIF inválido') }
+  const byte = () => { avanzar(1); return datos[p-1] }
+  const colores = campo => avanzar(campo & 128 ? 3*2**((campo & 7)+1) : 0)
+  const trozos = () => {
+    const lista = []
+    for (let n; (n=byte());) { avanzar(n); lista.push(datos.subarray(p-n,p)) }
+    return Buffer.concat(lista)
+  }
+  avanzar(13)
+  colores(datos[10])
+  for (let tipo; (tipo=byte())!==0x3b;) {
+    if (tipo===0x21) { byte(); textos.push(trozos()) }
+    else if (tipo===0x2c) {
+      avanzar(9)
+      colores(datos[p-1])
+      byte()
+      partes.push(datos.subarray(desde,p))
+      trozos()
+      desde = p
+    } else throw Error('GIF inválido')
+  }
+  if (p!==datos.length) throw Error('GIF inválido')
+  partes.push(datos.subarray(desde))
+  sinMail(datos.toString())
+  for (const parte of [...partes,...textos]) privacidad(parte.toString())
+}
+export function privacidadArchivo(ruta, datos) {
+  if (/^GIF8[79]a$/.test(datos.toString('latin1',0,6))) privacidadGif(datos)
+  else if (!/\.(png|ttf)$/i.test(ruta)) privacidad(datos.toString())
 }
 
 export function mensaje(texto, commit=false) {
@@ -25,8 +67,15 @@ export function licencias(lock) {
   }
 }
 
+// El material de NASA no tiene una licencia SPDX: se usa según sus normas, que van
+// enlazadas. Vale solo para el GIF del README.
+export const NASA = Object.freeze({ruta:'assets/diagramas/recorrido.gif',spdx:'LicenseRef-NASA-Media-Guidelines',
+  condiciones:'https://www.nasa.gov/nasa-brand-center/images-and-media/'})
+const licenciado = item => ['Apache-2.0','OFL-1.1'].includes(item.spdx) ||
+  Object.entries(NASA).every(([campo,valor])=>item[campo]===valor)
+
 export function recurso(item, datos, fallo=Error) {
-  if (!item?.origen?.trim() || !['Apache-2.0','OFL-1.1'].includes(item.spdx)
+  if (!item?.origen?.trim() || !licenciado(item)
       || item.sha256 !== hash(datos)) throw fallo('Recurso ausente o alterado')
 }
 

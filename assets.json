@@ -19,9 +19,10 @@
   },
   {
     "ruta": "assets/diagramas/recorrido.gif",
-    "sha256": "529dd3669397567220f0effb083b120410b687af846fa982e1dd46258d06eeee",
-    "spdx": "Apache-2.0",
-    "origen": "Generado con scripts/gif.mjs a partir de la demo sintética"
+    "sha256": "e420d93c1c443939c2432aae40cbbaf0038dcb6649607f57e36c0ca5c20288b2",
+    "spdx": "LicenseRef-NASA-Media-Guidelines",
+    "condiciones": "https://www.nasa.gov/nasa-brand-center/images-and-media/",
+    "origen": "Generado con scripts/gif.mjs. Imágenes de NASA: NASA/GSFC/SDO y NASA GSFC/CIL/Brian Monroe, ver THIRD_PARTY_NOTICES.md"
   },
   {
     "ruta": "tests/oro/win32-x64/30.png",
