@@ -28,8 +28,10 @@ const MULTIPLOS={es:[[1e12,'billon','billones'],[1e6,'millon','millones'],[1e3,'
 // El comprobador. Una palabra vale con cualquier mayúscula y sin tildes; un símbolo, no.
 const sinTildes=t=>t.replace(/[áéíóúü]/gi,c=>c.normalize('NFD')[0])
 const baja=t=>sinTildes(t).toLowerCase()
-const PALABRAS=new Set([...lista('y a x km kg °c °f'),...['es','en'].flatMap(id=>[...NEUTRAS[id],...RUIDO[id],...CHICOS[id],...DECENAS[id],...MULTIPLOS[id].flatMap(m=>m.slice(1)),...Object.values(UNIDADES[id]).flat().flatMap(lista)]),
-  ...CIENTOS,...lista('veintiún veintiuna hundred negative')].filter(p=>/^\p{L}{2,}$|^(?:[yax]|°[cf])$/u.test(p) && !/^m?(?:mw|miu)$/i.test(p)).map(baja))
+// Las que valen con cualquier mayúscula aunque sean cortas y sigan a un número.
+const CORTAS=lista('a x °c °f km kg cm w kw gw tw kwh gwh twh hz khz ghz v kv j kj n kn l cl dl ft lb lbs mph rpm min p dr mr mrs sr tv vs y o de del al el la los las un uno una dos mil en con por sin que se es día mes año vez of to in on at by or and the for per one two six ten day')
+const PALABRAS=new Set([...CORTAS,...[...['es','en'].flatMap(id=>[...NEUTRAS[id],...RUIDO[id],...CHICOS[id],...DECENAS[id],...MULTIPLOS[id].flatMap(m=>m.slice(1)),...Object.values(UNIDADES[id]).flat().flatMap(lista)]),
+  ...CIENTOS,...lista('veintiún veintiuna hundred negative')].filter(p=>/^\p{L}{2,}$/u.test(p) && !/^m?(?:mw|miu)$/i.test(p))].map(baja))
 const sinBordes=p=>p.replace(/^[¿¡"'“”‘’«([]+|[.,;:!?…"'“”’»)\]]+$/g,'')||p
 const plana=p=>{
   const t=sinTildes(sinBordes(p))
@@ -92,14 +94,17 @@ function valorDe(p,idioma) {
   const parte=cola.length && digitos.every(d=>d>=0) ? digitos.join('') : junta>9 ? String(junta) : undefined
   return entera===undefined || parte===undefined ? undefined : redondo(Number(entera+'.'+parte)*(grande||1))
 }
+const agrupar=(digitos,idioma)=>digitos.replace(/\B(?=(\d{3})+$)/g,idioma==='es' ? '.' : ',')
 // Si unas palabras dicen justo esa cantidad: el valor y después su unidad, si tiene.
-function esCantidad(palabras,{valor,unidad},idioma) {
+function esCantidad(palabras,{valor,digitos,unidad},idioma) {
   const [,signo,moneda='',n,pegada='']=/^([-−]?)([$€]?)([-−]?\d[\d.,]*?)([%°$€\p{L}].*)?$/u.exec(sinBordes(palabras[0]))??[]
   const p=(n ? [signo+n,...(pegada ? [pegada] : []),...palabras.slice(1),...(moneda ? [moneda] : [])] : /^[$€]$/.test(palabras[0]) ? [...palabras.slice(1),palabras[0]] : palabras).map(plana)
-  return (unidad ? UNIDADES[idioma][unidad] : ['']).some(dicho=>{
+  return (unidad ? UNIDADES[idioma][unidad]??[unidad] : ['']).some(dicho=>{
     const u=dicho ? lista(dicho).map(plana) : [], corte=p.length-u.length
     if (corte<1 || u.some((q,i)=>p[corte+i]!==q)) return false
     const num=p.slice(0,corte), grande=/llon(?:es)?$|llion$/.test(num.at(-2)??'') && num.at(-1)===(idioma==='es' ? 'de' : 'of')
+    // Un número enorme no entra en un Number: vale solo con las mismas cifras.
+    if (digitos) return num.length===1 && [digitos,agrupar(digitos,idioma)].includes(num[0])
     return valorDe(grande && u.length ? num.slice(0,-1) : num,idioma)===valor
   })
 }
@@ -110,11 +115,23 @@ const soloCantidad=(dichas,c,idioma)=>!dichas.length || dichas.some((d,i)=>!dich
 // Un signo suelto del título, como «/», se puede no decir.
 function enTitulo(dichas,piezas,idioma) {
   const escritas=piezas.flatMap(z=>lista(z.texto).map((texto,i,todas)=>({texto,...(i===0 && z.cantidad && {cantidad:z.cantidad,largo:todas.length})})))
+  // Los números del ruido, como «3.000» o «40%», también son cantidades.
+  for (const e of escritas) {
+    const [,n,unidad]=/^(\d[\d.,]*)(%|MW)?$/.exec(e.texto)??[]
+    if (n && !e.cantidad && deCifras(n,idioma)!==undefined) Object.assign(e,{cantidad:{valor:deCifras(n,idioma),unidad},largo:1})
+  }
   // Una unidad suelta que cayó justo después de un número sin unidad es la suya.
   escritas.forEach((e,t)=>{ if (e.cantidad && !e.cantidad.unidad && UNIDADES[idioma][escritas[t+1]?.texto]) Object.assign(e,{cantidad:{...e.cantidad,unidad:escritas[t+1].texto},largo:2}) })
-  const seguir=(i,t)=>i===dichas.length || t<escritas.length && (plana(dichas[i].palabra)===plana(escritas[t].texto) && seguir(i+1,t+1) ||
+  // Lejos de un número, o después de «un», que también es un artículo, «MIU» y «miu» son una palabra. «mIU», con esa mezcla, siempre es un símbolo.
+  const numero=t=>t>=0 && (/\d/.test(escritas[t].texto) || !/^(?:un[oa]?|one)$/i.test(escritas[t].texto) && deLetras([plana(escritas[t].texto)],idioma)!==undefined)
+  const suelta=p=>/^(?:\p{Lu}?\p{Ll}{0,2}|\p{Lu}{2,3}|\p{Ll}{3})$/u.test(sinBordes(p)) ? sinBordes(p).toLowerCase() : plana(p)
+  const misma=(p,t)=>plana(p)===plana(escritas[t].texto) || !numero(t-1) && suelta(p)===suelta(escritas[t].texto)
+  // «$5 °» se puede decir «cinco dólares grados»: el signo que sigue a una cantidad, por su nombre.
+  const signo=(i,t)=>/\d/.test(escritas[t-1]?.texto) ? ({'°':['grados','degrees'],'%':UNIDADES[idioma]['%']}[escritas[t].texto]??[]).map(lista).filter(d=>d.every((q,j)=>plana(dichas[i+j]?.palabra??'')===plana(q))) : []
+  const seguir=(i,t)=>i===dichas.length || t<escritas.length && (misma(dichas[i].palabra,t) && seguir(i+1,t+1) ||
+    signo(i,t).some(d=>seguir(i+d.length,t+1)) ||
     i>0 && !/[\p{L}\p{N}%°$€]/u.test(escritas[t].texto) && seguir(i,t+1) ||
-    [[escritas[t].cantidad,escritas[t].largo],[escritas[t].cantidad && {valor:escritas[t].cantidad.valor},1]].some(([c,largo])=>{
+    [[escritas[t].cantidad,escritas[t].largo],[escritas[t].cantidad && {...escritas[t].cantidad,unidad:undefined},1]].some(([c,largo])=>{
       for (let k=i+1;c && k<=dichas.length && (k===i+1 || !dichas[k-2].corte);k++)
         if (esCantidad(dichas.slice(i,k).map(d=>d.palabra),c,idioma) && seguir(k,t+largo)) return true
       return false
@@ -125,20 +142,31 @@ function enTitulo(dichas,piezas,idioma) {
 // El generador. Una cantidad al azar, cómo se escribe y cómo se dice.
 function mundo(azar,idioma) {
   const uno=l=>l[azar(l.length)], unidades=Object.keys(UNIDADES[idioma])
-  const cantidad=()=>{
-    const decimales=uno([0,0,0,0,1,2]), n=azar(uno([10,30,100,1000,10000,1e6]))*uno([1,1,1,1000])+(decimales ? (azar(10**decimales-1)+1)/10**decimales : 0)
-    return {valor:redondo(azar(8) ? n : -n)||2,decimales,unidad:azar(4) ? uno(unidades) : undefined}
+  // Un símbolo inventado, de una a tres letras, y el mismo con otras mayúsculas.
+  const mayusculas=u=>[...u].map(l=>azar(2) ? l.toUpperCase() : l.toLowerCase()).join('')
+  const inventar=()=>{
+    const u=mayusculas(Array.from({length:azar(3)+1},()=>uno('abcdefghijklmnopqrstuvwxyz')).join(''))
+    return PALABRAS.has(u.toLowerCase()) || unidades.some(o=>baja(o)===u.toLowerCase()) ? inventar() : u
   }
-  const enCifras=({valor,decimales})=>azar(3) ? cifra(valor,decimales,idioma) : String(valor).replace('.',idioma==='es' ? ',' : '.')
+  const cantidad=()=>{
+    const unidad=azar(4) ? azar(4) ? uno(unidades) : inventar() : undefined
+    // De 16 a 18 cifras, la mitad casi redondo.
+    if (!azar(8)) return {digitos:String(azar(9)+1)+(azar(2) ? '0'.repeat(15+azar(3)) : Array.from({length:15+azar(3)},()=>azar(10)).join('')).slice(1)+azar(10),unidad}
+    const decimales=uno([0,0,0,0,1,2]), n=azar(uno([10,30,100,1000,10000,1e6]))*uno([1,1,1,1000])+(decimales ? (azar(10**decimales-1)+1)/10**decimales : 0)
+    return {valor:redondo(azar(8) ? n : -n)||2,decimales,unidad}
+  }
+  const enCifras=({valor,decimales,digitos})=>digitos ? azar(2) ? digitos : agrupar(digitos,idioma) : azar(3) ? cifra(valor,decimales,idioma) : String(valor).replace('.',idioma==='es' ? ',' : '.')
   const escribir=c=>'$€'.includes(c.unidad??' ') ? c.unidad+enCifras(c) : enCifras(c)+(c.unidad ? (c.unidad==='%' && azar(2) ? '' : ' ')+c.unidad : '')
-  const decir=c=>{
-    if (!azar(3)) return escribir(c)
-    const [entera,parte]=String(Math.abs(c.valor)).split('.')
+  // Con tal cual, algo que el motor tiene que reconocer.
+  const decir=(c,talCual)=>{
+    const inventada=c.unidad && !UNIDADES[idioma][c.unidad]
+    if (!azar(3) || talCual && c.digitos) return inventada && azar(2) ? enCifras(c)+c.unidad : escribir(c)
+    const [entera,parte]=String(Math.abs(c.valor??Number(c.digitos))).split('.')
     const n=(c.valor<0 ? {es:'menos ',en:'minus '}[idioma] : '')+enPalabras(Number(entera),idioma)+(parte ? {es:' coma ',en:' point '}[idioma]+[...parte].map(d=>CHICOS[idioma][d]).join(' ') : '')
-    const u=c.unidad && uno(UNIDADES[idioma][c.unidad].filter(d=>/\p{L}/u.test(d)))
+    const u=c.unidad && uno((UNIDADES[idioma][c.unidad]??[c.unidad]).filter(d=>/\p{L}/u.test(d)))
     return n+(u ? (/ll(?:ón|ones|ion)$/.test(n) ? {es:' de ',en:' of '}[idioma] : ' ')+u : '')
   }
-  const cruzar=c=>uno([{...c,valor:uno([c.valor*1000,c.valor*10,c.valor+1,-c.valor,Math.trunc(c.valor/10)||7]),decimales:c.decimales},{...c,unidad:uno(unidades)},{...cantidad(),unidad:c.unidad}])
+  const cruzar=c=>uno([c.unidad ? {...c,unidad:mayusculas(c.unidad)} : cantidad(),c.digitos ? {...c,digitos:c.digitos.slice(0,-1)+azar(10)} : {...c,valor:uno([c.valor*1000,c.valor*10,c.valor+1,-c.valor,Math.trunc(c.valor/10)||7]),decimales:c.decimales},{...c,unidad:uno(unidades)},{...cantidad(),unidad:c.unidad}])
   const suelta=()=>uno([NEUTRAS[idioma],NEUTRAS[idioma],RUIDO[idioma],SIGNOS,CHICOS[idioma],DECENAS[idioma],[...unidades,...Object.values(UNIDADES[idioma]).flat()]].map(uno))
   // Un cambio cualquiera en lo que se dice.
   function romper(p) {
@@ -147,7 +175,7 @@ function mundo(azar,idioma) {
     const con=r=>uno([...p.keys()].filter(k=>r.test(p[k].normalize('NFD')))) ?? i
     const cambio=uno([()=>otra.splice(i,0,uno(SIGNOS)),()=>{otra[i]=uno(['-','−','¿','+'])+p[i]},()=>{otra[i]=p[i].toUpperCase()},()=>{otra[i]=p[i].toLowerCase()},
       ()=>{otra[i]=[...p[i]].map(c=>azar(2) ? c.toUpperCase() : c.toLowerCase()).join('')},()=>otra.splice(i,1),()=>otra.splice(i,0,...lista(suelta())),()=>otra.splice(i,1,...lista(suelta())),
-      ()=>otra.splice(i,2,...p.slice(i,i+2).reverse()),()=>otra.splice(i,2,p.slice(i,i+2).join('-')),()=>{const k=con(/\p{M}/u); otra[k]=p[k].normalize('NFD').replace(/\p{M}/gu,'')},()=>{otra[con(/^[^\p{L}\p{N}]+$/u)]=uno(SIGNOS)},()=>otra.splice(i,0,p[i]),()=>{otra[i]=p[i]+uno(['.',',','%','º','!',':'])}])
+      ()=>otra.splice(i,2,...p.slice(i,i+2).reverse()),()=>otra.splice(i,2,p.slice(i,i+2).join('-')),()=>{const k=con(/\p{M}/u); otra[k]=p[k].normalize('NFD').replace(/\p{M}/gu,'')},()=>{otra[con(/^[^\p{L}\p{N}]+$/u)]=uno(SIGNOS)},()=>otra.splice(i,0,p[i]),()=>{otra[i]=p[i]+uno(['.',',','%','º','!',':'])},()=>{const k=con(/^\p{L}{1,3}$/u); otra[k]=mayusculas(p[k])}])
     cambio()
     return otra.length ? otra : p
   }
@@ -160,16 +188,18 @@ function textos(clase,cuantos,semilla,idioma) {
     const piezas=clase==='dato' ? [{cantidad:cantidad()}] : Array.from({length:azar(4)+1},()=>azar(2) ? {cantidad:cantidad()} : {texto:uno([neutra,neutra,neutra,suelta,()=>uno(SIGNOS)])()})
     for (const z of piezas) z.texto??=escribir(z.cantidad)
     if (clase==='titulo' && !azar(6)) for (const z of piezas) if (!z.cantidad) z.texto=z.texto.toUpperCase()
-    const bien=z=>z.cantidad ? decir(z.cantidad) : z.texto, tipo=azar(3), sana=!tipo
-    // Un tercio dice justo lo que se ve; otro, lo mismo con un solo cambio; el resto, cualquier cosa.
+    const tipo=azar(3), sana=!tipo, bien=z=>z.cantidad ? decir(z.cantidad,sana) : z.texto
+    const cruzada=tipo===1 && azar(2) ? uno(piezas.filter(z=>z.cantidad)) : undefined, una=z=>z===cruzada ? decir(cruzar(z.cantidad)) : bien(z)
+    // Un tercio dice justo lo que se ve; otro, lo mismo con un solo cambio, en
+    // una palabra o en una cantidad; el resto, cualquier cosa.
     let dichas
-    if (tipo<2) dichas=clase==='dato' ? [neutra(),neutra(),bien(piezas[0]),neutra()] : piezas.map(bien)
+    if (tipo<2) dichas=clase==='dato' ? [neutra(),neutra(),una(piezas[0]),neutra()] : piezas.map(una)
     else {
       dichas=clase==='titulo' && azar(3) ? piezas.map(bien) : []
       for (let i=azar(4)+1;i--;) dichas.splice(azar(dichas.length+1),0,uno([()=>bien(uno(piezas)),()=>{const c=uno(piezas).cantidad; return c ? decir(cruzar(c)) : suelta()},neutra,suelta])())
     }
     let palabras=dichas.join(' ').split(' ')
-    for (let i=tipo<2 ? tipo : azar(3);i--;) palabras=romper(palabras)
+    for (let i=cruzada ? 0 : tipo<2 ? tipo : azar(3);i--;) palabras=romper(palabras)
     // Cuándo se dice cada una, con pausas, cambios de toma y entradas de varias palabras.
     let t=azar(4)*PASO, toma=0
     const entradas=[]
@@ -189,7 +219,7 @@ function textos(clase,cuantos,semilla,idioma) {
 class Lista extends Error { constructor(linea) { super(); this.linea=linea } }
 const base=leer(), modulos=Object.fromEntries([['dato','dato'],['titulo','imagen']].map(([clase,anim])=>[clase,
   {...MODULOS[anim],componer:{vertical({linea}) { throw new Lista(linea) }}}]))
-async function subtitular(casos,idioma) {
+async function subtitular(casos,idioma,dura) {
   const palabras={}
   const escenas=casos.map(({clase,piezas,entradas,en},i)=>{
     const voz=[], tomas=Map.groupBy(entradas,p=>p.toma)
@@ -201,40 +231,52 @@ async function subtitular(casos,idioma) {
     // Hasta un cuadro entero, para que cada escena empiece justo en uno.
     const {ultima}=voz.at(-1), entera=Math.max(Math.ceil(ultima/PASO)+1,Math.ceil((en??0)*48000/PASO)+2)*PASO
     voz.at(-1).pausa=entera-ultima
-    const [{cantidad}]=piezas, {valor,decimales,unidad}=cantidad??{}
+    const [{cantidad,texto}]=piezas, {valor,decimales,unidad,digitos}=cantidad??{}
     return {id:'e'+i,anim:clase,voz:voz.map(({toma,pausa})=>({toma,pausa})),parametros:clase==='titulo' ? {imagen:'foto',titulo:piezas.map(z=>z.texto).join(' ')} :
-      {imagen:'foto',etiqueta:'x',valor,decimales,...(unidad && {[/^[$€]$/.test(unidad) ? 'prefijo' : 'sufijo']:/^[$€%]$/.test(unidad) ? unidad : ' '+unidad}),...(en!==undefined && {en})}}
+      {imagen:'foto',etiqueta:'x',...(digitos ? {valor:texto} : {valor,decimales}),...(unidad && !digitos && {[/^[$€]$/.test(unidad) ? 'prefijo' : 'sufijo']:/^[$€%]$/.test(unidad) ? unidad : ' '+unidad}),...(en!==undefined && {en})}}
   })
-  const error=await compilar({...base,idioma,total:0,escenas,palabras},{salida:salidaDe('vertical',base),modulos}).catch(e=>e)
+  const error=await compilar({...base,idioma,...(dura && {estilo:{titulo:{dura}}}),total:0,escenas,palabras},{salida:salidaDe('vertical',base),modulos}).catch(e=>e)
   if (error instanceof Lista) return error.linea
   throw error
 }
 
 for (const clase of ['dato','titulo']) test(clase+': en miles de textos al azar ninguna palabra dicha se pierde',async()=>{
   let podia=0, callo=0
-  for (const [k,idioma] of ['es','en'].entries()) {
-    const casos=textos(clase,2000,101+k,idioma), linea=await subtitular(casos,idioma)
+  // Lo que dura el título vale para todo el guion: uno de cada diez con la de fábrica, uno con «escena».
+  const azar=sortear(7)
+  for (let k=0;k<20;k++) {
+    const idioma=['es','en'][k%2], dura=k<2 ? undefined : k<4 ? 'escena' : 0.5+azar(46)/10, tope=dura==='escena' ? Infinity : dura??2
+    const casos=textos(clase,200,101+k,idioma), linea=await subtitular(casos,idioma,dura)
     casos.forEach(({piezas,entradas,sana,en=0},i)=>{
-      const e=linea.escenas[i], quedan=new Set(entradas), contexto=()=>JSON.stringify([idioma,piezas.map(z=>z.texto).join(' '),entradas.map(p=>quedan.has(p) ? '['+p.palabra+']' : p.palabra).join(' | ')])
+      const e=linea.escenas[i], cuadro=t=>e.inicio+Math.round(t/PASO), quedan=new Set(entradas), contexto=()=>JSON.stringify([idioma,dura,piezas.map(z=>z.texto).join(' '),entradas.map(p=>quedan.has(p) ? '['+p.palabra+']' : p.palabra).join(' | ')])
+      assert.deepEqual([e.inicio,e.base],i ? [linea.escenas[i-1].fin,e.inicio*PASO] : [0,0])
       // Cada subtítulo tiene, enteras y en orden, las palabras que se dicen mientras dura.
       for (const s of e.subtitulos) {
         const suyas=entradas.filter(p=>p.inicio>=s.muestra-e.base && p.inicio<s.muestra-e.base+s.largo)
         assert.equal(suyas.map(p=>p.palabra).join(' '),s.texto,contexto())
+        // Y se ve en los cuadros en que se dicen, sin salir de su escena.
+        assert.ok(suyas.every(p=>s.inicio<=cuadro(p.inicio) && s.fin>=cuadro(p.fin)) && s.inicio>=e.inicio && s.fin<=e.fin,'fuera de cuadro '+contexto())
         for (const p of suyas) quedan.delete(p)
       }
       // Las demás tienen que estar escritas en la pantalla cuando se dicen.
-      const cuadro=p=>e.inicio+Math.round(p.inicio/PASO)
       const tramos=[]
       entradas.forEach((p,n)=>{ if (quedan.has(p)) (quedan.has(entradas[n-1]) ? tramos.at(-1) : (tramos.push([]),tramos.at(-1))).push(n) })
+      const hasta=e.tiempos?.titulo??e.fin
+      if (clase==='titulo') assert.ok(hasta<=e.inicio+Math.round(tope*FPS),contexto())
+      // Del título, al menos la mitad de cada palabra, en cuadros.
+      const aTiempo=p=>{
+        const a=cuadro(p.inicio), b=cuadro(p.fin)
+        return clase==='titulo' ? a<hasta && Math.min(b,hasta)-a>=(b-a)/2 : a>=e.inicio+en*FPS
+      }
       for (const tramo of tramos) {
         const dichas=tramo.flatMap(n=>lista(entradas[n].palabra).map((palabra,j,todas)=>({palabra,
           corte:j===todas.length-1 && entradas[n+1] && (entradas[n+1].toma!==entradas[n].toma || entradas[n+1].inicio-entradas[n].fin>=PAUSA)})))
-        assert.ok(tramo.every(n=>clase==='titulo' ? cuadro(entradas[n])<=e.tiempos.titulo : cuadro(entradas[n])>=e.inicio+en*FPS),'fuera de tiempo '+contexto())
+        assert.ok(tramo.every(n=>aTiempo(entradas[n])),'fuera de tiempo '+contexto())
         assert.ok(clase==='titulo' ? enTitulo(dichas,piezas,idioma) :
           soloCantidad(dichas,piezas[0].cantidad,idioma),contexto())
       }
-      // Dicho tal cual y, si es el título, antes de los 2 s que dura.
-      if (sana && !en && (clase==='dato' || entradas.at(-1).inicio<96000)) { podia++; callo+=tramos.length>0 }
+      // Dicho tal cual y, si es el título, antes de que se vaya.
+      if (sana && !en && (clase==='dato' || dura!=='escena' && entradas.at(-1).fin<=tope*48000)) { podia++; callo+=tramos.length>0 }
     })
   }
   // No callar nunca también pasaría lo de arriba.

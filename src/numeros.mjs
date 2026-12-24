@@ -22,20 +22,23 @@ const COMA = {es:['coma','punto'],en:['point']}, MENOS = {es:['menos'],en:['minu
 const sinTildes = texto=>texto.normalize('NFD').replace(/n\u0303/gi,m=>m.normalize('NFC')).replace(/\p{M}+/gu,'')
 
 // Símbolos que dicen lo mismo con cualquier mayúscula. Los demás pueden ser otra
-// unidad, como mW y MW o Mb y MB. De los que tienen vocales, solo los de la lista.
-const SIN_OTRA = new Set(lista('km kg cm °c °f w kw gw tw kwh gwh twh hz khz ghz v kv j kj n kn l cl dl ft lb lbs mph rpm us$ x p dr mr mrs sr tv vs'))
-const CON_VOCAL = /^(?:a|ma|cal|[mp](?:ah|va|pa|ev|iu|da|au|eq|rad|rem|bar|cal|gal|mol|ohm|osm|kat|ton|bit|byte|baud|watt|volt|gram|liter)s?|[kmgtp]ib(?:ps)?)$/
+// unidad, como mW y MW o Pa y PA.
+const SIN_OTRA = new Set(lista('km kg cm °c °f w kw gw tw kwh gwh twh hz khz ghz v kv j kj n kn l cl dl ft lb lbs mph rpm min us$ x p dr mr mrs sr tv vs'))
+// Después de un número, todo lo que tenga hasta tres letras puede ser una unidad, menos esto.
+const COMUNES_CORTAS = new Set(lista('y o de del al el la los las un uno una dos mil en con por sin que se es dia mes año vez of to in on at by or and the for per one two six ten day'))
+// Las de más de tres letras que con otra mayúscula son otra unidad, como mbar y Mbar.
+const CON_VOCAL = /^(?:[mp](?:rad|rem|bar|cal|gal|mol|ohm|osm|kat|ton|bit|byte|baud|watt|volt|gram|liter)s?|[kmgtp]ibps)$/
 // Mezcla mayúsculas de otra forma que «Naves» o «NAVES», como mIU o MDa.
 const mezclada = palabra=>/\p{Ll}/u.test(palabra) && /\p{Lu}/u.test(palabra) && !/^\p{Lu}\p{Ll}+$/u.test(palabra)
 const esSimbolo = (palabra,exacta)=>palabra.replace(/^[^\p{L}\d]*\d[\d.,]*/u,'').split(/[/·]/).some((parte,i)=>{
-  const tal = parte.replace(/[²³23]$/,''), u = tal.toLowerCase()
+  const tal = parte.replace(/[²³23]$/,''), u = tal.toLowerCase(), corta = u.match(/\p{L}/gu)?.length<=3
   // En «km/h» y «m/s» la hora y el segundo no se confunden.
   if (!/[a-z]/.test(u) || SIN_OTRA.has(u) || i && /^[hs]$/.test(u)) return false
-  return exacta && mezclada(tal) || !/[aeiouy]/.test(u) || CON_VOCAL.test(u)
+  return !/[aeiouy]/.test(u) || CON_VOCAL.test(u) || (exacta || corta) && mezclada(tal) || exacta && corta && !COMUNES_CORTAS.has(u)
 })
 // Lo que se ve de un texto, sin los signos de los bordes. Los de adentro quedan. En los
-// símbolos la mayúscula cuenta y en las palabras no; con exacta, tampoco se perdona una
-// mezcla rara, porque la palabra que sigue a un número puede ser una unidad.
+// símbolos la mayúscula cuenta y en las palabras no; exacta es para la que sigue a un
+// número, que puede ser una unidad.
 export const vista = (texto,exacta=true)=>sinTildes(texto).trim().replace(/^[¿¡"'“”‘’«([]+|[.,;:!?…"'“”’»)\]]+$/gu,'').split(' ').map(p=>{
   const escrita = p.replace(/º(?=[cf]$)/i,'°'), baja = escrita.toLowerCase()
   return esSimbolo(escrita,exacta || /\d/.test(p)) ? escrita : baja
@@ -81,17 +84,20 @@ function correr(numero,ceros) {
   const [parte,decimales=''] = numero.split('.'), cifras = parte.padStart(1-ceros,'0')+decimales.padEnd(ceros,'0'), corte = parte.padStart(1-ceros,'0').length+ceros
   return (cifras.slice(0,corte).replace(/^0+(?=\d)/,'')+'.'+cifras.slice(corte)).replace(/\.?0*$/,m=>m.startsWith('.') ? '' : m).replace(/(\.\d*?)0+$/,'$1')
 }
+// Con más de 15 cifras un Number redondea: solo vale escrito en cifras.
+const esEnorme = numero=>numero.replace('.','').length>15
 // Cada forma del número solo, si está en cifras y si termina en un múltiplo que pide «de».
 function solos(numero,negativo,idiomas,idioma) {
+  const enorme = esEnorme(numero)
   const formas = idiomas.flatMap(id=>{
     const justos = sinRepetir([numero,correr(numero,0)])
-    const partidos = MULTIPLOS[id].flatMap(([ceros,uno,varios])=>{
+    const partidos = enorme ? [] : MULTIPLOS[id].flatMap(([ceros,uno,varios])=>{
       const cuantos = correr(numero,-ceros), [parte,decimales=''] = cuantos.split('.')
       if (decimales.length>3 || Number(cuantos)<0.1 || parte.length>(uno==='millon' ? 6 : 3)) return []
       const nombre = cuantos==='1' ? uno : varios
       return [...enCifras(cuantos,idioma).map(n=>[n+' '+nombre,true]),...(cuantos==='1' ? [] : enPalabras(cuantos,id).map(n=>[n+' '+nombre,false]))]
     })
-    return [...justos.flatMap(n=>[...enCifras(n,idioma).map(t=>[t,true]),...enPalabras(n,id).map(t=>[t,false])]),...partidos]
+    return [...justos.flatMap(n=>[...enCifras(n,idioma).map(t=>[t,true]),...(enorme ? [] : enPalabras(n,id)).map(t=>[t,false])]),...partidos]
       .flatMap(([t,cifra])=>!negativo ? [[t,cifra]] : [...MENOS[id].map(m=>[m+' '+t,false]),...(cifra ? [['-'+t,true],['−'+t,true]] : [])])
   })
   return formas.map(([texto,cifra])=>({texto,cifra,grande:/llon(?:es)?$|llion$/.test(texto)}))
@@ -130,7 +136,7 @@ function decibles({valor,decimales=0,prefijo='',sufijo=''},idioma) {
   }
   // « millones» al lado del número es parte del número.
   const por = MULTIPLOS.es.concat(MULTIPLOS.en).flatMap(([ceros,...nombres])=>nombres.map(n=>[ceros,n])).sort((a,b)=>b[1].length-a[1].length)
-    .find(([,n])=>(despues+' ').startsWith(n+' '))
+    .find(([ceros,n])=>(despues+' ').startsWith(n+' ') && !esEnorme(correr(numero,ceros)))
   if (por) [numero,despues] = [correr(numero,por[0]),despues.slice(por[1].length).trim().replace(/^(?:de|of) /,'')]
   let formas = solos(numero,negativo,idiomas,idioma)
   const solas = new Set(por ? [] : formas.map(f=>f.texto))
@@ -153,6 +159,12 @@ const COMUNES = new Set(['un','una','uno','a','one'])
 const DE_DOS_IDIOMAS = new Set(['once','ten'])
 const GUION = /[-‐‑‒–—―−]/, CON_CIFRAS = /^[^\p{L}\p{N}]*\p{N}/u
 const nombra = (palabra,idiomas)=>palabra.split(GUION).some(p=>idiomas.some(id=>NUMEROS[id].has(p)))
+// Si es un número, en cifras o en palabras: lo que sigue puede ser su unidad. «Un» no
+// alcanza, porque también es un artículo.
+export const esNumero = (palabra,idioma)=>{
+  const p = vista(palabra).toLowerCase()
+  return CON_CIFRAS.test(p) || !COMUNES.has(p) && nombra(p,idioma ? [idioma] : ['es','en'])
+}
 
 // Lo que va pegado a un número y lo cambia: «cinco y medio», «dos tercios», «cinco a
 // siete», «cuarenta y pico», «dos metros por segundo» o «dos metros cuadrados».

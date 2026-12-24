@@ -1,7 +1,7 @@
 // Qué dice la voz mientras un texto está en pantalla: cuándo se va el título y qué
 // palabras no van en los subtítulos porque ya se ven en grande.
 import { PAUSA } from './subtitulos.mjs'
-import { iguales, menciones, vista } from './numeros.mjs'
+import { esNumero, iguales, menciones, vista } from './numeros.mjs'
 
 const TASA = 48000
 // El título dura hasta 2 s. Con menos de 1 s no se llega a leer.
@@ -25,15 +25,25 @@ const pausas = palabras=>i=>palabras[i+1]!==undefined && palabras[i+1].de!==pala
 // «veinte minutos».
 function dentro(titulo,entradas,idioma) {
   const palabras = sueltas(entradas), textos = palabras.map(p=>p.palabra), propias = titulo.split(/\s+/).filter(Boolean), corta = pausas(palabras)
-  const cifra = t=>/\d/.test(propias[t]??''), formas = propias.map((p,t)=>cifra(t) ? [2,1].map(n=>[n,iguales(textos,{valor:propias.slice(t,t+n).join(' ')},idioma,corta)]) : [])
-  const seguir = (i,t,hasta)=>i===hasta || i<hasta && t<propias.length &&
-    (misma(textos[i],propias[t],cifra(t-1)) && seguir(i+1,t+1,hasta) || formas[t].some(([n,f])=>f.desde(i).some(k=>seguir(i+k,t+n,hasta))))
-  return n=>propias.some((_,t)=>seguir(0,t,palabras.filter(p=>p.de<n).length))
+  const exacta = propias.map((_,t)=>t>0 && esNumero(propias[t-1],idioma)), formas = propias.map((p,t)=>/\d/.test(p) ? [2,1].map(n=>[n,iguales(textos,{valor:propias.slice(t,t+n).join(' ')},idioma,corta)]) : [])
+  return n=>{
+    // Cada par se prueba una sola vez: con números repetidos, los caminos se multiplican.
+    const hasta = palabras.filter(p=>p.de<n).length, probados = new Set()
+    const seguir = (i,t)=>{
+      const par = i+' '+t
+      if (i===hasta) return true
+      if (i>hasta || t>=propias.length || probados.has(par)) return false
+      probados.add(par)
+      return misma(textos[i],propias[t],exacta[t]) && seguir(i+1,t+1) || formas[t].some(([n,f])=>f.desde(i).some(k=>seguir(i+k,t+n)))
+    }
+    return propias.some((_,t)=>seguir(0,t))
+  }
 }
 
 // El título se va cuando empieza la frase que sigue o, si no llega ninguna a los 2 s, antes
-// de la primera palabra que él no contiene. Lo dicho hasta ahí no se subtitula. Si él no lo
-// dice todo, los subtítulos salen igual, a la vez que él, y se avisa.
+// de la primera palabra que él no contiene. Lo dicho hasta ahí no se subtitula: de cada
+// palabra, al menos la mitad se dice con él en pantalla. Si él no lo dice todo, los
+// subtítulos salen igual, a la vez que él, y se avisa.
 export function guiarTitulo({parametros:{titulo},palabras,bloques,estilo,limite,instante,idioma}) {
   if (!titulo) return
   const dura = estilo?.titulo?.dura??TITULO.dura, hay = bloques?.length || palabras.length
@@ -48,12 +58,14 @@ export function guiarTitulo({parametros:{titulo},palabras,bloques,estilo,limite,
   const comienzo = n=>palabras[n]?.inicio??Infinity
   const corta = n=>!n || n===palabras.length || FIN_DE_FRASE.test(palabras[n-1].palabra) ||
     palabras[n-1].toma!==palabras[n].toma || comienzo(n)-palabras[n-1].fin>=PAUSA
-  const lugares = Array.from({length:palabras.length+1},(_,n)=>n).filter(n=>comienzo(n)>=minimo && (!n || palabras[n-1].inicio<tope))
+  const lugares = Array.from({length:palabras.length+1},(_,n)=>n).filter(n=>comienzo(n)>=minimo)
   const enTiempo = lugares.filter(n=>comienzo(n)<=tope), frases = lugares.filter(n=>corta(n) && (!n || palabras[n-1].fin<=tope))
-  const seVe = dentro(titulo,palabras,idioma)
-  const n = frases.find(seVe) ?? enTiempo.findLast(seVe) ?? frases[0] ?? enTiempo.at(-1) ?? palabras.filter(p=>p.inicio<tope).length
-  const dichas = palabras.slice(0,n), tiempos = {titulo:instante(Math.min(tope,comienzo(n)))}
-  return seVe(n) ? {tiempos,callar:dichas.map((_,i)=>i)} : {tiempos,avisos:[['VOZ_SIN_SUBTITULO',{dicho:decir(dichas)}]]}
+  const seVe = dentro(titulo,palabras,idioma), final = instante(tope)
+  const mitad = p=>instante(p.inicio)<final && 2*(Math.min(final,instante(p.fin))-instante(p.inicio))>=instante(p.fin)-instante(p.inicio)
+  const n = frases.find(seVe) ?? enTiempo.findLast(seVe) ?? frases[0] ?? enTiempo.at(-1) ?? palabras.filter(mitad).length
+  const dichas = palabras.slice(0,n), hasta = comienzo(n)<minimo ? final : instante(Math.min(tope,comienzo(n))), tiempos = {titulo:hasta}
+  if (!seVe(n)) return {tiempos,avisos:[['VOZ_SIN_SUBTITULO',{dicho:decir(dichas)}]]}
+  return {tiempos,callar:dichas.map((_,i)=>i),...(instante(comienzo(n))<hasta && {avisos:conviven})}
 }
 
 // Una cuenta más corta que esto no se ve.

@@ -34,7 +34,7 @@ For a still image, put a photo or drawing you own or have permission to use in `
 
 The whole image stays centered. A blurred copy fills any gaps. Aim for 1080 × 1920 or larger in vertical and 1920 × 1080 or larger in horizontal. The title is optional. Place it at the top (`arriba`, default), middle (`centro`) or bottom (`abajo`). `destacado` colors part of the title: write those words as they appear in it, in capitals or not.
 
-The title comes in with the scene and leaves before the first caption, after 2 s at most. If the sentence being said ends earlier, and at least 1 s has passed, it leaves there. What the voice says while the title is on screen gets no caption if the title has the same words in the same order; numbers can be said in words. Otherwise the title leaves before the first word it does not have. If it would be on screen for less than 1 s, it stays, the captions are shown at the same time, and `VOZ_SIN_SUBTITULO` lists the words. `estilo.titulo` changes how long it stays.
+The title comes in with the scene and leaves before the first caption, after 2 s at most. If the sentence being said ends earlier, and at least 1 s has passed, it leaves there. What the voice says while the title is on screen gets no caption if the title has the same words in the same order; numbers can be said in words, and a word counts if at least half of it is said before the title leaves. Otherwise the title leaves before the first word it does not have. If it would be on screen for less than 1 s, it stays, the captions are shown at the same time, and `VOZ_SIN_SUBTITULO` lists the words. `estilo.titulo` changes how long it stays.
 
 To fill the frame, crop the image with `"modo": "llena"`:
 

@@ -329,6 +329,36 @@ test('con dos cantidades en el título, cada una vale con su palabra',()=>{
   ]) assert.equal(sinVer(titulo,frase,idioma),quedan,titulo+' / '+frase)
 })
 
+test('un número de más de 15 cifras solo vale en cifras, y después de un número la mayúscula cuenta',()=>{
+  for (const [idioma,titulo,frase,quedan] of [
+    ['es','10000000000000001','diez mil billones','diez mil billones'],['es','10000000000000001','10.000.000.000.000.001',''],['es','10000000000000001 km','10000000000000001 kilómetros',''],
+    ['es','999 billones','novecientos noventa y nueve billones',''],['es','2 Pa','2 PA','2 PA'],['es','cinco Pa','cinco PA','cinco PA'],['es','2 Pa','2 Pa',''],
+    ['es','20 MIN','veinte minutos',''],['es','DOS DE CADA 3','dos de cada tres',''],['es','UN PEZ','un pez','']
+  ]) assert.equal(sinVer(titulo,frase,idioma),quedan,titulo+' / '+frase)
+  // Escrito como texto o con otro sufijo, igual.
+  assert.equal(guiar('son diez mil billones',{valor:'10000000000000001'},'es').callar.size,0)
+  assert.equal(guiar('son 2 PA',{valor:2,sufijo:' Pa'},'es').callar.size,0)
+})
+
+test('un título que repite el mismo número se busca rápido',()=>{
+  const antes=performance.now(), muchos=n=>Array(n).fill('1').join(' ')
+  assert.equal(sinVer(muchos(20),muchos(20),'es'),'')
+  assert.equal(sinVer(muchos(20),muchos(19)+' 2','es'),muchos(19)+' 2')
+  assert.ok(performance.now()-antes<2000,'tardó '+(performance.now()-antes)+' ms')
+})
+
+test('una palabra se calla con el título solo si se dice al menos la mitad con él en pantalla',()=>{
+  const decir=(dura,fin)=>{
+    const palabras=[['Hola',0.1,Math.min(0.9,dura-0.1)],['mundo',dura-0.01-(fin??0),dura+0.5]].map(([palabra,a,b])=>({palabra,inicio:Math.round(a*TASA),fin:Math.round(b*TASA),toma:'a'}))
+    const {callar,tiempos,avisos}=guiarTitulo({parametros:{titulo:'HOLA MUNDO'},palabras,limite:480000,estilo:{titulo:{dura}},instante:n=>Math.round(n*30/TASA),idioma:'es'})
+    return [callar,tiempos.titulo,avisos?.[0][0]]
+  }
+  // «mundo» empieza en el cuadro en que el título ya no está.
+  assert.deepEqual([decir(1),decir(0.5)],[[[0],30,undefined],[[0],15,undefined]])
+  // Con 14 de 29 cuadros no alcanza y conviven; con 15 de 30, sí.
+  assert.deepEqual([decir(1,0.457),decir(1,0.49)],[[[0],30,'TITULO_CON_SUBTITULOS'],[[0,1],30,undefined]])
+})
+
 test('en 5.000 títulos al azar con dos cantidades nunca se calla una que no esté',()=>{
   const azar=sortear(72), uno=lista=>lista[azar(lista.length)]
   const medidas={es:[['m','metros'],['kg','kilos'],['s','segundos'],['km','kilómetros'],['mW'],['MW'],['mIU'],['MIU']],en:[['m','meters'],['kg','kilograms'],['s','seconds'],['km','kilometers'],['mW'],['MW'],['mIU'],['MIU']]}
