@@ -8,7 +8,7 @@ import { createCanvas } from '@napi-rs/canvas'
 import { chequear } from '../src/index.mjs'
 import { dibujante } from '../src/lienzo.mjs'
 import { argumentos } from '../src/clip.mjs'
-import { crear,tramos } from '../src/fondo.mjs'
+import { ajuste,crear,tramos } from '../src/fondo.mjs'
 
 setPriority(10)
 const {salidas}=JSON.parse(readFileSync('ejemplos/demo/escenas.json'))
@@ -226,6 +226,18 @@ test('un plano corto y lento que empieza después del último cuadro se rechaza'
   const corto=inicio=>codigos(revisar({clip:'rampa',inicio,velocidad:0.1,modo:'llena'},48000*7/25))
   assert.deepEqual(await corto(1.97),['CLIP_CORTO'])
   assert.deepEqual(await corto(1.96),[])
+})
+
+test('CLIP_CORTO aconseja un inicio que pasa, aunque el último cuadro no caiga en centésimos',()=>{
+  // 60 cuadros a 30 fps: el último está en 1,966667 s.
+  const linea={formato:'horizontal',salida:'s',fps:30,clips:{c:{ancho:1920,alto:1080,duracion:2,ultimo:59/30}}}
+  const errores=inicio=>ajuste(linea,{id:'e',inicio:0,fin:30},[{clip:'c',modo:'llena',inicio,final:'congelar'}],()=>[])
+  const [e,...mas]=errores(1.97)
+  assert.deepEqual([e.codigo,mas.length],['CLIP_CORTO',0])
+  const [,aconseja]=e.mensaje.match(/último cuadro está en (\S+) s/)
+  assert.equal(aconseja,'1.96')
+  assert.match(e.ingles,/1\.96/)
+  assert.deepEqual(errores(Number(aconseja)),[])
 })
 
 test('en un clip con más de un segundo entre dos cuadros, reabrir da el mismo que leer de corrido',async t=>{

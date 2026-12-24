@@ -9,6 +9,7 @@ This will be the first published version: a GitHub release with the package atta
 With this version you can:
 
 - Write a short script (`escenas.json`) with text cards or your own photos and drawings.
+- Move a photo slowly while it is on screen: zoom in, zoom out or travel across it.
 - Use your own video clips as the background of a scene, cropped for each format, and cut between several shots in one scene.
 - Mark a cut with a short zoom punch on the incoming shot.
 - Record your voice, in one file or one file per take.
@@ -19,7 +20,6 @@ With this version you can:
 
 Not yet:
 
-- Images do not move.
 - The only transition is the zoom punch. There are no crossfades or wipes.
 - The sound of a video clip is not used.
 - Text has one look (one font and one set of colors) that you cannot change.
@@ -35,6 +35,7 @@ You need Node 22 or newer and FFmpeg with `libx264`; 9.1 is the tested version. 
 
 ### All changes
 
+- An image with `"modo": "llena"` can zoom in, zoom out or travel with `movimiento`, also as one of the `planos`. New codes `MOVIMIENTO_SIN_LLENA` and `MOVIMIENTO_EN_CLIP`.
 - Videos with large letters that come in quickly no longer fail with `IMAGEN_DETALLE`. The engine now encodes without x264's deblocking filter, which blurred those edges while they moved.
 
 - `"transicion": "golpe"` on a shot starts it slightly enlarged and settles it in 0.3 s: a hard cut with a short zoom punch.
