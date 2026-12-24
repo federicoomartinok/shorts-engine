@@ -44,6 +44,8 @@ A video with blind or doubtful parts is still approved. The engine warns with `O
 
 The RMS limits are **1.55 for Y and 3.60 for Cb and Cr**. When the candidate is downscaled, the chroma centers are set at half a sample on both axes (`in_h_chr_pos=128:in_v_chr_pos=128`). Without that adjustment, even with lossless x264 the maximum error on saturated edges reached 3.50 and 4.02 in Cb and Cr. The demo's encoding is left unchanged.
 
+The engine encodes with x264's deblocking filter off (`no-deblock=1`). With the filter on, the hard edges of large letters blurred while they came in: 8 of 90 text cards went over the Y limit, up to 1.90. Without it, none did and the worst was 0.97. A softer filter (`deblock=-3,-3`) reached 1.41.
+
 | Check in FFmpeg 9.1 | Y | Cb | Cr |
 |---|---:|---:|---:|
 | Faithful demo | 0.62 | 1.13 | 1.03 |
