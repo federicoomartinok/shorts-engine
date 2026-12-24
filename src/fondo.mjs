@@ -1,7 +1,7 @@
 // El fondo de una escena: una lista de planos, cada uno una foto o un tramo de
 // clip. El motor lo dibuja en cada cuadro, debajo de lo que pone el módulo.
 import { createCanvas, ImageData } from '@napi-rs/canvas'
-import { colores, FORMATOS } from './formatos.mjs'
+import { estiloDe, FORMATOS } from './formatos.mjs'
 import { diagnostico } from './errores.mjs'
 import { abrirImagen } from './imagenes.mjs'
 import { abrir } from './clip.mjs'
@@ -95,11 +95,11 @@ function entero({x,y,ancho,alto},{ancho:w,alto:h},llena) {
 }
 
 // La fuente en su lugar. Si no cubre el cuadro, detrás va ella misma desenfocada.
-export function cuadro(foto,{width:w,height:h},{x,y,ancho,alto,corte}) {
+export function cuadro(foto,{width:w,height:h},{x,y,ancho,alto,corte},color=estiloDe({}).colores.fondo) {
   const lienzo=createCanvas(w,h), ctx=lienzo.getContext('2d')
   const origen=corte ? [corte.x,corte.y,corte.w,corte.h] : [0,0,foto.width,foto.height]
   const [,,a,b]=origen
-  ctx.fillStyle=colores.fondo
+  ctx.fillStyle=color
   ctx.fillRect(0,0,w,h)
   if (Math.max(x,y)>0) {
     // Desenfocar a 1/8 con margen de cuatro radios fuera del cuadro.
@@ -167,7 +167,7 @@ export function ajuste(linea,e,planos,franjas) {
 // foto o lee el clip hasta ahí) y dibujar lo pone en el lienzo.
 export function crear(linea,e,planos,franjas) {
   const {ancho:w,alto:h}=FORMATOS[linea.formato]
-  const {lista}=tramos(planos,e)
+  const {lista}=tramos(planos,e), {fondo:color}=estiloDe(linea).colores
   const estados=lista.map(p=>{
     const fuente=fuenteDe(linea,p), lugar=encuadre(linea,fuente,p,franjas)
     return {p,fuente,lugar}
@@ -237,11 +237,11 @@ export function crear(linea,e,planos,franjas) {
       ctx.drawImage(s.movil,x,y,ancho,alto)
       ctx.restore()
     } else if (s.p.clip===undefined) {
-      if (s.foto) ctx.drawImage(s.cuadro??=cuadro(s.foto,ctx.canvas,s.lugar),0,0)
+      if (s.foto) ctx.drawImage(s.cuadro??=cuadro(s.foto,ctx.canvas,s.lugar,color),0,0)
     } else if (s.vista) {
       const {x,y,ancho,alto,ventana}=s.sitio
       if (ventana.w===w && ventana.h===h) ctx.drawImage(s.vista,0,0)
-      else ctx.drawImage(cuadro(s.vista,ctx.canvas,{x,y,ancho,alto}),0,0)
+      else ctx.drawImage(cuadro(s.vista,ctx.canvas,{x,y,ancho,alto},color),0,0)
     }
   }
 

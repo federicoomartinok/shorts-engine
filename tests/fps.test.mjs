@@ -10,11 +10,11 @@ import { componer } from '../src/componer.mjs'
 import { proceso } from '../src/proceso.mjs'
 import { inspeccionar, pistas, publicar, sincronia } from '../src/verificar.mjs'
 import { patron } from '../src/audio.mjs'
-import { preparar } from '../src/tarjeta.mjs'
+import { entrada } from '../src/rotulos.mjs'
 import { comparar, vecinos, TAM, DISTINTO } from '../src/firma.mjs'
 import { frases, desvioMaximo } from '../src/voz.mjs'
 import { FPS, porCuadro } from '../src/reloj.mjs'
-import { leer, salidaDe, solo, copia, trabajo } from './comun.mjs'
+import { dichas, leer, salidaDe, solo, copia, trabajo } from './comun.mjs'
 import { carpeta } from './carpetas.mjs'
 import { clip, renderizar } from './clips.mjs'
 
@@ -58,11 +58,11 @@ test('el mismo guion da los mismos tiempos en segundos a los cinco fps',async ()
   }
 })
 
-test('el rebote de entrada dura lo mismo a los cinco fps',()=>{
-  const curva=(fps,base=fps)=>preparar({duracion:2*fps},base)
+test('la entrada de un texto dura lo mismo a los cinco fps',()=>{
+  const curva=(fps,base=fps)=>entrada({inicio:0,duracion:2*fps},base,0)
   const hitos=(fps,base)=>{
     const c=curva(fps,base)
-    return [c.indexOf(Math.max(...c))/fps,c.findLastIndex(v=>v>1)/fps]
+    return [c.findIndex(v=>v<=c[0]/2)/fps,c.findLastIndex(v=>v>1)/fps]
   }
   const referencia=hitos(60)
   const igual=h=>h.every((s,i)=>Math.abs(s-referencia[i])<=1/24)
@@ -193,9 +193,10 @@ for(const [fps,inicio,medio,fin] of [[24,24,30,36],[60,60,75,90]]) {
     e.veredicto.en='@dos'
     d.palabras.despues=[{palabra:'un',inicio:0,fin:900},{palabra:'dos',inicio:12000,fin:24000}]
     const vista=async ()=>(await linea(d)).escenas[1].subtitulos.map(s=>[s.texto,s.inicio,s.fin])
-    assert.deepEqual(await vista(),fps===24 ? [['un dos',24,36]] : [['un',60,61],['dos',75,90]])
+    assert.deepEqual(dichas((await linea(d)).escenas[1]),fps===24 ? [['un dos',24,36]] : [['un',60,61],['dos',75,90]])
     e.subtitulos={palabras:2,enfasis:['dos']}
-    assert.deepEqual(await vista(),[['un dos',inicio,fin]])
+    // Entre la voz y el final hay menos de 0,8 s: el grupo queda hasta el final.
+    assert.deepEqual(await vista(),[['un dos',inicio,2*fps]])
     const l=await linea(d)
     assert.deepEqual(l.escenas[1].subtitulos[0].enfasis,[{palabra:1,inicio:medio,fin}])
     assert.equal(l.eventos[0].cuadro,medio)
@@ -224,7 +225,8 @@ test('el recorte llega hasta el último cuadro disponible en muestras',async ()=
   }
   // A 24 fps el video se acaba en 48000. A 60 llega a 48800.
   await assert.rejects(()=>recorte(24),/dos PALABRA_SIN_CUADRO/)
-  assert.deepEqual(await recorte(60),{texto:'dos',inicio:60,fin:61,muestra:48000,largo:800})
+  assert.deepEqual(await recorte(60),{texto:'dos',inicio:60,fin:61,muestra:48000,largo:800,
+    renglones:2,enfasis:[{palabra:0,inicio:60,fin:61}]})
 })
 
 // Los demás clips terminan en múltiplos de 4800 muestras: el último bloque de la

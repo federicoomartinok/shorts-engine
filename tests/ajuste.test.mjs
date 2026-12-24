@@ -28,11 +28,11 @@ test('el título horizontal comparte la tarjeta con todas las capas',async()=>{
     await chequear(datos,{palabras})
   }
   datos.salidas=datos.salidas.filter(s=>s.formato==='horizontal')
-  e.parametros.texto='Una casa azul '.repeat(5).slice(0,58)
+  e.parametros.texto='Una casa azul '.repeat(8).slice(0,97)
   await chequear(datos,{palabras})
-  e.parametros.texto='Una casa azul '.repeat(5).slice(0,59)
+  e.parametros.texto='Una casa azul '.repeat(8).slice(0,99)
   await assert.rejects(chequear(datos,{palabras}),err=>
-    err.errores.some(d=>d.salida==='horizontal' && d.entran===58))
+    err.errores.some(d=>d.salida==='horizontal' && d.entran===97))
 })
 
 test('un informe, un recorte por texto y salida',async()=>{
@@ -61,19 +61,23 @@ test('un informe, un recorte por texto y salida',async()=>{
   }
 })
 
-test('subtítulos automáticos indican qué bajar',async()=>{
+test('subtítulos automáticos que no entran se cortan en menos palabras',async()=>{
   const {datos,palabras}=proyecto()
   const e=datos.escenas[0]
   palabras.a=Array.from({length:12},(_,i)=>({palabra:'ejemplo',inicio:i*2000,fin:(i+1)*2000}))
   e.voz[0].frase=Array(12).fill('ejemplo').join(' ')
   e.subtitulos={palabras:12,renglones:1}
+  for (const l of await chequear(datos,{palabras})) {
+    const grupos=l.escenas[0].subtitulos.map(b=>b.texto.split(' ')).filter(g=>g[0]==='ejemplo')
+    assert.equal(grupos.flat().length,12)
+    assert.ok(grupos.length>1 && grupos.length<12,l.formato+': '+grupos.length)
+  }
+  // Una entrada de varias palabras no se puede cortar.
+  palabras.a=[{palabra:e.voz[0].frase,inicio:0,fin:24000}]
   await assert.rejects(chequear(datos,{palabras}),err=>{
-    assert.equal(err.errores.length,2)
-    for (const d of err.errores) assert.match(d.ingles,/Lower subtitulos.palabras/)
+    assert.deepEqual(err.errores.map(d=>d.codigo),['BLOQUE_NO_ENTRA','BLOQUE_NO_ENTRA'])
     return true
   })
-  e.subtitulos.palabras=1
-  await chequear(datos,{palabras})
 })
 
 test('solo un veredicto puntuable muestra el cero desde el comienzo',async()=>{
@@ -85,7 +89,7 @@ test('solo un veredicto puntuable muestra el cero desde el comienzo',async()=>{
       const {formato,zona,fuente,fps,escenas:[escena]}=linea
       const textos=tarjeta.componer[formato]({escena,parametros:escena.parametros,linea,fps},zona,recursos(fuente))
       const marcador=textos.find(t=>t.id==='marcador-0')
-      assert.equal(marcador?.renglones[0].texto,datos.total?'PUNTOS   0':undefined)
+      assert.equal(marcador?.renglones[0].texto,datos.total?'PUNTOS 0':undefined)
     }
   }
 })

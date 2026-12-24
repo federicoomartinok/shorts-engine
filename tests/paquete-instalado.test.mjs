@@ -18,7 +18,7 @@ test('paquete instalado desde otra carpeta',t=>{
   const run=(args,dir=cwd)=>execFileSync(process.execPath,args,{cwd:dir,windowsHide:true,encoding:'utf8'})
   const [pack]=JSON.parse(run([npm,'pack','--ignore-scripts','--json','--pack-destination',cwd],'.'))
   const archivos=['package.json','ERRORS.md','README.md','LICENSE','NOTICE','THIRD_PARTY_NOTICES.md','assets.json',
-    'assets/archivo/ArchivoSemiCondensed-Bold.ttf','assets/archivo/OFL.txt','scripts/reglas.mjs',
+    'assets/archivo/ArchivoSemiCondensed-Black.ttf','assets/archivo/OFL.txt','scripts/reglas.mjs',
     ...readdirSync('src').filter(n=>n.endsWith('.mjs') && n!=='demo.mjs').map(n=>'src/'+n)]
   assert.deepEqual(pack.files.map(f=>f.path).sort(),archivos.sort())
   run([npm,'install','--ignore-scripts','--no-audit','--no-fund','--prefer-offline','./'+pack.filename])
@@ -46,7 +46,7 @@ test('paquete instalado desde otra carpeta',t=>{
   assert.equal(hash(readFileSync(join(ruta,'salida.mp4'))),item.sha256['salida.mp4'])
   const linea=JSON.parse(readFileSync(join(ruta,'linea.json')))
   assert.equal(linea.versionMotor,motor.VERSION)
-  assert.equal(linea.fuente.ruta,'assets/archivo/ArchivoSemiCondensed-Bold.ttf')
+  assert.equal(linea.fuente.ruta,'assets/archivo/ArchivoSemiCondensed-Black.ttf')
   assert.ok(!JSON.stringify(linea).includes(JSON.stringify(cwd).slice(1,-1)))
 
   // El ejemplo (docs/your-own-project.md) y los comandos (README), con el paquete instalado.

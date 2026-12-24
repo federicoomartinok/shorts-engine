@@ -1,7 +1,7 @@
 import { conjunto, deAjuste, diagnostico, error, errorTexto } from './errores.mjs'
 import { createCanvas } from '@napi-rs/canvas'
 import { FORMATOS, MARCA, colores } from './formatos.mjs'
-import { recursos, caja, trozos, visible } from './texto.mjs'
+import { recursos, cajas, visible } from './texto.mjs'
 import { espiar, comparar, comprobarVisibles } from './espia.mjs'
 import { MODULOS } from './modulos.mjs'
 import { imagenDe } from './imagenes.mjs'
@@ -18,7 +18,19 @@ function fondoDe(l,e,modulo,textos,rec) {
 function disponer(l,e,rec,modulos) {
   const componer = modulos[e.anim]?.componer[l.formato]
   if (!componer) throw error('COMPOSICION_FALTA',{salida:l.salida,escena:e.id,modulo:e.anim,formato:l.formato})
-  return componer({parametros:e.parametros,escena:e,fps:l.fps,linea:l},l.zona,rec)
+  // Dónde queda la región protegida con esos textos, para que la esquiven.
+  const modulo = modulos[e.anim], planos = modulo.fondo?.(e.parametros,l.formato)
+  let region = modulo.region && ((f,textos)=>modulo.region(f,textos,{linea:l,escena:e,rec})), recorridos
+  if (!region && planos?.length) {
+    const {lista,ordenados} = tramos(planos,e)
+    if (ordenados && lista.some(p=>p.proteger)) {
+      recorridos = lista.map(({desde,hasta})=>({desde,hasta}))
+      region = (f,textos)=>crearFondo(l,e,planos,fondoDe(l,e,modulo,textos,rec).franjas).region(f)
+    }
+  }
+  // Un módulo que no elige letra usa la del video.
+  return componer({parametros:e.parametros,escena:e,fps:l.fps,linea:l,region,recorridos},l.zona,rec)
+    .map(t=>({...t,familia:t.familia??rec.familia}))
 }
 
 const pisa = (p,q)=>p.a<q.b && p.b>q.a && p.c<q.d && p.d>q.c
@@ -28,7 +40,7 @@ const pisa = (p,q)=>p.a<q.b && p.b>q.a && p.c<q.d && p.d>q.c
 // del tamaño mínimo.
 export async function comprobar(l,modulos=MODULOS,signal,originales) {
   const rec = recursos(l.fuente)
-  const {minimo} = FORMATOS[l.formato], {x0,y0,x1,y1} = l.zona
+  const {minimo,credito} = FORMATOS[l.formato], {x0,y0,x1,y1} = l.zona
   const lienzo = dibujante(l,modulos)
   const ajeno = (ctx,texto)=>{ throw error('TEXTO_POR_OTRO_CAMINO',{salida:l.salida,texto}) }
   // Primero que todas las escenas tengan composición.
@@ -84,9 +96,9 @@ export async function comprobar(l,modulos=MODULOS,signal,originales) {
       }
       for (const t of textos) {
         if (problemas.has(t) || !visible(t,f)) continue
-        const cajas=trozos(t,f,e).map(p=>caja(rec.medir(p.texto,t.size),p.x,p.y))
-        if (t.rect) cajas.push(t.rect)
-        if (cajas.some(p=>pisa(p,r))) problemas.set(t,errorTexto(l,e,t.id,f,'REGION_TAPADA',{movimiento:r.movimiento}).errores[0])
+        const propias=cajas(t,f,e,rec.medir,t.borde)
+        if (t.rect) propias.push(t.rect)
+        if (propias.some(p=>pisa(p,r))) problemas.set(t,errorTexto(l,e,t.id,f,'REGION_TAPADA',{movimiento:r.movimiento}).errores[0])
       }
     }
     return problemas.values()
@@ -98,7 +110,7 @@ export async function comprobar(l,modulos=MODULOS,signal,originales) {
     if (mal>=0) throw error('ID_DE_TEXTO',{salida:l.salida,escena:e.id,id:ids[mal]})
     const vistos = new Set()
     for (let f=desde;f<hasta;f++) {
-      const cajas = []
+      const puestas = []
       // De quién es cada caja, para decir con qué choca.
       const duenos = []
       if (declarados) declarados[f] = []
@@ -107,27 +119,31 @@ export async function comprobar(l,modulos=MODULOS,signal,originales) {
         const fallo = (...args)=>{ throw errorTexto(l,e,t.id,f,...args) }
         if (!vistos.has(t)) {
           vistos.add(t)
-          if (!(t.size>=minimo)) fallo('TEXTO_CHICO',{size:t.size,minimo})
+          // Solo el crédito tiene su propio mínimo.
+          const piso = t.id==='fuente' ? Math.min(minimo,credito) : minimo
+          if (!(t.size>=piso)) fallo('TEXTO_CHICO',{size:t.size,minimo:piso})
           if (!t.renglones.every(r=>rec.glifo(r.texto))) fallo('GLIFO_FALTA',
             {faltan:[...new Set(t.renglones.map(r=>r.texto).join(''))].filter(c=>!rec.glifo(c))})
           if (t.renglones.length>t.maximo)
             fallo('BLOQUE_NO_ENTRA',{lineas:t.renglones.length,maximo:t.maximo})
         }
-        const propias = trozos(t,f,e).map(p=>{
-          const medida = caja(rec.medir(p.texto,t.size),p.x,p.y)
-          declarados?.[f].push({id:t.id,texto:p.texto,caja:medida})
-          return medida
-        })
-        if (propias.some((p,k)=>propias.slice(0,k).some(q=>pisa(p,q)))) fallo('SOLAPE')
+        const letras = cajas(t,f,e,rec.medir)
+        const propias = t.borde ? cajas(t,f,e,rec.medir,t.borde) : letras
+        const declarar = (lista,trazo)=>declarados?.[f].push(...lista.map(caja=>({id:t.id,texto:caja.texto,trazo,caja})))
+        declarar(letras,false)
+        if (t.borde) declarar(propias,true)
+        // Los contornos de un texto se tocan entre sí y van debajo de sus letras. Para
+        // los demás textos y la zona cuentan enteros.
+        if (letras.some((p,k)=>letras.slice(0,k).some(q=>pisa(p,q)))) fallo('SOLAPE')
         // El fondo va debajo de sus renglones: se suma después de compararlos.
-        if (t.rect) propias.push({...t.rect})
-        for (const p of propias) {
+        const enteras = t.rect ? [...propias,t.rect] : propias
+        for (const p of enteras) {
           if (p.a<x0 || p.b>x1 || p.c<y0 || p.d>y1) fallo('TEXTO_DESBORDA')
-          const otra = cajas.findIndex(r=>pisa(p,r))
+          const otra = puestas.findIndex(r=>pisa(p,r))
           if (otra>=0) fallo('SOLAPE',{con:duenos[otra]})
         }
-        cajas.push(...propias)
-        duenos.push(...propias.map(()=>t.id))
+        puestas.push(...enteras)
+        duenos.push(...enteras.map(()=>t.id))
       }
     }
   }
