@@ -26,6 +26,10 @@ const CONTORNO = 0.075
 // Cuánto del color del texto lleva el crédito: apagado, para que no se note, pero que
 // se lea en un teléfono si uno lo busca. El contorno es el de los demás.
 const CREDITO = 0.83
+// Una palabra de una o dos letras, con sus signos: sola en un renglón de un título queda
+// colgada. Para juntarla con otra, la letra baja hasta esta parte del tamaño.
+const CORTA = /^[^\p{L}\p{N}]*\p{L}{1,2}[^\p{L}\p{N}]*$/u
+const JUNTAR = 0.8
 const grosor = size=>Math.min(16,Math.max(3,Math.round(size*CONTORNO)))
 
 // Entrada de un texto: sube unos píxeles y frena, sin pasarse.
@@ -72,12 +76,13 @@ function letras(linea,e,zona,rec) {
   // Un texto con su tamaño y sus renglones. Falta ubicarlo: la línea de base del
   // primero queda en 0.
   function texto(id,contenido,{nominal,minimo=piso,maximo=2,interlineado=1.06,alto=Infinity,color=colores.texto,
-    desde=e.inicio,hasta=e.fin,cx=x,w=ancho,dy,destacado,partirSiempre}={}) {
+    desde=e.inicio,hasta=e.fin,cx=x,w=ancho,dy,destacado,partirSiempre,juntar}={}) {
     // De alto, los renglones llevan además el contorno, un acento y un descendente.
     const medir={ancho:w-2*grosor(nominal),alto:alto-2*grosor(nominal)-Math.round(nominal*0.12),
       piso:minimo,maximo,interlineado,partirSiempre}
-    const {size,renglones,pasos}=(destacado && enPartes(contenido,destacado,{...medir,nominal})) ??
+    const partido=(destacado && enPartes(contenido,destacado,{...medir,nominal})) ??
       rec.ajustar(contenido,{...medir,nominal})
+    const {size,renglones,pasos}=juntar ? sinSueltas(contenido,partido,destacado,medir) : partido
     let y=0
     return {id,desde,hasta,size,maximo,familia:rec.familia,color,borde:grosor(size),contorno:colores.contorno,
       destacado:colores.resaltado,...(dy && {dy}),
@@ -93,6 +98,39 @@ function letras(linea,e,zona,rec) {
       if (lista.length>maximo || (lista.length*size*interlineado>alto && size>piso) || lista.some(r=>rec.anchoDe(r,size)>medir.ancho)) continue
       return {size,renglones:lista,pasos:rec.interlinear(lista,size,interlineado)}
     }
+  }
+  // Los mismos renglones o menos, sin una palabra corta sola si se puede evitar. Antes de
+  // achicar prueba todos los repartos, y prefiere no partir lo destacado.
+  function sinSueltas(contenido,partido,destacado,{ancho,alto,piso,interlineado}) {
+    const palabras=contenido.split(/\s+/).filter(Boolean)
+    const sueltas=lista=>lista.filter(r=>CORTA.test(r)).length
+    const antes=sueltas(partido.renglones)
+    if (!antes || palabras.length<2) return partido
+    const ocupa=(size,pasos)=>pasos.reduce((suma,paso)=>suma+paso,size*interlineado)
+    const tope=Math.max(alto,ocupa(partido.size,partido.pasos))
+    for (let size=partido.size;size>=Math.max(piso,partido.size*JUNTAR);size-=2) {
+      const repartos=(i,quedan)=>{
+        if (i===palabras.length) return [[]]
+        const lista=[]
+        for (let j=i+1;quedan && j<=palabras.length;j++) {
+          const r=palabras.slice(i,j).join(' ')
+          if (rec.anchoDe(r,size)>ancho) break
+          lista.push(...repartos(j,quedan-1).map(otros=>[r,...otros]))
+        }
+        return lista
+      }
+      // En cuántos renglones queda lo destacado.
+      const partes=lista=>{
+        let i=0
+        return lista.filter(r=>{ const desde=i; i+=r.split(' ').length; return destacado && desde<destacado.hasta && i>destacado.desde }).length
+      }
+      const [mejor]=repartos(0,partido.renglones.length).map(renglones=>({size,renglones,pasos:rec.interlinear(renglones,size,interlineado),
+        orden:[sueltas(renglones),partes(renglones),Math.max(...renglones.map(r=>rec.anchoDe(r,size)))]}))
+        .filter(q=>q.orden[0]<antes && ocupa(size,q.pasos)<=tope)
+        .sort((p,q)=>p.orden[0]-q.orden[0] || p.orden[1]-q.orden[1] || p.orden[2]-q.orden[2])
+      if (mejor) return mejor
+    }
+    return partido
   }
   // Pinta las palabras de una parte del texto con el color de resaltado.
   function resaltar(t,ventanas) {
@@ -332,7 +370,7 @@ export function parte(contenido,trozo) {
 // Va en tres renglones o menos; en más, solo si el módulo lo admite y no hay otra.
 export function titular(m,id,contenido,trozo,{maximo=3,...otros}) {
   const texto=m.mayusculas(contenido), destacado=parte(texto,trozo && m.mayusculas(trozo))
-  const armar=maximo=>m.texto(id,texto,{nominal:m.medida.titulo,maximo,interlineado:1,destacado,...otros})
+  const armar=maximo=>m.texto(id,texto,{nominal:m.medida.titulo,maximo,interlineado:1,destacado,juntar:true,...otros})
   let t=armar(3)
   if (t.renglones.length>3 && maximo>3) t=armar(maximo)
   m.entrar([t],t.desde)

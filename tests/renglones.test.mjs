@@ -1,8 +1,12 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { setPriority } from 'node:os'
+import { mkdtempSync,rmSync,writeFileSync } from 'node:fs'
+import { setPriority,tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { createCanvas } from '@napi-rs/canvas'
 import { compilar } from '../src/compilar.mjs'
+import { chequear } from '../src/index.mjs'
+import { MODULOS } from '../src/modulos.mjs'
 import { tarjeta } from '../src/tarjeta.mjs'
 import { formato, recursos } from '../src/texto.mjs'
 import { leer, salidaDe } from './comun.mjs'
@@ -54,4 +58,48 @@ test('renglones pisados de un mismo texto no compilan',async ()=>{
 test('donde la tinta entra, el interlineado es el de siempre',()=>{
   const {pasos}=recursos(leer().fuente).ajustar('pan pan',{ancho:300,nominal:176,piso:112,maximo:4})
   assert.deepEqual(pasos,[197])
+})
+
+const dir=mkdtempSync(join(tmpdir(),'renglones-'))
+test.after(()=>rmSync(dir,{recursive:true,force:true}))
+const imagenes={foto:join(dir,'foto.png')}
+writeFileSync(imagenes.foto,createCanvas(1080,1920).encodeSync('png'))
+const CAMPO={tarjeta:['texto','texto'],imagen:['titulo','titulo'],cierre:['pregunta','pregunta']}
+// El título de un módulo como queda en pantalla, y lo que lleva resaltado.
+async function titulo(formato,anim,contenido,destacado) {
+  const [campo,id]=CAMPO[anim]
+  const parametros={...(anim!=='tarjeta' && {imagen:'foto'}),[campo]:contenido,...(destacado && {destacado})}
+  const [l]=await chequear({version:1,fps:30,total:0,salidas:[{...leer().salidas.find(s=>s.formato===formato)}],
+    escenas:[{id:'e',anim,parametros,voz:[],ventana:96000}]},{palabras:{},imagenes})
+  const [e]=l.escenas
+  const t=MODULOS[anim].componer[formato]({escena:e,parametros:e.parametros,fps:30,linea:l},l.zona,recursos(l.fuente)).find(t=>t.id===id)
+  return {size:t.size,lista:t.renglones.map(r=>r.texto),
+    resaltado:t.renglones.flatMap(r=>(r.tramos??[]).filter(p=>p.desde!==undefined).map(p=>p.texto)).join(' ')}
+}
+
+test('un título no deja sola una palabra de una o dos letras',async()=>{
+  const cima=await titulo('vertical','cierre','¿Subirías a la cima?','la cima?')
+  assert.deepEqual(cima.lista,['¿SUBIRÍAS','A LA CIMA?'])
+  assert.equal(cima.resaltado,'LA CIMA?')
+  // Para juntarlas la letra baja, pero poco: sin la «a» los renglones ya entraban.
+  const sin=await titulo('vertical','cierre','¿Subirías la cima?','la cima?')
+  assert.ok(cima.size<sin.size && cima.size>=0.8*sin.size,cima.size+' contra '+sin.size)
+  for (const formato of ['vertical','horizontal']) for (const anim of Object.keys(CAMPO))
+    for (const [contenido,destacado] of [['El lago','lago'],['Volver a empezar','empezar'],['Una luz y una sombra','una sombra'],
+      ['Tres corazones a la vez','la vez'],['Would you go?','Would you'],['Would you go?']]) {
+      const {lista,resaltado}=await titulo(formato,anim,contenido,destacado), donde=[formato,anim,...lista].join(' / ')
+      assert.ok(!lista.some(r=>/^\P{L}*\p{L}{1,2}\P{L}*$/u.test(r)),donde)
+      assert.equal(lista.join(' '),contenido.toUpperCase())
+      assert.equal(resaltado,(destacado??'').toUpperCase(),donde)
+    }
+})
+
+test('si no hay con quién juntarla, la palabra corta queda sola y el título pasa',async()=>{
+  assert.deepEqual((await titulo('vertical','tarjeta','Sí')).lista,['SÍ'])
+  // La palabra más larga que entra: con otra al lado ya no.
+  let lista
+  for (let n=1;;n++) {
+    try { ({lista}=await titulo('vertical','tarjeta','Ya '+'m'.repeat(n))) }
+    catch(e) { assert.ok(n>4,e.message); assert.deepEqual(lista,['YA','M'.repeat(n-1)]); break }
+  }
 })
