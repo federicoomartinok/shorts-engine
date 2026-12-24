@@ -1,7 +1,7 @@
 // Qué dice la voz mientras un texto está en pantalla: cuándo se va el título y qué
 // palabras no van en los subtítulos porque ya se ven en grande.
 import { PAUSA } from './subtitulos.mjs'
-import { cifras, llana, menciones, vista } from './numeros.mjs'
+import { cifras, menciones, vista } from './numeros.mjs'
 
 const TASA = 48000
 // El título dura hasta 2 s. Con menos de 1 s no se llega a leer.
@@ -20,11 +20,11 @@ const pausas = palabras=>i=>palabras[i+1]!==undefined && palabras[i+1].de!==pala
 // solo escrito igual, o si dice el mismo número.
 function ajenas(titulo,entradas,idioma) {
   const propias = titulo.split(/\s+/).filter(Boolean), palabras = sueltas(entradas), textos = palabras.map(p=>p.palabra)
-  const escritas = new Set(propias.map(llana)), iguales = new Set(propias.map(vista)), numeros = new Set()
+  const escritas = new Set(propias.map(vista)), numeros = new Set()
   for (const valor of propias.filter(p=>cifras(p,idioma)))
     for (const {desde,hasta} of menciones(textos,{valor},idioma,{corta:pausas(palabras),repetidas:true}).tramos)
       for (let i=desde;i<hasta;i++) numeros.add(i)
-  const esta = p=>/[\p{N}\p{S}%‰]/u.test(p) ? iguales.has(vista(p)) : !llana(p) || escritas.has(llana(p))
+  const esta = p=>!/[\p{L}\p{N}\p{S}%‰]/u.test(p) || escritas.has(vista(p))
   return new Set(palabras.filter((p,i)=>!numeros.has(i) && !esta(p.palabra)).map(p=>p.de))
 }
 

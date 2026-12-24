@@ -97,6 +97,8 @@ test('lo que se dice con el título en pantalla y no está en él se avisa',asyn
   const frase='El pulpo tiene tres corazones azules. Dos llevan sangre.'
   const con=async(titulo,mas)=>(await revisar([{frase,parametros:{titulo},...mas}])).avisos.map(a=>[a.codigo,a.ingles.match(/“(.*)”/)?.[1]])
   assert.deepEqual(await con('¡EL PULPO TIENE 3 CORAZONES AZULES!'),[])
+  // Un símbolo que la voz dice y el título no muestra también cuenta.
+  assert.deepEqual(await con('El pulpo tiene 3 corazones azules',{frase:'El pulpo tiene 3% corazones azules.'}),[['VOZ_SIN_SUBTITULO','3%']])
   // Se va antes de la primera palabra que el título no trae, si alcanza a leerse.
   const larga=frase.replace('azules. Dos','azules que')
   const antes=await revisar([{frase:larga,parametros:{titulo:'El pulpo tiene tres'}}])
