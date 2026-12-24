@@ -2,12 +2,12 @@
 
 Turn a short script and your voice into a checked video, in 16:9 and 9:16.
 
-[![CI](../../actions/workflows/ci.yml/badge.svg?branch=main)](../../actions/workflows/ci.yml?query=branch%3Amain)
+[![CI](https://github.com/federicoomartinok/shorts-engine/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/federicoomartinok/shorts-engine/actions/workflows/ci.yml?query=branch%3Amain)
 [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue)](LICENSE)
 
-![How a video is made, in five steps. 1: your script, with the text on screen and the spoken phrase, and your recording. 2: the check before rendering, which ends with Check passed. 3: each format is rendered, 16:9 and then 9:16. 4: each video is checked for picture, sound, sync and loudness. 5: two approved videos, 16:9 and 9:16. The frames come from a video made with the engine about a probe that flew through the atmosphere of the Sun, with test tones instead of a voice. Images: NASA/GSFC/SDO and NASA GSFC/CIL/Brian Monroe.](assets/diagramas/recorrido.gif)
+<img src="assets/diagramas/recorrido.gif" width="700" alt="A terminal next to two videos. shorts-engine check my-video ends with Check passed. shorts-engine render my-video encodes and verifies the horizontal and the vertical video. Next to it plays a video about a probe that flew through the atmosphere of the Sun: the same scenes in 16:9 and 9:16, side by side, with the spoken word highlighted in the captions and a large 1,700 °F.">
 
-The demo is two cards (`ejemplos/demo/`) rendered in both formats: 12 s, 1080p, 30 fps.
+One script, two videos, made with this engine. The sample uses test tones instead of a voice. Images: NASA/GSFC/SDO and NASA GSFC/CIL/Brian Monroe.
 
 ## Start
 
