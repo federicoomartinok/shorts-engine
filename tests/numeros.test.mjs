@@ -35,7 +35,7 @@ test('reconoce el número y su unidad en español, en cifras o en palabras',()=>
 
 test('reconoce el número y su unidad en inglés, en cifras o en palabras',()=>revisar([
   ['only [nine hundred and thirty degrees Celsius] here',{valor:930,sufijo:' °C'}],
-  ['only [nine hundred thirty,] here',{valor:930,sufijo:' °C'}],
+  ['only nine hundred thirty, here',{valor:930,sufijo:' °C'},true],
   ['only nine hundred thirty here',{valor:930,sufijo:' °C'},true],
   ['about [1,200 km] away',{valor:1200,sufijo:' km'}],
   ['[zero point eight five] of it',{valor:0.85,decimales:2}],
@@ -54,14 +54,19 @@ test('otra cantidad no es el número: queda, y se avisa que hay dudas',()=>{
   revisar([['twenty-two of them',{valor:2},true]],'en')
 })
 
-test('con unidad en pantalla, la voz la dice o la frase termina ahí',()=>{
+test('con unidad en pantalla, la voz tiene que decirla',()=>{
   const km={valor:2,sufijo:' km'}, grados={valor:40,sufijo:' °C'}
   revisar([
     ['dos personas caminaron [dos kilómetros]',km,true],
     ['dos personas caminaron mucho',km,true],
-    ['caminaron [dos.] Después pararon',km],
-    ['caminaron [dos,] y pararon',km],
-    ['caminaron [dos]',km],
+    // Que la frase termine ahí no alcanza: ese «dos» puede ser de otra cosa.
+    ['caminaron dos. Después pararon',km,true],
+    ['éramos dos, y caminamos mucho',km,true],
+    ['caminaron dos',km,true],
+    // Con su unidad, un uno también es un número.
+    ['mide [un metro] de alto',{valor:1,sufijo:' m'}],
+    ['mide una vez [un metro]',{valor:1,sufijo:' m'},true],
+    ['recorre un kilómetro por día',{valor:1,sufijo:' km'},true],
     ['el 40% de la nave llega a [40 grados]',grados,true],
     ['el 40% de la nave se calienta',grados,true],
     ['son cuarenta grados fahrenheit ya',grados,true],
@@ -77,9 +82,27 @@ test('con unidad en pantalla, la voz la dice o la frase termina ahí',()=>{
     // Un signo o un adorno no es una unidad.
     ['son unos [930] en total',{valor:930,prefijo:'≈ '}]
   ],'es')
-  const palabras='caminaron dos y pararon'.split(' ')
-  assert.deepEqual(menciones(palabras,km,'es').tramos,[])
-  assert.deepEqual(menciones(palabras,km,'es',{corta:i=>i===1}).tramos,[{desde:1,hasta:2}])
+  revisar([['it weighs [one ton] now',{valor:1,sufijo:' t'}],['one of them left',{valor:1},true]],'en')
+})
+
+test('la unidad escrita vale con sus mayúsculas, y la ñ es otra letra',()=>{
+  for (const [sufijo,igual,otra] of [[' mW','2 mW','2 MW'],[' MW','2 MW','2 mW'],[' mg','2 mg','2 Mg'],[' MB','2 MB','2 Mb'],[' Mb','2Mb','2MB'],[' m²','2 m²','2 M²'],
+    [' m','2 m','2 M'],[' °','2°','2º'],[' años','dos años','dos anos'],[' anos','dos anos','dos años'],['%','2%','2‰']])
+    revisar([['son ['+igual+'] en total',{valor:2,sufijo}],['son '+otra+' en total',{valor:2,sufijo},true]],'es')
+  // Estas no tienen otra lectura, y las tildes se perdonan.
+  for (const [sufijo,dicha] of [[' km','2 KM'],[' KM','2 km'],[' kg','2 Kg'],[' cm','2 CM'],[' °C','2 °c'],[' ºC','2°C'],[' km/h','2 KM/H'],[' NAVES','dos naves'],[' millónes','dos millones'],[' DÍAS','dos dias']])
+    revisar([['son ['+dicha+'] en total',{valor:2,sufijo}]],'es')
+})
+
+test('solo el valor exacto, en todo el rango',()=>{
+  for (const otro of ['1000000001','mil millones uno','1000000000.5','1.000.000.001','999.999.999,999','mil millones coma cinco'])
+    revisar([['son '+otro+' en total',{valor:1e9},true]],'es')
+  for (const [dicho,opciones] of [['mil millones',{valor:1e9}],['un billón',{valor:1e12}],['999.999.999.999,999',{valor:999999999999.999,decimales:3}],['5,3 millones',{valor:5300000}],
+    ['0,3',{valor:0.1+0.2,decimales:1}],['1,1 millones',{valor:1.1,decimales:1,sufijo:' millones'}]]) revisar([['son ['+dicho+'] en total',opciones]],'es')
+  // Lo que ya no se guarda exacto es una duda.
+  for (const dicho of ['1000000000000,0001','un billón coma cero cero cero uno','1000000000000,000']) revisar([['son '+dicho+' en total',{valor:1e12},true]],'es')
+  revisar([['son 007 en total',{valor:7},true],['cero siete en total',{valor:7},true],['0 mil en total',{valor:0},true],['cero mil en total',{valor:1000},true],['cien y siete en total',{valor:107},true],['treinta siete en total',{valor:37},true]],'es')
+  revisar([['forty a day',{valor:41},true]],'en')
 })
 
 test('un valor repetido sin nada que lo aclare no se elige',()=>{
@@ -96,8 +119,24 @@ test('otra cantidad pegada al número es una duda, y un signo corta el número',
     ['son novecientos. Treinta llegaron',{valor:930},true],['son menos -5 en total',{valor:5},true],
     ['son cuarenta de km',{valor:40,sufijo:' km'},true]
   ],'es')
+  for (const [idioma,colas] of Object.entries({
+    es:['sextos','séptimos','octavas','terceras partes','cuartas partes','doceavos','treintavos','centésimas','millonésimas','docenas','decenas','centenares','millares','trillones','a siete','o seis','de siete','por ciento','por hora','al cubo','bajo cero'],
+    en:['sixths','eighths','twelfths','twentieths','millionths','dozens','dozen','trillions','to seven','or six','out of','percent','an hour','below zero']
+  })) for (const cola of colas.filter(c=>c!=='out of')) revisar([['son '+{es:'cinco',en:'five'}[idioma]+' '+cola+' en total',{valor:5},true]],idioma)
+  const m={valor:2,sufijo:' m'}, km={valor:100,sufijo:' km'}
+  revisar([['dos metros por segundo',m,true],['dos metros por cada segundo',m,true],['dos metros cuadrados',m,true],['dos metros cúbicos',m,true],['dos metros al cuadrado',m,true],['2 m por segundo',m,true],
+    ['dos metros y un centímetro',m,true],['[dos metros] por persona',m],['cinco clavos',{valor:6},true],['[cinco] clavos',{valor:5}],
+    ['A cien kilómetros por hora recorrió [cien kilómetros]',km,true],['A cien kilómetros a la hora',km,true]],'es')
+  revisar([['two meters per second',m,true],['two square meters',m,true],['two meters squared',m,true],['100 kilometers an hour',km,true]],'en')
   revisar([['about five and a half miles',{valor:5},true],['a 5 1/2 mile walk',{valor:5},true],
     ['forty odd ships',{valor:40},true]],'en')
+})
+
+test('una pausa o un cambio de toma corta el número',()=>{
+  const con=(frase,opciones,pausa)=>menciones(frase.split(' '),opciones,'es',{corta:i=>i===pausa})
+  assert.deepEqual(con('son dos mil naves',{valor:2000},-1).tramos,[{desde:1,hasta:3}])
+  for (const [frase,opciones] of [['son dos mil naves',{valor:2000}],['son dos mil naves',{valor:2}],['son dos kilómetros',{valor:2,sufijo:' km'}]])
+    assert.deepEqual([con(frase,opciones,1).tramos,con(frase,opciones,1).dudas],[[],true],frase)
 })
 
 test('una cifra se lee según el idioma, y sin él dos lecturas son una duda',()=>{
@@ -121,7 +160,7 @@ const EN_PANTALLA=[
 const FRASES={es:[
   // La de la muestra, y cuántas palabras calla cada una.
   [0,'solo llega a unos novecientos treinta grados',3],[0,'llega a 930°C ahí nomás',1],[0,'llega a novecientos treinta y se funde',0],
-  [0,'llega a novecientos treinta. Y se funde',2],[0,'llega a casi mil grados',0],[0,'novecientos treinta tornillos a 930 grados',2],
+  [0,'llega a novecientos treinta. Y se funde',0],[0,'llega a casi mil grados',0],[0,'novecientos treinta tornillos a 930 grados',2],
   [1,'Dos personas caminaron dos kilómetros',2],[1,'Dos personas caminaron 2 km',2],[1,'dos kilómetros y medio de largo',0],[1,'dos veces caminaron',0],
   [2,'El 40% de la nave llega a 40 grados',2],[2,'El 40% de la nave se calienta',0],[2,'cuarenta minutos a cuarenta grados',2],[2,'menos cuarenta grados afuera',0],
   [3,'Las 3.000 personas lo vieron',0],[3,'Las tres personas lo vieron',1],[3,'tres de los tres',0],[3,'tres mil naves',0],[3,'las 3, dicen',1],
@@ -129,15 +168,15 @@ const FRASES={es:[
   [5,'cuesta cuarenta dólares',2],[5,'cuesta $40 nomás',1],[5,'cuesta cuarenta euros',0],[5,'cuarenta naves de cuarenta dólares',2]
 ],en:[
   [0,'it only reaches about nine hundred and thirty degrees',5],[0,'nine hundred thirty bolts at 930 degrees',2],[0,'about nine hundred thirty here',0],
-  [1,'Two people walked two kilometers',2],[1,'two and a half kilometers',0],[1,'two miles away',0],[1,'They walked two.',1],
+  [1,'Two people walked two kilometers',2],[1,'two and a half kilometers',0],[1,'two miles away',0],[1,'They walked two.',0],
   [2,'About 40% of it reaches 40 degrees',2],[2,'forty percent of it',0],[2,'minus forty degrees outside',0],
   [3,'The 3,000 people saw it',0],[3,'three of them left',1],[3,'three thousand ships',0],[4,'five and a half in total',0],[4,'five in total',1],
   [5,'it costs forty dollars',2],[5,'forty ships at $40 each',1],[5,'it costs forty euros',0]
 ]}
 const TASA=48000
 // Cada palabra dura 0,3 s. El número está en pantalla desde el cuadro en.
-function guiar(frase,parametros,idioma,en=0) {
-  const palabras=frase.split(' ').map((palabra,i)=>({palabra,inicio:i*14400,fin:(i+1)*14400,toma:'a'}))
+function guiar(frase,parametros,idioma,en=0,tomas=[]) {
+  const palabras=frase.split(' ').map((palabra,i)=>({palabra,inicio:i*14400,fin:(i+1)*14400,toma:tomas[i]??'a'}))
   const {callar,avisos,errores}=guiarNumero({parametros:{...parametros,en},palabras,instante:n=>Math.round(n*30/TASA),inicio:0,fps:30,idioma})
   return {palabras:palabras.map(p=>p.palabra),callar:new Set(callar),avisos:avisos.map(([codigo,d])=>[codigo,d.dicho]),errores:errores.map(([codigo])=>codigo)}
 }
@@ -171,6 +210,92 @@ test('el tramo entero se dice con el número en pantalla, también con dice',()=
   assert.deepEqual(guiar(frase,grados,'es',40).avisos,[])
   // dice nombra lo que se ve: un «40%» no es un 40.
   assert.deepEqual(guiar('el 40% de ellos',{valor:40,dice:'40'},'es').errores,['DICE_NO_ENCONTRADO'])
+})
+
+test('dice dicho más de una vez no se elige: queda y se avisa',()=>{
+  const frase='dos personas caminaron dos kilómetros', km={valor:2,sufijo:' km'}
+  const corto=guiar(frase,{...km,dice:'dos'},'es')
+  assert.deepEqual([corto.callar.size,corto.avisos,corto.errores],[0,[['DICE_REPETIDO','dos']],[]])
+  // Con más palabras hay una sola vez, y manda la persona aunque el motor no lo entienda.
+  assert.deepEqual([...guiar(frase,{...km,dice:'dos kilómetros'},'es').callar],[3,4])
+  const propio=guiar('caminaron un par de kilómetros',{...km,dice:'un par de kilómetros'},'es')
+  assert.deepEqual([[...propio.callar],propio.avisos],[[1,2,3,4],[]])
+  // El primero se dice antes de que aparezca el número.
+  assert.deepEqual([...guiar(frase,{...km,dice:'dos'},'es',5).callar],[3])
+})
+
+// Frases armadas al azar, siempre las mismas: el valor de la pantalla, dicho en cifras o en
+// palabras, entre otras cantidades parecidas. Los números se escriben acá por separado.
+const CHICOS={es:'cero uno dos tres cuatro cinco seis siete ocho nueve diez once doce trece catorce quince dieciséis diecisiete dieciocho diecinueve veinte veintiuno veintidós veintitrés veinticuatro veinticinco veintiséis veintisiete veintiocho veintinueve'.split(' '),
+  en:'zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen'.split(' ')}
+const DECENAS={es:'treinta cuarenta cincuenta sesenta setenta ochenta noventa'.split(' '),en:'twenty thirty forty fifty sixty seventy eighty ninety'.split(' ')}
+const CIENTOS='ciento doscientos trescientos cuatrocientos quinientos seiscientos setecientos ochocientos novecientos'.split(' ')
+const GRANDES={es:[[1e12,'billón','billones'],[1e6,'millón','millones'],[1e3,'mil','mil']],en:[[1e12,'trillion','trillion'],[1e9,'billion','billion'],[1e6,'million','million'],[1e3,'thousand','thousand']]}
+function enPalabras(n,idioma) {
+  if (n<CHICOS[idioma].length) return CHICOS[idioma][n]
+  const primera=idioma==='es'?3:2
+  if (n<100) return DECENAS[idioma][Math.floor(n/10)-primera]+(n%10 ? (idioma==='es'?' y ':'-')+CHICOS[idioma][n%10] : '')
+  if (n===100 && idioma==='es') return 'cien'
+  if (n<1000) return (idioma==='es' ? CIENTOS[Math.floor(n/100)-1] : CHICOS.en[Math.floor(n/100)]+' hundred')+(n%100 ? ' '+enPalabras(n%100,idioma) : '')
+  const [vale,uno,varios]=GRANDES[idioma].find(([v])=>n>=v), cuantos=Math.floor(n/vale)
+  const cabeza=idioma==='es' && cuantos===1 ? (vale===1e3 ? uno : 'un '+uno) : (idioma==='es' ? enPalabras(cuantos,idioma).replace(/uno$/,'un') : enPalabras(cuantos,idioma))+' '+(cuantos===1?uno:varios)
+  return cabeza+(n%vale ? ' '+enPalabras(n%vale,idioma) : '')
+}
+const MUNDO={
+  es:{relleno:'la nave llega hoy cerca del planeta mientras todos miran'.split(' '),pegadas:['y medio','sextos','a ocho','de diez','mil','docenas','y pico','o doce'],
+    unidades:[[{}],[{sufijo:' km'},['kilómetros','km','KM'],['kilómetros por hora','km/h','kilómetros cuadrados','metros','km²']],[{sufijo:' mW'},['mW'],['MW','megavatios']],
+      [{sufijo:' años'},['años'],['anos','meses','años y medio']],[{sufijo:' °C'},['grados','grados Celsius','°C'],['grados Fahrenheit','º','grados bajo cero']],[{prefijo:'$'},['dólares'],['euros','pesos']]]},
+  en:{relleno:'the ship arrives today near its planet while everyone looks'.split(' '),pegadas:['and a half','sixths','to eight','of ten','thousand','dozen','odd','or twelve'],
+    unidades:[[{}],[{sufijo:' km'},['kilometers','km','KM'],['kilometers per hour','km/h','kilometers squared','meters','km²']],[{sufijo:' MB'},['MB'],['Mb','megabits']],
+      [{sufijo:' years'},['years'],['months','years and a half']],[{sufijo:' °F'},['degrees','degrees Fahrenheit','°F'],['degrees Celsius','º','degrees below zero']],[{prefijo:'$'},['dollars'],['euros','pesos']]]}
+}
+
+test('en 20.000 frases al azar nunca se calla algo que no diga justo el valor',()=>{
+  let semilla=71, calladas=0, exactas=0
+  const azar=n=>{semilla=(Math.imul(semilla,1664525)+1013904223)>>>0;return Math.floor(semilla/2**32*n)}, uno=lista=>lista[azar(lista.length)]
+  for (let vuelta=0;vuelta<20000;) {
+    const idioma=uno(['es','en']), {relleno,pegadas,unidades}=MUNDO[idioma], [afijo,iguales=[],otras=[]]=uno(unidades), decimales=uno([0,0,0,1,2,3])
+    // En milésimas, para sumar sin errores. Llega a 999.999.999.999,999.
+    const paso=10**(3-decimales), entero=azar(10**uno([1,2,3,4,6,9]))*uno([1,1,1,10,1000]), mil=entero*1000+azar(10**decimales)*paso
+    const decir=v=>{
+      const n=Math.floor(v/1000), parte=String(v%1000).padStart(3,'0').replace(/0+$/,''), [miles,coma]=idioma==='es'?['.',',']:[',','.']
+      if (azar(2)) return enPalabras(n,idioma)+(parte ? ' '+{es:'coma',en:'point'}[idioma]+' '+[...parte].map(d=>CHICOS[idioma][d]).join(' ') : '')
+      return (azar(2) ? String(n) : String(n).replace(/\B(?=(\d{3})+$)/g,miles))+(parte ? coma+parte : '')
+    }
+    const parecidas=[mil+1000,mil+1,mil+500,mil*10,mil*1000,Math.floor(mil/10),mil+1e6,Math.abs(mil-1000)].filter(v=>v!==mil && v<1e15)
+    // Cada trozo: lo que se dice, si es justo lo de la pantalla, si puede seguirlo o
+    // precederlo un número sin cambiarlo.
+    const trozos=[]
+    for (let i=azar(4)+2;i--;) {
+      const cual=azar(6), cola=lista=>lista.length ? ' '+uno(lista) : ''
+      if (cual<2) trozos.push([decir(mil)+cola(iguales),true,false,iguales.length>0])
+      else if (cual===2) trozos.push([decir(uno(parecidas))+cola(azar(3) ? iguales : otras)])
+      else if (cual===3 && otras.length) trozos.push([decir(mil)+cola(azar(4) ? otras : [''])])
+      else if (cual===4) trozos.push([decir(mil)+cola(azar(2) ? iguales : [])+' '+uno(pegadas)])
+      // Sin nada en el medio, dos cantidades quedan pegadas.
+      if (azar(5)) trozos.push([uno(relleno)+' '+uno(relleno),false,true,true])
+    }
+    const palabras=[], tomas=[], dice=[]
+    let toma=0
+    trozos.forEach(([texto,justo],i)=>{
+      const sola=justo && (trozos[i-1]?.[3]??true) && (iguales.length>0 || (trozos[i+1]?.[2]??true)), partes=texto.trim().split(/ +/), corte=azar(12) ? -1 : azar(partes.length-1)
+      partes.forEach((p,k)=>{palabras.push(p);tomas.push(toma);dice.push(sola && (corte<0 || partes.length<2) ? i : undefined);if (k===corte) toma++})
+    })
+    if (!palabras.length) continue
+    vuelta++
+    const {callar,avisos}=guiar(palabras.join(' '),{valor:mil/1000,decimales,...afijo},idioma,0,tomas), contexto=()=>JSON.stringify([mil/1000,afijo,palabras.map((p,i)=>callar.has(i)?'['+p+']':p).join(' ')])
+    for (const i of callar) assert.ok(dice[i]!==undefined,contexto())
+    // De cada trozo se calla todo o nada, y si no se calla ninguno hay un aviso.
+    for (const i of new Set(dice.filter(d=>d!==undefined))) {
+      const suyas=palabras.flatMap((_,k)=>dice[k]===i ? [callar.has(k)] : [])
+      assert.equal(new Set(suyas).size,1,contexto())
+      exactas++
+      calladas+=suyas[0]
+    }
+    if (dice.some(d=>d!==undefined) && !callar.size) assert.equal(avisos.length,1,contexto())
+  }
+  // No callar nunca nada también pasaría lo de arriba.
+  assert.ok(calladas/exactas>0.7,calladas+' de '+exactas)
 })
 
 test('sin cantidades no hay nada que buscar',()=>revisar([

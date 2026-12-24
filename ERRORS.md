@@ -45,6 +45,7 @@ These four are warnings:
 - `VOZ_SIN_SUBTITULO`: words said while the title is on screen have no caption and are not in the title.
 - `TITULO_CON_SUBTITULOS`: a title that stays shares the screen with the captions.
 - `NUMERO_SIN_RECONOCER`: the engine could not tell which words say the number of a `dato`, so the caption stays. Write them in `dice`.
+- `DICE_REPETIDO`: the words in `dice` are said more than once while the number is on screen, so the caption stays. Copy more words, such as the unit.
 - `CUENTA_SIN_LUGAR`: the voice says the number too soon to count up to it.
 
 ## Voice recordings

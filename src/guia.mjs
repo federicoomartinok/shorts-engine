@@ -8,6 +8,8 @@ const TASA = 48000
 const TITULO = {dura:2,minimo:1}
 const FIN_DE_FRASE = /[.!?…]["'”’»)]*$/
 
+// Suelta en una frase, una «A» es la preposición y no los amperios.
+const igual = palabra=>vista(palabra).replace(/^A$/,'a')
 const decir = palabras=>palabras.map(p=>p.palabra).join(' ')
 
 // Una entrada de la toma puede traer varias palabras. de dice de cuál salió cada una.
@@ -17,14 +19,16 @@ const pausas = palabras=>i=>palabras[i+1]!==undefined && palabras[i+1].de!==pala
   (palabras[i+1].toma!==palabras[i].toma || palabras[i+1].inicio-palabras[i].fin>=PAUSA)
 
 // Qué entradas tienen algo que el título no contiene. Un número o un símbolo vale
-// solo escrito igual, o si dice el mismo número.
+// solo escrito igual, o si dice el mismo número. La palabra que sigue a un número puede
+// ser su unidad: «20 min» también es «veinte minutos».
 function ajenas(titulo,entradas,idioma) {
   const propias = titulo.split(/\s+/).filter(Boolean), palabras = sueltas(entradas), textos = palabras.map(p=>p.palabra)
-  const escritas = new Set(propias.map(vista)), numeros = new Set()
-  for (const valor of propias.filter(p=>cifras(p,idioma)))
+  const escritas = new Set(propias.map(igual)), numeros = new Set()
+  const valores = propias.flatMap((p,i)=>cifras(p,idioma) ? [p,p+' '+(propias[i+1]??'')] : [])
+  for (const valor of valores)
     for (const {desde,hasta} of menciones(textos,{valor},idioma,{corta:pausas(palabras),repetidas:true}).tramos)
       for (let i=desde;i<hasta;i++) numeros.add(i)
-  const esta = p=>!/[\p{L}\p{N}\p{S}%‰]/u.test(p) || escritas.has(vista(p))
+  const esta = p=>!/[\p{L}\p{N}\p{S}%‰]/u.test(p) || escritas.has(igual(p))
   return new Set(palabras.filter((p,i)=>!numeros.has(i) && !esta(p.palabra)).map(p=>p.de))
 }
 
@@ -68,10 +72,15 @@ export function guiarNumero({parametros,palabras:entradas,bloques,instante,inici
   const errores = [], avisos = []
   let tramos, dudas = false
   if (dice!==undefined) {
-    const busca = dice.split(/\s+/).map(vista).filter(Boolean)
-    tramos = textos.flatMap((_,i)=>busca.length && busca.every((q,k)=>i+k<textos.length && vista(textos[i+k])===q) ? [{desde:i,hasta:i+busca.length}] : [])
+    const busca = dice.split(/\s+/).map(igual).filter(Boolean)
+    tramos = textos.flatMap((_,i)=>busca.length && busca.every((q,k)=>i+k<textos.length && igual(textos[i+k])===q) ? [{desde:i,hasta:i+busca.length}] : [])
       .filter(entero)
     if (!tramos.length) errores.push(['DICE_NO_ENCONTRADO',{campo:'parametros.dice',dicho:dice}])
+    // Dicho más de una vez, no se sabe cuál es el número.
+    if (tramos.length>1) {
+      tramos = []
+      if (!bloques) avisos.push(['DICE_REPETIDO',{campo:'parametros.dice',dicho:dice,valor:String(parametros.valor)}])
+    }
   } else {
     const hallado = menciones(textos,parametros,idioma,{corta:pausas(palabras)})
     tramos = hallado.tramos.filter(entero)
