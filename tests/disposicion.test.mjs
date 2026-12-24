@@ -205,6 +205,28 @@ test('el número entra con su valor final y el subtítulo no lo repite',async()=
   }
 })
 
+test('ante la duda el número queda en los subtítulos, con un aviso',async()=>{
+  for (const [frase,parametros,quedan,avisos] of [
+    ['Dos personas caminaron dos kilómetros',{valor:2,sufijo:' km'},'Dos personas caminaron',[]],
+    ['El 40% de la nave llega a 40 grados',{valor:40},'El 40% de la nave llega a',[]],
+    ['Las 3.000 personas lo vieron',{valor:3,sufijo:undefined}],
+    ['Son cinco y medio en total',{valor:5,sufijo:undefined}],
+    ['Aguanta novecientos treinta grados sin romperse',{en:0.5}],
+    // Como en la muestra.
+    ['Solo llega a unos novecientos treinta grados',{},'Solo llega a unos',[]]
+  ]) {
+    const r=await dato(frase,parametros)
+    assert.equal(subtitulos(r).join(' '),quedan??frase)
+    assert.deepEqual(r.avisos.map(a=>a.codigo),avisos??['NUMERO_SIN_RECONOCER'],frase)
+  }
+  // Con el título, lo mismo: 3.000 no es 3, y un 40% no es un 40.
+  for (const [titulo,frase,dicho] of [['3 corazones','3.000 corazones laten',/“3\.000 laten”/],['40 grados','40% grados',/“40%”/]]) {
+    const {avisos}=await revisar([{frase,parametros:{titulo}}])
+    assert.deepEqual(avisos.map(a=>a.codigo),['VOZ_SIN_SUBTITULO'])
+    assert.match(avisos[0].ingles,dicho)
+  }
+})
+
 test('antes de que entre el dato, el número dicho sí se subtitula',async()=>{
   const r=await dato('Son 930 grados. Bastante calor para una nave tan chica',{en:2})
   assert.equal(subtitulos(r).join(' '),'Son 930 grados. Bastante calor para una nave tan chica')

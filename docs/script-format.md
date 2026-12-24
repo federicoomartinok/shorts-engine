@@ -104,7 +104,7 @@ The frame order check covers only part of a real clip: where the picture barely 
 - `valor`: a text or a number. A number uses the separators of `idioma`. Use a text for years.
 - `prefijo`, `sufijo` and `decimales` (0 to 3) go with numbers only.
 - `contar`: `true` makes a number count up to its value while the voice gets to it. If the voice says it too soon, it appears at its final value and you get `CUENTA_SIN_LUGAR`. Without `contar`, the final value is there from the start.
-- `dice`: the words the voice uses for the value, such as `"nine hundred thirty"`. The caption leaves out the number while it is on screen, and the engine finds most numbers by itself, in digits or in words. Write `dice` when you get `NUMERO_SIN_RECONOCER`.
+- `dice`: the words the voice uses for the value, such as `"nine hundred thirty"`. The caption leaves out the number while it is on screen, and the engine finds most numbers by itself, in digits or in words. If it is not sure, the caption stays and you get `NUMERO_SIN_RECONOCER`: for example, the voice says another unit, “five and a half”, or the same value twice without a unit. Write `dice` then. Those words must be said while the number is on screen.
 - `lugar`: `arriba` (default), `centro` or `abajo`.
 - `en`: when the block comes in (the start of the scene if missing).
 
