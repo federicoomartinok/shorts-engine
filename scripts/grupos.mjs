@@ -34,6 +34,7 @@ const PESOS={
   'tests/publicado-horizontal.test.mjs':74,
   'tests/candidato-horizontal-color.test.mjs':70,
   'tests/fps.test.mjs':67,
+  'tests/bordes.test.mjs':67,
   'tests/paquete-instalado.test.mjs':67,
   'tests/candidato-vertical-tonos.test.mjs':65,
   'tests/fps-clips.test.mjs':65,
