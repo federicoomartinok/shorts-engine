@@ -27,12 +27,25 @@ const partes = p => separar(p.palabra).map(palabra=>({...p,palabra,entrada:p.pal
 // Un grupo que se ve menos que esto no se llega a leer: 0,6 s.
 const BREVE = 28800
 
-// Palabras que quedan colgadas al final de un grupo: artículos, preposiciones y
-// conjunciones cortas, y los pronombres que van pegados a lo que sigue.
-const ENLACES = new Set((
-  'y e o u ni que si de del a al en con por para sin sobre entre desde hasta hacia tras según como cuando porque pero '+
-  'el la los las lo un una unos unas mi mis tu tus su sus me te se nos le les no '+
-  'and or but nor that the an of to in on at by for from with into onto as if than my your his her its our their').split(' '))
+// Palabras que quedan colgadas al final de un grupo porque piden la que sigue. Las
+// que también cierran una idea, como «eso» o «solo», no van.
+const ENLACES = new Set([
+  // Conjunciones, preposiciones y relativos
+  'y e o u ni que si como cuando donde mientras porque pero sino aunque de del a al en con por para sin sobre entre',
+  'desde hasta hacia tras según ante bajo contra durante',
+  'and or but nor that if than as when while where because until who which',
+  'of to in on at by for from with without into onto about after before under over through between',
+  // Artículos, demostrativos y posesivos
+  'el la los las lo un una unos unas este esta estos estas ese esa esos esas aquel aquella aquellos aquellas',
+  'mi mis tu tus su sus nuestro nuestra nuestros nuestras',
+  'the a an this these those my your his her its our their',
+  // Cantidad y grado, y los adjetivos que solo van delante
+  'cada otro otra otros otras algún alguna algunos algunas ningún ninguna cualquier todo toda todos todas',
+  'muy más menos tan casi gran buen primer tercer',
+  'each every some any no all both another such very more most less so too',
+  // Pronombres y auxiliares pegados al verbo
+  'me te se nos le les no he ha han hemos i we she they'
+].flatMap(v=>v.split(' ')))
 
 // Costo mínimo de cada sufijo en décimas. En empate gana el primer
 // bloque más largo y se aplica el mismo criterio al resto.
@@ -53,8 +66,10 @@ function repartir(tramo,maximo,grupos,entra=()=>true,extra=0) {
       junto+=(junto && ' ')+tramo[j].palabra
       if (j>i && !entra(junto)) break
       const solo=i===j && n>1 ? 3 : 0
-      const breve=n>j-i+1 && (tramo[j+1]?.inicio??tramo[j].fin)-tramo[i].inicio<BREVE ? 12 : 0
-      const larga=j-i>=maximo ? 20 : 0
+      // Cuanto menos se ve, peor.
+      const dura=(tramo[j+1]?.inicio??tramo[j].fin)-tramo[i].inicio
+      const breve=n>j-i+1 && dura<BREVE ? 12+Math.round(12*(1-dura/BREVE)) : 0
+      const larga=j-i>=maximo ? 26 : 0
       const total=10+larga+solo+breve+interior+cortes[j]+costo[j+1]
       if (total<=costo[i]) {
         costo[i]=total
