@@ -98,6 +98,14 @@ export function cuadro(foto,{width:w,height:h},{x,y,ancho,alto,corte},color=esti
   return lienzo
 }
 
+// El golpe de entrada: el plano llega un poco agrandado y vuelve a su tamaño,
+// rápido al principio. Corte seco, sin mezclar con el plano anterior.
+export const GOLPE={escala:0.08,segundos:0.3}
+export function agrandado(p,f,fps) {
+  const n=Math.round(GOLPE.segundos*fps), k=f-p.desde
+  return p.transicion==='golpe' && k<n ? 1+GOLPE.escala*(1-k/n)**3 : 1
+}
+
 const fuenteDe=(linea,p)=>p.clip!==undefined ? linea.clips?.[p.clip] : linea.imagenes?.[p.imagen]
 
 // Los segundos de clip que usa un plano de n cuadros.
@@ -119,10 +127,12 @@ export function ajuste(linea,e,planos,franjas) {
       problemas.push(diagnostico(p.proteger?'REGION_INVALIDA':'REGION_FALTA',{...datos,imagen:nombre}))
     if (p.recorte && !valida(p.recorte)) problemas.push(diagnostico('RECORTE_INVALIDO',datos))
     if (p.clip!==undefined) {
-      // Con el final congelado alcanza con que el plano empiece donde hay imagen.
-      const hace=usa(p,p.final==='congelar' ? 0 : p.hasta-p.desde-1,fps)
-      if (hace>(p.final==='congelar' ? fuente.ultimo : fuente.duracion)) problemas.push(diagnostico('CLIP_CORTO',{...datos,
-        segundos:hace.toFixed(2),duracion:fuente.duracion.toFixed(2)}))
+      // El plano tiene que empezar a más tardar en el último cuadro. Con el final
+      // congelado alcanza con eso.
+      const tarde=(p.inicio??0)>fuente.ultimo
+      const hace=usa(p,tarde || p.final==='congelar' ? 0 : p.hasta-p.desde-1,fps)
+      if (tarde || p.final!=='congelar' && hace>fuente.duracion) problemas.push(diagnostico('CLIP_CORTO',{...datos,
+        segundos:hace.toFixed(2),duracion:fuente.duracion.toFixed(2),...(tarde && {ultimo:fuente.ultimo.toFixed(2)})}))
     }
   }
   return problemas
@@ -179,6 +189,18 @@ export function crear(linea,e,planos,franjas) {
   function dibujar(ctx,f) {
     const s=en(f)
     if (!s) return
+    const k=agrandado(s.p,f,linea.fps)
+    if (k===1) return poner(ctx,s)
+    ctx.save()
+    ctx.imageSmoothingQuality='high'
+    ctx.translate(w/2,h/2)
+    ctx.scale(k,k)
+    ctx.translate(-w/2,-h/2)
+    poner(ctx,s)
+    ctx.restore()
+  }
+
+  function poner(ctx,s) {
     if (s.p.clip===undefined) {
       if (s.foto) ctx.drawImage(s.cuadro??=cuadro(s.foto,ctx.canvas,s.lugar,color),0,0)
     } else if (s.vista) {

@@ -13,7 +13,7 @@ export const catalogo = Object.freeze({
   CLIP_ILEGIBLE:'Cannot read a video track from this clip. Export it again as MP4 or WebM.',
   CLIP_HDR:'This clip is HDR (BT.2020, PQ or HLG) and its colors would come out wrong. Export it again as SDR (BT.709).',
   CLIP_CHICO:'Clip is {ancho} × {alto}. At this aspect ratio use at least {minAncho} × {minAlto} for {formato}.',
-  CLIP_CORTO:'This shot needs the clip up to {segundos} s and the clip is {duracion} s long. Start earlier, lower velocidad, shorten the shot or set final to "congelar" to hold the last frame.',
+  CLIP_CORTO:'{problema}',
   CLIP_MODIFICADO:'The clip changed after it was checked. Render again.',
   PLANOS_DESORDENADOS:'Give en to every shot after the first or to none, in increasing order and inside the scene. The first shot starts with the scene.',
   RECORTE_INVALIDO:'recorte must be inside the picture and have a size. Use fractions: x + ancho and y + alto up to 1, ancho and alto above 0.',
@@ -192,7 +192,7 @@ const mensajes={
   CLIP_ILEGIBLE:d=>d.escena+' CLIP_ILEGIBLE '+d.clip,
   CLIP_HDR:d=>d.escena+' CLIP_HDR '+d.clip,
   CLIP_CHICO:d=>d.escena+' CLIP_CHICO '+d.clip+' '+d.ancho+' × '+d.alto+', mínimo '+d.minAncho+' × '+d.minAlto+' en '+d.formato,
-  CLIP_CORTO:d=>d.salida+' '+d.escena+' CLIP_CORTO '+d.clip+': hace falta hasta '+d.segundos+' s y dura '+d.duracion+' s',
+  CLIP_CORTO:d=>d.salida+' '+d.escena+' CLIP_CORTO '+d.clip+(d.ultimo ? ': empieza en '+d.segundos+' s y el último cuadro está en '+d.ultimo+' s' : ': hace falta hasta '+d.segundos+' s y dura '+d.duracion+' s'),
   CLIP_MODIFICADO:()=>'CLIP_MODIFICADO el clip cambió después del chequeo',
   PLANOS_DESORDENADOS:d=>d.salida+' '+d.escena+' PLANOS_DESORDENADOS: en va en todos los planos después del primero o en ninguno, en orden y dentro de la escena',
   RECORTE_INVALIDO:d=>d.salida+' '+d.escena+' RECORTE_INVALIDO '+(d.clip??d.imagen)+' en '+d.formato,
@@ -366,6 +366,9 @@ function guia(codigo,d) {
     'Try another velocidad, another tipo of movimiento or another image.' : 'Check the picture and render again.'
   if (codigo==='REGION_FUERA') valores.alternativa=d.modo==='llena'?', modo "entera"':''
   if (codigo==='IMAGEN_FALTA') valores.destino=d.formato?' for '+d.formato:''
+  if (codigo==='CLIP_CORTO') valores.problema=d.ultimo ?
+    'This shot starts at '+d.segundos+' s and the last frame of the clip is at '+d.ultimo+' s. Set inicio to '+d.ultimo+' or less.' :
+    'This shot needs the clip up to '+d.segundos+' s and the clip is '+d.duracion+' s long. Start earlier, lower velocidad, shorten the shot or set final to "congelar" to hold the last frame.'
   if (codigo==='CLIP_FALTA') valores.alternativa=d.archivos?' Convert '+d.archivos+' to MP4 or WebM.':''
   if (codigo==='IMAGEN_FALTA') valores.alternativa=d.archivos?' Convert '+d.archivos+' to JPEG, PNG or WebP.':''
   if (d.faltan) valores.faltan=d.faltan.map(citar).join(', ')
