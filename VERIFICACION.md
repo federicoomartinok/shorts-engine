@@ -12,7 +12,51 @@ In each frame, the R, G and B values of each 8×8 pixel cell are averaged. The e
 
 The root mean square (RMS) of the errors is taken in each region of 16×16 cells (128×128 pixels). The last region is shifted inward to include the bottom or right edge without reducing the evaluated area. A single region of a single channel of one frame above the limit is enough to block. The temporal luma comparison with neighboring frames is also kept when they differ by more than three levels in some cell. Up to three per side are considered at 24, 25 and 30 fps, five at 50 fps and six at 60 fps. A still frame repeated in place of an identical one cannot be told apart by content.
 
+Scenes with movement use another order rule, because compression leaves sharp edges up to half a pixel away from their place and a good frame can look like its neighbor. A pair of frames is compared only when some cell differs by more than 13 levels, and only the cells that differ by more than two levels count. These are levels of luma (Y); color does not take part in the order. If no neighbor on one side differs that much, the check goes on to the nearest frame of the scene that does, up to 30 frames and never more than one second away. That keeps at most 61 references in memory, about 6 MB.
+
+Each comparison measures how many frames the image has shifted toward the other frame, and rejects from half the distance between them, up to a cap. From the fourth frame on it also rejects a shift the other way, which matters at the start and end of a scene. The numbers were chosen with eleven images at 1 %/s, and the table shows that measurement:
+
+| Distance to the other frame | fps | Limit in frames | Fault assumed to pass | Worst good frame | Smallest shift measured in a fault |
+|---|---|---|---|---|---|
+| 1 frame | all | 0.5 | 0 | 0.07 at 30 fps, no pairs at 60 | all faults of 3 frames detected |
+| 2 | all | 1 | 1 | 0.11 at 30 fps, 0.08 at 60 | same |
+| 3 | all | 1.5 | 1 | 0.15 at 30 fps, 0.13 at 60 | same |
+| 4 | all | 2 | 2 | 0.20 at 30 fps, 0.23 at 60 | same |
+| 5 to 16 | all | 2.5 | 2, and 3 from 13 frames on | 0.91 at 30 fps, 1.15 at 60 | same |
+| 17 to 30 | 30 | 3.2 | 9 | 1.60 | 2.75 with 5 frames, 4.86 with 10; 6 to 9 not measured |
+| 17 to 30 | 60 | 4.4 | 4 | 2.18 | 4.64 with 5 frames |
+| 17 to 30 (24 at 24 fps, 25 at 25) | 24, 25, 50 | 4.4 | 9 | not measured | not measured |
+| 31 or more | 60 | not compared | any | 5.26 | |
+
+The last frame of a video often measures worse than the rest. It has no exception.
+
+The table was measured before the deblocking filter was turned off and the image reduction changed. With both changes, the same limits were measured at 2 and 3 %/s, at 24, 25, 30, 50 and 60 fps, on Linux and Windows: 960 videos of three seconds from twelve images drawn by code, zooming in and traveling right in both formats. No good video was rejected. The worst good frame reached 64 % of its limit, at 60 fps. No fault that passed was longer than the report says:
+
+- In fully checked parts, every freeze or delay of three frames or more was detected.
+- In doubtful parts, 1236 of 1436 faults of three frames were detected, 1378 of 1456 of four, 1484 of 1486 of five, and all from six on.
+- In blind parts the order detects almost nothing, and most faults of up to ten frames pass.
+
+The report counts three frames, not two, when the nearest frame to compare with is 13 to 16 away, because compression can make that shift measure less than the limit of 2.5. At 3 %/s and 50 fps, in an image of faint shapes and in a texture, some freezes of three frames measured 2.48 and 2.44 against a frame 13 away and passed. Others in the same videos were rejected.
+
+An image with little contrast was also measured with movement and the zoom punch together: 80 videos of four images at 2 %/s. All the good ones were approved. In three of the images, every freeze of two frames or more that started during the punch was detected. In the fourth, a blurred fog, the order detected none and the RMS limits only some: 36 of 60 freezes of four frames. The report marks that whole scene as not checked.
+
+The faults were made by reordering decoded frames, without encoding them again. Speeds above 3 %/s are not measured.
+
+This rule detects less than the one for still scenes. The report has one entry in `orden` for each scene with movement:
+
+- `comparados` and `sinComparar`: pairs of frames compared, and neighbors that were not.
+- `ciegos`: the parts with no frame to compare with, as in a smooth gradient or fog. No swap, freeze or delay is detected there. A fault that touches a blind part, or a doubtful one with `mas`, can go on past its edges, so the numbers of the rest of the scene do not limit that fault. Each has `inicio` and `fin` in frames and `desde` and `hasta` in seconds of the video.
+- `dudosos`: the parts where a fault of more than two frames can pass. `escapan` is the longest one, in frames, and `segundos` the same in seconds. With `mas: true` it can be that long or longer, as in every doubtful part next to a blind one.
+- `escapan`: in the rest of the scene, how many frames late or early the image could be and still pass.
+- `verificado`: `"todo"` without blind or doubtful parts, `"en parte"` with some, `"nada"` if the whole scene is blind. `"todo"` covers shifts of up to 30 frames (24 at 24 fps, 25 at 25). It does not count a wrong frame when no cell differs from the right one by more than three levels of luma (Y), as in still scenes.
+
+`escapan` is computed from the references of each scene. For each frame, the engine asks whether the rule would reject another frame of the scene shown in its place, for every shift up to 30 frames either way (24 at 24 fps, 25 at 25). The longest that passes is reported, and never less than the table says, because compression makes a shift measure shorter. A longer freeze goes through every shift on its way, so it falls in a part marked `mas`. A sudden jump to a frame farther than that, with none in between, is not reviewed, and neither is a frame from another scene.
+
+A video with blind or doubtful parts is still approved. The engine warns with `ORDEN_SIN_VERIFICAR` and says from which second to which. The RMS limits below apply to every scene.
+
 The RMS limits are **1.55 for Y and 3.60 for Cb and Cr**. When the candidate is downscaled, the chroma centers are set at half a sample on both axes (`in_h_chr_pos=128:in_v_chr_pos=128`). Without that adjustment, even with lossless x264 the maximum error on saturated edges reached 3.50 and 4.02 in Cb and Cr. The demo's encoding is left unchanged.
+
+The engine encodes with x264's deblocking filter off (`no-deblock=1`). With the filter on, the hard edges of large letters blurred while they came in: 8 of 90 text cards went over the Y limit, up to 1.90. Without it, none did and the worst was 0.97. A softer filter (`deblock=-3,-3`) reached 1.41.
 
 | Check in FFmpeg 9.1 | Y | Cb | Cr |
 |---|---:|---:|---:|

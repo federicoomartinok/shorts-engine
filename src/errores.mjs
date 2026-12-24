@@ -6,8 +6,19 @@ export const catalogo = Object.freeze({
   REGION_FALTA:'modo "llena" crops the image. In {formato}, set proteger to the part that must stay visible.',
   REGION_INVALIDA:'The proteger region for {formato} must be inside the image and have a size. Use fractions: x + ancho and y + alto up to 1, ancho and alto above 0.',
   REGION_FUERA:'Only {porcentaje}% of the proteger region is inside the {formato} safe area. Use a smaller region{alternativa} or another image for {formato}.',
-  REGION_TAPADA:'The text covers the proteger region. Move or shorten the text, use a smaller region or another image for this format.',
+  REGION_TAPADA:'The text covers the proteger region. Move or shorten the text, use a smaller region{alternativa} or another image for this format.',
+  MOVIMIENTO_SIN_LLENA:'movimiento needs modo "llena" in {formato}. Set it, or move movimiento to the format that uses "llena".',
+  MOVIMIENTO_EN_CLIP:'movimiento only works with images. Remove it from this clip in {formato}.',
   IMAGEN_GRANDE:'Image is {ancho} × {alto}. Resize it to at most 64 megapixels.',
+  CLIP_FALTA:'Clip missing.{alternativa} Add an MP4, MOV, M4V, WebM or MKV file with this name.',
+  CLIP_REPETIDO:'Multiple files match: {archivos}. Keep only one.',
+  CLIP_ILEGIBLE:'Cannot read a video track from this clip. Export it again as MP4 or WebM.',
+  CLIP_HDR:'This clip is HDR (BT.2020, PQ or HLG) and its colors would come out wrong. Export it again as SDR (BT.709).',
+  CLIP_CHICO:'Clip is {ancho} × {alto}. At this aspect ratio use at least {minAncho} × {minAlto} for {formato}.',
+  CLIP_CORTO:'{problema}',
+  CLIP_MODIFICADO:'The clip changed after it was checked. Render again.',
+  PLANOS_DESORDENADOS:'Give en to every shot after the first or to none, in increasing order and inside the scene. The first shot starts with the scene.',
+  RECORTE_INVALIDO:'recorte must be inside the picture and have a size. Use fractions: x + ancho and y + alto up to 1, ancho and alto above 0.',
   GRABACION_SIN_FRASES:'The script has no phrases for this recording. Remove the recording or add phrases to voz.',
   FUENTES_DE_VOZ:'Keep one voice source and remove the others from this list: {archivos}.',
   TIEMPOS_SIN_ORIGEN:'Remove palabras.json or switch to one recording per take in voz/.',
@@ -23,6 +34,13 @@ export const catalogo = Object.freeze({
   GRABACION_LARGA:'This recording is longer than one hour. Cut it to the words of the take.',
   GRABACION_MODIFICADA:'This recording changed after the check. Stop other programs editing it and render again.',
   GRABACION_SIN_USO:'No take uses this recording. Name it after a take in escenas.json or remove it.',
+  MUSICA_FALTA:'These settings need a music file. Add musica.wav, musica.m4a or musica.mp3 next to escenas.json, pass musica to the API or remove audio.musica.',
+  MUSICA_REPETIDA:'More than one music file: {archivos}. Keep only one.',
+  MUSICA_ILEGIBLE:'Could not read audio from the music file. Export it again as WAV, M4A or MP3 and check the path.',
+  MUSICA_MUDA:'The music is silent where it should be heard. Use another file or change audio.musica.desde.',
+  MUSICA_LARGA:'The music file is longer than one hour. Cut it.',
+  MUSICA_CORTA:'The music has sound up to {dura} s and starts at {desde} s. Leave at least 1 s: lower audio.musica.desde or use a longer file.',
+  MUSICA_MODIFICADA:'The music file changed after the check. Stop other programs editing it and render again.',
   RITMO_DUDOSO:'The frase has {ritmo} letters per second of speech, outside {minimo} to {maximo}. Check that the recording says this frase.',
   CARPETA_FALTA:'This folder does not exist. Check the path.',
   ARCHIVO_FALTA:'The file {archivo} is missing. Add it to this folder.',
@@ -62,8 +80,8 @@ export const catalogo = Object.freeze({
   FIRMA_LARGO:'The compressed image block has {n} bytes, above the {max} byte limit. Render again.',
   FIRMA_INVALIDA:'The image reference has the wrong size. Render again.',
   IMAGEN_CANTIDAD:'Read {n} frames, expected {cuadros}. Render again.',
-  IMAGEN_DETALLE:'Channel {k} differs from the reference by {rms} RMS, above {max}. Check the picture and render again.',
-  IMAGEN_ORDEN:'The picture matches frame {j} as well as or better than its reference. Check frame order and render again.',
+  IMAGEN_DETALLE:'Channel {k} differs from the reference by {rms} RMS, above {max}. {arreglo}',
+  IMAGEN_ORDEN:'{parecido} Check frame order and render again.',
   AUDIO_BANDA:'Video compression changed the sound. Your recording is fine. Use FFmpeg 9.1. If you already do, report this error (audio band {i}, {rms} RMS, limit {max}).',
   FRASE_AMBIGUA:'We could not confirm when the phrase starts because the take contains a sustained or repeating sound, such as a hum or a tone. Record the take again without that sound. If you hear no such sound, report this error.',
   FRASE_CORRIDA:'The phrase is out of sync in the video. Use FFmpeg 9.1. If you already do, report this error (shift {desfase} samples, limit {tope} samples).',
@@ -141,6 +159,7 @@ export const catalogo = Object.freeze({
   CANDADO_RECUPERADO:'An abandoned render lock was recovered. No action is needed.',
   INDICADOR_ILEGIBLE:'Cleanup stopped because the approval file is unreadable. Check aprobado.json.',
   CORRIDA_AUSENTE:'Cleanup stopped because an approved run is missing. Check the output folder.',
+  ORDEN_SIN_VERIFICAR:'{dudas} Watch those parts of the video before publishing it.',
   LIMPIEZA_FALLIDA:'Old files could not be removed. Close open files and check folder permissions.',
 })
 
@@ -149,6 +168,7 @@ const camposEvento={subtitulos:'subtitulo','subtitulos/enfasis':'enfasis','vered
 const evento=d=>d.valor===undefined?d.campo:camposEvento[d.campo]+' '+d.valor
 const ubicar=(d,idioma='frase')=>(d.numero?idioma+' '+d.numero+', ':'')+d.segundo+' s ('+d.toma+' “'+d.comienzo+'”)'
 const pistas=(d,texto,idioma)=>d.lugares.length?' '+texto+d.lugares.map(l=>ubicar(l,idioma)).join(', ')+'.':''
+const sinMover=d=>d.movimiento?', menos velocidad, otro tipo':''
 const mensajes={
   IMAGEN_FALTA:d=>d.escena+' IMAGEN_FALTA '+d.imagen+(d.formato?' en '+d.formato:''),
   IMAGEN_REPETIDA:d=>d.escena+' IMAGEN_REPETIDA '+d.archivos,
@@ -157,8 +177,19 @@ const mensajes={
   REGION_FALTA:d=>d.salida+' '+d.escena+' REGION_FALTA '+d.imagen+' en '+d.formato+': modo "llena" recorta, marcá en proteger lo que tiene que verse',
   REGION_INVALIDA:d=>d.salida+' '+d.escena+' REGION_INVALIDA '+d.imagen+' en '+d.formato+': proteger va en fracciones de 0 a 1, dentro de la imagen y con tamaño',
   REGION_FUERA:d=>d.salida+' '+d.escena+' cuadro '+d.cuadro+' REGION_FUERA '+d.imagen+' en '+d.formato+': entra el '+d.porcentaje+
-    ' % de la región en la zona segura. Usá una región más chica'+(d.modo==='llena'?', modo "entera"':'')+' u otra imagen para '+d.formato,
+    ' % de la región en la zona segura. Usá una región más chica'+sinMover(d)+(d.modo==='llena'?', modo "entera"'+(d.movimiento?' sin movimiento':''):'')+' u otra imagen para '+d.formato,
+  MOVIMIENTO_SIN_LLENA:d=>d.salida+' '+d.escena+' MOVIMIENTO_SIN_LLENA '+d.imagen+' en '+d.formato+': movimiento necesita modo "llena". Ponelo o pasá movimiento al formato que usa "llena"',
+  MOVIMIENTO_EN_CLIP:d=>d.salida+' '+d.escena+' MOVIMIENTO_EN_CLIP '+d.clip+' en '+d.formato+': movimiento va solo en fotos. Sacalo de este clip',
   IMAGEN_GRANDE:d=>d.escena+' IMAGEN_GRANDE '+d.imagen,
+  CLIP_FALTA:d=>d.escena+' CLIP_FALTA '+d.clip,
+  CLIP_REPETIDO:d=>d.escena+' CLIP_REPETIDO '+d.archivos,
+  CLIP_ILEGIBLE:d=>d.escena+' CLIP_ILEGIBLE '+d.clip,
+  CLIP_HDR:d=>d.escena+' CLIP_HDR '+d.clip,
+  CLIP_CHICO:d=>d.escena+' CLIP_CHICO '+d.clip+' '+d.ancho+' × '+d.alto+', mínimo '+d.minAncho+' × '+d.minAlto+' en '+d.formato,
+  CLIP_CORTO:d=>d.salida+' '+d.escena+' CLIP_CORTO '+d.clip+(d.ultimo ? ': empieza en '+d.segundos+' s y el último cuadro está en '+d.ultimo+' s' : ': hace falta hasta '+d.segundos+' s y dura '+d.duracion+' s'),
+  CLIP_MODIFICADO:()=>'CLIP_MODIFICADO el clip cambió después del chequeo',
+  PLANOS_DESORDENADOS:d=>d.salida+' '+d.escena+' PLANOS_DESORDENADOS: en va en todos los planos después del primero o en ninguno, en orden y dentro de la escena',
+  RECORTE_INVALIDO:d=>d.salida+' '+d.escena+' RECORTE_INVALIDO '+(d.clip??d.imagen)+' en '+d.formato,
   GRABACION_SIN_FRASES:()=>'El guion no tiene frases para esta grabación. Sacala o agregá las frases en voz.',
   FUENTES_DE_VOZ:d=>'Dejá una sola fuente y sacá las demás de esta lista: '+d.archivos,
   TIEMPOS_SIN_ORIGEN:d=>d.toma+' sacá palabras.json o usá voz/',
@@ -174,6 +205,13 @@ const mensajes={
   GRABACION_LARGA:()=>'Grabación de más de una hora',
   GRABACION_MODIFICADA:d=>d.toma+' la grabación cambió después del chequeo',
   GRABACION_SIN_USO:d=>d.toma+' grabación que ninguna toma usa',
+  MUSICA_FALTA:()=>'Hay ajustes en audio.musica y falta el archivo de música',
+  MUSICA_REPETIDA:d=>'Dejá un solo archivo de música: '+d.archivos,
+  MUSICA_ILEGIBLE:()=>'No se pudo leer la música',
+  MUSICA_MUDA:()=>'La música no suena donde tiene que oírse',
+  MUSICA_LARGA:()=>'Música de más de una hora',
+  MUSICA_CORTA:d=>'La música suena hasta '+d.dura+' s y empieza en '+d.desde+' s: tiene que quedar al menos 1 s',
+  MUSICA_MODIFICADA:()=>'La música cambió después del chequeo',
   RITMO_DUDOSO:d=>d.toma+' '+d.ritmo+' letras por segundo, fuera de '+d.minimo+' a '+d.maximo,
   DESTINO_ES_ARCHIVO:d=>'La salida es un archivo '+d.destino,
   CARPETA_FALTA:d=>'No existe la carpeta '+d.ruta,
@@ -232,14 +270,24 @@ const mensajes={
     '. El motor se prueba con 9.1. Si falla el render, instalá 9.1.',
   INDICADOR_ILEGIBLE:d=>'No se limpia: indicador ilegible '+d.ruta+' '+d.motivo,
   CORRIDA_AUSENTE:d=>'No se limpia: el indicador no nombra una corrida de '+d.ruta,
+  ORDEN_SIN_VERIFICAR:d=>d.salida+' '+(d.escena??'')+(d.total===undefined?'':'orden sin verificar del todo en '+d.total.toFixed(2)+' s, escenas '+d.escenas.join(', ')+'.')+' '+dudas(d,['de','a','hasta','durante','o más','y otras:'],
+      'La imagen cambia muy poco para revisar el orden de los cuadros','La imagen podría congelarse o atrasarse sin que se note')+' Mirá esas partes del video antes de publicarlo.',
   LIMPIEZA_FALLIDA:d=>'No se pudo limpiar '+d.ruta+' '+d.motivo,
 }
 
-const etiquetas={salida:'Output',escena:'Scene',imagen:'Image',campo:'Field',toma:'Take',bloque:'Block',
+const etiquetas={salida:'Output',escena:'Scene',imagen:'Image',clip:'Clip',campo:'Field',toma:'Take',bloque:'Block',
   valor:'Value',id:'Text ID',texto:'Text',cuadro:'Frame',modulo:'Module',palabra:'Word',ancla:'Anchor',ruta:'Folder'}
 
 const instante=(f,fps)=>f+' ('+(f/fps).toFixed(3)+' s)'
 const citar=v=>v===undefined?'the end of the text':'“'+v+'”'
+// Qué partes de una escena con movimiento quedaron sin revisar del todo. El informe
+// las trae todas; acá van las tres primeras.
+function dudas({ciegos,dudosos},[de,a,hasta,durante,mas,otras],ciega,dudosa) {
+  const cuanto=t=>t.mas ? ' '+durante+' '+t.segundos.toFixed(2)+' s '+mas : t.segundos ? ' '+hasta+' '+t.segundos.toFixed(2)+' s' : ''
+  const partes=l=>l.slice(0,3).map(t=>de+' '+t.desde.toFixed(2)+' s '+a+' '+t.hasta.toFixed(2)+' s'+cuanto(t)).join(', ')+
+    (l.length>3 ? ' '+otras+' '+(l.length-3) : '')
+  return [ciegos.length && ciega+' '+partes(ciegos)+'.',dudosos.length && dudosa+' '+partes(dudosos)+'.'].filter(Boolean).join(' ')
+}
 const PARTES={etiqueta:'the label',texto:'the title',titulo:'the title',sello:'the verdict stamp'}
 const parte=id=>PARTES[id]??(id.startsWith('marcador-')?'the score counter':
   id.startsWith('subtitulo-')?'a caption':id)
@@ -279,8 +327,20 @@ function guia(codigo,d) {
     valores.vozSeg=voz.toFixed(cifras)
     valores.escenaSeg=escena.toFixed(cifras)
   }
-  if (codigo==='REGION_FUERA') valores.alternativa=d.modo==='llena'?', modo "entera"':''
+  if (codigo.startsWith('REGION_')) valores.alternativa=(d.movimiento?', a lower velocidad, another tipo':'')+
+    (d.modo==='llena'?', modo "entera"'+(d.movimiento?' without movimiento':''):'')
+  if (codigo==='IMAGEN_ORDEN') valores.parecido=d.corridos ? 'The picture is about '+d.corridos+' frames away from its place.' :
+    'The picture matches frame '+d.j+' as well as or better than its reference.'
+  if (codigo==='ORDEN_SIN_VERIFICAR') valores.dudas=(d.total===undefined?'':'Frame order was not fully checked for '+d.total.toFixed(2)+
+    ' s of this video, in '+(d.escenas.length===1?'scene ':'scenes ')+d.escenas.join(', ')+'. ')+dudas(d,['from','to','for up to','for','or more','and others:'],
+    'The image changes too little to check frame order','The image could freeze or run late unnoticed')
+  if (codigo==='IMAGEN_DETALLE') valores.arreglo=d.movimiento ?
+    'Try another velocidad, another tipo of movimiento or another image.' : 'Check the picture and render again.'
   if (codigo==='IMAGEN_FALTA') valores.destino=d.formato?' for '+d.formato:''
+  if (codigo==='CLIP_CORTO') valores.problema=d.ultimo ?
+    'This shot starts at '+d.segundos+' s and the last frame of the clip is at '+d.ultimo+' s. Set inicio to '+d.ultimo+' or less.' :
+    'This shot needs the clip up to '+d.segundos+' s and the clip is '+d.duracion+' s long. Start earlier, lower velocidad, shorten the shot or set final to "congelar" to hold the last frame.'
+  if (codigo==='CLIP_FALTA') valores.alternativa=d.archivos?' Convert '+d.archivos+' to MP4 or WebM.':''
   if (codigo==='IMAGEN_FALTA') valores.alternativa=d.archivos?' Convert '+d.archivos+' to JPEG, PNG or WebP.':''
   if (d.faltan) valores.faltan=d.faltan.map(citar).join(', ')
   if (d.despues) {
@@ -346,14 +406,14 @@ export function esquema(e,mensaje,datos) {
   return diagnostico(codigo,info,mensaje)
 }
 
-export const deAjuste = e=>propios.has(e) && ['IMAGEN_CHICA','REGION_FALTA','REGION_INVALIDA','REGION_FUERA','REGION_TAPADA',
+export const deAjuste = e=>propios.has(e) && ['IMAGEN_CHICA','CLIP_CHICO','CLIP_CORTO','PLANOS_DESORDENADOS','RECORTE_INVALIDO','REGION_FALTA','REGION_INVALIDA','REGION_FUERA','REGION_TAPADA','MOVIMIENTO_SIN_LLENA','MOVIMIENTO_EN_CLIP',
   'TEXTO_CHICO','BLOQUE_NO_ENTRA','TEXTO_DESBORDA'].includes(e.codigo)
 
 export function errorTexto(l,e,id,f,codigo,d={}) {
   const detalle={
     TEXTO_CHICO:' '+d.size+' px, mínimo '+d.minimo,
     BLOQUE_NO_ENTRA:' '+d.lineas+' renglones, máximo '+d.maximo,
-    REGION_TAPADA:' tapa la región de proteger. Mové o acortá el texto, achicá la región o usá otra imagen para '+l.formato,
+    REGION_TAPADA:' tapa la región de proteger. Mové o acortá el texto, achicá la región'+sinMover(d)+' o usá otra imagen para '+l.formato,
     TEXTO_SIN_DECLARAR:' "'+d.texto+'"',
     ESCALA_DESPAREJA:' '+d.sx+' por '+d.sy,
     TEXTO_NO_SE_VE:' cambia el '+d.porcentaje+' % de su tinta'

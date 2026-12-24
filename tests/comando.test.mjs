@@ -14,9 +14,10 @@ const USO=`Usage:
   shorts-engine check <folder>                  Check the script, recordings and word timings
   shorts-engine render <folder> [--out <dir>]   Check and render into <folder>/build or <dir>
   shorts-engine --help | --version
-Put scene images in <folder>/imagenes/.
+Put scene images in <folder>/imagenes/ and video clips in <folder>/clips/. Clips need FFmpeg.
 Save voz.wav, voz.m4a or voz.mp3 next to escenas.json. Pause one second between phrases,
 never in the middle. Or use one file per take in voz/ instead. Recordings need FFmpeg.
+For background music, add musica.wav, musica.m4a or musica.mp3. It gets quieter under speech.
 `
 const TONOS='Note: the sound is still test tones made from the word timings. Your voice is not used yet.\n'
 const escena={id:'inicio',anim:'tarjeta',ventana:96000,parametros:{rotulo:'01',texto:'Una nube'},
@@ -72,7 +73,7 @@ const hijo=(programa,despues='')=>`
 test('ayuda, versión y uso equivocado',t=>{
   const {cwd}=proyecto(t)
   assert.deepEqual(correr(['--help'],{cwd}),{status:0,stdout:USO,stderr:''})
-  assert.deepEqual(correr(['--version'],{cwd}),{status:0,stdout:'0.1.0\n',stderr:''})
+  assert.deepEqual(correr(['--version'],{cwd}),{status:0,stdout:'0.2.0\n',stderr:''})
   for(const args of [[],['check'],['nada','mi vídeo'],['check','mi vídeo','otra'],['check',''],
     ['check','mi vídeo','--nada'],['check','mi vídeo','--out','x'],['render','mi vídeo','--out'],
     ['render','mi vídeo','--out',''],['--help','check'],['--version','--help']])

@@ -23,7 +23,10 @@ export async function componer(l,dir,config={},senal) {
     '-r',String(l.fps),'-i','pipe:0','-i',mezcla,'-vf','scale=out_color_matrix=bt709:out_range=tv,format=yuv420p',
     '-colorspace','bt709','-color_primaries','bt709','-color_trc','bt709','-color_range','tv',
     '-c:v','libx264','-preset','veryfast','-threads:v','4','-crf','16',
-    '-x264-params','colorprim=bt709:transfer=bt709:colormatrix=bt709',
+    // Sin el filtro de bloques: suaviza el borde de las letras grandes mientras
+    // entran, y la verificación rechaza esos cuadros. Más suave (deblock -3:-3)
+    // pasa, pero a veces cerca del límite.
+    '-x264-params','colorprim=bt709:transfer=bt709:colormatrix=bt709:no-deblock=1',
     // El AAC de FFmpeg 9.1 falla de dos maneras a 192k en mono. El modo
     // predeterminado puede colgarse al salir del silencio
     // (https://code.ffmpeg.org/FFmpeg/FFmpeg/issues/25580) y -aac_coder fast
@@ -32,9 +35,12 @@ export async function componer(l,dir,config={},senal) {
     '-movie_timescale','48000',dir+'/salida.part.mp4']
   const firmas=escritor(ruta)
   const cuadros={total:l.cuadros,dibujar}
-  if (l.imagenes) cuadros.preparar=f=>d.preparar(l.escenas.find(e=>e.inicio<=f && f<e.fin))
+  if (l.imagenes || l.clips) cuadros.preparar=f=>d.preparar(l.escenas.find(e=>e.inicio<=f && f<e.fin),f)
   try { await proceso('CODIFICADOR',args,{...config,cuadros}) }
-  finally { firmas.cerrar() }
+  finally {
+    firmas.cerrar()
+    await d.cerrar()
+  }
   // La línea se escribe al final: solo describe una composición terminada.
   const linea={...l,hashAudio:await huella(mezcla),hashFirmas:await huella(ruta)}
   writeFileSync(dir+'/linea.part.json',JSON.stringify(linea,null,2))

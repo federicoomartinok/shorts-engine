@@ -11,12 +11,21 @@ The first entry sets the error code. Multiple errors also show a count in Englis
 
 ## Image files
 
-`IMAGEN_FALTA`, `IMAGEN_REPETIDA` (command only), `IMAGEN_ILEGIBLE`, `IMAGEN_GRANDE`, `IMAGEN_CHICA`, `REGION_FALTA`, `REGION_INVALIDA`, `REGION_FUERA`, `REGION_TAPADA`
+`IMAGEN_FALTA`, `IMAGEN_REPETIDA` (command only), `IMAGEN_ILEGIBLE`, `IMAGEN_GRANDE`, `IMAGEN_CHICA`, `REGION_FALTA`, `REGION_INVALIDA`, `REGION_FUERA`, `REGION_TAPADA`, `MOVIMIENTO_SIN_LLENA`, `MOVIMIENTO_EN_CLIP`
 
 The engine accepts complete PNG, JPEG and WebP files up to 64 megapixels.
+
+## Video clips
+
+`CLIP_FALTA`, `CLIP_REPETIDO` (command only), `CLIP_ILEGIBLE`, `CLIP_HDR`, `CLIP_CHICO`, `CLIP_CORTO`, `CLIP_MODIFICADO`, `PLANOS_DESORDENADOS`, `RECORTE_INVALIDO`
+
+A clip is read with FFprobe when the script is checked and decoded with FFmpeg when it is drawn. Its sound is not used.
+The length check compares what each shot needs (`inicio` plus its length times `velocidad`) with the length of the clip.
+
 The size error gives the minimum size at the same aspect ratio when fitting or filling the frame would require more than 2× enlargement.
 Each error identifies the scene and image. For duplicate names keep one supported file.
 The four region codes are about `proteger`: missing with `llena`, outside the image or without size, partly outside the safe area, or covered by the text the error names.
+The last two are about `movimiento`: the format shows the whole image, and it needs `llena`; or it was set on a clip, and it only works with images.
 
 ## Voice recordings
 
@@ -29,6 +38,10 @@ The four region codes are about `proteger`: missing with `llena`, outside the im
 
 Two of these are warnings: `GRABACION_SIN_USO` (a recording no take uses) and
 `RITMO_DUDOSO` (letters per second of speech outside 4 to 28).
+
+## Background music
+
+`MUSICA_FALTA`, `MUSICA_REPETIDA` (command only), `MUSICA_ILEGIBLE`, `MUSICA_MUDA`, `MUSICA_LARGA`, `MUSICA_CORTA`, `MUSICA_MODIFICADA`
 
 ## Inputs, fonts and safe areas
 
@@ -62,7 +75,9 @@ Two of these are warnings: `GRABACION_SIN_USO` (a recording no take uses) and
 
 `VERSION_NO_PROBADA` warns about an untested or unreadable FFmpeg or FFprobe version. The engine continues after the warning callback completes.
 
-`BLOQUE_LEJOS_DE_LA_VOZ`, `CANDADO_RECUPERADO`, `INDICADOR_ILEGIBLE`, `CORRIDA_AUSENTE`, `LIMPIEZA_FALLIDA`
+`BLOQUE_LEJOS_DE_LA_VOZ`, `CANDADO_RECUPERADO`, `INDICADOR_ILEGIBLE`, `CORRIDA_AUSENTE`, `LIMPIEZA_FALLIDA`, `ORDEN_SIN_VERIFICAR`
+
+The last one means the order of the frames could not be fully checked in part of a scene with movement. Either the image changes too little there, or it repeats or changes in a way that could hide a freeze or a delay, even if it changes a lot. A render gives one warning per output, with the total seconds, the scenes and the first parts; the report lists every part. Watch those parts before publishing. With real video clips this is expected in most scenes: the check covers only part of a clip.
 
 ## Cancellation and unexpected failures
 

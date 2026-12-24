@@ -9,6 +9,9 @@ The script requires `version` (always `1`), `fps`, `salidas` (outputs), `total` 
   For larger differences it tries up to three gain adjustments with peak limiting.
   A mix still more than 1 LU off target stops the render before encoding.
   The encoded audio must still pass the final loudness and true peak checks.
+- `audio.musica`: optional settings for the background music, which goes in `musica.wav`, `musica.m4a` or `musica.mp3` beside `escenas.json` (or `musica: "path"` in the API options).
+  `volumen` is its level under speech, in dB relative to the voice (-40 to 0, default -13). `subida` is how many dB it rises in pauses of 1.5 s or more (0 to 12, default 5). `desde` is the second of the file where it starts (default 0).
+  A short file repeats with a crossfade and the music fades out at the end of the video.
 - `salidas[]`: `id`, `formato` (`horizontal` or `vertical`) and `zonas`, the margins in pixels (`arriba`, `derecha`, `abajo`, `izquierda`) that the app's buttons cover. The text stays inside the safe area; without `zonas` you get `ZONA_FALTA`.
 - `escenas[]`: `id`, `anim` (`tarjeta` or `imagen`), `parametros` (for `tarjeta`: `rotulo`, the label, and `texto`), `voz`, and optionally `ventana` (fixed length in samples), `recortarVoz`, `subtitulos` and `veredicto`.
 - `voz`: the takes of the scene, such as `"voz": [{"toma":"a","frase":"one","pausa":8000},{"toma":"b","frase":"two"}]`. Each take starts after the last word before it plus its `pausa`, in samples at 48 kHz. Take names use lowercase `a`–`z`, digits and hyphens. A silent scene is `"voz": []` with `ventana` and no subtitles.
@@ -42,7 +45,44 @@ To fill the frame, crop the image with `"modo": "llena"`:
 
 - `modo`: `entera` (default) shows the whole image. Use it for diagrams, text or anything that matters up to the edges. `llena` covers the frame without distortion. Use it when what matters is in one part of the image.
 - `proteger`: the part that must stay visible, in fractions from 0 to 1 of the upright image (after EXIF rotation). Required with `llena`. The crop centers it in the free space between the texts. `check` fails if it leaves the safe area or a text covers it, in either mode.
-- `vertical` and `horizontal` replace `imagen`, `modo` and `proteger` in that format. With another `imagen`, `modo` and `proteger` start over. Otherwise the format inherits what it does not name.
+- `movimiento`: slow, even motion for the whole shot, such as `{ "tipo": "acercar", "velocidad": 2 }`. Only for images, with `llena`. Without it the image stays still, which is often the right choice: move an image only if it helps.
+  - `tipo`: `acercar` (zoom in) leads the eye to the protected part, `alejar` (zoom out) reveals what surrounds it. `izquierda`, `derecha`, `arriba` and `abajo` say where the view goes: use them to travel along a wide or tall image.
+  - `velocidad`: percent per second, from 1 to 10 (default 2). Of the image size in a zoom, of the frame side in a travel. In a long or fast zoom, very thin stripes can still flicker at the start.
+  - `proteger` must stay visible and free of text the whole time, so long or fast shots need a smaller region and a larger image.
+- `vertical` and `horizontal` replace `imagen`, `modo`, `proteger` and `movimiento` in that format. With another `imagen`, the other three start over. Otherwise the format inherits what it does not name.
+
+### Video clips and shots
+
+Put video clips you own or have permission to use in `clips/` beside `escenas.json` (.mp4, .mov, .m4v, .webm or .mkv) and give `clip` the filename without its extension. With the API, pass `clips: {launch: "video/launch.mp4"}`. Clips need FFmpeg and FFprobe, also for `check`. Their sound is not used. HDR clips (BT.2020, PQ or HLG) are rejected with `CLIP_HDR`: export them as SDR first. A clip with non-square pixels is shown as a player shows it.
+
+```json
+{ "id": "launch", "anim": "imagen", "voz": [], "ventana": 144000,
+  "parametros": { "clip": "launch", "inicio": 12.5, "velocidad": 0.5, "modo": "llena", "centro": { "x": 0.7 } } }
+```
+
+- `inicio`: where the shot starts in the clip, in seconds (default 0).
+- `velocidad`: 1 is normal speed, 0.5 is half speed. From 0.1 to 4. No frames are invented: a slowed clip repeats frames.
+- `final`: a shot that needs more than the clip has fails with `CLIP_CORTO`. Set `"final": "congelar"` to hold the last frame instead. The length of a clip is the length of its picture, even if its sound runs longer.
+- `recorte`: the part of the picture to use, in fractions like `proteger`. Use it to cut out a logo, a caption or black bars.
+- `centro`: with `llena`, the point of the picture to keep in the middle of the frame, as `x` and `y` from 0 to 1 (default 0.5). It also works for images, instead of `proteger`.
+- `transicion`: `"golpe"` makes the shot enter slightly enlarged and settle in 0.3 s. During those 0.3 s the picture is up to 8 % larger than its framing, so the edge of a `proteger` region can be cut or covered by text for a moment.
+- `modo`, `vertical` and `horizontal` work as for images. `proteger` is optional for a clip.
+
+A scene can show several shots, one after another. Each shot is an image or a clip with its own framing:
+
+```json
+"parametros": { "titulo": "Two shots", "planos": [
+  { "clip": "launch", "inicio": 3, "modo": "llena" },
+  { "clip": "launch", "inicio": 20, "modo": "llena", "transicion": "golpe", "en": "@rocket" },
+  { "imagen": "crew", "en": "fin-1.5" }
+] }
+```
+
+The first shot starts with the scene. `en` says when each of the others starts: seconds from the start of the scene, `@word` or `fin-seconds`. Without any `en`, the shots share the scene in equal parts. Shots change with a hard cut.
+
+Each image in `planos` can have its own `movimiento`, which lasts as long as its shot. Then the whole scene uses the frame order check for movement, also in its still shots.
+
+The frame order check covers only part of a real clip: where the picture barely changes, repeats or is noisy, a freeze cannot be told apart from the clip itself. The same happens with images that move, above all in a scene that mixes a still shot with a moving one. A render with parts like these gives one `ORDEN_SIN_VERIFICAR` warning per output with the seconds that were not fully checked; the report lists each part.
 
 `src/modulos.mjs` exports the registry. A module is `{nombre, version, esquema, ejemplo, componer: {horizontal, vertical}, dibujar}`: to add one, create its file and add one line there. The JSON never loads code. The `esquema` (JSON Schema) needs `additionalProperties: false` at the root, and a field that is a point in time is marked with `ancla: true`, only inside `properties` and `items`. The module receives the absolute frame, already resolved; `linea.json` keeps those parameters and the module `version`.
 

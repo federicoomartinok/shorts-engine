@@ -4,6 +4,7 @@
 import { readFileSync,readdirSync,statSync } from 'node:fs'
 import { dirname,join,resolve } from 'node:path'
 import { carpetaImagenes } from './imagenes.mjs'
+import { carpetaClips } from './clip.mjs'
 import { setPriority } from 'node:os'
 import { parseArgs } from 'node:util'
 import { chequear,renderizar,VERSION } from './index.mjs'
@@ -13,9 +14,10 @@ const USO=`Usage:
   shorts-engine check <folder>                  Check the script, recordings and word timings
   shorts-engine render <folder> [--out <dir>]   Check and render into <folder>/build or <dir>
   shorts-engine --help | --version
-Put scene images in <folder>/imagenes/.
+Put scene images in <folder>/imagenes/ and video clips in <folder>/clips/. Clips need FFmpeg.
 Save voz.wav, voz.m4a or voz.mp3 next to escenas.json. Pause one second between phrases,
 never in the middle. Or use one file per take in voz/ instead. Recordings need FFmpeg.
+For background music, add musica.wav, musica.m4a or musica.mp3. It gets quieter under speech.
 `
 const TONOS='Note: the sound is still test tones made from the word timings. Your voice is not used yet.'
 const ETAPAS={
@@ -87,6 +89,8 @@ function leerProyecto(ruta) {
   const grabacion=fuentes.length?join(ruta,fuentes[0]):undefined
   if(hayCarpeta(join(ruta,'voz'))) fuentes.push('voz/')
   if(fuentes.length>1) throw error('FUENTES_DE_VOZ',{archivos:fuentes.join(', ')})
+  const musicas=readdirSync(ruta).filter(n=>/^musica\.(wav|m4a|mp3)$/i.test(n)).sort()
+  if(musicas.length>1) throw error('MUSICA_REPETIDA',{archivos:musicas.join(', ')})
   const errores=[]
   const [escenas,palabras]=['escenas.json','palabras.json'].map(archivo=>{
     let texto
@@ -104,7 +108,8 @@ function leerProyecto(ruta) {
     catch(e) { errores.push(diagnostico('JSON_INVALIDO',{ruta,archivo,...lugar(e.message,texto)})) }
   })
   if(errores.length) throw conjunto(errores)
-  return {escenas,palabras,voces:leerVoces(ruta,escenas),grabacion}
+  return {escenas,palabras,voces:leerVoces(ruta,escenas),grabacion,
+    musica:musicas.length?join(ruta,musicas[0]):undefined}
 }
 
 const linea=texto=>process.stderr.write(texto+'\n')
@@ -138,10 +143,14 @@ async function ejecutar({orden,carpeta,out},signal) {
   const opciones={signal,alAvanzar:avance(),alAvisar:aviso=>linea('Warning '+aviso.codigo+': '+guia(aviso)),
     ffmpeg:process.env.MOTOR_FFMPEG || 'ffmpeg',ffprobe:process.env.MOTOR_FFPROBE || 'ffprobe',
     plazo:Number(process.env.MOTOR_PLAZO_MS??30000)}
-  const {escenas,palabras,voces,grabacion}=leerProyecto(carpeta)
-  if(orden==='render' && !voces && !grabacion) linea(TONOS)
+  const {escenas,palabras,voces,grabacion,musica}=leerProyecto(carpeta)
+  // Con música y sin frases suena la música sola.
+  const sola=musica && Array.isArray(escenas?.escenas) && !escenas.escenas.some(e=>e?.voz?.length)
+  if(orden==='render' && !voces && !grabacion && !sola) linea(TONOS)
   opciones.grabacion=grabacion
+  opciones.musica=musica
   opciones[carpetaImagenes]=join(carpeta,'imagenes')
+  opciones[carpetaClips]=join(carpeta,'clips')
   const archivo=out && archivoEnRuta(out)
   if(archivo) throw error('DESTINO_ES_ARCHIVO',{destino:archivo})
   if(orden==='check') {
@@ -150,7 +159,18 @@ async function ejecutar({orden,carpeta,out},signal) {
     return
   }
   const {salidas}=await renderizar(escenas,{...opciones,palabras,voces,trabajo:out})
-  for(const {id,mp4} of salidas) console.log(id+' '+resolve(mp4))
+  for(const {id,mp4,informe} of salidas) {
+    for(const {escena,comparados,sinComparar,verificado,escapan,ciegos,dudosos} of informe.orden)
+      linea(id+': scene '+escena+' has movement. Frame order '+
+        {todo:'checked',nada:'NOT checked','en parte':'checked only in part'}[verificado]+
+        (verificado!=='nada' ? ', up to '+Math.min(escenas.fps,30)+' frames away' : '')+
+        ' ('+comparados+' pairs compared, '+sinComparar+' not).'+(verificado!=='nada' && escapan ?
+        ' Where it was fully checked, an image up to '+escapan+' frames late or early could still pass.' : '')+
+        // Lo que toca un tramo sin fin conocido no lo limita ese número.
+        (verificado!=='nada' && (ciegos.length || dudosos.some(t=>t.mas)) ?
+        ' A longer fault that reaches the other parts could pass too.' : ''))
+    console.log(id+' '+resolve(mp4))
+  }
 }
 
 const pedido=argumentos()
