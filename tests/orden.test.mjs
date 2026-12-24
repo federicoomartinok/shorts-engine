@@ -433,6 +433,34 @@ test(foto+' a 50 fps: el informe cuenta el congelado de tres cuadros que puede p
   assert.equal(tramo?.escapan,3)
 })
 
+test('horizontal a 30 fps: una foto con golpe y movimiento se aprueba, y un congelado durante el golpe no',async t=>{
+  mkdirSync('build',{recursive:true})
+  const raiz=mkdtempSync('build/golpe-')
+  t.after(()=>rmSync(raiz,{recursive:true,force:true}))
+  const {ancho,alto}=FORMATOS.horizontal
+  writeFileSync(raiz+'/foto.png',pintada('detalle',ancho*1.5,alto*1.5).encodeSync('png'))
+  const foto={imagen:'foto',modo:'llena',centro:{x:0.5,y:0.5}}
+  const [l]=await chequear({version:1,fps:30,total:0,salidas:[salidaDe('horizontal')],escenas:[
+    {id:'fotos',anim:'imagen',voz:[],ventana:96000,parametros:{planos:[foto,
+      {...foto,en:1,transicion:'golpe',movimiento:{tipo:'acercar'}}]}}
+  ]},{imagenes:{foto:raiz+'/foto.png'},palabras:{}})
+  assert.equal(l.escenas[0].movimiento,true)
+  await componer(l,raiz,{})
+  const mp4=raiz+'/salida.part.mp4', informe=await verificar(mp4)
+  t.diagnostic(JSON.stringify(informe))
+  assert.equal(informe.orden.length,1)
+
+  // El golpe va del cuadro 30 al 38. Se congelan cuatro.
+  const vista=[]
+  await vistas(mp4,'horizontal',b=>vista.push(Buffer.from(b)))
+  const referencia=lector(raiz+'/firmas.bin'), firmas=vista.map(()=>referencia.siguiente())
+  referencia.cerrar()
+  const control=v=>revisar(firmas,v,[escena(0,vista.length)],30,ancho/8)
+  control(vista)
+  for (const desde of [31,33,35]) assert.throws(()=>control(vista.map((v,f)=>f>=desde && f<desde+4 ? vista[desde-1] : v)),
+    e=>{ t.diagnostic(desde+': '+e.message); return /^IMAGEN_(ORDEN|DETALLE)$/.test(e.codigo) },'desde '+desde)
+})
+
 // Dos fotos con corte y golpe: la escena cambia cuadro a cuadro durante 0,3 s.
 test('horizontal a 30 fps: una escena de fotos con golpe se renderiza y se aprueba',async t=>{
   mkdirSync('build',{recursive:true})
