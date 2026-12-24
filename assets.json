@@ -109,7 +109,7 @@
   },
   {
     "ruta": "tests/oro/win32-x64/imagen/horizontal-ancha.png",
-    "sha256": "84c6c44e4b54c91b19d0e274992b81b5fac71add1994f70b043146a33f69f9f8",
+    "sha256": "7e246dea840248160294f57deff2af0a20f6848fca08325ca4eca39d88a780c2",
     "spdx": "Apache-2.0",
     "origen": "Paisaje sintético de tests/oro.test.mjs (horizontal-ancha)"
   },
@@ -127,7 +127,7 @@
   },
   {
     "ruta": "tests/oro/win32-x64/imagen/vertical-ancha.png",
-    "sha256": "cbceaf779ec1edfea762bcf9f613ffe3b652603be4de8fd2c7bca3a93bf3e15e",
+    "sha256": "9a7c11e762ffc9af22ed8d19b5d882150bad8903f79a148fa054c70d34c885de",
     "spdx": "Apache-2.0",
     "origen": "Paisaje sintético de tests/oro.test.mjs (vertical-ancha)"
   },
@@ -157,7 +157,7 @@
   },
   {
     "ruta": "tests/oro/win32-x64/imagen/vertical-cierre.png",
-    "sha256": "c5f9f23f59ae819124bfb31836c714464d9a34754a1ca051632a70cdc77c5675",
+    "sha256": "16298ee7fbe78aa8a8d90eee165bafd4d94793721b6e77f5ff14314f0f14e332",
     "spdx": "Apache-2.0",
     "origen": "Paisaje sintético de tests/oro.test.mjs (vertical-cierre)"
   }
