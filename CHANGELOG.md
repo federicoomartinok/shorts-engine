@@ -12,6 +12,7 @@ With this version you can:
 - Show a large number or fact over a photo, and close with a question and two options.
 - Choose the font, colors and size of the text for the whole video.
 - Credit the source of a photo with a small line at the bottom.
+- Move a photo slowly while it is on screen: zoom in, zoom out or travel across it.
 - Use your own video clips as the background of a scene, cropped for each format, and cut between several shots in one scene.
 - Mark a cut with a short zoom punch on the incoming shot.
 - Record your voice, in one file or one file per take.
@@ -22,7 +23,6 @@ With this version you can:
 
 Not yet:
 
-- Images do not move.
 - The only transition is the zoom punch. There are no crossfades or wipes.
 - The sound of a video clip is not used.
 - The text style is one for the whole video. It cannot change from scene to scene.
@@ -47,6 +47,8 @@ You need Node 22 or newer and FFmpeg with `libx264`; 9.1 is the tested version. 
 - `anim: "cierre"` closes a video with a question, two options that come in one at a time and an optional hint, over a photo.
 
 - `anim: "dato"` shows a label, a large value and a detail over a photo. `contar` makes a number count up to its value. `imagen` and `dato` take an optional `fuente`, a credit line at the bottom.
+
+- An image with `"modo": "llena"` can zoom in, zoom out or travel with `movimiento`, also as one of the `planos`. New codes `MOVIMIENTO_SIN_LLENA` and `MOVIMIENTO_EN_CLIP`.
 
 - Videos with large letters that come in quickly no longer fail with `IMAGEN_DETALLE`. The engine now encodes without x264's deblocking filter, which blurred those edges while they moved.
 

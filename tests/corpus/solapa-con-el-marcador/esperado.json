@@ -1,0 +1,15 @@
+{
+  "duracion": 2,
+  "bloques": [
+    [
+      "Es cierto"
+    ]
+  ],
+  "veredictos": [
+    {
+      "escena": "respuesta",
+      "valor": "CIERTO",
+      "segundo": 1
+    }
+  ]
+}

@@ -49,7 +49,11 @@ To fill the frame, crop the image with `"modo": "llena"`:
 
 - `modo`: `entera` (default) shows the whole image. Use it for diagrams, text or anything that matters up to the edges. `llena` covers the frame without distortion. Use it when what matters is in one part of the image.
 - `proteger`: the part that must stay visible, in fractions from 0 to 1 of the upright image (after EXIF rotation). Required with `llena`. The crop centers it in the free space between the texts. `check` fails if it leaves the safe area or a text covers it, in either mode.
-- `vertical` and `horizontal` replace `imagen`, `modo` and `proteger` in that format. With another `imagen`, `modo` and `proteger` start over. Otherwise the format inherits what it does not name.
+- `movimiento`: slow, even motion for the whole shot, such as `{ "tipo": "acercar", "velocidad": 2 }`. Only for images, with `llena`. Without it the image stays still, which is often the right choice: move an image only if it helps.
+  - `tipo`: `acercar` (zoom in) leads the eye to the protected part, `alejar` (zoom out) reveals what surrounds it. `izquierda`, `derecha`, `arriba` and `abajo` say where the view goes: use them to travel along a wide or tall image.
+  - `velocidad`: percent per second, from 1 to 10 (default 2). Of the image size in a zoom, of the frame side in a travel.
+  - `proteger` must stay visible and free of text the whole time, so long or fast shots need a smaller region and a larger image.
+- `vertical` and `horizontal` replace `imagen`, `modo`, `proteger` and `movimiento` in that format. With another `imagen`, the other three start over. Otherwise the format inherits what it does not name.
 
 ### Video clips and shots
 
@@ -80,7 +84,9 @@ A scene can show several shots, one after another. Each shot is an image or a cl
 
 The first shot starts with the scene. `en` says when each of the others starts: seconds from the start of the scene, `@word` or `fin-seconds`. Without any `en`, the shots share the scene in equal parts. Shots change with a hard cut.
 
-The frame order check covers only part of a real clip: where the picture barely changes, repeats or is noisy, a freeze cannot be told apart from the clip itself. A render with clips gives one `ORDEN_SIN_VERIFICAR` warning per output with the seconds that were not fully checked; the report lists each part.
+Each image in `planos` can have its own `movimiento`, which lasts as long as its shot. Then the whole scene uses the frame order check for movement, also in its still shots.
+
+The frame order check covers only part of a real clip: where the picture barely changes, repeats or is noisy, a freeze cannot be told apart from the clip itself. The same happens with images that move, above all in a scene that mixes a still shot with a moving one. A render with parts like these gives one `ORDEN_SIN_VERIFICAR` warning per output with the seconds that were not fully checked; the report lists each part.
 
 ### Facts and closings
 

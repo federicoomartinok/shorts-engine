@@ -5,6 +5,8 @@ import { estiloDe, FORMATOS } from './formatos.mjs'
 import { diagnostico } from './errores.mjs'
 import { abrirImagen } from './imagenes.mjs'
 import { abrir } from './clip.mjs'
+import { achicar } from './achicar.mjs'
+import { HACIA } from './imagen.mjs'
 
 // Sin los restos de la cuenta, tocar un borde no es pasarse.
 const px=v=>Math.round(v*1e6)/1e6
@@ -33,31 +35,50 @@ function parte(fuente,recorte=ENTERO) {
 
 // Dónde cae la fuente en el cuadro y dónde la región, en píxeles. Es la única
 // cuenta: la usan el dibujo y el chequeo. franjas da los lugares libres de texto.
-export function encuadre({formato,zona},fuente,plano,franjas) {
+// Una foto con movimiento trae además en(f), su lugar en cada cuadro; escala es
+// la más grande de todas.
+export function encuadre({formato,zona,fps},fuente,plano,franjas) {
   const {ancho:w,alto:h}=FORMATOS[formato]
   const {modo,proteger:r,recorte,centro}=plano
   const corte=recorte ? parte(fuente,recorte) : {x:0,y:0,w:fuente.ancho,h:fuente.alto}
   const a=corte.w, b=corte.h
-  const llena=modo==='llena', escala=(llena?Math.max:Math.min)(w/a,h/b)
+  const llena=modo==='llena'
+  const {tipo,velocidad=2}=(llena && plano.clip===undefined && plano.movimiento) || {}
+  const ultimo=plano.hasta-plano.desde-1, [hx,hy]=HACIA[tipo]??[0,0]
+  // Lo que se corre la vista en todo el plano, y la mitad para cada lado.
+  const total=tipo ? velocidad/100*ultimo/fps : 0, dx=hx*w*total, dy=hy*h*total
+  const mx=Math.abs(dx)/2, my=Math.abs(dy)/2
+  const escala=(llena?Math.max:Math.min)((w+2*mx)/a,(h+2*my)/b)
   let ancho=a*escala, alto=b*escala, x=(w-ancho)/2, y=(h-alto)/2
   const vertical=y=>({c:y+r.y*alto,d:y+(r.y+r.alto)*alto})
   if (!llena && Math.max(x,y)<=1) [x,y,ancho,alto]=[0,0,w,h]
-  // Sin despegar la fuente de los bordes del cuadro.
-  const correr=(centro,parte,largo,total)=>Math.min(0,Math.max(total-largo,centro-parte*largo))
+  // Sin despegar la fuente de los bordes del cuadro, tampoco en las puntas del recorrido.
+  const correr=(centro,parte,largo,total,m)=>Math.min(0-m,Math.max(total-largo+m,centro-parte*largo))
   if (llena && r) {
-    x=correr((zona.x0+zona.x1)/2,r.x+r.ancho/2,ancho,w)
+    x=correr((zona.x0+zona.x1)/2,r.x+r.ancho/2,ancho,w,mx)
     // La franja más grande donde entra. Si no entra en ninguna, la más grande.
-    const lugares=franjas().map(({c,d})=>({c,d,y:correr((c+d)/2,r.y+r.alto/2,alto,h)}))
-    const entra=l=>vertical(l.y).c>=l.c-1e-6 && vertical(l.y).d<=l.d+1e-6
+    const lugares=franjas().map(({c,d})=>({c,d,y:correr((c+d)/2,r.y+r.alto/2,alto,h,my)}))
+    const entra=l=>vertical(l.y).c-my>=l.c-1e-6 && vertical(l.y).d+my<=l.d+1e-6
     y=(lugares.find(entra)??lugares[0]).y
   } else if (llena && centro) {
-    x=correr(w/2,centro.x??.5,ancho,w)
-    y=correr(h/2,centro.y??.5,alto,h)
+    x=correr(w/2,centro.x??.5,ancho,w,mx)
+    y=correr(h/2,centro.y??.5,alto,h,my)
   }
   const nombre=plano.imagen??plano.clip
-  const region=r && valida(r) ? {a:px(x+r.x*ancho),b:px(x+(r.x+r.ancho)*ancho),
-    c:px(vertical(y).c),d:px(vertical(y).d),imagen:nombre,modo} : undefined
-  return {x,y,ancho,alto,escala,region,corte:recorte && corte}
+  const regionEn=({x,y,ancho,alto})=>r && valida(r) ? {a:px(x+r.x*ancho),b:px(x+(r.x+r.ancho)*ancho),
+    c:px(y+r.y*alto),d:px(y+(r.y+r.alto)*alto),imagen:nombre,modo,movimiento:tipo} : undefined
+  const lugar={x,y,ancho,alto,escala,region:regionEn({x,y,ancho,alto}),corte:recorte && corte}
+  if (!tipo) return lugar
+  // El zoom deja quieto el centro de la región, o el punto que dice centro.
+  const cx=(r ? r.x+r.ancho/2 : centro?.x??.5)*ancho, cy=(r ? r.y+r.alto/2 : centro?.y??.5)*alto
+  const zoom=n=>(1+velocidad/100)**(n/fps)
+  function en(f) {
+    const n=f-plano.desde, avance=ultimo ? n/ultimo-.5 : 0
+    const k=tipo==='acercar' ? zoom(n) : tipo==='alejar' ? zoom(ultimo-n) : 1
+    const sitio={x:x-cx*(k-1)-dx*avance,y:y-cy*(k-1)-dy*avance,ancho:ancho*k,alto:alto*k}
+    return {...sitio,region:regionEn(sitio)}
+  }
+  return {...lugar,escala:escala*(HACIA[tipo] ? 1 : zoom(ultimo)),en}
 }
 
 // Un clip llega del decodificador ya escalado y recortado a lo que se ve: su
@@ -125,14 +146,18 @@ export function ajuste(linea,e,planos,franjas) {
       minAncho:Math.ceil(px(w*minimo)),minAlto:Math.ceil(px(h*minimo))}))
     if (p.proteger ? !valida(p.proteger) : p.modo==='llena' && !p.centro && p.clip===undefined)
       problemas.push(diagnostico(p.proteger?'REGION_INVALIDA':'REGION_FALTA',{...datos,imagen:nombre}))
+    if (p.movimiento && p.clip!==undefined) problemas.push(diagnostico('MOVIMIENTO_EN_CLIP',datos))
+    else if (p.movimiento && p.modo!=='llena') problemas.push(diagnostico('MOVIMIENTO_SIN_LLENA',datos))
     if (p.recorte && !valida(p.recorte)) problemas.push(diagnostico('RECORTE_INVALIDO',datos))
     if (p.clip!==undefined) {
       // El plano tiene que empezar a más tardar en el último cuadro. Con el final
       // congelado alcanza con eso.
       const tarde=(p.inicio??0)>fuente.ultimo
       const hace=usa(p,tarde || p.final==='congelar' ? 0 : p.hasta-p.desde-1,fps)
+      // Para abajo, así el inicio que se aconseja pasa.
+      const ultimo=(Math.floor(fuente.ultimo*100)/100).toFixed(2)
       if (tarde || p.final!=='congelar' && hace>fuente.duracion) problemas.push(diagnostico('CLIP_CORTO',{...datos,
-        segundos:hace.toFixed(2),duracion:fuente.duracion.toFixed(2),...(tarde && {ultimo:fuente.ultimo.toFixed(2)})}))
+        segundos:hace.toFixed(2),duracion:fuente.duracion.toFixed(2),...(tarde && {ultimo})}))
     }
   }
   return problemas
@@ -190,18 +215,28 @@ export function crear(linea,e,planos,franjas) {
     const s=en(f)
     if (!s) return
     const k=agrandado(s.p,f,linea.fps)
-    if (k===1) return poner(ctx,s)
+    if (k===1) return poner(ctx,s,f)
     ctx.save()
     ctx.imageSmoothingQuality='high'
     ctx.translate(w/2,h/2)
     ctx.scale(k,k)
     ctx.translate(-w/2,-h/2)
-    poner(ctx,s)
+    poner(ctx,s,f)
     ctx.restore()
   }
 
-  function poner(ctx,s) {
-    if (s.p.clip===undefined) {
+  function poner(ctx,s,f) {
+    if (s.lugar.en) {
+      if (!s.foto) return
+      const {corte,escala}=s.lugar, {x,y,ancho,alto}=s.lugar.en(f)
+      // Un zoom la muestra en muchas medidas y se prepara para la del medio: para la
+      // más chica quedaría blanda al final, y para la más grande titilaría al principio.
+      s.movil??=achicar(s.foto,Math.sqrt(s.lugar.ancho*(corte?.w ?? s.fuente.ancho)*escala),corte)
+      ctx.save()
+      ctx.imageSmoothingQuality='high'
+      ctx.drawImage(s.movil,x,y,ancho,alto)
+      ctx.restore()
+    } else if (s.p.clip===undefined) {
       if (s.foto) ctx.drawImage(s.cuadro??=cuadro(s.foto,ctx.canvas,s.lugar,color),0,0)
     } else if (s.vista) {
       const {x,y,ancho,alto,ventana}=s.sitio
@@ -210,7 +245,7 @@ export function crear(linea,e,planos,franjas) {
     }
   }
 
-  return {preparar,dibujar,region:f=>en(f)?.lugar.region,clips:lista.some(p=>p.clip!==undefined),
+  return {preparar,dibujar,region(f) { const lugar=en(f)?.lugar; return (lugar?.en?.(f) ?? lugar)?.region },clips:lista.some(p=>p.clip!==undefined),
     abiertos:()=>estados.filter(s=>s.lector && !s.lector.cerrado).length,
     // Espera a que termine cada FFmpeg: recién ahí suelta el archivo del clip.
     cerrar:()=>Promise.all(estados.map(s=>s.lector?.cerrar()))}

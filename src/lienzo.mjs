@@ -91,14 +91,14 @@ export async function comprobar(l,modulos=MODULOS,signal,originales) {
       if (!problemas.has(r.imagen) && (r.a<x0 || r.b>x1 || r.c<y0 || r.d>y1)) {
         const largo=(a,b,desde,hasta)=>Math.max(0,Math.min(b,hasta)-Math.max(a,desde))/(b-a)
         problemas.set(r.imagen,diagnostico('REGION_FUERA',{salida:l.salida,escena:e.id,imagen:r.imagen,
-          cuadro:f,fps:l.fps,formato:l.formato,modo:r.modo,
+          cuadro:f,fps:l.fps,formato:l.formato,modo:r.modo,movimiento:r.movimiento,
           porcentaje:Math.min(99,Math.floor(100*largo(r.a,r.b,x0,x1)*largo(r.c,r.d,y0,y1)))}))
       }
       for (const t of textos) {
         if (problemas.has(t) || !visible(t,f)) continue
         const propias=cajas(t,f,e,rec.medir,t.borde)
         if (t.rect) propias.push(t.rect)
-        if (propias.some(p=>pisa(p,r))) problemas.set(t,errorTexto(l,e,t.id,f,'REGION_TAPADA').errores[0])
+        if (propias.some(p=>pisa(p,r))) problemas.set(t,errorTexto(l,e,t.id,f,'REGION_TAPADA',{movimiento:r.movimiento}).errores[0])
       }
     }
     return problemas.values()
