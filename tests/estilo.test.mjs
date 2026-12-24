@@ -98,14 +98,14 @@ test('el título entra con un golpe corto que no se pasa, o suave si el estilo l
   }
 })
 
-test('destacado pinta esa parte del título, sin mirar mayúsculas, y falla si no está',async()=>{
+test('destacado pinta esa parte del título y falla si no está escrita igual',async()=>{
   const resaltado='#4CC9FF', ver=async mas=>(await contar(await revisar(titulo('Tres corazones',mas)),20,resaltado))[0]
   assert.equal(await ver(),0)
-  assert.ok(await ver({destacado:'CORAZONES'})>2000)
+  assert.ok(await ver({destacado:'corazones'})>2000)
   for (const [anim,campo,parametros] of [['tarjeta','texto',{texto:'Tres corazones'}],['imagen','titulo',{titulo:'Tres corazones'}],
     ['cierre','pregunta',{pregunta:'Tres corazones'}]])
     // Una palabra a medias tampoco es una parte.
-    for (const destacado of ['cuatro','coraz']) await assert.rejects(revisar({anim,parametros:{...parametros,destacado}}),({errores:[d]})=>{
+    for (const destacado of ['cuatro','coraz','CORAZONES']) await assert.rejects(revisar({anim,parametros:{...parametros,destacado}}),({errores:[d]})=>{
       assert.deepEqual([d.codigo,d.campo,d.en],['DESTACADO_NO_ENCONTRADO','parametros.destacado',campo])
       return true
     })

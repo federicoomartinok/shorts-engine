@@ -99,8 +99,8 @@ function letras(linea,e,zona,rec) {
       return {size,renglones:lista,pasos:rec.interlinear(lista,size,interlineado)}
     }
   }
-  // Los mismos renglones o menos, sin una palabra corta sola si se puede evitar. Antes de
-  // achicar prueba todos los repartos, y prefiere no partir lo destacado.
+  // Los mismos renglones o menos, sin una palabra corta sola si se puede evitar: con otro
+  // reparto o con la letra un poco más chica. Parte lo destacado solo si no hay otra.
   function sinSueltas(contenido,partido,destacado,{ancho,alto,piso,interlineado}) {
     const palabras=contenido.split(/\s+/).filter(Boolean)
     const sueltas=lista=>lista.filter(r=>CORTA.test(r)).length
@@ -108,7 +108,12 @@ function letras(linea,e,zona,rec) {
     if (!antes || palabras.length<2) return partido
     const ocupa=(size,pasos)=>pasos.reduce((suma,paso)=>suma+paso,size*interlineado)
     const tope=Math.max(alto,ocupa(partido.size,partido.pasos))
-    for (let size=partido.size;size>=Math.max(piso,partido.size*JUNTAR);size-=2) {
+    // En cuántos renglones queda lo destacado.
+    const partes=lista=>{
+      let i=0
+      return lista.filter(r=>{ const desde=i; i+=r.split(' ').length; return destacado && desde<destacado.hasta && i>destacado.desde }).length
+    }
+    for (const cortes of [partes(partido.renglones),Infinity]) for (let size=partido.size;size>=Math.max(piso,partido.size*JUNTAR);size-=2) {
       const repartos=(i,quedan)=>{
         if (i===palabras.length) return [[]]
         const lista=[]
@@ -119,16 +124,11 @@ function letras(linea,e,zona,rec) {
         }
         return lista
       }
-      // En cuántos renglones queda lo destacado.
-      const partes=lista=>{
-        let i=0
-        return lista.filter(r=>{ const desde=i; i+=r.split(' ').length; return destacado && desde<destacado.hasta && i>destacado.desde }).length
-      }
-      const [mejor]=repartos(0,partido.renglones.length).map(renglones=>({size,renglones,pasos:rec.interlinear(renglones,size,interlineado),
-        orden:[sueltas(renglones),partes(renglones),Math.max(...renglones.map(r=>rec.anchoDe(r,size)))]}))
-        .filter(q=>q.orden[0]<antes && ocupa(size,q.pasos)<=tope)
-        .sort((p,q)=>p.orden[0]-q.orden[0] || p.orden[1]-q.orden[1] || p.orden[2]-q.orden[2])
-      if (mejor) return mejor
+      const [mejor]=repartos(0,partido.renglones.length).map(renglones=>({renglones,pasos:rec.interlinear(renglones,size,interlineado),
+        solas:sueltas(renglones),ancho:Math.max(...renglones.map(r=>rec.anchoDe(r,size)))}))
+        .filter(q=>q.solas<antes && partes(q.renglones)<=cortes && ocupa(size,q.pasos)<=tope)
+        .sort((p,q)=>p.solas-q.solas || p.ancho-q.ancho)
+      if (mejor) return {size,renglones:mejor.renglones,pasos:mejor.pasos}
     }
     return partido
   }
