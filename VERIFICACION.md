@@ -33,7 +33,7 @@ The last frame of a video often measures worse than the rest. It has no exceptio
 The table was measured before the deblocking filter was turned off and the image reduction changed. With both changes, the same limits were measured at 2 and 3 %/s, at 24, 25, 30, 50 and 60 fps, on Linux and Windows: 960 videos of three seconds from twelve images drawn by code, zooming in and traveling right in both formats. No good video was rejected. The worst good frame reached 64 % of its limit, at 60 fps. No fault that passed was longer than the report says:
 
 - In fully checked parts, every freeze or delay of three frames or more was detected.
-- In doubtful parts, 1236 of 1436 faults of three frames were detected, 1378 of 1456 of four, 1484 of 1486 of five, and all from six on.
+- In doubtful parts, 1236 of 1436 faults of three frames were detected, 1378 of 1456 of four, 1484 of 1486 of five, and all from six on. These counts add the order check and the RMS limits below. The order check alone detected 1232, 1350 and 1484.
 - In blind parts the order detects almost nothing, and most faults of up to ten frames pass.
 
 The report counts three frames, not two, when the nearest frame to compare with is 13 to 16 away, because compression can make that shift measure less than the limit of 2.5. At 3 %/s and 50 fps, in an image of faint shapes and in a texture, some freezes of three frames measured 2.48 and 2.44 against a frame 13 away and passed. Others in the same videos were rejected.
