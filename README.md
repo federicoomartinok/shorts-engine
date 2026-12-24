@@ -7,7 +7,7 @@ Turn a short script and your voice into a checked video, in 16:9 and 9:16.
 
 <img src="assets/diagramas/recorrido.gif" width="700" alt="A terminal next to two videos. shorts-engine check my-video ends with Check passed. shorts-engine render my-video encodes and verifies the horizontal and the vertical video. Next to it plays a video about a probe that flew through the atmosphere of the Sun: the same scenes in 16:9 and 9:16, side by side, with the spoken word highlighted in the captions and a large 1,700 °F.">
 
-One script, two videos, made with this engine. Images: NASA/GSFC/SDO and NASA GSFC/CIL/Brian Monroe.
+One script, two videos, made with this engine. The sample uses test tones instead of a voice. Images: NASA/GSFC/SDO and NASA GSFC/CIL/Brian Monroe.
 
 ## Start
 

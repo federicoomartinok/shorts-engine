@@ -67,8 +67,7 @@ async function correr(orden) {
   writeFileSync(join(base, orden + '.txt'), texto)
 }
 if (!opcion) await Promise.all(['check', 'render'].map(correr))
-// Lo que dijo cada comando. De render, las etapas de cada video: el resto son avisos
-// largos y las rutas de esta PC.
+// Lo que dijo cada comando. De render se muestran solo las etapas de codificar y verificar.
 const dijo = orden => readFileSync(join(base, orden + '.txt'), 'utf8').trim().split(/\r?\n/)
 const chequeo = dijo('check'), etapas = dijo('render').filter(l => /: (encoding|verifying) video$/.test(l))
 
@@ -81,7 +80,7 @@ const { fps, escenas } = JSON.parse(readFileSync(join(dirname(mp4H), 'linea.json
 const segundo = id => escenas.find(e => e.id === id).inicio / fps
 
 const FPS = 12.5, ESCALA = 1.4, ANCHO = Math.round(700 * ESCALA), ALTO = Math.round(210 * ESCALA)
-// El video entero, sin los créditos: van en el README.
+// El video sin los créditos, que van en el README, y sin el final de la escena del número.
 const DURA = segundo('credits') - 1.8
 const px = n => 2 * Math.round(n * ESCALA / 2)
 
