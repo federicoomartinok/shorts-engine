@@ -136,15 +136,16 @@ export function argumentos(ruta,ficha,{inicio,velocidad,fps,recorte,ancho,alto,v
     'tpad=stop_mode=clone:stop=-1',
     ...(ficha.estirado ? ['scale='+ficha.ancho+':'+ficha.alto,'setsar=1'] : []),
     'setpts='+(corrido ? '(PTS+'+corrido+')' : 'PTS')+'/'+velocidad,'fps='+fps+':start_time=0',
-    // Los tiempos vuelven a cero: si no, en un clip con sonido FFmpeg rellena el
-    // hueco repitiendo el primer cuadro y los siguientes salen atrasados.
-    ...(salto ? ['trim=start_frame='+salto,'setpts=PTS-STARTPTS'] : []),
+    ...(salto ? ['trim=start_frame='+salto] : []),
     ...(recorte ? ['crop='+[recorte.w,recorte.h,recorte.x,recorte.y].join(':')] : []),
     // Sin accurate_rnd y full_chroma_int la conversión a RGB sale dos niveles oscura.
     'scale='+ancho+':'+alto+':flags=bicubic+accurate_rnd+full_chroma_int:in_color_matrix='+ficha.matriz+':in_range='+ficha.rango,'format=rgba',
     'crop='+[ventana.w,ventana.h,ventana.x,ventana.y].join(':')]
   return ['-hide_banner','-v','error','-ss',(desde/1e6).toFixed(6),'-i',ruta,'-map','0:v:0','-an','-sn',
-    '-vf',filtros.join(','),'-frames:v',String(cuadros),'-f','rawvideo','-']
+    // Los cuadros salen tal como los deja el filtro. Si FFmpeg los acomoda a un
+    // ritmo fijo, tras descartar los previos rellena el hueco repitiendo el primero
+    // y los siguientes salen atrasados.
+    '-vf',filtros.join(','),'-fps_mode','passthrough','-frames:v',String(cuadros),'-f','rawvideo','-']
 }
 
 // Cuadros de un clip, de a uno y en orden. FFmpeg espera mientras nadie pide.
