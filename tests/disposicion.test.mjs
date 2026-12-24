@@ -97,13 +97,25 @@ test('lo que se dice con el título en pantalla y no está en él se avisa',asyn
   const frase='El pulpo tiene tres corazones azules. Dos llevan sangre.'
   const con=async(titulo,mas)=>(await revisar([{frase,parametros:{titulo},...mas}])).avisos.map(a=>[a.codigo,a.ingles.match(/“(.*)”/)?.[1]])
   assert.deepEqual(await con('¡EL PULPO TIENE 3 CORAZONES AZULES!'),[])
-  // Un símbolo que la voz dice y el título no muestra también cuenta.
-  assert.deepEqual(await con('El pulpo tiene 3 corazones azules',{frase:'El pulpo tiene 3% corazones azules.'}),[['VOZ_SIN_SUBTITULO','3%']])
+  // Un símbolo que la voz dice y el título no muestra también cuenta: se va justo antes.
+  const simbolo=await revisar([{frase:'El pulpo tiene 3% corazones azules.',parametros:{titulo:'El pulpo tiene 3 corazones azules'}}])
+  assert.deepEqual([de(simbolo,'titulo').hasta,subtitulos(simbolo).join(' '),simbolo.avisos],[30,'3% corazones azules.',[]])
   // Se va antes de la primera palabra que el título no trae, si alcanza a leerse.
   const larga=frase.replace('azules. Dos','azules que')
   const antes=await revisar([{frase:larga,parametros:{titulo:'El pulpo tiene tres'}}])
   assert.deepEqual([de(antes,'titulo').hasta,subtitulos(antes)[0].split(' ')[0],antes.avisos],[39,'corazones',[]])
-  assert.deepEqual(await con('Tres corazones'),[['VOZ_SIN_SUBTITULO','El pulpo tiene azules.']])
+  assert.deepEqual(await con('Tres corazones'),[['VOZ_SIN_SUBTITULO',frase.split(' Dos')[0]]])
+})
+
+for (const formato of EN_PRUEBA) test(formato+': si el título y los subtítulos se ven a la vez, no se pisan',async()=>{
+  const frase='Hoy la nave gira tres veces alrededor del planeta más lejano de todos', dos='Una nave que nadie esperaba ver tan cerca de este planeta'
+  for (const titulo of ['Otra cosa',dos]) for (const lugar of ['arriba','centro','abajo']) for (const tamano of ['chico','grande']) {
+    const r=await revisar([{frase,parametros:{titulo,lugar}}],{formato,estilo:{tamano}}), t=de(r,'titulo'), nombre=[titulo,lugar,tamano].join()
+    const juntos=r.textos[0].filter(s=>s!==t && s.desde<t.hasta && s.hasta>t.desde)
+    assert.ok(juntos.length>0 && subtitulos(r).join(' ')===frase,nombre)
+    assert.deepEqual(r.avisos.map(a=>a.codigo),['VOZ_SIN_SUBTITULO'],nombre)
+    for (const s of juntos) assert.ok(r.caja(t).d<=r.caja(s).c || r.caja(s).d<=r.caja(t).c,nombre)
+  }
 })
 
 test('estilo.titulo.dura cambia cuánto queda y «escena» lo deja con los subtítulos, con un aviso',async()=>{
@@ -225,14 +237,18 @@ test('ante la duda el número queda en los subtítulos, con un aviso',async()=>{
     assert.deepEqual(r.avisos.map(a=>a.codigo),avisos??['NUMERO_SIN_RECONOCER'],frase)
   }
   // Con el título, lo mismo: 3.000 no es 3, y un 40% no es un 40.
-  for (const [titulo,frase,dicho] of [['3 corazones','3.000 corazones laten',/“3\.000 laten”/],['40 grados','40% grados',/“40%”/],
-    ['El ano tiene luz','El año tiene luz',/“año”/],['Usa 2 mW','Usa 2 MW',/“MW”/],['Está a 2°','Está a 2º',/“2º”/],['Son 2 m','Son dos metros por segundo',/“metros por segundo”/],['Son 2 m 3 kg','Son 2 kg 3 m',/“2 kg 3 m”/]]) {
-    const {avisos}=await revisar([{frase,parametros:{titulo}}])
-    assert.deepEqual(avisos.map(a=>a.codigo),['VOZ_SIN_SUBTITULO'])
-    assert.match(avisos[0].ingles,dicho)
+  for (const [titulo,frase,dicho] of [['3 corazones','3.000 corazones laten',/“3\.000 corazones laten”/],['40 grados','40% grados',/“40% grados”/],
+    ['El ano tiene luz','El año tiene luz',/“El año tiene luz”/],['Usa 2 mW','Usa 2 MW',/“Usa 2 MW”/],['Está a 2°','Está a 2º',/“Está a 2º”/],['Son 2 m','Son dos centímetros',/“Son dos centímetros”/],['Son 2 m 3 kg','Son 2 kg 3 m',/“Son 2 kg 3 m”/]]) {
+    const r=await revisar([{frase,parametros:{titulo}}])
+    assert.deepEqual(r.avisos.map(a=>a.codigo),['VOZ_SIN_SUBTITULO'])
+    assert.match(r.avisos[0].ingles,dicho)
+    assert.equal(subtitulos(r).join(' '),frase)
   }
+  // Si ya se leyó, el título se va antes de lo que él no tiene.
+  const velocidad=await revisar([{frase:'Son dos metros por segundo',parametros:{titulo:'Son 2 m'}}])
+  assert.deepEqual([subtitulos(velocidad).join(' '),de(velocidad,'titulo').hasta,velocidad.avisos],['por segundo',30,[]])
   // Una unidad dicha en palabras, un título sin tildes y uno en mayúsculas sí se reconocen.
-  for (const [titulo,frase] of [['20 min','Veinte minutos'],['EL AÑO DE LA NAVE MAS RAPIDA: 20 KM','El año de la nave más rápida: 20 km'],['DE 3 A 5 NAVES','De 3 a 5 naves'],['Llega a 20 km','A 20 km llega']])
+  for (const [titulo,frase] of [['20 min','Veinte minutos'],['EL AÑO DE LA NAVE MAS RAPIDA: 20 KM','El año de la nave más rápida: 20 km'],['DE 3 A 5 NAVES','De 3 a 5 naves'],['LLEGA A 20 KM','Llega a 20 km']])
     assert.deepEqual((await revisar([{frase,parametros:{titulo}}])).avisos,[],titulo)
 })
 

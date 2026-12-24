@@ -42,7 +42,7 @@ The caption height error gives the lowest and highest percentage where every cap
 
 These four are warnings:
 
-- `VOZ_SIN_SUBTITULO`: words said while the title is on screen have no caption and are not in the title.
+- `VOZ_SIN_SUBTITULO`: the voice says something that is not in the title while the title is on screen, so its captions are shown at the same time.
 - `TITULO_CON_SUBTITULOS`: a title that stays shares the screen with the captions.
 - `NUMERO_SIN_RECONOCER`: the engine could not tell which words say the number of a `dato`, so the caption stays. Write them in `dice`.
 - `DICE_REPETIDO`: the words in `dice` are said more than once while the number is on screen, so the caption stays. Copy more words, such as the unit.

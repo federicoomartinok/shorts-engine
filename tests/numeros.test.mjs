@@ -1,7 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { cifras, menciones } from '../src/numeros.mjs'
+import { menciones } from '../src/numeros.mjs'
 import { guiarNumero, guiarTitulo } from '../src/guia.mjs'
+import { CHICOS, enPalabras, sortear } from './decir.mjs'
 
 // Entre corchetes, lo que dice el número. Sin corchetes, no hay que encontrar nada.
 function revisar(casos,idioma) {
@@ -111,7 +112,6 @@ test('solo el valor exacto, en todo el rango',()=>{
 
 test('un valor repetido sin nada que lo aclare no se elige',()=>{
   revisar([['tres naves y luego tres sondas',{valor:3},true],['son tres. Y tres más',{valor:3},true]],'es')
-  assert.equal(menciones('tres naves y luego tres sondas'.split(' '),{valor:3},'es',{repetidas:true}).tramos.length,2)
 })
 
 test('otra cantidad pegada al número es una duda, y un signo corta el número',()=>{
@@ -162,10 +162,10 @@ test('un guion suelto o pegado adelante corta el número y puede ser un menos',(
 })
 
 test('una cifra se lee según el idioma, y sin él dos lecturas son una duda',()=>{
-  assert.deepEqual([cifras('3.000','es').valores,cifras('3.000','en').valores,cifras('3,000','en').valores],[[3000],[3],[3000]])
+  revisar([['son [3.000] naves',{valor:3000}],['son 3.000 naves',{valor:3},true],['son 3,000 naves',{valor:3000},true]],'es')
+  revisar([['about [3,000] ships',{valor:3000}],['about 3.000 ships',{valor:3000},true]],'en')
   // Si en ese idioma no se puede leer, hay una sola lectura posible.
-  assert.deepEqual([cifras('3.5','es').valores,cifras('0.125','es').valores,cifras('1,234.5','es').valores],[[3.5],[0.125],[1234.5]])
-  assert.deepEqual(cifras('3.000').valores,[3000,3])
+  revisar([['son [3.5] en total',{valor:3.5,decimales:1}],['son [0.125] en total',{valor:0.125,decimales:3}],['son [1,234.5] en total',{valor:1234.5,decimales:1}]],'es')
   revisar([['las 3.000 personas lo vieron',{valor:3},true],['las [3.000] personas lo vieron',{valor:3000}]],'es')
   revisar([['las 3.000 personas lo vieron',{valor:3},true],['las 3.000 personas lo vieron',{valor:3000},true],
     ['las [3000] personas lo vieron',{valor:3000}],['this happened once here',{valor:11},true]])
@@ -247,22 +247,7 @@ test('dice dicho más de una vez no se elige: queda y se avisa',()=>{
 })
 
 // Frases armadas al azar, siempre las mismas: el valor de la pantalla, dicho en cifras o en
-// palabras, entre otras cantidades parecidas. Los números se escriben acá por separado.
-const CHICOS={es:'cero uno dos tres cuatro cinco seis siete ocho nueve diez once doce trece catorce quince dieciséis diecisiete dieciocho diecinueve veinte veintiuno veintidós veintitrés veinticuatro veinticinco veintiséis veintisiete veintiocho veintinueve'.split(' '),
-  en:'zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen'.split(' ')}
-const DECENAS={es:'treinta cuarenta cincuenta sesenta setenta ochenta noventa'.split(' '),en:'twenty thirty forty fifty sixty seventy eighty ninety'.split(' ')}
-const CIENTOS='ciento doscientos trescientos cuatrocientos quinientos seiscientos setecientos ochocientos novecientos'.split(' ')
-const GRANDES={es:[[1e12,'billón','billones'],[1e6,'millón','millones'],[1e3,'mil','mil']],en:[[1e12,'trillion','trillion'],[1e9,'billion','billion'],[1e6,'million','million'],[1e3,'thousand','thousand']]}
-function enPalabras(n,idioma) {
-  if (n<CHICOS[idioma].length) return CHICOS[idioma][n]
-  const primera=idioma==='es'?3:2
-  if (n<100) return DECENAS[idioma][Math.floor(n/10)-primera]+(n%10 ? (idioma==='es'?' y ':'-')+CHICOS[idioma][n%10] : '')
-  if (n===100 && idioma==='es') return 'cien'
-  if (n<1000) return (idioma==='es' ? CIENTOS[Math.floor(n/100)-1] : CHICOS.en[Math.floor(n/100)]+' hundred')+(n%100 ? ' '+enPalabras(n%100,idioma) : '')
-  const [vale,uno,varios]=GRANDES[idioma].find(([v])=>n>=v), cuantos=Math.floor(n/vale)
-  const cabeza=idioma==='es' && cuantos===1 ? (vale===1e3 ? uno : 'un '+uno) : (idioma==='es' ? enPalabras(cuantos,idioma).replace(/uno$/,'un') : enPalabras(cuantos,idioma))+' '+(cuantos===1?uno:varios)
-  return cabeza+(n%vale ? ' '+enPalabras(n%vale,idioma) : '')
-}
+// palabras, entre otras cantidades parecidas. Los números los escribe decir.mjs, por separado del motor.
 const MUNDO={
   es:{relleno:'la nave llega hoy cerca del planeta mientras todos miran'.split(' '),pegadas:['y medio','sextos','a ocho','de diez','mil','docenas','y pico','o doce','de cada diez'],
     unidades:[[{}],[{sufijo:' km'},['kilómetros','km','KM'],['kilómetros por hora','km/h','kilómetros cuadrados','metros','km²']],[{sufijo:' mW'},['mW'],['MW','megavatios']],
@@ -271,8 +256,6 @@ const MUNDO={
     unidades:[[{}],[{sufijo:' km'},['kilometers','km','KM'],['kilometers per hour','km/h','kilometers squared','meters','km²']],[{sufijo:' MB'},['MB'],['Mb','megabits']],
       [{sufijo:' years'},['years'],['months','years and a half']],[{sufijo:' °F'},['degrees','degrees Fahrenheit','°F'],['degrees Celsius','º','degrees below zero']],[{prefijo:'$'},['dollars'],['euros','pesos']]]}
 }
-
-const sortear=semilla=>n=>{semilla=(Math.imul(semilla,1664525)+1013904223)>>>0;return Math.floor(semilla/2**32*n)}
 
 test('en 20.000 frases al azar nunca se calla algo que no diga justo el valor',()=>{
   const azar=sortear(71), uno=lista=>lista[azar(lista.length)]
@@ -325,22 +308,24 @@ test('en 20.000 frases al azar nunca se calla algo que no diga justo el valor',(
   assert.ok(calladas/exactas>0.7,calladas+' de '+exactas)
 })
 
-// Lo que se dice con el título en pantalla y el aviso dice que no se ve.
+// Lo que se dice con el título en pantalla y va en los subtítulos porque él no lo tiene igual.
 function sinVer(titulo,frase,idioma) {
   const palabras=frase.split(' ').map((palabra,i)=>({palabra,inicio:i*2400,fin:(i+1)*2400,toma:'a'}))
   const {callar,avisos}=guiarTitulo({parametros:{titulo},palabras,limite:96000,instante:n=>Math.round(n*30/TASA),idioma})
-  assert.equal(callar.length,palabras.length,frase)
-  return avisos[0]?.[1].dicho??''
+  // O se calla todo sin avisar, o no se calla nada y se avisa.
+  assert.deepEqual([callar?.length,avisos?.length],avisos ? [undefined,1] : [palabras.length,undefined],frase)
+  return avisos?.[0][1].dicho??''
 }
 
 test('con dos cantidades en el título, cada una vale con su palabra',()=>{
   for (const [idioma,titulo,frase,quedan] of [
-    ['es','2 m 3 kg','2 kg 3 m','2 kg 3 m'],['es','2 m 3 kg','2 m 3 kg',''],['es','2 m 3 kg','3 kg y 2 m','y'],
-    ['es','2 m 3 s','2 segundos y 3 metros','2 segundos y 3 metros'],['es','2 m 3 kg','dos metros. Tres segundos','Tres segundos'],['es','2 m 3 kg','dos metros. Tres kilos',''],
-    ['es','2 m y 3 s','dos metros y tres segundos',''],['es','9 DE CADA 10 NAVES','nueve de cada diez naves',''],['es','DE 3 A 5 NAVES','de tres a cinco naves',''],['en','2 m and 3 s','two seconds and three meters','two seconds three meters'],['en','2 m and 3 s','two meters. Three seconds',''],
-    ['es','UN METRO Y DOS KILOS','dos metro y un kilos','dos metro un kilos'],['es','3 m en 2024','2024 m en 3','2024 m 3'],['es','LAS 3 NAVES EN 2024','en 2024 las 3 naves',''],
-    ['es','DE 3 A 5 NAVES','de 3 a 5 naves',''],['es','2 KM','2 km',''],['es','2 MIU','2 mIU','mIU'],['es','2 Mrad','2 mrad','mrad'],['es','2 MWe','2 mWe','mWe'],
-    ['es','5 naves','- 5 naves','- 5'],['es','cinco naves','-cinco naves','-cinco']
+    ['es','2 m 3 kg','2 kg 3 m','2 kg 3 m'],['es','2 m 3 kg','2 m 3 kg',''],['es','2 m 3 kg','3 kg y 2 m','3 kg y 2 m'],
+    ['es','2 m 3 s','2 segundos y 3 metros','2 segundos y 3 metros'],['es','2 m 3 kg','dos metros. Tres segundos','dos metros. Tres segundos'],['es','2 m 3 kg','dos metros. Tres kilos',''],
+    ['es','2 m y 3 s','dos metros y tres segundos',''],['es','9 DE CADA 10 NAVES','nueve de cada diez naves',''],['es','DE 3 A 5 NAVES','de tres a cinco naves',''],['en','2 m and 3 s','two seconds and three meters','two seconds and three meters'],['en','2 m and 3 s','two meters and three seconds',''],
+    ['es','UN METRO Y DOS KILOS','dos metro y un kilos','dos metro y un kilos'],['es','3 m en 2024','2024 m en 3','2024 m en 3'],['es','LAS 3 NAVES EN 2024','en 2024 las 3 naves','en 2024 las 3 naves'],['es','LAS 3 NAVES EN 2024','las tres naves en dos mil veinticuatro',''],
+    ['es','3 NAVES Y 3 SONDAS','tres naves y tres sondas',''],
+    ['es','DE 3 A 5 NAVES','de 3 a 5 naves',''],['es','2 KM','2 km',''],['es','2 MIU','2 mIU','2 mIU'],['es','2 Mrad','2 mrad','2 mrad'],['es','2 MWe','2 mWe','2 mWe'],
+    ['es','5 naves','- 5 naves','- 5 naves'],['es','cinco naves','-cinco naves','-cinco naves']
   ]) assert.equal(sinVer(titulo,frase,idioma),quedan,titulo+' / '+frase)
 })
 
@@ -351,15 +336,17 @@ test('en 5.000 títulos al azar con dos cantidades nunca se calla una que no est
   for (let vuelta=0;vuelta<5000;vuelta++) {
     const idioma=uno(['es','en']), nexo={es:'y',en:'and'}[idioma], a=azar(40)+2, b=azar(3) ? a+uno([1,10,100,1000]) : azar(9000)+50
     const lista=medidas[idioma], x=uno(lista), y=uno(lista.filter(m=>m!==x)), pares=[[a,x],[b,y]]
-    const titulo=a+' '+x[0]+uno([' ',' '+nexo+' '])+b+' '+y[0]
+    const entre=uno([' ',' '+nexo+' ']), titulo=a+' '+x[0]+entre+b+' '+y[0]
     const dichas=Array.from({length:azar(2)+1},()=>[uno([a,a,b,b,a+b]),uno([x,x,y,y,uno(lista)])])
     const textos=dichas.map(([n,m])=>(azar(2) ? String(n) : enPalabras(n,idioma))+' '+uno(m))
-    const frase=textos.join(uno([' ',' '+nexo+' '])), quedan=' '+sinVer(titulo,frase,idioma)+' '
+    const une=uno([' ',' '+nexo+' ']), frase=textos.join(une), quedan=' '+sinVer(titulo,frase,idioma)+' '
     dichas.forEach(([n,m],i)=>{
       const callada=!quedan.includes(' '+textos[i]+' ')
-      if (pares.some(([v,u])=>v===n && u===m)) { buenas++; vistas+=callada }
-      else assert.ok(!callada,JSON.stringify([titulo,frase,quedan]))
+      if (!pares.some(([v,u])=>v===n && u===m)) assert.ok(!callada,JSON.stringify([titulo,frase,quedan]))
     })
+    // Se calla lo que está en el título, seguido y en el mismo orden.
+    const lugar=([n,m])=>pares.findIndex(([v,u])=>v===n && u===m), [i,j]=dichas.map(lugar)
+    if (i>=0 && (dichas.length===1 || i===0 && j===1 && une===entre)) { buenas++; vistas+=quedan==='  ' }
   }
   assert.ok(vistas/buenas>0.7,vistas+' de '+buenas)
 })
