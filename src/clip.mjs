@@ -142,7 +142,10 @@ export function argumentos(ruta,ficha,{inicio,velocidad,fps,recorte,ancho,alto,v
     'scale='+ancho+':'+alto+':flags=bicubic+accurate_rnd+full_chroma_int:in_color_matrix='+ficha.matriz+':in_range='+ficha.rango,'format=rgba',
     'crop='+[ventana.w,ventana.h,ventana.x,ventana.y].join(':')]
   return ['-hide_banner','-v','error','-ss',(desde/1e6).toFixed(6),'-i',ruta,'-map','0:v:0','-an','-sn',
-    '-vf',filtros.join(','),'-frames:v',String(cuadros),'-f','rawvideo','-']
+    // Los cuadros salen tal como los deja el filtro. Si FFmpeg los acomoda a un
+    // ritmo fijo, tras descartar los previos rellena el hueco repitiendo el primero
+    // y los siguientes salen atrasados.
+    '-vf',filtros.join(','),'-fps_mode','passthrough','-frames:v',String(cuadros),'-f','rawvideo','-']
 }
 
 // Cuadros de un clip, de a uno y en orden. FFmpeg espera mientras nadie pide.
