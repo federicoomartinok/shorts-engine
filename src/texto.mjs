@@ -1,6 +1,6 @@
 import { error } from './errores.mjs'
 import { createCanvas, GlobalFonts, setTextRenderer } from '@napi-rs/canvas'
-import { readFileSync } from 'node:fs'
+import { readFileSync, statSync } from 'node:fs'
 import { basename } from 'node:path'
 import { fileURLToPath } from 'node:url'
 export const rutaPaquete = ruta=>fileURLToPath(new URL('../'+ruta,import.meta.url))
@@ -75,9 +75,8 @@ function cargar(fuente) {
 // Cada letra se registra una vez, con un nombre que sale de su huella.
 const registradas = new Map()
 const familiaDe = sha256=>'Motor'+sha256.slice(0,16)
-function anotar(familia,b) {
+function anotar(familia,b,tiene = mapa(b)) {
   if (registradas.has(familia)) return
-  const tiene = mapa(b)
   if (!GlobalFonts.register(b,familia)) throw error('FUENTE_REGISTRO')
   registradas.set(familia,tiene)
 }
@@ -88,14 +87,24 @@ function registrar(fuente) {
 }
 export const glifoDe = fuente=>registrar(fuente).glifo
 
+// Lo más que puede pesar una letra propia. Una con chino, japonés y coreano ronda los 25 MB.
+const MB = 1024**2, TOPE = 64
 // La letra de quien hace el video. En la línea solo queda su huella, nunca la ruta.
 export function letraPropia(ruta) {
+  const fallo = (codigo,d)=>error(codigo,{campo:'estilo/letra',archivo:basename(ruta),...d})
+  const ilegible = hacer=>{ try { return hacer() } catch { throw fallo('LETRA_ILEGIBLE') } }
   let b
-  try { b = readFileSync(ruta) }
-  catch(e) { throw error(['ENOENT','ENOTDIR'].includes(e.code) ? 'LETRA_FALTA' : 'LETRA_ILEGIBLE',{campo:'estilo/letra',archivo:basename(ruta)}) }
+  try {
+    const {size} = statSync(ruta)
+    if (size<=TOPE*MB) b = readFileSync(ruta)
+    else throw fallo('LETRA_PESADA',{pesa:Math.ceil(size/MB),tope:TOPE})
+  } catch(e) { throw e.codigo ? e : fallo(['ENOENT','ENOTDIR'].includes(e.code) ? 'LETRA_FALTA' : 'LETRA_ILEGIBLE') }
   const sha256 = hash(b)
-  try { anotar(familiaDe(sha256),b) }
-  catch { throw error('LETRA_ILEGIBLE',{campo:'estilo/letra',archivo:basename(ruta)}) }
+  ilegible(()=>{
+    const tiene = mapa(b)
+    // Una tabla rota recién falla al buscar un carácter.
+    anotar(familiaDe(sha256),b,c=>ilegible(()=>tiene(c)))
+  })
   return {propia:true,sha256}
 }
 

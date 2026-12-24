@@ -134,7 +134,7 @@ The question comes in at `en` (the start of the scene if missing), and then each
 }
 ```
 
-- `letra`: your own .ttf or .otf file, next to `escenas.json`. Without it, the bundled Archivo SemiCondensed Black is used.
+- `letra`: your own .ttf or .otf file, up to 64 MB, next to `escenas.json`. Without it, the bundled Archivo SemiCondensed Black is used.
 - `tamano`: `chico`, `normal` or `grande`, for titles and captions.
 - `lugar`: the height of the middle of the captions, from 0 (top) to 100 (bottom), or `arriba`, `centro` or `abajo`. The default is 62 in vertical and 78 in horizontal. Captions stay at that height in the whole video, and the other texts and the photo move around them. If something still overlaps them, `check` fails and says what to change. A number that does not fit gives `LUGAR_FUERA` with the range that does.
 - `titulo.dura`: the longest a title over an image or a clip stays, in seconds (0.5 to 60), or `"escena"` for the whole scene.

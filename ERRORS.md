@@ -29,7 +29,7 @@ The last two are about `movimiento`: the format shows the whole image, and it ne
 
 ## Style
 
-`LETRA_FALTA`, `LETRA_ILEGIBLE`, `COLOR_SIN_CONTRASTE`, `COLOR_IGUAL`, `LUGAR_FUERA`
+`LETRA_FALTA`, `LETRA_ILEGIBLE`, `LETRA_PESADA`, `COLOR_SIN_CONTRASTE`, `COLOR_IGUAL`, `LUGAR_FUERA`
 
 The contrast error compares `texto` and `resaltado` with `contorno` and asks for 4.5 or more.
 The equal color error means the highlighted word would not stand out from the rest. A character your font lacks gets the same error as with the bundled font.

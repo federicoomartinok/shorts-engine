@@ -3,14 +3,15 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createCanvas } from '@napi-rs/canvas'
-import { mkdtempSync,readFileSync,rmSync,writeFileSync } from 'node:fs'
+import { mkdtempSync,readFileSync,rmSync,truncateSync,writeFileSync } from 'node:fs'
 import { setPriority,tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { chequear } from '../src/index.mjs'
 import { dibujante } from '../src/lienzo.mjs'
 import { MODULOS } from '../src/modulos.mjs'
 import { FPS } from '../src/reloj.mjs'
-import { tinta } from '../src/rotulos.mjs'
+import { COLORES, contraste } from '../src/formatos.mjs'
+import { colorCredito, tinta } from '../src/rotulos.mjs'
 import { sostener } from '../src/subtitulos.mjs'
 import { recursos } from '../src/texto.mjs'
 
@@ -76,6 +77,18 @@ test('un color que no se lee o no se distingue no pasa, y el límite es justo',a
   await assert.rejects(con({resaltado:'azul'}),{codigo:'PATRON_INVALIDO'})
 })
 
+test('el crédito no baja del contraste mínimo con ningún color, y con los de fábrica no cambia',()=>{
+  const {texto,contorno}=COLORES
+  assert.equal(colorCredito({texto,contorno}),'#D6D6D7'.toLowerCase())
+  for (const [texto,contorno] of [['#757575','#000000'],['#767676','#FFFFFF'],['#9A9A9A','#000000'],['#FFD400','#3A3A3A']]) {
+    const color=colorCredito({texto,contorno}), llega=contraste(color,contorno)
+    assert.ok(contraste(texto,contorno)>=4.5 && llega>=4.5,texto+': '+llega)
+  }
+  // Lo justo: el gris medio queda apagado y el que apenas llega va entero.
+  assert.equal(colorCredito({texto:'#757575',contorno:'#000000'}),'#757575')
+  assert.notEqual(colorCredito({texto:'#9A9A9A',contorno:'#000000'}),'#9A9A9A')
+})
+
 test('el tamaño cambia el título y los subtítulos, y el lugar no',async()=>{
   const caso={...titulo('Uno dos'),dichas:[['Uno',0,24000],['dos.',24000,72000],['Tres',96000,120000]]}
   for (const [tamano,parte] of [['chico',0.85],['normal',1],['grande',1.2]]) {
@@ -121,15 +134,21 @@ test('placa ya no existe y el error dice qué usar',async()=>{
 
 // La letra del motor con otra cantidad de unidades por cuadratín: es otro archivo y se
 // ve un 20 % más chica.
+function tabla(b,nombre) {
+  for (let i=12;;i+=16) if (b.toString('latin1',i,i+4)===nombre) return {entrada:i,p:b.readUInt32BE(i+8),largo:b.readUInt32BE(i+12)}
+}
+const original=()=>Buffer.from(readFileSync('assets/archivo/ArchivoSemiCondensed-Black.ttf'))
 function achicada() {
-  const b=Buffer.from(readFileSync('assets/archivo/ArchivoSemiCondensed-Black.ttf'))
-  for (let i=0;i<b.readUInt16BE(4);i++) {
-    const tabla=12+16*i
-    if (b.toString('latin1',tabla,tabla+4)!=='head') continue
-    const unidades=b.readUInt32BE(tabla+8)+18
-    b.writeUInt16BE(Math.round(b.readUInt16BE(unidades)*1.25),unidades)
-  }
+  const b=original(), {p}=tabla(b,'head')
+  b.writeUInt16BE(Math.round(b.readUInt16BE(p+18)*1.25),p+18)
   return b
+}
+// La tabla de caracteres pasa al final del archivo y le falta la mitad: abre bien y
+// falla recién al buscar una letra.
+function cortada() {
+  const b=original(), {entrada,p,largo}=tabla(b,'cmap')
+  b.writeUInt32BE(b.length,entrada+8)
+  return Buffer.concat([b,b.subarray(p,p+Math.floor(largo/2))])
 }
 
 test('una letra propia se usa, entra en la huella por su contenido y su ruta no queda en la línea',async()=>{
@@ -144,7 +163,13 @@ test('una letra propia se usa, entra en la huella por su contenido y su ruta no 
   assert.ok(!escrita.includes('una.ttf') && !escrita.includes('estilo-'),'la ruta quedó en la línea')
 
   writeFileSync(join(dir,'rota.ttf'),'nada')
-  for (const [archivo,codigo] of [['falta.ttf','LETRA_FALTA'],['rota.ttf','LETRA_ILEGIBLE']])
+  writeFileSync(join(dir,'cortada.ttf'),cortada())
+  for (const [archivo,pesa] of [['pesada.ttf',64*1024**2+1],['justa.ttf',64*1024**2]]) {
+    writeFileSync(join(dir,archivo),'')
+    truncateSync(join(dir,archivo),pesa)
+  }
+  for (const [archivo,codigo] of [['falta.ttf','LETRA_FALTA'],['rota.ttf','LETRA_ILEGIBLE'],['cortada.ttf','LETRA_ILEGIBLE'],
+    ['pesada.ttf','LETRA_PESADA'],['justa.ttf','LETRA_ILEGIBLE']])
     await assert.rejects(con(join(dir,archivo)),e=>{
       assert.equal(e.codigo,codigo)
       assert.ok(e.ingles.includes(archivo) && !(e.ingles+e.message).includes('estilo-'),e.ingles)

@@ -1,5 +1,5 @@
 import { caja, cajas, conBorde, VISIBLE } from './texto.mjs'
-import { estiloDe, FORMATOS } from './formatos.mjs'
+import { contraste, CONTRASTE, estiloDe, FORMATOS } from './formatos.mjs'
 import { cambios } from './capas.mjs'
 import { diagnostico } from './errores.mjs'
 
@@ -24,7 +24,8 @@ const HOLGURA = 96
 // Grosor del contorno, como parte del tamaño de la letra.
 const CONTORNO = 0.075
 // Cuánto del color del texto lleva el crédito: apagado, para que no se note, pero que
-// se lea en un teléfono si uno lo busca. El contorno es el de los demás.
+// se lea en un teléfono si uno lo busca. El contorno es el de los demás. Con colores
+// propios lleva lo justo para no bajar del contraste mínimo, que el del texto cumple.
 const CREDITO = 0.83
 // Una palabra de una o dos letras, con sus signos: sola en un renglón de un título queda
 // colgada. Para juntarla con otra, la letra baja hasta esta parte del tamaño.
@@ -62,6 +63,12 @@ export function tinta(t,e,rec) {
 function mezclar(uno,otro,parte) {
   const canal=(c,i)=>parseInt(c.slice(1+2*i,3+2*i),16)
   return '#'+[0,1,2].map(i=>Math.round(canal(uno,i)*parte+canal(otro,i)*(1-parte)).toString(16).padStart(2,'0')).join('')
+}
+
+export function colorCredito({texto,contorno}) {
+  let color = texto
+  for (let n=100*CREDITO;n<100;n++) if (contraste(color=mezclar(texto,contorno,n/100),contorno)>=CONTRASTE) return color
+  return texto
 }
 
 // Cómo se arma y se mueve un texto en una escena, y los que no dependen del módulo:
@@ -162,7 +169,7 @@ function letras(linea,e,zona,rec) {
   const {credito:chico}=FORMATOS[formato]
   function credito(fuente) {
     if (fuente===undefined) return []
-    const t=texto('fuente',fuente,{nominal:chico,minimo:Math.min(piso,chico),color:mezclar(colores.texto,colores.contorno,CREDITO)})
+    const t=texto('fuente',fuente,{nominal:chico,minimo:Math.min(piso,chico),color:colorCredito(colores)})
     mover(t,zona.y1-alto(t).d)
     return [t]
   }
