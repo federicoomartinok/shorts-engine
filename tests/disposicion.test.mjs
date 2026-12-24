@@ -213,6 +213,7 @@ test('ante la duda el número queda en los subtítulos, con un aviso',async()=>{
     ['El 40% de la nave llega a 40 grados',{valor:40},'El 40% de la nave llega a',[]],
     ['Las 3.000 personas lo vieron',{valor:3,sufijo:undefined}],
     ['Son cinco y medio en total',{valor:5,sufijo:undefined}],
+    ['Nueve de cada diez naves',{valor:9,sufijo:undefined}],
     ['Éramos dos, y caminamos mucho',{valor:2,sufijo:' km'}],
     ['Dos personas caminaron dos kilómetros',{valor:2,sufijo:' km',dice:'dos'},undefined,['DICE_REPETIDO']],
     ['Aguanta novecientos treinta grados sin romperse',{en:0.5}],
@@ -225,7 +226,7 @@ test('ante la duda el número queda en los subtítulos, con un aviso',async()=>{
   }
   // Con el título, lo mismo: 3.000 no es 3, y un 40% no es un 40.
   for (const [titulo,frase,dicho] of [['3 corazones','3.000 corazones laten',/“3\.000 laten”/],['40 grados','40% grados',/“40%”/],
-    ['El ano tiene luz','El año tiene luz',/“año”/],['Usa 2 mW','Usa 2 MW',/“MW”/],['Está a 2°','Está a 2º',/“2º”/],['Son 2 m','Son dos metros por segundo',/“metros por segundo”/]]) {
+    ['El ano tiene luz','El año tiene luz',/“año”/],['Usa 2 mW','Usa 2 MW',/“MW”/],['Está a 2°','Está a 2º',/“2º”/],['Son 2 m','Son dos metros por segundo',/“metros por segundo”/],['Son 2 m 3 kg','Son 2 kg 3 m',/“2 kg 3 m”/]]) {
     const {avisos}=await revisar([{frase,parametros:{titulo}}])
     assert.deepEqual(avisos.map(a=>a.codigo),['VOZ_SIN_SUBTITULO'])
     assert.match(avisos[0].ingles,dicho)

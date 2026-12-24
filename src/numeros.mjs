@@ -33,17 +33,21 @@ export const llana = palabra=>sinTildes(clave(palabra))
 // Símbolos que dicen lo mismo con cualquier mayúscula. Los demás pueden ser otra
 // unidad, como mW y MW o Mb y MB. De los que tienen vocales, solo los de la lista.
 const SIN_OTRA = new Set('km kg cm °c °f w kw gw tw kwh gwh twh hz khz ghz v kv j kj n kn l cl dl ft lb lbs mph rpm us$ x p dr mr mrs sr tv vs'.split(' '))
-const CON_VOCAL = /^(?:a|ma|cal|[mp](?:ah|va|pa|ev|bar|cal|mol|ohm|bit)|[kmgtp]ib(?:ps)?)$/
-const conOtraLectura = palabra=>palabra.replace(/^[^\p{L}\d]*\d[\d.,]*/u,'').split(/[/·]/).some((parte,i)=>{
-  const u = parte.replace(/[²³23]$/,'')
+const CON_VOCAL = /^(?:a|ma|cal|[mp](?:ah|va|pa|ev|iu|da|au|eq|rad|rem|bar|cal|gal|mol|ohm|osm|kat|ton|bit|byte|baud|watt|volt|gram|liter)s?|[kmgtp]ib(?:ps)?)$/
+// Mezcla mayúsculas de otra forma que «Naves» o «NAVES», como mIU o MDa.
+const mezclada = palabra=>/\p{Ll}/u.test(palabra) && /\p{Lu}/u.test(palabra) && !/^\p{Lu}\p{Ll}+$/u.test(palabra)
+const conOtraLectura = (palabra,exacta)=>palabra.replace(/^[^\p{L}\d]*\d[\d.,]*/u,'').split(/[/·]/).some((parte,i)=>{
+  const tal = parte.replace(/[²³23]$/,''), u = tal.toLowerCase()
   // En «km/h» y «m/s» la hora y el segundo no se confunden.
-  return /[a-z]/.test(u) && !SIN_OTRA.has(u) && !(i && /^[hs]$/.test(u)) && (!/[aeiouy]/.test(u) || CON_VOCAL.test(u))
+  if (!/[a-z]/.test(u) || SIN_OTRA.has(u) || i && /^[hs]$/.test(u)) return false
+  return exacta && mezclada(tal) || !/[aeiouy]/.test(u) || CON_VOCAL.test(u)
 })
 // Lo que se ve de una palabra. Los símbolos cuentan: un 40 en pantalla no muestra un
-// «40%», ni «2°» un «2º».
-export const vista = texto=>sinTildes(texto).split(' ').map(p=>{
+// «40%», ni «2°» un «2º». Con exacta es la palabra que sigue a un número: puede ser una
+// unidad y se miran más sus mayúsculas.
+export const vista = (texto,exacta=false)=>sinTildes(texto).split(' ').map(p=>{
   const escrita = p.replace(/^[¿¡"'“”‘’«([]+|[.,;:!?…"'“”’»)\]]+$/gu,'').replace(/º(?=[cf]$)/i,'°'), baja = escrita.toLowerCase()
-  return conOtraLectura(baja) ? escrita : baja
+  return conOtraLectura(escrita,exacta || /\d/.test(p)) ? escrita : baja
 }).join(' ')
 
 // Lo que puede valer una cifra escrita. El punto y la coma cambian de papel según el
@@ -51,7 +55,7 @@ export const vista = texto=>sinTildes(texto).split(' ').map(p=>{
 // Con más cifras de las que se guardan exactas, o con ceros adelante, no se lee.
 const EXACTAS = 15
 export function cifras(palabra,idioma) {
-  const m = /^([-−]?)([^\p{L}\p{N}]*)(\d[\d.,]*)(.*)$/u.exec(vista(palabra).trim())
+  const m = /^([-−]?)([^\p{L}\p{N}]*)(\d[\d.,]*)(.*)$/u.exec(vista(palabra,true).trim())
   if (!m) return
   const [,signo,antes,numero,resto] = m, limpio = numero.replace(/[.,]+$/,''), k = signo ? -1 : 1
   if (/^0\d/.test(limpio) || limpio.replace(/[.,]/g,'').length>EXACTAS) return
@@ -64,8 +68,20 @@ export function cifras(palabra,idioma) {
   return valores.size ? {valores:[...valores],antes:antes.trim(),resto:resto.trim()} : undefined
 }
 
-// Las palabras con cada parte de «twenty-two» por separado, y de cuál salió cada una.
-const partirGuiones = palabras=>palabras.flatMap((p,de)=>(/\d/.test(p) ? [p] : p.split(/[-‐‑]/).filter(Boolean)).map(texto=>({texto,de})))
+// Las palabras con cada parte de «twenty-two» por separado, y de cuál salió cada una. Un
+// guion suelto queda como está.
+const partirGuiones = palabras=>palabras.flatMap((p,de)=>{
+  const partes = /\d/.test(p) ? [] : p.split(/[-‐‑‒–—―−]/).filter(Boolean)
+  return (partes.length ? partes : [p]).map(texto=>({texto,de}))
+})
+const GUION = /^[-‐‑‒–—―−]+$/, ABRE_GUION = /^["'“‘«([¿¡]*[-‐‑‒–—―−]/, CIERRA_GUION = /[-‐‑‒–—―−]$/
+
+// Cuánto suman los múltiplos desde k. «Mil millones» multiplica; «millones mil», no.
+function multiplicar(palabra,k,por) {
+  let factor = 1
+  for (let previo=0;por[palabra(k)]>previo;k++) factor *= previo = por[palabra(k)]
+  return {factor,hasta:k}
+}
 
 // El número más largo que empieza en i: cuánto vale y dónde termina. pares son los
 // años en inglés, como «twenty twenty-four».
@@ -79,8 +95,7 @@ function leer(trozos,i,idioma) {
   if (enCifras) {
     const {resto} = enCifras
     // En cifras hay hasta dos lecturas: la que sigue multiplicada es cualquiera.
-    let factor = 1, hasta = k+1
-    while (!resto && Object.hasOwn(por,palabra(hasta)??'')) factor *= por[palabra(hasta++)]
+    const {factor,hasta} = multiplicar(palabra,k+1,resto ? {} : por)
     // «Menos -5» y «0 mil» no se sabe qué son.
     return {valores:enCifras.valores.map(v=>signo<0 && v<0 || !v && factor>1 ? NaN : signo*v*factor),hasta,resto,simbolo:enCifras.antes}
   }
@@ -105,7 +120,8 @@ function leer(trozos,i,idioma) {
     else if (Object.hasOwn(por,p) && pares===undefined && (visto || p==='mil')) {
       const f = por[p]
       if (f===1e3) {
-        if (miles) break
+        // «Mil» solo es mil; «thousand» necesita cuántos.
+        if (miles || !grupo && p!=='mil') break
         miles = (grupo||1)*1e3
       } else {
         if (f>=tope || !(miles+grupo)) break
@@ -139,7 +155,7 @@ const DICHO = {
   km:['kilometros','kilometro','kilometers','kilometer','kilometres','kilometre'],m:['metros','metro','meters','meter','metres','metre'],
   cm:['centimetros','centimetro','centimeters','centimeter','centimetres','centimetre'],mm:['milimetros','milimetro','millimeters','millimeter','millimetres','millimetre'],
   'km/h':['kilometros por hora','kilometers per hour','kilometres per hour'],mph:['millas por hora','miles per hour'],'m/s':['metros por segundo','meters per second','metres per second'],
-  kg:['kilogramos','kilos','kilo','kilograms','kilogram'],g:['gramos','gramo','grams','gram'],t:['toneladas','tonelada','ton','tons','tonne','tonnes'],
+  kg:['kilogramos','kilogramo','kilos','kilo','kilograms','kilogram'],g:['gramos','gramo','grams','gram'],t:['toneladas','tonelada','ton','tons','tonne','tonnes'],
   s:['segundos','segundo','seconds','second'],h:['horas','hora','hours','hour'],min:['minutos','minuto','minutes','minute'],
   '$':['dolares','dolar','dollars','dollar'],'us$':['dolares','dolar','dollars','dollar'],'€':['euros','euro'],'£':['libras','libra','pounds','pound'],
   x:['veces','times']
@@ -152,6 +168,9 @@ const esParte = p=>{
   return PARTES.test(p) || avo!==undefined && [avo,avo+'a'].some(n=>Object.hasOwn(UNIDADES.es,n))
 }
 const UNEN = new Set('y and con coma punto point a to hasta o u or por by x de of mas plus menos minus bajo below entre sobre over'.split(' ')), ARTICULOS = new Set(['un','una','a'])
+// Lo que puede haber entre dos cantidades de una misma cuenta: «nueve de cada diez»,
+// «nine out of ten», «dos y un cuarto», «tres de los cinco».
+const NEXOS = new Set([...UNEN,...ARTICULOS,...'cada every each out in los las the'.split(' ')])
 // Sin saber el idioma, «once» y «ten» no son siempre un número.
 const DE_DOS_IDIOMAS = new Set(['once','ten'])
 const OTRA_UNIDAD = new Set('fahrenheit celsius centigrados kelvin cuadrado cuadrados cuadrada cuadradas cubico cubicos cubica cubicas squared cubed percent luz light'.split(' '))
@@ -161,23 +180,55 @@ const MEDIDAS = new Set([...Object.values(DICHO).flat().flatMap(d=>d.split(' '))
   ...'dia semana mes año day week month year square cubic cuadrado cubo'.split(' ')])
 // Una cifra, con su símbolo si lo tiene. «CO2» y «km²» no son una cantidad.
 const CON_CIFRAS = /^[^\p{L}\p{N}]*\p{N}/u
+// «Diez dividido por dos» no dice ni diez ni dos.
+const OPERA = new Set('dividido dividida multiplicado multiplicada divided multiplied'.split(' '))
 const CIERRA = /[.,;:!?…]["'”’»)\]]*$/, TERMINA = /[.!?]["'”’»)\]]*$/
 
 // Las formas de decir lo que acompaña al número en la pantalla. Un adorno, como «≈»,
 // no es una unidad.
 function formas(afijo) {
-  const junto = vista(afijo??'').trim()
+  const junto = vista(afijo??'',true).trim()
   if (!DICHO[junto] && !/[\p{L}\p{N}\p{Sc}]/u.test(junto)) return
-  return [...(DICHO[junto]??[]).map(d=>d.split(' ')),separar(junto).map(vista)].sort((a,b)=>b.length-a.length)
+  return [...(DICHO[junto]??[]).map(d=>d.split(' ')),separar(junto)].sort((a,b)=>b.length-a.length)
 }
 // «Tres millones» cuando en la pantalla dice 3 y al lado « millones»: por cuánto
 // multiplica y lo que queda por decir.
 function multiplo(sufijo) {
-  const palabras = separar(vista(sufijo??'')), por = p=>MULTIPLOS.es[p]??MULTIPLOS.en[p]
-  let n = 0, factor = 1
-  while (por(palabras[n])) factor *= por(palabras[n++])
+  const palabras = separar(vista(sufijo??'',true))
+  let {factor,hasta:n} = multiplicar(k=>palabras[k],0,{...MULTIPLOS.en,...MULTIPLOS.es,__proto__:null})
   if (['de','of'].includes(palabras[n])) n++
   return factor>1 ? {factor,resto:formas(palabras.slice(n).join(' '))} : undefined
+}
+
+// Dónde termina una parte sin que nada la una a la que sigue: un signo, una pausa, un
+// cambio de toma o un guion que no está en el medio de una palabra.
+const cortes = (palabras,trozos,corta)=>k=>{
+  const {texto,de} = trozos[k]
+  return CIERRA.test(texto) || trozos[k+1]?.de!==de && (corta(de) || CIERRA_GUION.test(palabras[de]) || ABRE_GUION.test(palabras[de+1]??''))
+}
+// Las lecturas del número que empieza en i. La más larga manda: «tres mil» no es un tres.
+function lecturasEn(trozos,i,idiomas,cierra) {
+  // Un número no sigue después de un corte: «son novecientos. Treinta llegaron».
+  let tope = i
+  while (tope<trozos.length-1 && !cierra(tope)) tope++
+  const todas = idiomas.map(id=>leer(trozos.slice(0,tope+1),i,id)).filter(Boolean), hasta = Math.max(i+1,...todas.map(l=>l.hasta))
+  return {hasta,lecturas:todas.filter(l=>l.hasta===hasta)}
+}
+
+// Todas las cantidades que se dicen, sea cual sea su valor, y la palabra que las sigue.
+export function cantidades(palabras,idioma,corta=()=>false) {
+  const trozos = partirGuiones(palabras), idiomas = idioma ? [idioma] : ['es','en'], cierra = cortes(palabras,trozos,corta), halladas = []
+  for (let i=0;i<trozos.length;) {
+    const {hasta,lecturas} = lecturasEn(trozos,i,idiomas,cierra), otra = trozos[hasta]?.texto
+    // «Un» y «a» son una cantidad si los sigue una unidad.
+    const articulo = hasta===i+1 && ARTICULOS.has(llana(trozos[i].texto)) && !(otra && (MEDIDAS.has(llana(otra)) || DICHO[vista(otra,true)]))
+    if (lecturas.length ? !articulo : CON_CIFRAS.test(trozos[i].texto)) {
+      const fin = trozos[hasta-1].de+1
+      halladas.push({desde:trozos[i].de,hasta:fin,une:!cierra(hasta-1) && !cifras(palabras[fin-1],idioma)?.resto})
+    }
+    i = hasta
+  }
+  return halladas.map((c,n)=>({...c,sigue:c.une && halladas[n+1]?.desde!==c.hasta ? palabras[c.hasta] : undefined}))
 }
 
 // Los tramos de palabras que dicen lo que muestra la pantalla, con su unidad, y los
@@ -207,23 +258,35 @@ export function menciones(palabras,{valor,decimales=0,prefijo,sufijo},idioma,{co
   // Lo único que se perdona es el redondeo de la coma flotante: 5,3 millones es 5300000.
   const iguales = (a,b)=>Number.isFinite(a) && a.toPrecision(EXACTAS)===b.toPrecision(EXACTAS)
   const [buscado] = buscados, por = multiplo(despues), unidad = formas(despues), moneda = formas(antes)
-  const palabra = k=>trozos[k] ? llana(trozos[k].texto) : undefined, escrita = k=>trozos[k] ? vista(trozos[k].texto) : undefined
-  // Un signo, una pausa o un cambio de toma.
-  const cierra = k=>CIERRA.test(trozos[k].texto) || trozos[k+1]?.de!==trozos[k].de && corta(trozos[k].de)
+  const palabra = k=>trozos[k] ? llana(trozos[k].texto) : undefined, escrita = k=>trozos[k] ? vista(trozos[k].texto,true) : undefined
+  const cierra = cortes(palabras,trozos,corta)
+  // En un título, el número de al lado se busca aparte: no hace dudar de este.
   const cantidad = k=>{
     const p = palabra(k)
-    return p!==undefined && (CON_CIFRAS.test(trozos[k].texto) || CANTIDAD.has(p) || esParte(p) ||
-      idiomas.some(id=>Object.hasOwn(MULTIPLOS[id],p) || Object.hasOwn(UNIDADES[id],p) && !ARTICULOS.has(p)))
+    return p!==undefined && (CANTIDAD.has(p) || OPERA.has(p) || esParte(p) || idiomas.some(id=>Object.hasOwn(MULTIPLOS[id],p)) ||
+      !repetidas && (CON_CIFRAS.test(trozos[k].texto) || idiomas.some(id=>Object.hasOwn(UNIDADES[id],p) && !ARTICULOS.has(p))))
+  }
+  // Si desde k, hacia un lado, hay otra cantidad sin que termine la frase.
+  function otraCantidad(k,paso) {
+    const acaba = ()=>TERMINA.test(trozos[k].texto)
+    for (;trozos[k] && (paso>0 || !acaba());k+=paso) {
+      if (cantidad(k)) return true
+      if (!NEXOS.has(palabra(k)) || paso>0 && acaba()) return false
+    }
+    return false
   }
   function pegada(i,k) {
+    // Un guion delante puede ser un menos, y uno detrás no separa.
+    if (ABRE_GUION.test(palabras[trozos[i].de]) && !/\d/.test(trozos[i].texto) || GUION.test(trozos[i-1]?.texto)) return true
+    const antes = trozos[k-1].texto
+    while (GUION.test(trozos[k]?.texto)) k++
     const p = palabra(k)
-    if (p!==undefined && !TERMINA.test(trozos[k-1].texto)) {
-      if (cantidad(k) || OTRA_UNIDAD.has(p) || ['coma','punto','point'].includes(p)) return true
-      if (UNEN.has(p) && (cantidad(k+1) || ARTICULOS.has(palabra(k+1)) && (esParte(palabra(k+2)??'') || MEDIDAS.has(palabra(k+2))))) return true
+    if (p!==undefined && !TERMINA.test(antes)) {
+      if (otraCantidad(k,1) || OTRA_UNIDAD.has(p) || ['coma','punto','point'].includes(p)) return true
+      if (UNEN.has(p) && ARTICULOS.has(palabra(k+1)) && MEDIDAS.has(palabra(k+2))) return true
       if (MEDIDAS.has(RAZON.exec([0,1,2].map(n=>palabra(k+n)).join(' '))?.[1])) return true
     }
-    if (!i || TERMINA.test(trozos[i-1].texto)) return false
-    return cantidad(i-1) || i>1 && UNEN.has(palabra(i-1)) && !TERMINA.test(trozos[i-2].texto) && cantidad(i-2)
+    return otraCantidad(i-1,-1)
   }
   // Dónde termina una de esas formas si se dice desde k, sin un signo en el medio.
   function sigue(k,lista) {
@@ -235,12 +298,7 @@ export function menciones(palabras,{valor,decimales=0,prefijo,sufijo},idioma,{co
 
   const candidatos = [], dudosos = []
   for (let i=0;i<trozos.length;) {
-    // Un número no sigue después de un signo o una pausa: «son novecientos. Treinta llegaron».
-    let tope = i
-    while (tope<trozos.length-1 && !cierra(tope)) tope++
-    const todas = idiomas.map(id=>leer(trozos.slice(0,tope+1),i,id)).filter(Boolean)
-    // La lectura más larga manda: «tres mil» no es un tres.
-    const hasta = Math.max(i+1,...todas.map(l=>l.hasta)), lecturas = todas.filter(l=>l.hasta===hasta)
+    const {hasta,lecturas} = lecturasEn(trozos,i,idiomas,cierra)
     const uno = hasta===i+1 && COMUNES.has(palabra(i))
     const tramo = (k,mas)=>({desde:trozos[i].de,hasta:trozos[k-1].de+1,...mas})
     if (!lecturas.length) {
@@ -265,7 +323,7 @@ export function menciones(palabras,{valor,decimales=0,prefijo,sufijo},idioma,{co
       faltan = faltan.filter(u=>u!==moneda)
     }
     if (resto) {
-      bien &&= !por && unidad!==undefined && (unidad.some(u=>u.join('')===resto) || resto===vista(despues).trim() || resto==='°' && vista(despues).trim().startsWith('°'))
+      bien &&= !por && unidad!==undefined && (unidad.some(u=>u.join('')===resto) || resto===vista(despues,true).trim() || resto==='°' && vista(despues).trim().startsWith('°'))
       faltan = faltan.filter(u=>u!==unidad)
     }
     while (faltan.length && k<trozos.length && !cierra(k-1)) {

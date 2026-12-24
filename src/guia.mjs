@@ -1,7 +1,7 @@
 // Qué dice la voz mientras un texto está en pantalla: cuándo se va el título y qué
 // palabras no van en los subtítulos porque ya se ven en grande.
 import { PAUSA } from './subtitulos.mjs'
-import { cifras, menciones, vista } from './numeros.mjs'
+import { cantidades, cifras, menciones, vista } from './numeros.mjs'
 
 const TASA = 48000
 // El título dura hasta 2 s. Con menos de 1 s no se llega a leer.
@@ -9,7 +9,7 @@ const TITULO = {dura:2,minimo:1}
 const FIN_DE_FRASE = /[.!?…]["'”’»)]*$/
 
 // Suelta en una frase, una «A» es la preposición y no los amperios.
-const igual = palabra=>vista(palabra).replace(/^A$/,'a')
+const igual = (palabra,exacta)=>vista(palabra,exacta).replace(/^A$/,'a')
 const decir = palabras=>palabras.map(p=>p.palabra).join(' ')
 
 // Una entrada de la toma puede traer varias palabras. de dice de cuál salió cada una.
@@ -20,16 +20,31 @@ const pausas = palabras=>i=>palabras[i+1]!==undefined && palabras[i+1].de!==pala
 
 // Qué entradas tienen algo que el título no contiene. Un número o un símbolo vale
 // solo escrito igual, o si dice el mismo número. La palabra que sigue a un número puede
-// ser su unidad: «20 min» también es «veinte minutos».
+// ser su unidad: «20 min» también es «veinte minutos». Con más de un número en el título,
+// cada uno vale con su palabra: «2 m 3 kg» no muestra «2 kg 3 m».
 function ajenas(titulo,entradas,idioma) {
-  const propias = titulo.split(/\s+/).filter(Boolean), palabras = sueltas(entradas), textos = palabras.map(p=>p.palabra)
-  const escritas = new Set(propias.map(igual)), numeros = new Set()
-  const valores = propias.flatMap((p,i)=>cifras(p,idioma) ? [p,p+' '+(propias[i+1]??'')] : [])
-  for (const valor of valores)
-    for (const {desde,hasta} of menciones(textos,{valor},idioma,{corta:pausas(palabras),repetidas:true}).tramos)
-      for (let i=desde;i<hasta;i++) numeros.add(i)
-  const esta = p=>!/[\p{L}\p{N}\p{S}%‰]/u.test(p) || escritas.has(igual(p))
-  return new Set(palabras.filter((p,i)=>!numeros.has(i) && !esta(p.palabra)).map(p=>p.de))
+  const propias = titulo.split(/\s+/).filter(Boolean), palabras = sueltas(entradas), textos = palabras.map(p=>p.palabra), corta = pausas(palabras)
+  const suyas = cantidades(propias,idioma), dichas = cantidades(textos,idioma,corta), varias = suyas.length>1
+  const exacta = p=>igual(p,true), tal = (lista,{desde,hasta})=>lista.slice(desde,hasta).map(exacta).join(' ')
+  const escritas = new Set(propias.map(p=>igual(p))), exactas = new Set(propias.map(exacta)), unidades = new Set(suyas.map(c=>c.sigue && exacta(c.sigue)))
+  const vistas = new Set(), sobran = new Set()
+  const buscar = valor=>menciones(textos,{valor},idioma,{corta,repetidas:true}).tramos
+  for (const c of suyas.filter(c=>c.hasta===c.desde+1 && cifras(propias[c.desde],idioma))) {
+    const p = propias[c.desde], juntas = c.sigue===undefined ? [] : buscar(p+' '+exacta(c.sigue))
+    const solas = varias && c.sigue!==undefined ? [] : buscar(p)
+    for (const {desde,hasta} of [...juntas,...solas.filter(t=>!varias || !unidades.has(exacta(textos[t.hasta]??'')))])
+      for (let i=desde;i<hasta;i++) vistas.add(i)
+  }
+  if (varias) for (const c of dichas) {
+    const sigue = c.sigue && exacta(c.sigue)
+    if (vistas.has(c.desde) || suyas.some(s=>tal(propias,s)===tal(textos,c) && (s.sigue ? exacta(s.sigue)===sigue : !unidades.has(sigue)))) continue
+    for (let i=c.desde;i<c.hasta+(sigue ? 1 : 0);i++) sobran.add(i)
+  }
+  // Un guion suelto delante de un número puede ser un menos.
+  for (const {desde} of dichas) if (/^\p{Pd}+$/u.test(textos[desde-1]??'') && !escritas.has(textos[desde-1])) sobran.add(desde-1).add(desde)
+  const tras = new Set(dichas.map(c=>c.hasta))
+  const esta = (p,i)=>!/[\p{L}\p{N}\p{S}%‰]/u.test(p) || (tras.has(i) ? exactas.has(exacta(p)) : escritas.has(igual(p)))
+  return new Set(palabras.filter((p,i)=>sobran.has(i) || !vistas.has(i) && !esta(p.palabra,i)).map(p=>p.de))
 }
 
 // El título se va cuando empieza la frase que sigue. Si no llega ninguna a los 2 s,
@@ -72,7 +87,7 @@ export function guiarNumero({parametros,palabras:entradas,bloques,instante,inici
   const errores = [], avisos = []
   let tramos, dudas = false
   if (dice!==undefined) {
-    const busca = dice.split(/\s+/).map(igual).filter(Boolean)
+    const busca = dice.split(/\s+/).map(p=>igual(p)).filter(Boolean)
     tramos = textos.flatMap((_,i)=>busca.length && busca.every((q,k)=>i+k<textos.length && igual(textos[i+k])===q) ? [{desde:i,hasta:i+busca.length}] : [])
       .filter(entero)
     if (!tramos.length) errores.push(['DICE_NO_ENCONTRADO',{campo:'parametros.dice',dicho:dice}])
