@@ -49,7 +49,7 @@ test('reconoce el número y su unidad en inglés, en cifras o en palabras',()=>r
   ['this happened once here',{valor:11}]
 ],'en'))
 
-test('sin decimales, la voz dice los que tiene el valor',()=>{
+test('without decimales, the voice says the ones valor has',()=>{
   const cm={valor:3.8,sufijo:' cm'}
   revisar([['it is [three point eight centimeters] wide',cm],['it is [3.8 centimeters] wide',cm]],'en')
   revisar([['mide [tres coma ocho centímetros] de ancho',cm],['mide [3,8 centímetros] de ancho',cm]],'es')
