@@ -114,6 +114,31 @@ test('un clip más corto que su plano se rechaza, salvo que se pida congelar',as
   assert.equal(cuadroDe(await mirar(t,otra,24)),CUADROS-1)
 })
 
+for (const fps of [24,25,30,50,60]) for (const ext of ['mp4','mkv'])
+test(ext+' at '+fps+' fps: a shot takes every frame of the clip and not one more',async()=>{
+  const ruta=join(dir,'justo-'+fps+'.'+ext), n=fps+fps/2|0
+  const r=spawnSync('ffmpeg',['-v','error','-f','lavfi','-i','color=c=gray:s=960x540:r='+fps,'-frames:v',String(n),
+    '-c:v','libx264','-preset','ultrafast','-pix_fmt','yuv420p',ruta],{windowsHide:true,encoding:'utf8'})
+  assert.equal(r.status,0,r.stderr)
+  // Once through the whole check. The other lengths use the same clip data.
+  const parametros={clip:'c',modo:'llena'}
+  const [linea]=await chequear(guion(parametros,n*48000/fps,horizontal,fps),{clips:{c:ruta},palabras:{}})
+  const mal=(cuadros,extra)=>{
+    const codigos=ajuste(linea,{id:'uno',inicio:0,fin:cuadros},[{...parametros,...extra}],()=>[]).map(d=>d.codigo)
+    return codigos.length ? codigos : 'fits'
+  }
+  assert.equal(mal(n),'fits')
+  assert.deepEqual(mal(n+1),['CLIP_CORTO'])
+  assert.equal(mal(n+1,{final:'congelar'}),'fits')
+  assert.equal(mal(n-5,{inicio:5/fps}),'fits')
+  assert.deepEqual(mal(n-4,{inicio:5/fps}),['CLIP_CORTO'])
+  // Half speed shows each frame twice. Double speed shows one of every two.
+  assert.equal(mal(2*n,{velocidad:0.5}),'fits')
+  assert.deepEqual(mal(2*n+1,{velocidad:0.5}),['CLIP_CORTO'])
+  assert.equal(mal(Math.ceil(n/2),{velocidad:2}),'fits')
+  assert.deepEqual(mal(Math.ceil(n/2)+1,{velocidad:2}),['CLIP_CORTO'])
+})
+
 test('varios planos en una escena: partes iguales, o donde dice en',async t=>{
   const planos=[{clip:'rampa',modo:'llena'},{clip:'rampa',inicio:1,modo:'llena'},{clip:'rampa',inicio:0.4,modo:'llena'}]
   const [linea]=await revisar({planos},72000)
@@ -365,7 +390,7 @@ test('el aviso de un plano que empieza tarde dice dónde está el último cuadro
   assert.equal(d.ultimo,'1.96')
   assert.match(d.ingles,/starts at 1\.97 s and the last frame of the clip is at 1\.96 s/)
   const [largo]=(await revisar({clip:'rampa',inicio:1.5,modo:'llena'}).catch(e=>e)).errores
-  assert.match(largo.ingles,/needs the clip up to 2\.46 s and the clip is 2\.00 s long/)
+  assert.match(largo.ingles,/needs the clip up to 2\.50 s and the clip is 2\.00 s long/)
 })
 
 test('al cerrar el lienzo, FFmpeg ya soltó el clip',async()=>{

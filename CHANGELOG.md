@@ -4,6 +4,7 @@
 
 - A number in `dato` without `decimales` now shows the decimals of its `valor`, up to 3. Before, `3.8` showed as `4`.
 - A `valor` with more than 3 decimal places and no `decimales` is now rejected with `DECIMALES_DE_MAS`.
+- A shot that needs one frame more than its clip has now fails with `CLIP_CORTO`. Before, the last frame was held without asking for `"final": "congelar"`. The error now gives the time where the shot ends, so it says exactly how much is missing.
 
 ## 0.2.0 - 2026-12-24
 
