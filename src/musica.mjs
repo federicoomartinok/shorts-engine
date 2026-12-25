@@ -1,7 +1,7 @@
 // La música de fondo: se lee de a partes, se repite si no alcanza y su volumen
 // sigue los tiempos de las palabras, que ya se conocen.
 import { resolve } from 'node:path'
-import { error } from './errores.mjs'
+import { aviso, error } from './errores.mjs'
 import { huella } from './huella.mjs'
 import { decodificar, medidor, FUNDIDO, PISO, TRAMO } from './grabacion.mjs'
 import { TASA } from './reloj.mjs'
@@ -10,6 +10,11 @@ import { MUSICA } from './volumen.mjs'
 const MINIMO=TASA // lo que tiene que quedar del archivo
 const CRUCE=TASA
 const FINAL=1.5*TASA
+// Una cola más corta que el cruce lo atraviesa perdiendo menos de 3 dB.
+const COLA=5, ATRAS=30 // en décimas de segundo
+// Por debajo, el cruce ocupa más de un cuarto de cada repetición, que tampoco
+// alcanza para un compás de cuatro tiempos a 60 por minuto.
+const REPITE=4*TASA
 // En una pausa más corta la música no sube. En las demás espera, sube, y vuelve
 // a estar abajo un poco antes de la palabra: su comienzo puede ser estimado.
 export const PAUSA_LARGA=1.5*TASA
@@ -21,6 +26,44 @@ const MARGEN=3
 const PASO=TASA/10, VENTANA=10, RAMPA=5 // las dos últimas, en pasos
 
 const suave=x=>x<=0 ? 0 : x>=1 ? 1 : (1-Math.cos(Math.PI*x))/2
+
+// Dónde empieza a apagarse la música al final, en muestras; sin apagado, fin.
+// Una caída es gradual si la segunda mitad queda 3 dB o más debajo de la primera, y
+// el último cuarto, del anterior: un final suave pero parejo no lo es. Si la pista
+// ya cae así antes, es su forma de sonar y no se toca.
+export function antesDeLaCola(niveles,desde,fin) {
+  const a=Math.ceil(desde/TRAMO/10), b=Math.floor(fin/TRAMO/10), decimas=[]
+  for(let k=a;k<b;k++) decimas.push(niveles.slice(k*10,(k+1)*10).reduce((s,v)=>s+10**(v/10),0)/10)
+  const dB=(i,j)=>10*Math.log10(decimas.slice(i,j).reduce((s,v)=>s+v,0)/(j-i)||1e-12)
+  // El segundo que termina en cada décima: los golpes de un ritmo no lo mueven.
+  const segundo=decimas.map((_,k)=>k<9 ? -Infinity : dB(k-9,k+1))
+  // El volumen que traía: hacia atrás, mientras siga subiendo.
+  let alto=decimas.length-1
+  for(;;) {
+    let mejor=alto
+    for(let k=Math.max(0,alto-ATRAS);k<alto;k++) if(segundo[k]>segundo[mejor]) mejor=k
+    if(mejor===alto || segundo[mejor]<segundo[alto]+1) break
+    alto=mejor
+  }
+  if(!(segundo[alto]>PISO)) return fin
+  const suena=k=>segundo[k]>=segundo[alto]-3
+  const gradual=(i,j)=>{
+    const medio=(i+j)>>1, cuarto=(medio+j)>>1
+    return j-i>=4 && dB(medio,j)<=dB(i,medio)-3 && dB(cuarto,j)<=dB(medio,cuarto)-3
+  }
+  let corte=decimas.length
+  while(corte && !suena(corte-1)) corte--
+  const cola=decimas.length-corte
+  if(cola<COLA || !gradual(corte,decimas.length)) return fin
+  for(let i=9;i<corte;i++) if(suena(i-1) && !suena(i)) {
+    let j=i
+    while(j<corte && dB(j,j+1)>PISO && dB(j,j+1)<segundo[alto]-3) j++
+    // La última décima puede tener ya el ataque de lo que sigue.
+    if(j-i>=cola/2 && gradual(i,j-1)) return fin
+    while(i<corte && !suena(i)) i++
+  }
+  return (a+corte)*10*TRAMO
+}
 
 // Comprueba el archivo. La ficha entra en la huella de la corrida y en la línea.
 export async function prepararMusica(guion,ruta,config) {
@@ -52,27 +95,50 @@ export async function prepararMusica(guion,ruta,config) {
   // Las repeticiones también se saltean el silencio del principio, si queda MINIMO.
   const suena=niveles.findIndex((v,i)=>v>PISO && (i+1)*TRAMO>inicio)*TRAMO
   const vuelta=Math.max(inicio,Math.min(suena,fin-MINIMO))
-  return {ruta:resolve(ruta),inicio,vuelta,fin,ficha:{sha256,...ajustes}}
+  // Lo que se apaga al final suena entero en la última vuelta; las otras lo saltean,
+  // salvo que quede menos música que cola o no entre un cruce completo.
+  const corte=antesDeLaCola(niveles,vuelta,fin), queda=corte-vuelta
+  const cola=queda<Math.max(2*CRUCE,fin-corte) ? 0 : fin-corte
+  return {ruta:resolve(ruta),inicio,vuelta,fin,cola,ficha:{sha256,...ajustes}}
+}
+
+// Cómo se repite en un video de este largo. Se cruza el final de una vuelta con el
+// comienzo de la otra; veces es cuántas hay después de la primera. No empieza otra si
+// lo que se apaga alcanza hasta el final del video.
+export function vueltas({inicio,vuelta,fin,cola},total) {
+  const n=fin-cola-inicio, salto=vuelta-inicio
+  if(fin-inicio>=total) return {n:fin-inicio,salto,cruce:0,periodo:0,veces:0}
+  const cruce=Math.min(CRUCE,(n-salto)>>1), periodo=n-salto-cruce
+  return {n,salto,cruce,periodo,veces:Math.ceil((total-n-(cola || -cruce))/periodo)}
+}
+
+// El aviso de una pista que se repite demasiado seguido, si corresponde.
+export function avisoDeRepeticion(musica,total) {
+  const {salto,periodo,veces}=vueltas(musica,total)
+  if(veces && periodo<REPITE) return aviso('MUSICA_REPITE_MUCHO',{cada:(periodo/TASA).toFixed(1),veces,
+    dura:((musica.fin-musica.inicio)/TASA).toFixed(1),minimo:Math.ceil((salto+REPITE+CRUCE+musica.cola)/TASA)})
 }
 
 // La música sola, del largo del video. Solo se guarda lo que suena.
-export async function repetir({ruta,inicio,vuelta,fin,ficha},total,config) {
+export async function repetir(musica,total,config) {
+  const {ruta,inicio,fin,ficha}=musica
   const intacta=async()=>{
     if(await huella(ruta).catch(()=>null)!==ficha.sha256) throw error('MUSICA_MODIFICADA')
   }
   const fondo=new Float32Array(total)
-  const n=fin-inicio, salto=vuelta-inicio
-  const cruce=n<total ? Math.min(CRUCE,(n-salto)>>1) : 0, periodo=n-salto-cruce
+  const {n,salto,cruce,periodo,veces}=vueltas(musica,total), largo=fin-inicio
   let leidas=-inicio
   await intacta()
   await decodificar(ruta,config,x=>{
-    for(let j=Math.max(0,-leidas);j<x.length && leidas+j<Math.min(n,total);j++) {
+    for(let j=Math.max(0,-leidas);j<x.length && leidas+j<Math.min(largo,total);j++) {
       const i=leidas+j
       // Con igual potencia, el volumen no cae en el cruce.
-      const sale=cruce && i>=n-cruce ? Math.cos(Math.PI/2*(i-n+cruce)/cruce) : 1
+      const sale=cruce && i>=n-cruce ? i<n ? Math.cos(Math.PI/2*(i-n+cruce)/cruce) : 0 : 1
       const entra=i-salto<cruce ? Math.sin(Math.PI/2*(i-salto)/cruce) : 1
-      fondo[i]+=x[j]*sale
-      if(cruce && i>=salto) for(let p=i+periodo;p<total;p+=periodo) fondo[p]+=x[j]*sale*entra
+      for(let k=i<salto ? 0 : veces;k>=0;k--) {
+        const p=i+k*periodo
+        if(p<total) fondo[p]+=x[j]*(k<veces ? sale : 1)*(k ? entra : 1)
+      }
     }
     leidas+=x.length
   })
@@ -159,7 +225,7 @@ export async function conMusica(l,audio,musica,config) {
   const total=audio.length
   const palabras=l.escenas.flatMap(e=>e.voz.flatMap(v=>v.palabras))
   const fondo=await repetir(musica,total,config)
-  const {volumen,subida}=musica.ficha
+  const {volumen,subida,entrada}=musica.ficha
   let nivel=1, tope=()=>0
   if(palabras.length) {
     const debajo=potencia(fondo,palabras)
@@ -168,7 +234,8 @@ export async function conMusica(l,audio,musica,config) {
     tope=topes(fondo,debajo)
   }
   const sube=subidas(palabras,total), final=Math.min(FINAL,total/2)
+  const abre=Math.min(entrada*TASA,total/2)
   for(let i=0;i<total;i++)
-    audio[i]+=fondo[i]*nivel*10**((subida*sube(i)+tope(i))/20)*Math.min(1,i/FUNDIDO)*suave((total-1-i)/final)
+    audio[i]+=fondo[i]*nivel*10**((subida*sube(i)+tope(i))/20)*Math.min(1,i/FUNDIDO)*(i<abre ? suave(i/abre) : 1)*suave((total-1-i)/final)
   return audio
 }
