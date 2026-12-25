@@ -71,11 +71,18 @@ export function guiarTitulo({parametros:{titulo},palabras,bloques,estilo,limite,
 // Una cuenta más corta que esto no se ve.
 const CUENTA_MINIMA = 0.2
 
+// Lo que necesita la cuenta antes de que la voz diga el número, y lo menos que se ve un
+// número para llegar a leerlo con su etiqueta, en segundos.
+const CUENTA = 0.6
+const NUMERO = 0.6
+
 // Mientras el número está en pantalla, no va el subtítulo que lo dice. Solo se
 // calla lo que coincide palabra por palabra con lo que se ve; dice es la única excepción,
 // porque lo elige la persona. Ante la duda va en el subtítulo, con un aviso.
+// Sin en, el número entra cuando la voz lo dice y se va cuando empieza lo que sigue: un
+// solo texto grande a la vez. Lo que se dice antes y después va en los subtítulos.
 export function guiarNumero({parametros,palabras:entradas,bloques,instante,inicio,fps,idioma}) {
-  const {valor,dice,contar,en=inicio} = parametros
+  const {valor,dice,contar,en=inicio} = parametros, fijo = parametros.en!==undefined
   // Redondear sin que lo pidan mostraría otro dato.
   if (typeof valor==='number' && decimalesDe(parametros)===undefined)
     return {errores:[['DECIMALES_DE_MAS',{campo:'parametros.valor',valor:String(valor)}]]}
@@ -104,8 +111,26 @@ export function guiarNumero({parametros,palabras:entradas,bloques,instante,inici
   if (enteros.length<tramos.length) dudas = true
   if (dudas && !bloques) avisos.push(['NUMERO_SIN_RECONOCER',{valor:String(parametros.valor),dicho:decir(entradas.filter(p=>instante(p.fin)>en))}])
   const dicho = tramos.length ? Math.max(en,instante(palabras[tramos[0].desde].inicio)) : undefined
-  const lugar = dicho===undefined || dicho-en>=CUENTA_MINIMA*fps
+  const callar = enteros.flatMap(({desde,hasta})=>palabras.slice(desde,hasta).map(p=>p.de))
+  // Sin en, entra cuando la voz lo dice. Con o sin en, se va cuando empieza lo que sigue a
+  // sus palabras, salvo que dura pida la escena entera. Sin voz reconocida que lo diga o
+  // con los tiempos puestos a mano, queda hasta el final.
+  let entra = en, sale
+  if (!bloques && !errores.length && enteros.length) {
+    const [{desde,hasta}] = enteros, lleva = contar ? Math.round(CUENTA*TASA) : 0
+    if (!fijo) entra = Math.max(inicio,instante(palabras[desde].inicio-lleva))
+    if (parametros.dura!=='escena') {
+      // En muestras cuando se puede: sumar cuadros ya redondeados puede pasarse por uno.
+      const leido = fijo ? entra+Math.round(NUMERO*fps) : instante(palabras[desde].inicio-lleva+NUMERO*TASA)
+      const minimo = Math.max(instante(palabras[hasta-1].fin),leido)
+      const despues = palabras.slice(hasta).map(p=>instante(p.inicio))
+      if (despues.length) sale = despues.find(f=>f>=minimo)??minimo
+      // Si lo que sigue llega antes de que se pueda leer, se ven los dos un momento.
+      if (despues.some(f=>f<sale)) avisos.push(['NUMERO_CON_SUBTITULOS',{valor:String(parametros.valor)}])
+    }
+  }
+  const lugar = dicho===undefined || dicho-entra>=CUENTA_MINIMA*fps
   if (contar && !lugar) avisos.push(['CUENTA_SIN_LUGAR',{campo:'parametros.en',valor:String(parametros.valor)}])
-  return {errores,avisos,callar:enteros.flatMap(({desde,hasta})=>palabras.slice(desde,hasta).map(p=>p.de)),
-    ...(contar && dicho!==undefined && {tiempos:{cuenta:lugar ? dicho : en}})}
+  const tiempos = {...(entra!==en && {entra}),...(sale!==undefined && {sale}),...(contar && dicho!==undefined && {cuenta:lugar ? dicho : entra})}
+  return {errores,avisos,callar,...(Object.keys(tiempos).length && {tiempos})}
 }

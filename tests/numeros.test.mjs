@@ -202,10 +202,11 @@ const FRASES={es:[
   [5,'it costs forty dollars',2],[5,'forty ships at $40 each',1],[5,'it costs forty euros',0]
 ]}
 const TASA=48000
-// Cada palabra dura 0,3 s. El número está en pantalla desde el cuadro en.
+// Cada palabra dura 0,3 s. El número está en pantalla desde el cuadro en hasta el final
+// de la escena, que ahora se pide con dura.
 function guiar(frase,parametros,idioma,en=0,tomas=[]) {
   const palabras=frase.split(' ').map((palabra,i)=>({palabra,inicio:i*14400,fin:(i+1)*14400,toma:tomas[i]??'a'}))
-  const {callar,avisos,errores}=guiarNumero({parametros:{...parametros,en},palabras,instante:n=>Math.round(n*30/TASA),inicio:0,fps:30,idioma})
+  const {callar,avisos,errores}=guiarNumero({parametros:{...parametros,en,dura:'escena'},palabras,instante:n=>Math.round(n*30/TASA),inicio:0,fps:30,idioma})
   return {palabras:palabras.map(p=>p.palabra),callar:new Set(callar),avisos:avisos.map(([codigo,d])=>[codigo,d.dicho]),errores:errores.map(([codigo])=>codigo)}
 }
 const limpia=p=>p.toLowerCase().replace(/[.,;:!?]+$/,'')

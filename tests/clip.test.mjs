@@ -9,6 +9,7 @@ import { chequear } from '../src/index.mjs'
 import { dibujante } from '../src/lienzo.mjs'
 import { argumentos } from '../src/clip.mjs'
 import { ajuste,crear,tramos } from '../src/fondo.mjs'
+import { falloHijo } from '../src/errores.mjs'
 
 setPriority(10)
 const {salidas}=JSON.parse(readFileSync('ejemplos/demo/escenas.json'))
@@ -380,4 +381,16 @@ test('al cerrar el lienzo, FFmpeg ya soltó el clip',async()=>{
   // Cerrar dos veces, o sin haber abierto nada, no falla.
   await lienzo.cerrar()
   await dibujante(linea).cerrar()
+})
+
+test('si falla la lectura de un clip, el error dice qué clip y qué escena, también por el codificador',async()=>{
+  const [linea]=await revisar({clip:'rampa',modo:'entera'})
+  // Un plano que empieza después del final del clip: FFmpeg termina sin dar el cuadro.
+  const e=linea.escenas[0], fondo=crear(linea,e,[{clip:'rampa',inicio:999,modo:'entera'}],()=>[])
+  const fallo=await fondo.preparar(e.inicio).then(()=>assert.fail('leyó'),f=>f).finally(()=>fondo.cerrar())
+  assert.deepEqual([fallo.codigo,fallo.errores[0].clip,fallo.errores[0].escena],['PROCESO_FALLIDO','rampa','uno'])
+  assert.match(fallo.ingles,/^Scene uno, Clip rampa — /)
+  // El codificador cambia la etapa y el paso, y deja lo demás.
+  const [d]=falloHijo(fallo,{etapa:'CODIFICADOR',paso:'encoding'},1,0,'').errores
+  assert.deepEqual([d.codigo,d.clip,d.escena,d.etapa,d.paso],['PROCESO_FALLIDO','rampa','uno','CODIFICADOR','encoding'])
 })

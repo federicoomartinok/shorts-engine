@@ -56,31 +56,31 @@
   },
   {
     "ruta": "tests/oro/win32-x64/vertical/30.png",
-    "sha256": "622096f8ac251c89e08ebba44ca7b6b7ec4824a523e901243d051875e67a66a8",
+    "sha256": "f6ad3067c88c60a000a499d607e33bc531d801728190dbde96a78ed27b391741",
     "spdx": "Apache-2.0",
     "origen": "Demo sintética en vertical, cuadro 30"
   },
   {
     "ruta": "tests/oro/win32-x64/vertical/180.png",
-    "sha256": "a1a6b9faa7039a8d99d7b9f50e3d7fdaae79a827871d040120078305681e1b3a",
+    "sha256": "44c45fbd1c173bc03b1313e35ffc4f2009f6dd8cb7d36c9787556fea2b7095e0",
     "spdx": "Apache-2.0",
     "origen": "Demo sintética en vertical, cuadro 180"
   },
   {
     "ruta": "tests/oro/win32-x64/vertical/329.png",
-    "sha256": "269d0f5c317a4ce41b77f965075c5420208935085171ce6025cc776fe71937ea",
+    "sha256": "403ec6467000a291cc6f6b7c0d860db226ab2e30a8f699ede3d1edffa549412a",
     "spdx": "Apache-2.0",
     "origen": "Demo sintética en vertical, cuadro 329"
   },
   {
     "ruta": "tests/oro/win32-x64/vertical/330.png",
-    "sha256": "a4782ba5ae3ca5f55ceee6652bb1c35b8043062f606e046ae34478b1e6b88105",
+    "sha256": "22ec3bbdc1ef3a7bb395791949d3cd174992b3e0a45689d65fc2321065c68989",
     "spdx": "Apache-2.0",
     "origen": "Demo sintética en vertical, cuadro 330"
   },
   {
     "ruta": "tests/oro/win32-x64/vertical/331.png",
-    "sha256": "d9804bf2f3393004019e1706cfe5aa6a93d0a759419d1f7ebf900b75d352350b",
+    "sha256": "59919306a5cac7b75248506141af2f904c95b28b7ad38dbd1d69270bbc02f990",
     "spdx": "Apache-2.0",
     "origen": "Demo sintética en vertical, cuadro 331"
   },
@@ -98,13 +98,13 @@
   },
   {
     "ruta": "tests/oro/win32-x64/vertical/es-30.png",
-    "sha256": "389b997afb7b9b4c3cf926492763b7d36441c7759d90465b3544d3178d63f16c",
+    "sha256": "b88ce4c1006e8640c8aa45f8e6bad2af65c4769e4ab008259069d7e087278f68",
     "spdx": "Apache-2.0",
     "origen": "Guion de tests/guion en vertical, cuadro 30"
   },
   {
     "ruta": "tests/oro/win32-x64/vertical/es-330.png",
-    "sha256": "1646ce3ab3fb10974d51fd1ae175330d08a7912d6132dbb0257d2e292c7ece8f",
+    "sha256": "12ce4fff47707dc5b9bb0be7e2cdc0bc3a09b7ebf2bac58509f8e0bbb98e7c6a",
     "spdx": "Apache-2.0",
     "origen": "Guion de tests/guion en vertical, cuadro 330"
   },
@@ -128,19 +128,19 @@
   },
   {
     "ruta": "tests/oro/win32-x64/imagen/vertical-alta.png",
-    "sha256": "2748c9f3d325eeec03dd8fb472d0b41b669284fb05348d0682681a08b0e00f2a",
+    "sha256": "59f74300d35a2b8f4543cc3a8dda5913ec64aef83c56ed7ad57e6d8286bc0183",
     "spdx": "Apache-2.0",
     "origen": "Paisaje sintético de tests/oro.test.mjs (vertical-alta)"
   },
   {
     "ruta": "tests/oro/win32-x64/imagen/vertical-ancha.png",
-    "sha256": "9a7c11e762ffc9af22ed8d19b5d882150bad8903f79a148fa054c70d34c885de",
+    "sha256": "1bf5f6f89b2c9c35eca2ccba0308cb7b0a585c95df9a5a8cd5e25a3b5df84c63",
     "spdx": "Apache-2.0",
     "origen": "Paisaje sintético de tests/oro.test.mjs (vertical-ancha)"
   },
   {
     "ruta": "tests/oro/win32-x64/imagen/vertical-dibujo.png",
-    "sha256": "b4c88cda0978871cef7a6673436bbfbd4639ae8ad8427f396d71ae7971b4f3e1",
+    "sha256": "01599f0903849214ad15d8683a867808c4cb39487f060a6bc24be6163c9ccea3",
     "spdx": "Apache-2.0",
     "origen": "Paisaje sintético de tests/oro.test.mjs (vertical-dibujo)"
   },
@@ -158,13 +158,13 @@
   },
   {
     "ruta": "tests/oro/win32-x64/imagen/vertical-dato.png",
-    "sha256": "2e10616425104c396b7062ce986a3341d46ca658b587728b46b36baf9f8e35d3",
+    "sha256": "c0a86476dd64daf98878afa0aa577754b35659f682517f4b9f89d89c00bb4608",
     "spdx": "Apache-2.0",
     "origen": "Paisaje sintético de tests/oro.test.mjs (vertical-dato)"
   },
   {
     "ruta": "tests/oro/win32-x64/imagen/vertical-cierre.png",
-    "sha256": "16298ee7fbe78aa8a8d90eee165bafd4d94793721b6e77f5ff14314f0f14e332",
+    "sha256": "2c163c805a6ac4363e910dc3409b9c08c72a7a36eee90cc5d727486b22f26dac",
     "spdx": "Apache-2.0",
     "origen": "Paisaje sintético de tests/oro.test.mjs (vertical-cierre)"
   }

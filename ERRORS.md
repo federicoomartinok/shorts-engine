@@ -42,12 +42,13 @@ The caption height error gives the lowest and highest percentage where every cap
 
 The second one is about a `dato` number with more than 3 decimal places and no `decimales`.
 
-These four are warnings:
+These are warnings:
 
 - `VOZ_SIN_SUBTITULO`: the voice says something that is not in the title while the title is on screen, so its captions are shown at the same time.
 - `TITULO_CON_SUBTITULOS`: a title that stays shares the screen with the captions.
 - `NUMERO_SIN_RECONOCER`: the engine could not tell which words say the number of a `dato`, so the caption stays. Write them in `dice`.
 - `DICE_REPETIDO`: the words in `dice` are said more than once while the number is on screen, so the caption stays. Copy more words, such as the unit.
+- `NUMERO_CON_SUBTITULOS`: the number of a `dato` with no `en` enters when the voice says it and leaves when the voice moves on, but never before 0.6 seconds. Here other words are said in that time, so the number and their captions are seen together for a moment.
 - `CUENTA_SIN_LUGAR`: the voice says the number too soon to count up to it.
 
 ## Voice recordings
@@ -92,7 +93,9 @@ Two of these are warnings: `GRABACION_SIN_USO` (a recording no take uses) and
 
 ## Drawing
 
-`TEXTO_POR_OTRO_CAMINO`, `ID_DE_TEXTO`, `TEXTO_CHICO`, `BLOQUE_NO_ENTRA`, `SOLAPE`, `TEXTO_DESBORDA`, `RESTORE_SIN_SAVE`, `SAVE_SIN_RESTORE`, `ESCALA_DESPAREJA`, `TEXTO_SIN_DECLARAR`, `CAJA_DISTINTA`, `TEXTO_NO_DIBUJADO`, `TEXTO_NO_SE_VE`, `DESTACADO_NO_ENCONTRADO`
+`TEXTO_POR_OTRO_CAMINO`, `ID_DE_TEXTO`, `TEXTO_CHICO`, `BLOQUE_NO_ENTRA`, `SOLAPE`, `TEXTO_DESBORDA`, `TEXTO_SOBRE_BORDE`, `RESTORE_SIN_SAVE`, `SAVE_SIN_RESTORE`, `ESCALA_DESPAREJA`, `TEXTO_SIN_DECLARAR`, `CAJA_DISTINTA`, `TEXTO_NO_DIBUJADO`, `TEXTO_NO_SE_VE`, `DESTACADO_NO_ENCONTRADO`
+
+The code ending in SOBRE_BORDE is about an image or clip that is lower than the frame: a text ends up across its edge, or closer than 30 px to it, half over the picture and half over the blurred fill. The engine moves the image to avoid this, so it only happens when no place works, usually because a text has a `lugar` of its own. Use `modo: "llena"`, crop the image with `recorte`, or move the text.
 
 ## Warnings
 

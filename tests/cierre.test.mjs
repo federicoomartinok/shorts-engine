@@ -11,6 +11,7 @@ import { MODULOS } from '../src/modulos.mjs'
 import { recursos, cajas, visible } from '../src/texto.mjs'
 import { tinta } from '../src/rotulos.mjs'
 import { FPS } from '../src/reloj.mjs'
+import { FORMATOS } from '../src/formatos.mjs'
 import { EN_PRUEBA, salidaDe } from './comun.mjs'
 
 setPriority(10)
@@ -50,7 +51,8 @@ for (const formato of EN_PRUEBA) test(formato+': entran de a una, a los mismos s
       if (t.id==='pregunta') assert.deepEqual([t.dy,t.golpe.escalas[i].toFixed(6),t.golpe.escalas[i+Math.ceil(0.2*fps)]],[undefined,'0.700000',1])
       else assert.deepEqual([t.golpe,t.dy[i],t.dy[i+Math.ceil(0.3*fps)]],[undefined,24,0])
     }
-    const [,uno,dos]=propios, eje=Math.round((l.zona.x0+l.zona.x1)/2)
+    // El eje de los textos es el del cuadro, no el de la zona segura.
+    const [,uno,dos]=propios, eje=FORMATOS[formato].ancho/2
     assert.equal(uno.rect.c,dos.rect.c)
     assert.equal(uno.rect.b-uno.rect.a,dos.rect.b-dos.rect.a)
     assert.equal(dos.rect.a-uno.rect.b,28)

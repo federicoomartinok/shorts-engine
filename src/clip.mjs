@@ -159,6 +159,8 @@ export function abrir(ficha,tramo) {
   const largo=tramo.ventana.w*tramo.ventana.h*4
   const hijo=spawn(ffmpeg,argumentos(ruta,ficha,tramo),{windowsHide:true,stdio:['ignore','pipe','pipe']})
   let detalle='', fallo, cerrado=false
+  // Qué clip y qué escena se estaban leyendo, para que el error lo diga.
+  const donde={...(tramo.clip!==undefined && {clip:tramo.clip}),...(tramo.escena!==undefined && {escena:tramo.escena})}
   hijo.stderr.on('data',b=>{ detalle=(detalle+b).slice(-4000) })
   hijo.on('error',e=>{ fallo=e })
   if (hijo.pid) {
@@ -184,20 +186,20 @@ export function abrir(ficha,tramo) {
     while (leido<largo) {
       let timer
       const vencido=new Promise((_,reject)=>{ timer=setTimeout(()=>reject(error('PLAZO_VENCIDO',
-        {programa:ffmpeg,paso:'clip decoding',ms:plazo,etapa:'clip'})),plazo) })
+        {programa:ffmpeg,paso:'clip decoding',ms:plazo,etapa:'clip',...donde})),plazo) })
       let parte
       try { parte=await Promise.race([partes.next(),vencido]) }
       catch(e) {
         cerrar()
         if (signal?.aborted) throw cancelado(signal,'clip')
-        throw e.codigo ? e : error('PROCESO_FALLIDO',{programa:ffmpeg,paso:'clip decoding',etapa:'clip'},'clip '+(fallo?.message??e.message))
+        throw e.codigo ? e : error('PROCESO_FALLIDO',{programa:ffmpeg,paso:'clip decoding',etapa:'clip',...donde},'clip '+(fallo?.message??e.message))
       }
       finally { clearTimeout(timer) }
       if (parte.done) {
         cerrar()
         if (signal?.aborted) throw cancelado(signal,'clip')
         const tipo=fallo?.code==='ENOENT' ? 'PROGRAMA_AUSENTE' : 'PROCESO_FALLIDO'
-        throw error(tipo,{programa:ffmpeg,paso:'clip decoding',etapa:'clip'},'clip '+(fallo?.message??(detalle.trim() || 'FFmpeg ended before giving the frames asked for')))
+        throw error(tipo,{programa:ffmpeg,paso:'clip decoding',etapa:'clip',...donde},'clip '+(fallo?.message??(detalle.trim() || 'FFmpeg ended before giving the frames asked for')))
       }
       partesLeidas.push(parte.value)
       leido+=parte.value.length

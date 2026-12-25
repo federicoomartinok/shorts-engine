@@ -8,6 +8,8 @@ import { LUFS } from './volumen.mjs'
 import { MODULOS } from './modulos.mjs'
 import { alturaSubtitulos, medidor } from './rotulos.mjs'
 import { recursos } from './texto.mjs'
+import { ubicarBandas } from './banda.mjs'
+import { describir } from './composicion.mjs'
 import { convertir, revisarParametros, capasSinDibujo } from './registro.mjs'
 
 export function intervalos(largos,paso) {
@@ -131,12 +133,12 @@ export async function compilar({escenas,total,fps,idioma,estilo,audio,palabras,s
   if (imagenes) linea.imagenes=imagenes
   if (musica) linea.musica=musica
   if (clips) linea.clips=clips
-  const errores = [], avisos=[]
+  const errores = [], avisos=[], deEscena=new Map()
   // Un grupo que no entra en sus renglones se corta en menos palabras, no se achica.
   let medir
   const entra = (texto,renglones=1)=>(medir??=medidor(linea,zona,recursos(fuente)))(texto,renglones)
   escenas.forEach((escena,i)=>{
-    const {id,anim,veredicto,recortarVoz} = escena
+    const {id,anim,veredicto,recortarVoz} = escena, avisados = avisos.length
     const modulo = Object.hasOwn(modulos,anim) ? modulos[anim] : undefined
     if (!modulo) throw error('COMPOSICION_FALTA',{salida:salida.id,escena:id,modulo:anim,formato:salida.formato})
     // Otra vez acá: el registro puede no ser el que validó el guion.
@@ -222,6 +224,7 @@ export async function compilar({escenas,total,fps,idioma,estilo,audio,palabras,s
       }
     }
     errores.push(...deParametros)
+    for (const a of avisos.slice(avisados)) deEscena.set(a,id)
     linea.escenas.push({...tramo,muestras,id,anim,version:modulo.version,parametros,voz,subtitulos,
       ...(guia.tiempos && {tiempos:guia.tiempos}),...(modulo.mueve?.(parametros,salida.formato) && {movimiento:true})})
   })
@@ -231,8 +234,12 @@ export async function compilar({escenas,total,fps,idioma,estilo,audio,palabras,s
   const {centro,minimo,maximo,fuera} = alturaSubtitulos(linea,zona,recursos(fuente))
   if (fuera) throw error('LUGAR_FUERA',{salida:salida.id,campo:'estilo.lugar',lugar:estilo.lugar,minimo,maximo})
   linea.centroSubtitulos = centro
-  await comprobar(linea,modulos,signal,escenas)
+  ubicarBandas(linea,modulos,recursos(fuente))
+  const {disposiciones,fondos}=await comprobar(linea,modulos,signal,escenas)
   linea.avisos=avisos.map(a=>a.mensaje)
+  // La composición se deduce de la línea: no se guarda con ella ni cambia su huella.
+  Object.defineProperty(linea,'composicion',{value:describir(linea,modulos,recursos(fuente),disposiciones,fondos,
+    avisos.map(a=>({codigo:a.codigo,escena:deEscena.get(a),mensaje:a.mensaje,ingles:a.ingles})))})
   for(const a of avisos) await alAvisar?.(a)
   return linea
 }
