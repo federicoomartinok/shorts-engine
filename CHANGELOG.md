@@ -4,6 +4,8 @@
 
 - A number in `dato` without `decimales` now shows the decimals of its `valor`, up to 3. Before, `3.8` showed as `4`.
 - A `valor` with more than 3 decimal places and no `decimales` is now rejected with `DECIMALES_DE_MAS`.
+- Word times in `palabras.json` are now corrected with the recording next to a pause: the word after it starts where the voice comes back. Before, a late time from an alignment tool highlighted that word late.
+- Estimated word times now count a number, `%`, `$`, `°C` or `km` as the words it is read as, in Spanish or English. Before, words around a number written in digits could be highlighted too early or too late.
 
 ## 0.2.0 - 2026-12-24
 
