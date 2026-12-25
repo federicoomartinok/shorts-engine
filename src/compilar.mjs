@@ -8,6 +8,7 @@ import { LUFS } from './volumen.mjs'
 import { MODULOS } from './modulos.mjs'
 import { alturaSubtitulos, medidor } from './rotulos.mjs'
 import { recursos } from './texto.mjs'
+import { ubicarBandas } from './banda.mjs'
 import { convertir, revisarParametros, capasSinDibujo } from './registro.mjs'
 
 export function intervalos(largos,paso) {
@@ -197,12 +198,17 @@ export async function compilar({escenas,total,fps,idioma,estilo,audio,palabras,s
     // Los tiempos escritos a mano en bloques se respetan.
     const mostrados = escritos ? bloques : sostener(bloques,limite)
       .map(b=>({...b,visible:Math.min(b.visible,...cortes.filter(c=>c>=b.fin))}))
+    // Mientras hay otro texto grande no hay subtítulos: el de al lado se acorta en ese borde.
+    const recortar = (a,b)=>{
+      const s = escritos ? undefined : guia.silencio
+      return !s || b<=s.desde || a>=s.hasta ? [a,b] : a<s.desde ? [a,s.desde] : [s.hasta,b]
+    }
     const subtitulos = mostrados.map(b=>{
-      const desde = instante(b.inicio), hasta = instante(b.visible??b.fin)
+      const [desde,hasta] = recortar(instante(b.inicio),instante(b.visible??b.fin))
       // Cuenta lo que se dice, no el rato de más que queda en pantalla.
       if (desde===instante(b.fin)) errores.push(diagnostico('PALABRA_SIN_CUADRO',{escena:id,palabra:b.texto,fps,cuadro:desde}))
       else validar('subtitulos',desde,hasta,b.inicio<muestras && b.fin<=limite,b.texto)
-      const marcas = b.enfasis?.map(v=>({palabra:v.palabra,inicio:instante(v.inicio),fin:instante(v.fin)}))
+      const marcas = b.enfasis?.map(v=>({palabra:v.palabra,...(([inicio,fin])=>({inicio,fin}))(recortar(instante(v.inicio),instante(v.fin)))}))
       const enfasis = b.seguida ? conCuadro(marcas) : marcas?.map(marca=>{
         validar('subtitulos/enfasis',marca.inicio,marca.fin,true,b.texto)
         return marca
@@ -228,9 +234,11 @@ export async function compilar({escenas,total,fps,idioma,estilo,audio,palabras,s
   const veredictos=linea.eventos.filter(e=>e.valor!=='?').length
   if (veredictos!==total) errores.push(diagnostico('TOTAL_INCORRECTO',{campo:'total',total,veredictos}))
   if (errores.length) throw conjunto(errores)
-  const {centro,minimo,maximo,fuera} = alturaSubtitulos(linea,zona,recursos(fuente))
+  const {centro,minimo,maximo,fuera,corrido} = alturaSubtitulos(linea,zona,recursos(fuente))
   if (fuera) throw error('LUGAR_FUERA',{salida:salida.id,campo:'estilo.lugar',lugar:estilo.lugar,minimo,maximo})
+  if (corrido) avisos.push(aviso('LUGAR_CORRIDO',{salida:salida.id,campo:'estilo.lugar',lugar:estilo.lugar,maximo}))
   linea.centroSubtitulos = centro
+  ubicarBandas(linea,modulos,recursos(fuente))
   await comprobar(linea,modulos,signal,escenas)
   linea.avisos=avisos.map(a=>a.mensaje)
   for(const a of avisos) await alAvisar?.(a)

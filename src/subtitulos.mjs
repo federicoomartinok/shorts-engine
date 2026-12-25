@@ -49,6 +49,9 @@ const ENLACES = new Set([
   'me te se nos le les no he ha han hemos i we she they'
 ].flatMap(v=>v.split(' ')))
 
+// Si una palabra dicha queda colgada sin la que sigue.
+export const cuelga = palabra=>!/\p{P}$/u.test(palabra.trimEnd()) && ENLACES.has(clave(separar(palabra).at(-1)??''))
+
 // Costo mínimo de cada sufijo en décimas. En empate gana el primer
 // bloque más largo y se aplica el mismo criterio al resto.
 function repartir(tramo,maximo,grupos,entra=()=>true,extra=0) {

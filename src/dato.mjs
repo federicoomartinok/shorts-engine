@@ -7,6 +7,8 @@ import { decimalesDe } from './numeros.mjs'
 // Lo que dura la cuenta, como mucho. En una escena corta usa la mitad de lo que
 // queda, para que el número también se pueda leer quieto.
 const CUENTA=0.9
+// Entre la etiqueta y el número: se leen como un solo bloque.
+const ENTRE=30
 
 // Los miles y decimales siguen el idioma del guion.
 export function cifra(n,decimales,idioma='es') {
@@ -25,31 +27,33 @@ function origen(valor,decimales) {
 
 // Lo que muestra el número en cada tramo. El último es el final, y sin contar es el
 // único. La cuenta termina antes de que la voz empiece a decirlo.
-function cuenta(parametros,e,desde,{fps,idioma}) {
+function cuenta(parametros,e,{desde,hasta},{fps,idioma}) {
   const {valor,prefijo='',sufijo='',contar}=parametros, decimales=decimalesDe(parametros)
   const primero=origen(valor,decimales)
-  const cuadros=contar ? Math.round(Math.min(CUENTA*fps,e.tiempos?.cuenta===undefined ? (e.fin-desde)/2 : e.tiempos.cuenta-desde)) : 0
+  const cuadros=contar ? Math.round(Math.min(CUENTA*fps,e.tiempos?.cuenta===undefined ? (hasta-desde)/2 : e.tiempos.cuenta-desde)) : 0
   const tramos=[]
   for (let i=0;i<=cuadros;i++) {
     const texto=prefijo+cifra(i===cuadros ? valor : valor+(primero-valor)*(1-i/cuadros)**3,decimales,idioma)+sufijo
     if (tramos.at(-1)?.texto!==texto) tramos.push({texto,desde:desde+i})
   }
-  return tramos.map((t,i)=>({...t,hasta:tramos[i+1]?.desde??e.fin}))
+  return tramos.map((t,i)=>({...t,hasta:tramos[i+1]?.desde??hasta}))
 }
 
 function componer(p,zona,rec) {
   const {parametros,escena:e,fps,linea}=p
-  const {etiqueta,valor,detalle,lugar,en=e.inicio}=parametros
+  const {etiqueta,valor,detalle,lugar}=parametros
+  // Cuándo se ve lo decide la voz (src/guia.mjs). Los tres textos entran y salen juntos.
+  const en=e.tiempos?.entra??parametros.en??e.inicio, hasta=e.tiempos?.sale??e.fin
   const m=marco(p,zona,rec), {medida,colores,ancho,vertical}=m
-  const dy=entrada(e,fps,en), comun={desde:en,dy}
-  const antes=30, arriba={textos:[m.texto('etiqueta',m.mayusculas(etiqueta),{...comun,nominal:medida.etiqueta})]}
+  const dy=entrada(e,fps,en), comun={desde:en,hasta,dy}
+  const antes=ENTRE, arriba={textos:[m.texto('etiqueta',m.mayusculas(etiqueta),{...comun,nominal:medida.etiqueta})]}
   const abajo=detalle===undefined ? [] : [{textos:[m.texto('detalle',detalle,{...comun,nominal:medida.detalle})],antes:18}]
   // La cuenta son varios textos, uno por vez. Cada fila es una altura del bloque.
   const grande={...comun,nominal:medida.valor,minimo:vertical?72:60,interlineado:1,color:colores.resaltado,
-    alto:m.sobra([arriba,...abajo],{antes,desde:en})}
+    alto:m.sobra([arriba,...abajo],{antes,desde:en,hasta})}
   let numeros
   if (typeof valor==='number') {
-    const tramos=cuenta(parametros,e,en,linea)
+    const tramos=cuenta(parametros,e,{desde:en,hasta},linea)
     // La letra sale del más ancho y el borde derecho queda donde termina.
     const ancha=tramos.map(t=>t.texto).reduce((a,b)=>rec.anchoDe(b,medida.valor)>rec.anchoDe(a,medida.valor)?b:a)
     const {size}=m.texto('numero',ancha,{...grande,maximo:1})
