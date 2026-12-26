@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { menciones } from '../src/numeros.mjs'
+import { leer, menciones } from '../src/numeros.mjs'
 import { guiarNumero, guiarTitulo } from '../src/guia.mjs'
 import { CHICOS, enPalabras, sortear } from './decir.mjs'
 
@@ -393,3 +393,15 @@ test('sin cantidades no hay nada que buscar',()=>revisar([
   ['tiene su propia cámara',{valor:'PROPIA CÁMARA'}],
   ['nunca se derritió',{valor:'NUNCA'}]
 ],'es'))
+
+test('a number is read one way: whole, with its unit, in the language of the script',()=>{
+  for (const [idioma,casos] of Object.entries({
+    es:{'930':'novecientos treinta','2024,':'dos mil veinticuatro','2.024':'dos mil veinticuatro','3,8':'tres coma ocho','3.8':'tres coma ocho','0.125':'cero coma uno dos cinco','1.234,56':'mil doscientos treinta y cuatro coma cinco seis',
+      '50%':'cincuenta por ciento','$5':'dolares cinco','30°C':'treinta grados','-5':'menos cinco','007':'cero cero siete','A320':'A trescientos veinte','10-20':'diez-veinte','²':'²',km:'km',constructor:'constructor'},
+    en:{'2024':'twenty twenty-four','2005':'two thousand five','1,999':'one thousand nine hundred ninety-nine','3.8':'three point eight','50%':'fifty per cent'}
+  })) for (const [escrito,leido] of Object.entries(casos)) assert.equal(leer(escrito,idioma),leido)
+  // «km» or «m» is a unit only after a number.
+  assert.deepEqual([leer('km','es',true),leer('m','es'),leer('más','es',true)],['kilometros','m','más'])
+  // A dash on its own is not a minus.
+  assert.equal(leer('-','es'),'-')
+})
