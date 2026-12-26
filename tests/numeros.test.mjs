@@ -356,7 +356,8 @@ test('un título que repite el mismo número se busca rápido',()=>{
 
 test('una palabra se calla con el título solo si se dice al menos la mitad con él en pantalla',()=>{
   const decir=(dura,fin)=>{
-    const palabras=[['Hola',0.1,Math.min(0.9,dura-0.1)],['mundo',dura-0.01-(fin??0),dura+0.5]].map(([palabra,a,b])=>({palabra,inicio:Math.round(a*TASA),fin:Math.round(b*TASA),toma:'a'}))
+    // La frase sigue después de «mundo»: un título que la dijera entera se quedaría hasta su final.
+    const palabras=[['Hola',0.1,Math.min(0.9,dura-0.1)],['mundo',dura-0.01-(fin??0),dura+0.5],['entero',dura+0.5,dura+0.9]].map(([palabra,a,b])=>({palabra,inicio:Math.round(a*TASA),fin:Math.round(b*TASA),toma:'a'}))
     const {callar,tiempos,avisos}=guiarTitulo({parametros:{titulo:'HOLA MUNDO'},palabras,limite:480000,estilo:{titulo:{dura}},instante:n=>Math.round(n*30/TASA),idioma:'es'})
     return [callar,tiempos.titulo,avisos?.[0][0]]
   }

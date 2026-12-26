@@ -68,7 +68,7 @@ export function guiarTitulo({parametros:{titulo},palabras,bloques,estilo,limite,
   const largo = Math.min(limite,TITULO.frase*tope)
   const entera = frases.find(seVe)===undefined ? lugares.find(n=>n && corta(n) && palabras[n-1].fin<=largo && seVe(n)) : undefined
   const n = entera ?? frases.find(seVe) ?? enTiempo.findLast(seVe) ?? frases[0] ?? enTiempo.at(-1) ?? palabras.filter(mitad).length
-  const dichas = palabras.slice(0,n), tiempos = {titulo:entera!==undefined ? instante(Math.min(limite,comienzo(n))) :
+  const dichas = palabras.slice(0,n), tiempos = {titulo:entera!==undefined ? instante(Math.min(largo,comienzo(n))) :
     comienzo(n)<minimo ? final : instante(Math.min(tope,comienzo(n)))}, hasta = tiempos.titulo
   if (!seVe(n)) return {tiempos,avisos:[['VOZ_SIN_SUBTITULO',{dicho:decir(dichas)}]]}
   return {tiempos,callar:dichas.map((_,i)=>i),...(instante(comienzo(n))<hasta && {avisos:conviven})}

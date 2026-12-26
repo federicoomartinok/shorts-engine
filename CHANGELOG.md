@@ -9,6 +9,7 @@
 - The number in `dato` now comes in when the voice says it and leaves when the voice moves on, so it no longer shares the screen with the captions. `en` still sets when it comes in, and the new `dura: "escena"` keeps it until the end of the scene. If the voice moves on in less than 0.6 s you get the warning `NUMERO_CON_SUBTITULOS`. With `contar`, the count starts 0.6 s before the number is said.
 - `chequear` and the `informe` of `renderizar` now include `composicion`: the box, size and time of every text and image, to measure a layout without looking at the video.
 - An error while reading a clip now names the clip and the scene.
+- A title that has the whole sentence the voice is saying now stays until the sentence ends, up to twice its `dura`. Before, it could leave mid-sentence and the rest showed again as a caption.
 
 ## 0.2.0 - 2026-12-24
 
