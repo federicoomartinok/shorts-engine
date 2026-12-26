@@ -155,11 +155,15 @@ export function ajuste(linea,e,planos,franjas) {
       // El plano tiene que empezar a más tardar en el último cuadro. Con el final
       // congelado alcanza con eso.
       const tarde=(p.inicio??0)>fuente.ultimo
-      const hace=usa(p,tarde || p.final==='congelar' ? 0 : p.hasta-p.desde-1,fps)
+      const cuadros=p.hasta-p.desde
+      // The last frame has to start before the picture ends. Files round their
+      // times, so the end can be off by up to one tick of the track.
+      const tick=Math.min(fuente.base ? fuente.base[0]/fuente.base[1] : 0,0.5/(fuente.fps??fps))+2e-6
+      const falta=p.final!=='congelar' && usa(p,cuadros-1,fps)>=fuente.duracion-tick
       // Para abajo, así el inicio que se aconseja pasa.
       const ultimo=(Math.floor(fuente.ultimo*100)/100).toFixed(2)
-      if (tarde || p.final!=='congelar' && hace>fuente.duracion) problemas.push(diagnostico('CLIP_CORTO',{...datos,
-        segundos:hace.toFixed(2),duracion:fuente.duracion.toFixed(2),...(tarde && {ultimo})}))
+      if (tarde || falta) problemas.push(diagnostico('CLIP_CORTO',{...datos,
+        segundos:usa(p,tarde ? 0 : cuadros,fps).toFixed(2),duracion:fuente.duracion.toFixed(2),...(tarde && {ultimo})}))
     }
   }
   return problemas
