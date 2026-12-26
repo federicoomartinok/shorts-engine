@@ -2,7 +2,7 @@ import { createCanvas } from '@napi-rs/canvas'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { execFileSync,spawnSync } from 'node:child_process'
-import { existsSync,mkdirSync,readFileSync,readdirSync,rmSync,writeFileSync } from 'node:fs'
+import { copyFileSync,existsSync,mkdirSync,readFileSync,readdirSync,rmSync,writeFileSync } from 'node:fs'
 import { setPriority } from 'node:os'
 import { join,dirname,isAbsolute } from 'node:path'
 import { hash } from '../scripts/reglas.mjs'
@@ -22,6 +22,16 @@ test('paquete instalado desde otra carpeta',t=>{
     ...readdirSync('src').filter(n=>n.endsWith('.mjs') && n!=='demo.mjs').map(n=>'src/'+n)]
   assert.deepEqual(pack.files.map(f=>f.path).sort(),archivos.sort())
   run([npm,'install','--ignore-scripts','--no-audit','--no-fund','--prefer-offline','./'+pack.filename])
+
+  // Every link and picture of the installed README: in the package, or a full address.
+  const REPO=/^https:\/\/(?:github\.com\/federicoomartinok\/shorts-engine\/blob|raw\.githubusercontent\.com\/federicoomartinok\/shorts-engine)\/main\//
+  const instalado=join(cwd,'node_modules/shorts-engine')
+  const enlaces=[...readFileSync(join(instalado,'README.md'),'utf8').matchAll(/\]\(([^)\s]+)\)|(?:src|href)="([^"]+)"/g)]
+    .map(m=>(m[1]??m[2]).split('#')[0]).filter(Boolean)
+  assert.ok(enlaces.length>20,String(enlaces.length))
+  assert.deepEqual(enlaces.filter(e=>REPO.test(e) ? !existsSync(e.replace(REPO,'')) :
+    !/^https?:/.test(e) && !existsSync(join(instalado,e))),[],'These README links lead nowhere from the package')
+
   writeFileSync(join(cwd,'uso.mjs'),`
     import * as motor from 'shorts-engine'
     if(Object.keys(motor).join()!=='VERSION,chequear,entorno,renderizar') throw Error('exports')
@@ -138,4 +148,47 @@ test('paquete instalado desde otra carpeta',t=>{
   assert.equal(render.status,0,render.stderr)
   assert.equal(render.stdout.trimEnd().split('\n').length,2)
   assert.doesNotMatch(render.stderr,/test tones|Warning/)
+})
+
+// The guide sends people to a published file, not to the code of this branch. A copy
+// of that file is kept here, so this needs no download. assets.json has its hash.
+test('the package that the guide tells people to install runs the example of the guide',t=>{
+  const guia=readFileSync('docs/your-own-project.md','utf8')
+  const direcciones=[...guia.matchAll(/^npm install (\S+)$/gm)].map(m=>m[1])
+  assert.equal(direcciones.length,1)
+  const copias=JSON.parse(readFileSync('assets.json')).filter(a=>a.ruta.startsWith('tests/publicado/'))
+  assert.deepEqual(copias.map(a=>a.origen),direcciones,
+    'Put the file that the guide links in tests/publicado/ and in assets.json, and remove the previous one')
+  assert.deepEqual(readdirSync('tests/publicado').map(n=>'tests/publicado/'+n),[copias[0].ruta])
+  assert.equal(hash(readFileSync(copias[0].ruta)),copias[0].sha256)
+  const [,version]=/\/v([^/]+)\/shorts-engine-\1\.tgz$/.exec(direcciones[0])
+
+  const cwd=temporal(t)
+  const npm=process.env.npm_execpath??join(dirname(process.execPath),'node_modules/npm/bin/npm-cli.js')
+  copyFileSync(copias[0].ruta,join(cwd,'motor.tgz'))
+  execFileSync(process.execPath,[npm,'install','--ignore-scripts','--no-audit','--no-fund','--prefer-offline','./motor.tgz'],
+    {cwd,windowsHide:true,encoding:'utf8'})
+  assert.equal(JSON.parse(readFileSync(join(cwd,'node_modules/shorts-engine/package.json'))).version,version)
+
+  const ejemplos=[...guia.matchAll(/`my-video\/(\w+\.json)`:\n\n```json\n([\s\S]*?)```/g)]
+  assert.deepEqual(ejemplos.map(e=>e[1]),['escenas.json','palabras.json'])
+  mkdirSync(join(cwd,'my-video'))
+  for(const [,nombre,texto] of ejemplos) writeFileSync(join(cwd,'my-video',nombre),texto)
+  const ordenes=[...guia.matchAll(/^(npx --no-install shorts-engine (?:check|render) my-video)$/gm)].map(m=>m[1])
+  assert.equal(ordenes.length,2)
+  const env=Object.fromEntries(Object.entries(process.env).filter(([k])=>!/^npm_/i.test(k)))
+  const [revision,render]=ordenes.map(orden=>spawnSync(orden,{cwd,env,shell:true,windowsHide:true,encoding:'utf8'}))
+  assert.equal(revision.status,0,revision.stderr)
+  assert.equal(revision.stdout,'Check passed.\n')
+  assert.equal(render.status,0,render.stderr)
+  const videos=render.stdout.trimEnd().split('\n').map(l=>/^(\S+) (.+)$/.exec(l).slice(1))
+  assert.deepEqual(videos.map(v=>v[0]),['horizontal','vertical'])
+  for(const [,mp4] of videos) {
+    assert.ok(existsSync(mp4),mp4)
+    const linea=JSON.parse(readFileSync(join(dirname(mp4),'linea.json')))
+    assert.equal(linea.versionMotor,version)
+    assert.deepEqual([linea.fps,linea.escenas.length,linea.escenas[0].parametros.texto],[30,1,'A square'])
+    // Start and length of each word, from inicio and fin in the example.
+    assert.deepEqual(linea.escenas[0].voz[0].palabras.map(p=>[p.muestra,p.largo]),[[24000,12000],[43200,28800]])
+  }
 })

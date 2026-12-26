@@ -4,6 +4,7 @@
 
 - A number in `dato` without `decimales` now shows the decimals of its `valor`, up to 3. Before, `3.8` showed as `4`.
 - A `valor` with more than 3 decimal places and no `decimales` is now rejected with `DECIMALES_DE_MAS`.
+- The links and the picture in the README that comes with the package now work. Some pointed to files that are not in the package.
 
 ## 0.2.0 - 2026-12-24
 

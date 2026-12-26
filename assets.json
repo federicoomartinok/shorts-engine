@@ -167,5 +167,11 @@
     "sha256": "16298ee7fbe78aa8a8d90eee165bafd4d94793721b6e77f5ff14314f0f14e332",
     "spdx": "Apache-2.0",
     "origen": "Paisaje sintético de tests/oro.test.mjs (vertical-cierre)"
+  },
+  {
+    "ruta": "tests/publicado/shorts-engine-0.2.0.tgz",
+    "sha256": "9c7c63ba84a7ab45467fada2ad9c5f4e06982c5dc7838efbf41e51522e38f15d",
+    "spdx": "Apache-2.0",
+    "origen": "https://github.com/federicoomartinok/shorts-engine/releases/download/v0.2.0/shorts-engine-0.2.0.tgz"
   }
 ]
