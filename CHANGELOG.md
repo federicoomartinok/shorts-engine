@@ -10,6 +10,9 @@
 - `chequear` and the `informe` of `renderizar` now include `composicion`: the box, size and time of every text and image, to measure a layout without looking at the video.
 - An error while reading a clip now names the clip and the scene.
 - A title that has the whole sentence the voice is saying now stays until the voice finishes it, if that is within twice its `dura`. Before, it could leave mid-sentence and the rest showed again as a caption.
+- Background music now comes in over 0.3 s instead of starting at once. Change it with `audio.musica.entrada`; 0 starts it as before.
+- When a song that ends with a fade-out repeats, the repeats skip the fade-out, so the music no longer drops at each join.
+- New warning `MUSICA_REPITE_MUCHO` when the music is so short that it repeats more often than every 4 s.
 - Word times in `palabras.json` are now corrected with the recording next to a pause: the word after it starts where the voice comes back. Before, a late time from an alignment tool highlighted that word late.
 - Estimated word times now count a number, `%`, `$`, `°C` or `km` as the words it is read as, in Spanish or English. Before, words around a number written in digits could be highlighted too early or too late.
 - For work on this repository: `.claude/settings.json` also stops an agent from discarding file changes through `git -C`.
