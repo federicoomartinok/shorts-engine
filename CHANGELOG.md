@@ -4,6 +4,7 @@
 
 - A number in `dato` without `decimales` now shows the decimals of its `valor`, up to 3. Before, `3.8` showed as `4`.
 - A `valor` with more than 3 decimal places and no `decimales` is now rejected with `DECIMALES_DE_MAS`.
+- A shot that needs one frame more than its clip has now fails with `CLIP_CORTO`. Before, the last frame was held without asking for `"final": "congelar"`. The error now gives the time where the shot ends, so it says exactly how much is missing.
 - Background music now comes in over 0.3 s instead of starting at once. Change it with `audio.musica.entrada`; 0 starts it as before.
 - When a song that ends with a fade-out repeats, the repeats skip the fade-out, so the music no longer drops at each join.
 - New warning `MUSICA_REPITE_MUCHO` when the music is so short that it repeats more often than every 4 s.
