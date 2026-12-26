@@ -100,6 +100,22 @@ test('si la frase no termina, el título dura hasta 2 s y nunca menos de 1 s',as
   }
 })
 
+test('un título que dice entera la frase que suena se queda hasta que termina, hasta el doble',async()=>{
+  // Diez palabras de 0,3 s: la frase termina a los 3,1 s, pasados los 2 s del título.
+  const frase='Esta nave tocó el Sol de cerca y no ardió. Después siguió su viaje.', suya=frase.split('. ')[0]
+  const cuadro=i=>Math.round((4800+i*14400+(i>9 ? 14400 : 0))*30/48000)
+  const entera=await revisar([{frase,parametros:{titulo:suya}}])
+  assert.deepEqual([de(entera,'titulo').hasta,subtitulos(entera).join(' '),entera.avisos],[cuadro(10),'Después siguió su viaje.',[]])
+  // Con una palabra menos en el título no la dice entera: se va a los 2 s, como siempre.
+  const parte=await revisar([{frase,parametros:{titulo:suya.split(' ').slice(0,9).join(' ')}}])
+  assert.deepEqual([de(parte,'titulo').hasta,subtitulos(parte)[0].split(' ')[0]],[cuadro(6),'cerca'])
+  // Una frase que pasa del doble tampoco: el título no se queda más de 4 s.
+  const eterna=suya.replace('.','')+' ni se rompió en todo el viaje.'
+  assert.equal(de(await revisar([{frase:eterna,parametros:{titulo:eterna}}]),'titulo').hasta,cuadro(6))
+  // Y con dura más corto, el doble es de eso.
+  assert.equal(de(await revisar([{frase,parametros:{titulo:suya}}],{estilo:{titulo:{dura:1.5}}}),'titulo').hasta<=45,true)
+})
+
 test('lo que se dice con el título en pantalla y no está en él se avisa',async()=>{
   const frase='El pulpo tiene tres corazones azules. Dos llevan sangre.'
   const con=async(titulo,mas)=>(await revisar([{frase,parametros:{titulo},...mas}])).avisos.map(a=>[a.codigo,a.ingles.match(/“(.*)”/)?.[1]])
