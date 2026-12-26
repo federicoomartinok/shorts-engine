@@ -104,8 +104,10 @@ test('un título que dice entera la frase que suena se queda hasta que termina, 
   // Diez palabras de 0,3 s: la frase termina a los 3,1 s, pasados los 2 s del título.
   const frase='Esta nave tocó el Sol de cerca y no ardió. Después siguió su viaje.', suya=frase.split('. ')[0]
   const cuadro=i=>Math.round((4800+i*14400+(i>9 ? 14400 : 0))*30/48000)
+  // Se va cuando la voz termina «ardió.», sin esperar a la frase que sigue.
+  const termina=i=>Math.round((4800+(i+1)*14400)*30/48000)
   const entera=await revisar([{frase,parametros:{titulo:suya}}])
-  assert.deepEqual([de(entera,'titulo').hasta,subtitulos(entera).join(' '),entera.avisos],[cuadro(10),'Después siguió su viaje.',[]])
+  assert.deepEqual([de(entera,'titulo').hasta,subtitulos(entera).join(' '),entera.avisos],[termina(9),'Después siguió su viaje.',[]])
   // Con una palabra menos en el título no la dice entera: se va a los 2 s, como siempre.
   const parte=await revisar([{frase,parametros:{titulo:suya.split(' ').slice(0,9).join(' ')}}])
   assert.deepEqual([de(parte,'titulo').hasta,subtitulos(parte)[0].split(' ')[0]],[cuadro(6),'cerca'])
@@ -318,8 +320,8 @@ test('contar es opcional y llega al valor antes de que la voz lo diga',async()=>
     const r=await dato('Aguanta unos 930 grados sin romperse',{contar:true},{fps}), lista=numeros(r)
     const dicho=Math.round((4800+2*14400)*fps/48000)
     assert.ok(lista.length>5)
-    // La cuenta arranca 0,6 s antes de que la voz diga el número, no con la escena.
-    assert.deepEqual([lista[0].desde,lista.at(-1).renglones[0].texto],[Math.round((4800+2*14400-0.6*48000)*fps/48000),'930 °C'])
+    // La cuenta arranca 0,5 s antes de que la voz diga el número, no con la escena.
+    assert.deepEqual([lista[0].desde,lista.at(-1).renglones[0].texto],[Math.round((4800+2*14400-0.5*48000)*fps/48000),'930 °C'])
     assert.ok(lista.at(-1).desde<=dicho,fps+': '+lista.at(-1).desde+' '+dicho)
   }
   const pronto=await dato('930 grados aguanta sin romperse',{contar:true})

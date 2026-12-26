@@ -6,10 +6,12 @@
 - A `valor` with more than 3 decimal places and no `decimales` is now rejected with `DECIMALES_DE_MAS`.
 - Text is now centered on the frame, not on the safe area. With unequal side margins the text uses the room left on both sides of the middle, so long titles and captions may wrap or shrink a little more than before.
 - An image or clip that is lower than the frame is no longer fixed in the middle: the engine places it together with the texts, 60 px above the captions, with the title or the number right above or below it. A text across the edge of the image is rejected with `TEXTO_SOBRE_BORDE`.
-- The number in `dato` now comes in when the voice says it and leaves when the voice moves on, so it no longer shares the screen with the captions. `en` still sets when it comes in, and the new `dura: "escena"` keeps it until the end of the scene. If the voice moves on in less than 0.6 s you get the warning `NUMERO_CON_SUBTITULOS`. With `contar`, the count starts 0.6 s before the number is said.
+- The number in `dato` now comes in when the voice says it and leaves when the voice moves on, so it no longer shares the screen with the captions. If the voice says the number again later, that time goes in the captions. `en` still sets when it comes in, and the new `dura: "escena"` keeps it until the end of the scene. If the voice moves on in less than 0.6 s you get the warning `NUMERO_CON_SUBTITULOS`. With `contar`, the count starts 0.6 s before the number is said.
 - `chequear` and the `informe` of `renderizar` now include `composicion`: the box, size and time of every text and image, to measure a layout without looking at the video.
 - An error while reading a clip now names the clip and the scene.
-- A title that has the whole sentence the voice is saying now stays until the sentence ends, up to twice its `dura`. Before, it could leave mid-sentence and the rest showed again as a caption.
+- A title that has the whole sentence the voice is saying now stays until the voice finishes it, if that is within twice its `dura`. Before, it could leave mid-sentence and the rest showed again as a caption.
+- Word times in `palabras.json` are now corrected with the recording next to a pause: the word after it starts where the voice comes back. Before, a late time from an alignment tool highlighted that word late.
+- Estimated word times now count a number, `%`, `$`, `°C` or `km` as the words it is read as, in Spanish or English. Before, words around a number written in digits could be highlighted too early or too late.
 - For work on this repository: `.claude/settings.json` also stops an agent from discarding file changes through `git -C`.
 - When FFmpeg stops answering while it reads a clip, the engine now ends with `PLAZO_VENCIDO`. Before, the check crashed with a `TypeError` and left FFmpeg running, and the render blamed video encoding.
 

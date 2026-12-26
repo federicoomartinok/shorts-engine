@@ -119,6 +119,33 @@ const DICHO = {
   '$':['dolares','dolar','dollars','dollar'],'us$':['dolares','dolar','dollars','dollar'],'€':['euros','euro'],'£':['libras','libra','pounds','pound'],
   x:['veces','times']
 }
+// Un texto con sus números y unidades en letras, para saber cuánto se tarda en decirlo. De
+// las formas de leer un número se usa siempre una: entero, con los decimales de a una cifra,
+// y en inglés cuatro cifras seguidas como un año, de a dos. Con un cero adelante o más de 15
+// cifras, de a una. tras dice si la palabra sigue a un número: ahí «km» es una unidad.
+export function leer(texto,idioma,tras=false) {
+  // En DICHO los nombres en español van primero y los que están en inglés, al final.
+  const nombre = afijo=>DICHO[vista(afijo)]?.at(idioma==='en' ? -1 : 0).replace('°','grados')
+  const deAUna = cifras=>[...cifras].map(c=>CHICOS[idioma][c]).join(' ')
+  const entera = cifras=>{
+    if (cifras.length>15 || /^0\d/.test(cifras)) return deAUna(cifras)
+    const formas = enteros(Number(cifras),idioma)
+    return cifras.length===4 && formas.find(f=>!f.includes('thousand')) || formas[0]
+  }
+  const cantidad = escrito=>{
+    const miles = idioma==='en' ? /^[1-9]\d{0,2}(?:,\d{3})+(?![\d,])/ : /^[1-9]\d{0,2}(?:\.\d{3})+(?![\d.])/, [grande] = miles.exec(escrito) ?? []
+    // Con sus miles separados no es un año: «1,999» se lee entero.
+    if (grande) return enteros(Number(grande.replace(/\D/g,'')),idioma)[0]+(escrito.length>grande.length ? ' '+COMA[idioma][0]+' '+deAUna(escrito.slice(grande.length).replace(/\D/g,'')) : '')
+    const partes = escrito.split(/[.,]/)
+    return partes.length===2 ? entera(partes[0])+' '+COMA[idioma][0]+' '+deAUna(partes[1]) : partes.map(entera).join(' ')
+  }
+  const visto = vista(texto), numeros = /\d+(?:[.,]\d+)*/g, [numero,otro] = visto.match(numeros) ?? []
+  if (!numero) return (tras || !/\p{L}/u.test(visto)) && nombre(visto) || texto
+  if (otro) return visto.replace(numeros,cantidad)
+  const [antes,despues] = visto.split(numero)
+  return [/^[-−]$/.test(antes) ? MENOS[idioma][0] : nombre(antes) ?? antes,cantidad(numero),nombre(despues) ?? despues].join(' ').trim()
+}
+
 // Un adorno, como «≈», no es una unidad: se puede decir el número sin él.
 const esUnidad = afijo=>!!DICHO[afijo] || /[\p{L}\p{N}\p{Sc}]/u.test(afijo)
 

@@ -272,7 +272,7 @@ for (const clase of ['dato','titulo']) test(clase+': en miles de textos al azar 
       // Del título, al menos la mitad de cada palabra, en cuadros.
       const aTiempo=p=>{
         const a=cuadro(p.inicio), b=cuadro(p.fin)
-        return clase==='titulo' ? a<hasta && Math.min(b,hasta)-a>=(b-a)/2 : a>=e.inicio+en*FPS
+        return clase==='titulo' ? a<hasta && Math.min(b,hasta)-a>=(b-a)/2 : a>=(e.tiempos?.entra??e.inicio+en*FPS) && b<=(e.tiempos?.sale??e.fin)
       }
       for (const tramo of tramos) {
         const dichas=tramo.flatMap(n=>lista(entradas[n].palabra).map((palabra,j,todas)=>({palabra,
