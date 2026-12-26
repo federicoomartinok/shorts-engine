@@ -425,9 +425,9 @@ test('el título que dice entera la última frase se va cuando la voz la termina
   assert.deepEqual(guia(1),[[0],30])
   assert.deepEqual(guia(2,1.1),[[0],33])
   // Una pausa en medio de la frase no lo saca: sigue hasta el final, que también dice.
-  const conPausa=(titulo,frase='Esta nave tocó el Sol y no ardió. Después siguió')=>{
+  const conPausa=(titulo,pausa=24000,frase='Esta nave tocó el Sol y no ardió. Después siguió')=>{
     let t=0
-    const palabras=frase.split(' ').map(palabra=>{ const p={palabra,inicio:t,fin:t+14400,toma:'a'}; t+=palabra==='Sol' ? 14400+24000 : 14400; return p })
+    const palabras=frase.split(' ').map(palabra=>{ const p={palabra,inicio:t,fin:t+14400,toma:'a'}; t+=palabra==='Sol' ? 14400+pausa : 14400; return p })
     const {callar,tiempos}=guiarTitulo({parametros:{titulo},palabras,limite:480000,instante:n=>Math.round(n*30/TASA),idioma:'es'})
     return [callar,tiempos.titulo]
   }
@@ -435,6 +435,11 @@ test('el título que dice entera la última frase se va cuando la voz la termina
   assert.deepEqual(conPausa('ESTA NAVE TOCÓ EL SOL Y NO ARDIÓ'),[[0,1,2,3,4,5,6,7],87])
   // Si el título llega solo hasta la pausa, se va cuando la voz vuelve, como siempre.
   assert.deepEqual(conPausa('ESTA NAVE TOCÓ EL SOL'),[[0,1,2,3,4],60])
+  // Con una pausa larga la frase termina pasados los 4 s: no la espera, y se va a los 2 s.
+  assert.deepEqual(conPausa('ESTA NAVE TOCÓ EL SOL Y NO ARDIÓ',96000),[[0,1,2,3,4],60])
+  // Justo en el límite: «ardió.» termina a los 4 s y el título llega hasta ahí, no más.
+  assert.deepEqual(conPausa('ESTA NAVE TOCÓ EL SOL Y NO ARDIÓ',76800),[[0,1,2,3,4,5,6,7],120])
+  assert.deepEqual(conPausa('ESTA NAVE TOCÓ EL SOL Y NO ARDIÓ',76801),[[0,1,2,3,4],60])
 })
 
 test('a number is read one way: whole, with its unit, in the language of the script',()=>{
