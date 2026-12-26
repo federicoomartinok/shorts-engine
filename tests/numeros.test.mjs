@@ -395,3 +395,33 @@ test('sin cantidades no hay nada que buscar',()=>revisar([
   ['tiene su propia cámara',{valor:'PROPIA CÁMARA'}],
   ['nunca se derritió',{valor:'NUNCA'}]
 ],'es'))
+
+test('el número dicho otra vez cuando ya se fue va en los subtítulos',()=>{
+  // Cada palabra dura 0,3 s: 9 cuadros.
+  const decir=(frase,parametros={})=>{
+    const palabras=frase.split(' ').map((palabra,i)=>({palabra,inicio:i*14400,fin:(i+1)*14400,toma:'a'}))
+    const {callar,tiempos,avisos}=guiarNumero({parametros:{valor:930,sufijo:' °C',...parametros},palabras,instante:n=>Math.round(n*30/TASA),inicio:0,fps:30,idioma:'es'})
+    // Ninguna palabra callada se dice fuera del rato en que el número está en pantalla.
+    for (const i of callar) assert.ok(i*9>=(tiempos?.entra??0) && (i+1)*9<=(tiempos?.sale??Infinity),frase+' / '+palabras[i].palabra)
+    return [callar,tiempos?.sale,avisos.map(([codigo])=>codigo)]
+  }
+  // La segunda vez se dice entre los cuadros 90 y 108: el número se fue en el 27.
+  assert.deepEqual(decir('Aguanta 930 grados todo el viaje y repito que son 930 grados sin romperse'),[[1,2],27,[]])
+  // Aunque lo repita enseguida: el número se va antes de lo que sigue.
+  assert.deepEqual(decir('Aguanta 930 grados, sí, 930 grados'),[[1,2],27,[]])
+  // Con la escena entera para él, tampoco.
+  assert.deepEqual(decir('Aguanta 930 grados todo el viaje y repito que son 930 grados sin romperse',{dura:'escena'}),[[1,2,10,11],undefined,[]])
+})
+
+test('el título que dice entera la última frase se va cuando la voz la termina, no al final de la escena',()=>{
+  // Cuatro palabras de 0,7 s en una escena de 10 s: la frase termina a los 2,8 s.
+  const guia=(dura,cada=0.7)=>{
+    const palabras='Esta nave no ardió.'.split(' ').map((palabra,i)=>({palabra,inicio:Math.round(i*cada*TASA),fin:Math.round((i+1)*cada*TASA),toma:'a'}))
+    const {callar,tiempos}=guiarTitulo({parametros:{titulo:'ESTA NAVE NO ARDIÓ'},palabras,limite:480000,estilo:{titulo:{dura}},instante:n=>Math.round(n*30/TASA),idioma:'es'})
+    return [callar,tiempos.titulo]
+  }
+  assert.deepEqual(guia(2),[[0,1,2,3],84])
+  // Si la frase pasa del doble de lo que dura el título, no lo espera: vale la regla de siempre.
+  assert.deepEqual(guia(1),[[0],30])
+  assert.deepEqual(guia(2,1.1),[[0],33])
+})

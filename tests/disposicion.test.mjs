@@ -104,8 +104,10 @@ test('un título que dice entera la frase que suena se queda hasta que termina, 
   // Diez palabras de 0,3 s: la frase termina a los 3,1 s, pasados los 2 s del título.
   const frase='Esta nave tocó el Sol de cerca y no ardió. Después siguió su viaje.', suya=frase.split('. ')[0]
   const cuadro=i=>Math.round((4800+i*14400+(i>9 ? 14400 : 0))*30/48000)
+  // Se va cuando la voz termina «ardió.», sin esperar a la frase que sigue.
+  const termina=i=>Math.round((4800+(i+1)*14400)*30/48000)
   const entera=await revisar([{frase,parametros:{titulo:suya}}])
-  assert.deepEqual([de(entera,'titulo').hasta,subtitulos(entera).join(' '),entera.avisos],[cuadro(10),'Después siguió su viaje.',[]])
+  assert.deepEqual([de(entera,'titulo').hasta,subtitulos(entera).join(' '),entera.avisos],[termina(9),'Después siguió su viaje.',[]])
   // Con una palabra menos en el título no la dice entera: se va a los 2 s, como siempre.
   const parte=await revisar([{frase,parametros:{titulo:suya.split(' ').slice(0,9).join(' ')}}])
   assert.deepEqual([de(parte,'titulo').hasta,subtitulos(parte)[0].split(' ')[0]],[cuadro(6),'cerca'])
