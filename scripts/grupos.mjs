@@ -16,7 +16,7 @@ const A_LA_VEZ=4
 
 // Miden plazos cortos: corren aparte, sin renders alrededor.
 export const SOLAS=['tests/comando.test.mjs','tests/guardia.test.mjs','tests/interrumpir.test.mjs','tests/mezcla.test.mjs',
-  'tests/proceso.test.mjs']
+  'tests/plazo-clip.test.mjs','tests/proceso.test.mjs']
 
 // Segundos de los archivos lentos con las máquinas cargadas, promedio de Linux y
 // Windows. Solo sirven para equilibrar.
