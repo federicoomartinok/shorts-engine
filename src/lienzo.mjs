@@ -1,4 +1,4 @@
-import { conjunto, deAjuste, diagnostico, error, errorTexto } from './errores.mjs'
+import { comprobar as comprobarSenal, conjunto, deAjuste, diagnostico, error, errorTexto } from './errores.mjs'
 import { createCanvas } from '@napi-rs/canvas'
 import { FORMATOS, MARCA, colores } from './formatos.mjs'
 import { recursos, cajas, visible } from './texto.mjs'
@@ -7,6 +7,7 @@ import { MODULOS } from './modulos.mjs'
 import { imagenDe } from './imagenes.mjs'
 import { ajuste as ajusteFondo, crear as crearFondo, tramos } from './fondo.mjs'
 import { revisarBandas } from './banda.mjs'
+import { medirVelos, velar } from './velo.mjs'
 
 // Los planos del fondo de una escena, si el módulo declara alguno, y los lugares
 // libres de texto donde puede ir una región protegida.
@@ -82,6 +83,13 @@ export async function comprobar(l,modulos=MODULOS,signal,originales) {
   try {
     await comparar(l,lienzo,declarados)
     await comprobarVisibles(l,lienzo,disposiciones,signal)
+    if (l.estilo?.oscurecer!==false) for (const [i,e] of l.escenas.entries()) {
+      const fondo=fondoDe(l,e,modulos[e.anim],disposiciones[i],rec)
+      const velos=fondo ? await medirVelos(e,disposiciones[i],tramos(fondo.planos,e).lista,rec,f=>lienzo.soloFondo(e,f)) : []
+      if (velos.length) e.velos=velos
+      else delete e.velos
+      comprobarSenal(signal)
+    }
   } finally { await lienzo.cerrar() }
   return {disposiciones,fondos}
 
@@ -245,7 +253,10 @@ export function dibujante(l,modulos=MODULOS) {
     }
     ctx.fillStyle = colores.fondo
     ctx.fillRect(0,0,ancho,alto)
-    if (preparada===e) fondo?.dibujar(ctx,f)
+    if (preparada===e && fondo) {
+      fondo.dibujar(ctx,f)
+      velar(ctx,disposicion,f,e,rec)
+    }
     ctx.fillStyle = colores.tinta
     modulos[e.anim].dibujar(ctx,f,disposicion,{escena:e,linea:l,rec,imagen,cache})
     if (l.marcas.includes(f)) {
@@ -257,5 +268,14 @@ export function dibujante(l,modulos=MODULOS) {
     if (f===e.fin-1) disposicion = actual = undefined
     return canvas
   }
-  return {dibujar,ctx,preparar,cerrar:async()=>{ await fondo?.cerrar() }}
+  // El cuadro f sin textos, para medir lo que tienen atrás.
+  async function soloFondo(e,f) {
+    await preparar(e,f)
+    ctx.reset()
+    ctx.fillStyle = colores.fondo
+    ctx.fillRect(0,0,ancho,alto)
+    fondo?.dibujar(ctx,f)
+    return ctx
+  }
+  return {dibujar,ctx,preparar,soloFondo,cerrar:async()=>{ await fondo?.cerrar() }}
 }
