@@ -57,6 +57,8 @@ Save **one** file named `voz.wav`, `voz.m4a` or `voz.mp3` next to `escenas.json`
 
 **Or record one file per take.** Move the full recording out of the project. Create `my-video/voz/` and save each phrase under its `toma` name, for example `my-video/voz/shape.wav`. You can also use `.m4a` or `.mp3`. Start and stop close to your words.
 
+**Without word times, the caption highlight is approximate.** If your voice tool knows when it says each word, save one file per take and add those times.
+
 **Optional word times.** The engine estimates them for you. Only if you use separate files or want to try the engine without recording, you can add `my-video/palabras.json`:
 
 Create `my-video` inside the folder where you installed the package, and run these commands from that folder. Outside it, `npx` would look for `shorts-engine` in the public npm registry, where this package is not published, and could offer someone else's. `--no-install` keeps it from installing anything.
