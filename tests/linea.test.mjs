@@ -7,7 +7,7 @@ import { compilar, intervalos } from '../src/compilar.mjs'
 import { estado, tarjeta } from '../src/tarjeta.mjs'
 import { dibujante } from '../src/lienzo.mjs'
 import { recursos } from '../src/texto.mjs'
-import { zonaSegura } from '../src/formatos.mjs'
+import { FORMATOS, zonaSegura } from '../src/formatos.mjs'
 import { FPS } from '../src/reloj.mjs'
 import { readFileSync } from 'node:fs'
 import { hash } from '../scripts/reglas.mjs'
@@ -216,10 +216,10 @@ test('un texto que solo se sale en vertical',async ()=>{
 test('la marca vertical va en el eje del texto',async ()=>{
   const l=await vertical(leer(),{marcas:[30]})
   const c=dibujante(l).dibujar(30), pixel=x=>c.getContext('2d').getImageData(x,96,1,1).data[0]
-  const eje=(l.zona.x0+l.zona.x1)/2
-  assert.equal(eje,510)
+  // El texto va centrado en el cuadro aunque la zona segura no lo esté (su medio es 510).
+  const eje=FORMATOS.vertical.ancho/2
+  assert.deepEqual([eje,(l.zona.x0+l.zona.x1)/2],[540,510])
   assert.ok(pixel(eje-32)>200 && pixel(eje+31)>200)
-  // Ya no está centrada en el lienzo.
   assert.ok(pixel(eje-33)<100 && pixel(eje+32)<100)
 })
 
@@ -239,7 +239,8 @@ test('el chequeo y el dibujo usan la misma disposición',async ()=>{
     .map(t=>t.id!=='texto' ? t : {...t,renglones:t.renglones.map(r=>({...r,x:r.x+dx}))}))
   const l=await vertical()
   const original=hash(dibujante(l).dibujar(30).data())
-  const modulos=corrida(20)
+  // Hacia la izquierda: con el texto centrado en el cuadro, es el lado de la zona con lugar.
+  const modulos=corrida(-20)
   await vertical(leer(),{modulos})
   assert.notEqual(hash(dibujante(l,modulos).dibujar(30).data()),original)
   await assert.rejects(()=>vertical(leer(),{modulos:corrida(600)}),/TEXTO_DESBORDA/)

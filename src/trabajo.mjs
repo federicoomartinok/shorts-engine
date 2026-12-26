@@ -12,13 +12,16 @@ import { publicar } from './verificar.mjs'
 import { avisoDeRepeticion } from './musica.mjs'
 import { porCuadro } from './reloj.mjs'
 
+const demoras=new WeakMap()
 export async function revisar(datos,{marcas,modulos,musica,signal,alAvisar,alAvanzar}={}) {
   const lineas=[], errores=[]
   for (const salida of datos.salidas) {
     await alAvanzar?.({etapa:'chequeo',id:salida.id})
     comprobar(signal)
     try {
-      lineas.push(await compilar(datos,{salida,marcas,modulos,signal,alAvisar}))
+      const inicio=performance.now(), linea=await compilar(datos,{salida,marcas,modulos,signal,alAvisar})
+      demoras.set(linea,performance.now()-inicio)
+      lineas.push(linea)
     } catch(e) {
       if(!deAjuste(e)) throw e
       errores.push(...e.errores)
@@ -149,5 +152,7 @@ async function preparar(dir,l,render,corrida,config) {
   for(const nombre of ['salida.mp4','linea.json','firmas.bin','mezcla.wav'])
     sha256[nombre]=await huella(dir+'/'+nombre)
   return {sha256,informe:{salida:l.salida,formato:l.formato,mp4:dir+'/salida.mp4',...resultado,
-    segundos,segundosTotales:(performance.now()-inicio)/1000,maxKiBNode:process.resourceUsage().maxRSS}}
+    segundos,segundosTotales:(performance.now()-inicio)/1000,maxKiBNode:process.resourceUsage().maxRSS,
+    ...(l.composicion && {composicion:{...l.composicion,etapas:[{nombre:'chequeo',ms:Math.round(demoras.get(l)??0)},
+      {nombre:'render',ms:Math.round(segundos*1000)},{nombre:'verificacion',ms:Math.round(performance.now()-inicio-segundos*1000)}]}})}}
 }

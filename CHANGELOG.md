@@ -4,6 +4,12 @@
 
 - A number in `dato` without `decimales` now shows the decimals of its `valor`, up to 3. Before, `3.8` showed as `4`.
 - A `valor` with more than 3 decimal places and no `decimales` is now rejected with `DECIMALES_DE_MAS`.
+- Text is now centered on the frame, not on the safe area. With unequal side margins the text uses the room left on both sides of the middle, so long titles and captions may wrap or shrink a little more than before. With very unequal side margins, a long title that fit before can now be rejected with `BLOQUE_NO_ENTRA`: shorten it.
+- An image or clip that is lower than the frame is no longer fixed in the middle: the engine places it together with the texts, 60 px above the captions, with the title or the number right above or below it. A text across the edge of the image is rejected with `TEXTO_SOBRE_BORDE`.
+- The number in `dato` now comes in when the voice says it and leaves when the voice moves on, so it no longer shares the screen with the captions. If the voice says the number again later, that time goes in the captions. `en` still sets when it comes in, and the new `dura: "escena"` keeps it until the end of the scene. If the voice moves on in less than 0.6 s you get the warning `NUMERO_CON_SUBTITULOS`. With `contar`, the count starts 0.5 s before the number is said.
+- `chequear` and the `informe` of `renderizar` now include `composicion`: the box, size and time of every text and image, to measure a layout without looking at the video.
+- An error while reading a clip now names the clip and the scene.
+- A title that has the whole sentence the voice is saying now stays until the voice finishes it, if that is within twice its `dura`. Before, it could leave mid-sentence and the rest showed again as a caption.
 - A shot that needs one frame more than its clip has now fails with `CLIP_CORTO`. Before, the last frame was held without asking for `"final": "congelar"`. The error now gives the time where the shot ends, so it says exactly how much is missing.
 - Background music now comes in over 0.3 s instead of starting at once. Change it with `audio.musica.entrada`; 0 starts it as before.
 - When a song that ends with a fade-out repeats, the repeats skip the fade-out, so the music no longer drops at each join.

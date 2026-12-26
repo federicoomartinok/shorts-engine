@@ -4,8 +4,9 @@ import { PAUSA } from './subtitulos.mjs'
 import { decimalesDe, esNumero, iguales, menciones, vista } from './numeros.mjs'
 
 const TASA = 48000
-// El título dura hasta 2 s. Con menos de 1 s no se llega a leer.
-const TITULO = {dura:2,minimo:1}
+// El título dura hasta 2 s. Con menos de 1 s no se llega a leer. Si dice entera la frase
+// que suena, la acompaña hasta el doble.
+const TITULO = {dura:2,minimo:1,frase:2}
 const FIN_DE_FRASE = /[.!?…]["'”’»)]*$/
 
 // Suelta en una frase, una «A» es la preposición y no los amperios.
@@ -43,7 +44,9 @@ function dentro(titulo,entradas,idioma) {
 // El título se va cuando empieza la frase que sigue o, si no llega ninguna a los 2 s, antes
 // de la primera palabra que él no contiene. Lo dicho hasta ahí no se subtitula: de cada
 // palabra, al menos la mitad se dice con él en pantalla. Si él no lo dice todo, los
-// subtítulos salen igual, a la vez que él, y se avisa.
+// subtítulos salen igual, a la vez que él, y se avisa. Un título que dice entera la frase
+// que suena se queda hasta que la voz la termina, si es antes del doble de lo que dura:
+// partirla entre él y un subtítulo la muestra dos veces.
 export function guiarTitulo({parametros:{titulo},palabras,bloques,estilo,limite,instante,idioma}) {
   if (!titulo) return
   const dura = estilo?.titulo?.dura??TITULO.dura, hay = bloques?.length || palabras.length
@@ -62,8 +65,11 @@ export function guiarTitulo({parametros:{titulo},palabras,bloques,estilo,limite,
   const enTiempo = lugares.filter(n=>comienzo(n)<=tope), frases = lugares.filter(n=>corta(n) && (!n || palabras[n-1].fin<=tope))
   const seVe = dentro(titulo,palabras,idioma), final = instante(tope)
   const mitad = p=>instante(p.inicio)<final && 2*(Math.min(final,instante(p.fin))-instante(p.inicio))>=instante(p.fin)-instante(p.inicio)
-  const n = frases.find(seVe) ?? enTiempo.findLast(seVe) ?? frases[0] ?? enTiempo.at(-1) ?? palabras.filter(mitad).length
-  const dichas = palabras.slice(0,n), hasta = comienzo(n)<minimo ? final : instante(Math.min(tope,comienzo(n))), tiempos = {titulo:hasta}
+  const largo = Math.min(limite,TITULO.frase*tope)
+  const entera = frases.find(seVe)===undefined ? lugares.find(n=>n && corta(n) && palabras[n-1].fin<=largo && seVe(n)) : undefined
+  const n = entera ?? frases.find(seVe) ?? enTiempo.findLast(seVe) ?? frases[0] ?? enTiempo.at(-1) ?? palabras.filter(mitad).length
+  const dichas = palabras.slice(0,n), tiempos = {titulo:entera!==undefined ? instante(Math.min(comienzo(n),Math.max(tope,palabras[n-1].fin))) :
+    comienzo(n)<minimo ? final : instante(Math.min(tope,comienzo(n)))}, hasta = tiempos.titulo
   if (!seVe(n)) return {tiempos,avisos:[['VOZ_SIN_SUBTITULO',{dicho:decir(dichas)}]]}
   return {tiempos,callar:dichas.map((_,i)=>i),...(instante(comienzo(n))<hasta && {avisos:conviven})}
 }
@@ -71,11 +77,18 @@ export function guiarTitulo({parametros:{titulo},palabras,bloques,estilo,limite,
 // Una cuenta más corta que esto no se ve.
 const CUENTA_MINIMA = 0.2
 
+// Lo que necesita la cuenta antes de que la voz diga el número, y lo menos que se ve un
+// número para llegar a leerlo con su etiqueta, en segundos.
+const CUENTA = 0.5
+const NUMERO = 0.6
+
 // Mientras el número está en pantalla, no va el subtítulo que lo dice. Solo se
 // calla lo que coincide palabra por palabra con lo que se ve; dice es la única excepción,
 // porque lo elige la persona. Ante la duda va en el subtítulo, con un aviso.
+// Sin en, el número entra cuando la voz lo dice y se va cuando empieza lo que sigue: un
+// solo texto grande a la vez. Lo que se dice antes y después va en los subtítulos.
 export function guiarNumero({parametros,palabras:entradas,bloques,instante,inicio,fps,idioma}) {
-  const {valor,dice,contar,en=inicio} = parametros
+  const {valor,dice,contar,en=inicio} = parametros, fijo = parametros.en!==undefined
   // Redondear sin que lo pidan mostraría otro dato.
   if (typeof valor==='number' && decimalesDe(parametros)===undefined)
     return {errores:[['DECIMALES_DE_MAS',{campo:'parametros.valor',valor:String(valor)}]]}
@@ -104,8 +117,29 @@ export function guiarNumero({parametros,palabras:entradas,bloques,instante,inici
   if (enteros.length<tramos.length) dudas = true
   if (dudas && !bloques) avisos.push(['NUMERO_SIN_RECONOCER',{valor:String(parametros.valor),dicho:decir(entradas.filter(p=>instante(p.fin)>en))}])
   const dicho = tramos.length ? Math.max(en,instante(palabras[tramos[0].desde].inicio)) : undefined
-  const lugar = dicho===undefined || dicho-en>=CUENTA_MINIMA*fps
+  // Sin en, entra cuando la voz lo dice. Con o sin en, se va cuando empieza lo que sigue a
+  // sus palabras, salvo que dura pida la escena entera. Sin voz reconocida que lo diga o
+  // con los tiempos puestos a mano, queda hasta el final.
+  let entra = en, sale
+  if (!bloques && !errores.length && enteros.length) {
+    const [{desde,hasta}] = enteros, lleva = contar ? Math.round(CUENTA*TASA) : 0
+    if (!fijo) entra = Math.max(inicio,instante(palabras[desde].inicio-lleva))
+    if (parametros.dura!=='escena') {
+      // En muestras cuando se puede: sumar cuadros ya redondeados puede pasarse por uno.
+      const leido = fijo ? entra+Math.round(NUMERO*fps) : instante(palabras[desde].inicio-lleva+NUMERO*TASA)
+      const minimo = Math.max(instante(palabras[hasta-1].fin),leido)
+      const despues = palabras.slice(hasta).map(p=>instante(p.inicio))
+      if (despues.length) sale = despues.find(f=>f>=minimo)??minimo
+    }
+  }
+  // Si lo que sigue llega antes de que se pueda leer, se ven los dos un momento.
+  if (sale!==undefined && palabras.slice(enteros[0].hasta).some(p=>instante(p.inicio)<sale))
+    avisos.push(['NUMERO_CON_SUBTITULOS',{valor:String(parametros.valor)}])
+  // El número se va antes de que empiece lo que sigue: dicho otra vez, ya no está en
+  // pantalla y va en los subtítulos. Solo se calla la vez que lo trajo.
+  const callar = (sale===undefined ? enteros : enteros.slice(0,1)).flatMap(({desde,hasta})=>palabras.slice(desde,hasta).map(p=>p.de))
+  const lugar = dicho===undefined || dicho-entra>=CUENTA_MINIMA*fps
   if (contar && !lugar) avisos.push(['CUENTA_SIN_LUGAR',{campo:'parametros.en',valor:String(parametros.valor)}])
-  return {errores,avisos,callar:enteros.flatMap(({desde,hasta})=>palabras.slice(desde,hasta).map(p=>p.de)),
-    ...(contar && dicho!==undefined && {tiempos:{cuenta:lugar ? dicho : en}})}
+  const tiempos = {...(entra!==en && {entra}),...(sale!==undefined && {sale}),...(contar && dicho!==undefined && {cuenta:lugar ? dicho : entra})}
+  return {errores,avisos,callar,...(Object.keys(tiempos).length && {tiempos})}
 }

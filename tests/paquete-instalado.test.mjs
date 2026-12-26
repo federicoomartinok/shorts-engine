@@ -33,6 +33,9 @@ test('paquete instalado desde otra carpeta',t=>{
     const [s]=resultado.salidas
     if(resultado.version!==motor.VERSION || s.id!=='uno' || s.informe.cuadros!==60 ||
       s.mp4!==s.informe.mp4 || !s.mp4.endsWith('/salida.mp4')) throw Error('resultado')
+    const {composicion}=s.informe
+    if(composicion?.version!==1 || !composicion.escenas.length || composicion.etapas.map(e=>e.nombre).join()!=='chequeo,render,verificacion' ||
+      !composicion.etapas.every(e=>e.ms>=0)) throw Error('composicion')
     if(!/^[a-f0-9]{64}$/.test(s.sha256)) throw Error('sha256')
   `)
   const {status,stdout,stderr}=spawnSync(process.execPath,['uso.mjs'],{cwd,windowsHide:true,

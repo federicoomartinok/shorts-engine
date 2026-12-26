@@ -70,8 +70,15 @@ for (const formato of EN_PRUEBA) for (const fondo of [{imagen:'foto'},{clip:'cli
       assert.deepEqual([titulo.desde,titulo.hasta],[e.inicio,empieza],fps+' fps')
       // El primer subtítulo entra en el cuadro en que se va el título, con la frase entera.
       assert.deepEqual([e.subtitulos[0].inicio,e.subtitulos[0].texto.split(' ')[0]],[empieza,'Esta'])
-      assert.equal(titulo.size,{vertical:104,horizontal:92}[formato])
-      assert.ok(Math.abs(r.caja(titulo).c-r.linea.zona.y0)<=2,String(r.caja(titulo).c))
+      // El texto va centrado en el cuadro: con una zona más ancha de un lado (120 y 192) el
+      // ancho útil es el del lado angosto dos veces, 696 px y no 768, y el título baja de 104.
+      assert.equal(titulo.size,{vertical:102,horizontal:92}[formato])
+      // Sobre un fondo que cubre el cuadro va arriba de la zona. Una foto apaisada entera no
+      // lo cubre: el título va pegado a ella, a 60 px, y no sobre su borde.
+      const [{caja:foto,relleno}]=r.linea.composicion.escenas[0].imagenes, {c,d}=r.caja(titulo)
+      assert.equal(relleno,!fondo.clip && formato==='vertical')
+      if (!relleno) assert.ok(Math.abs(c-r.linea.zona.y0)<=2,String(c))
+      else assert.ok(c>=r.linea.zona.y0 && Math.abs(c-(foto.y+foto.alto+60))<=1 || Math.abs(foto.y-60-d)<=1,[c,d,foto.y,foto.alto].join(' '))
       assert.deepEqual(r.avisos,[])
     }
   })
@@ -91,6 +98,24 @@ test('si la frase no termina, el título dura hasta 2 s y nunca menos de 1 s',as
     for (const [ventana,hasta] of [[192000,2*fps],[72000,1.5*fps]])
       assert.equal(de(await revisar([{ventana,parametros:{titulo:'No'}}],{fps}),'titulo').hasta,Math.round(hasta))
   }
+})
+
+test('un título que dice entera la frase que suena se queda hasta que termina, hasta el doble',async()=>{
+  // Diez palabras de 0,3 s: la frase termina a los 3,1 s, pasados los 2 s del título.
+  const frase='Esta nave tocó el Sol de cerca y no ardió. Después siguió su viaje.', suya=frase.split('. ')[0]
+  const cuadro=i=>Math.round((4800+i*14400+(i>9 ? 14400 : 0))*30/48000)
+  // Se va cuando la voz termina «ardió.», sin esperar a la frase que sigue.
+  const termina=i=>Math.round((4800+(i+1)*14400)*30/48000)
+  const entera=await revisar([{frase,parametros:{titulo:suya}}])
+  assert.deepEqual([de(entera,'titulo').hasta,subtitulos(entera).join(' '),entera.avisos],[termina(9),'Después siguió su viaje.',[]])
+  // Con una palabra menos en el título no la dice entera: se va a los 2 s, como siempre.
+  const parte=await revisar([{frase,parametros:{titulo:suya.split(' ').slice(0,9).join(' ')}}])
+  assert.deepEqual([de(parte,'titulo').hasta,subtitulos(parte)[0].split(' ')[0]],[cuadro(6),'cerca'])
+  // Una frase que pasa del doble tampoco: el título no se queda más de 4 s.
+  const eterna=suya.replace('.','')+' ni se rompió en todo el viaje.'
+  assert.equal(de(await revisar([{frase:eterna,parametros:{titulo:eterna}}]),'titulo').hasta,cuadro(6))
+  // Y con dura más corto, el doble es de eso.
+  assert.equal(de(await revisar([{frase,parametros:{titulo:suya}}],{estilo:{titulo:{dura:1.5}}}),'titulo').hasta<=45,true)
 })
 
 test('lo que se dice con el título en pantalla y no está en él se avisa',async()=>{
@@ -152,8 +177,8 @@ const mezcla=estilo=>[
   {frase:'Un título que se queda',parametros:{titulo:'Un título que ocupa bastante lugar',lugar:'centro',fuente:'Foto: archivo'}},
   {frase:'Con el sello puesto',anim:'tarjeta',parametros:{texto:'Un cartel con sello'},veredicto:{valor:'CIERTO',en:1}},
   {frase:'El escudo aguanta mucho más',anim:'dato',parametros:{etiqueta:'Escudo',valor:930,sufijo:' °C',lugar:'centro'}},
-  {frase:'Dos renglones escritos a mano que ocupan bastante lugar',ventana:180000,
-    subtitulos:{bloques:[{texto:'Dos renglones escritos a mano que ocupan bastante lugar',inicio:4800,fin:134400}]}},
+  {frase:'Dos renglones escritos a mano que ocupan lugar',ventana:180000,
+    subtitulos:{bloques:[{texto:'Dos renglones escritos a mano que ocupan lugar',inicio:4800,fin:134400}]}},
   {frase:'Qué te parece esto',anim:'cierre',parametros:{pregunta:'¿Irías?',opciones:['Sí','No'],lugar:'abajo'}}
 ].map(e=>({...e,...estilo}))
 for (const formato of EN_PRUEBA) test(formato+': los subtítulos van a una sola altura en todo el video',async()=>{
@@ -199,6 +224,7 @@ test('ningún grupo termina en una palabra que cuelga, y todos entran en un reng
 
 const dato=(frase,parametros,opciones)=>revisar([{frase,anim:'dato',parametros:{etiqueta:'Escudo',valor:930,sufijo:' °C',...parametros}}],opciones)
 const numeros=r=>r.textos[0].filter(t=>t.id.startsWith('numero'))
+// El número entra cuando la voz lo dice y se va cuando empieza lo que sigue.
 test('el número entra con su valor final y el subtítulo no lo repite',async()=>{
   for (const [idioma,frase,quedan] of [
     ['es','Aguanta unos novecientos treinta grados y no se rompe','Aguanta unos y no se rompe'],
@@ -207,16 +233,34 @@ test('el número entra con su valor final y el subtítulo no lo repite',async()=
     ['en','It handles about 930 degrees and does not break','It handles about and does not break']
   ]) for (const fps of FPS) {
     const r=await dato(frase,{},{idioma,fps}), [e]=r.linea.escenas
-    assert.deepEqual(numeros(r).map(t=>[t.renglones[0].texto,t.desde,t.hasta]),[['930 °C',e.inicio,e.fin]])
-    assert.ok(numeros(r)[0].golpe.escalas[0]<1 && numeros(r)[0].golpe.escalas[Math.ceil(0.2*fps)]===1)
-    // Se callan esas palabras y ninguna otra, y el grupo de antes no se queda mientras se dicen.
-    assert.equal(subtitulos(r).join(' '),quedan)
     const dicho=e.voz[0].palabras.map(p=>Math.round((p.muestra)*fps/48000))
     const empieza=dicho[frase.split(' ').findIndex(p=>/^(nov|930|nine)/.test(p))]
+    const sigue=dicho[frase.split(' ').findLastIndex(p=>/^(y|and)$/.test(p))]
+    assert.deepEqual(numeros(r).map(t=>[t.renglones[0].texto,t.desde,t.hasta]),[['930 °C',empieza,sigue]])
+    assert.ok(numeros(r)[0].golpe.escalas[empieza]<1 && numeros(r)[0].golpe.escalas[empieza+Math.ceil(0.2*fps)]===1)
+    // Se callan esas palabras y ninguna otra, y el grupo de antes no se queda mientras se dicen.
+    assert.equal(subtitulos(r).join(' '),quedan)
     const previo=e.subtitulos.filter(s=>s.inicio<empieza).at(-1)
     assert.ok(previo.fin<=empieza)
+    // Lo que sigue entra cuando el número se va: nunca se ven los dos.
+    assert.equal(e.subtitulos.find(s=>s.inicio>=empieza).inicio,sigue)
     assert.deepEqual(r.avisos,[])
   }
+})
+
+test('en dice cuándo entra el número, dura lo deja toda la escena y el apuro se avisa',async()=>{
+  const frase='Aguanta unos novecientos treinta grados y no se rompe', cuadro=i=>Math.round((4800+i*14400)*30/48000)
+  const tiempos=async parametros=>{ const r=await dato(frase,parametros); return [...numeros(r).map(t=>[t.desde,t.hasta]),r.avisos.map(a=>a.codigo)] }
+  const fin=(await dato(frase)).linea.escenas[0].fin
+  // Con en entra antes de que se diga, y se va igual cuando empieza lo que sigue.
+  assert.deepEqual(await tiempos({en:0.1}),[[3,cuadro(5)],[]])
+  assert.deepEqual(await tiempos({dura:'escena'}),[[cuadro(2),fin],[]])
+  assert.deepEqual(await tiempos({en:0.1,dura:'escena'}),[[3,fin],[]])
+  // Un número que se dice en 0,3 s se ve 0,6 s: lo que sigue lo alcanza, y se avisa.
+  const corto=await dato('Son dos kilómetros y nada más que eso',{valor:2,sufijo:undefined,dice:'dos'})
+  assert.deepEqual([numeros(corto).map(t=>[t.desde,t.hasta]),corto.avisos.map(a=>a.codigo)],[[[cuadro(1),cuadro(3)]],['NUMERO_CON_SUBTITULOS']])
+  assert.match(corto.avisos[0].ingles,/number 2 shares the screen/)
+  await assert.rejects(dato(frase,{dura:'siempre'}),/dura must be/)
 })
 
 test('ante la duda el número queda en los subtítulos, con un aviso',async()=>{
@@ -276,7 +320,8 @@ test('contar es opcional y llega al valor antes de que la voz lo diga',async()=>
     const r=await dato('Aguanta unos 930 grados sin romperse',{contar:true},{fps}), lista=numeros(r)
     const dicho=Math.round((4800+2*14400)*fps/48000)
     assert.ok(lista.length>5)
-    assert.deepEqual([lista[0].desde,lista.at(-1).renglones[0].texto],[0,'930 °C'])
+    // La cuenta arranca 0,5 s antes de que la voz diga el número, no con la escena.
+    assert.deepEqual([lista[0].desde,lista.at(-1).renglones[0].texto],[Math.round((4800+2*14400-0.5*48000)*fps/48000),'930 °C'])
     assert.ok(lista.at(-1).desde<=dicho,fps+': '+lista.at(-1).desde+' '+dicho)
   }
   const pronto=await dato('930 grados aguanta sin romperse',{contar:true})

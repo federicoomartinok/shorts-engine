@@ -18,6 +18,19 @@ const { version, salidas } = await renderizar(escenas, {
 
 `chequear` draws in memory and returns one timeline per output without writing files. It runs FFmpeg only when you supply recordings. `renderizar` repeats these checks, checks the tools and returns `version` (equal to `VERSION`) and one `{ id, mp4, sha256, informe }` per approved output. The hash covers the MP4. Relative output paths start at the caller's working directory. The approval record is `trabajo/aprobado.json`.
 
+Each timeline returned by `chequear` has `composicion`, and so does each `informe` of `renderizar`. It says where everything ended up, so you can measure a layout without looking at the video:
+
+- `version` (1), `cuadro` (`ancho`, `alto`, `fps`, `cuadros`), `zona` (the safe area: `x0`, `y0`, `x1`, `y1`) and `colores` (`texto`, `resaltado`, `contorno`).
+- `escenas[]`: `id`, `desde`, `hasta`, `textos[]` and `imagenes[]`. Times are frames of the whole video; `hasta` is the first frame where the item is gone.
+- Each text: `id`, `clase` (`titulo`, `numero`, `etiqueta`, `detalle`, `subtitulo`, `credito`, `marcador`, `sello` or `texto`), `bloque` (`principal` for the scene's own block, otherwise the class), `texto` (lines joined by a line break), `desde`, `hasta`, `quieto` (the first frame after its entrance), `letra` (font size in px), `renglones` (number of lines), `contorno` (outline in px) and `caja` (`x`, `y`, `ancho`, `alto`: whole pixels, at rest, with the outline).
+- Each image or clip: `fuente`, `tipo` (`imagen` or `clip`), `modo`, `desde`, `hasta`, `velocidad` (clips only), `relleno` (`true` when it does not cover the frame and the blurred copy shows) and `caja`, the part of the frame it covers.
+- `avisos[]`: the warnings of this output, each with `codigo`, `mensaje`, `ingles` and, when it belongs to one, `escena`.
+- Only in `informe`: `etapas[]`, with `nombre` (`chequeo`, `render`, `verificacion`) and `ms`.
+
+`composicion` is not written to `linea.json` and is left out when you serialize the timeline with `JSON.stringify`.
+
+An error while reading a clip (`PROCESO_FALLIDO`, `PLAZO_VENCIDO` or `PROGRAMA_AUSENTE`) names the `clip` and the `escena`.
+
 Pass `grabacion` for one file or `voces` for separate files. Never pass both. `voces` is an object from take name to file path, such as `{ shape: 'my-video/voz/shape.wav' }`; then `palabras` is optional, but without it the caption highlight is approximate, so pass the word times if your voice tool gives them. The API never reads folders by itself.
 
 Both calls copy `escenas`, `palabras` and `voces` before validating them. You can edit either as soon as the call returns a promise. Use plain JSON data. A function in either input causes an `ENTRADA_NO_COPIABLE` error with an English explanation in `ingles`.

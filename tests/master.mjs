@@ -32,7 +32,8 @@ export const master=formato=>test(formato+': máster, fallos de pistas y candida
   console.log('Demo',formato,linea.hashAudio,linea.hashFirmas)
   if(process.platform==='win32') {
     assert.ok(linea.hashAudio.startsWith('cb4d453f'))
-    assert.ok(linea.hashFirmas.startsWith(formato==='horizontal'?'0d170788':'6ed43405'))
+    // La vertical cambió cuando el texto pasó a ir centrado en el cuadro y no en la zona.
+    assert.ok(linea.hashFirmas.startsWith(formato==='horizontal'?'0d170788':'7fc89840'))
   }
   pistas(datos,linea)
   for (const [cambiar,error] of [
