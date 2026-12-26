@@ -184,7 +184,7 @@ const evento=d=>d.valor===undefined?d.campo:camposEvento[d.campo]+' '+d.valor
 const ubicar=(d,idioma='frase')=>(d.numero?idioma+' '+d.numero+', ':'')+d.segundo+' s ('+d.toma+' “'+d.comienzo+'”)'
 const pistas=(d,texto,idioma)=>d.lugares.length?' '+texto+d.lugares.map(l=>ubicar(l,idioma)).join(', ')+'.':''
 const sinMover=d=>d.movimiento?', menos velocidad, otro tipo':''
-const mensajes={
+export const mensajes={
   IMAGEN_FALTA:d=>d.escena+' IMAGEN_FALTA '+d.imagen+(d.formato?' en '+d.formato:''),
   IMAGEN_REPETIDA:d=>d.escena+' IMAGEN_REPETIDA '+d.archivos,
   IMAGEN_ILEGIBLE:d=>d.escena+' IMAGEN_ILEGIBLE '+d.imagen,
@@ -233,6 +233,7 @@ const mensajes={
   CARPETA_FALTA:d=>'No existe la carpeta '+d.ruta,
   ARCHIVO_FALTA:d=>'Falta '+d.archivo+' en '+d.ruta,
   JSON_INVALIDO:d=>'JSON inválido '+d.archivo+' en '+d.ruta,
+  PLAZO_VENCIDO:d=>[d.escena,'PLAZO_VENCIDO',d.clip].filter(x=>x!==undefined).join(' ')+': '+d.programa+' no avanzó en '+d.ms+' ms. Cerrá otras aplicaciones o subí MOTOR_PLAZO_MS',
   ENTRADA_NO_COPIABLE:d=>'No se pudo copiar '+d.campo,
   TRABAJO_FALTA:()=>'Falta trabajo',
   LETRA_FALTA:d=>'estilo.letra LETRA_FALTA '+d.archivo,
