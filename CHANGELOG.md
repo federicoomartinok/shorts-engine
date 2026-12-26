@@ -5,6 +5,7 @@
 - A number in `dato` without `decimales` now shows the decimals of its `valor`, up to 3. Before, `3.8` showed as `4`.
 - A `valor` with more than 3 decimal places and no `decimales` is now rejected with `DECIMALES_DE_MAS`.
 - For work on this repository: `.claude/settings.json` also stops an agent from discarding file changes through `git -C`.
+- When FFmpeg stops answering while it reads a clip, the engine now ends with `PLAZO_VENCIDO`. Before, the check crashed with a `TypeError` and left FFmpeg running, and the render blamed video encoding.
 
 ## 0.2.0 - 2026-12-24
 

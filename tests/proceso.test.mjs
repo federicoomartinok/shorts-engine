@@ -328,3 +328,15 @@ test('CODIFICADOR: recibir cuadros sin que avance la salida no renueva el plazo 
     return true
   })
 })
+
+test('CODIFICADOR: while a frame is being prepared, its own error arrives before the timeout of the encoder',async()=>{
+  const opciones={bin:process.execPath,plazo:1200,signal:AbortSignal.timeout(20000)}
+  const esperar=preparar=>proceso('CODIFICADOR',['-e','process.stdin.resume()'],
+    {...opciones,cuadros:{total:1,preparar,dibujar:()=>Buffer.alloc(1024)}})
+  const clip=()=>new Promise((_,mal)=>setTimeout(()=>mal(error('PLAZO_VENCIDO',{programa:'ffmpeg',paso:'clip decoding',ms:1200})),1500))
+  await assert.rejects(esperar(clip),{codigo:'PLAZO_VENCIDO',ingles:/during clip decoding/})
+  // A preparation that never ends still runs out of time, after one more timeout.
+  const inicio=performance.now()
+  await assert.rejects(esperar(()=>new Promise(()=>{})),{codigo:'PLAZO_VENCIDO',ingles:/during video encoding/})
+  assert.ok(performance.now()-inicio>=2300)
+})
