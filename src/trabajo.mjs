@@ -9,8 +9,10 @@ import { entorno,modoAAC } from './proceso.mjs'
 import { componer } from './componer.mjs'
 import { huella } from './huella.mjs'
 import { publicar } from './verificar.mjs'
+import { avisoDeRepeticion } from './musica.mjs'
+import { porCuadro } from './reloj.mjs'
 
-export async function revisar(datos,{marcas,modulos,signal,alAvisar,alAvanzar}={}) {
+export async function revisar(datos,{marcas,modulos,musica,signal,alAvisar,alAvanzar}={}) {
   const lineas=[], errores=[]
   for (const salida of datos.salidas) {
     await alAvanzar?.({etapa:'chequeo',id:salida.id})
@@ -28,6 +30,9 @@ export async function revisar(datos,{marcas,modulos,signal,alAvisar,alAvanzar}={
   const bytes=freemem()
   if (bytes<1024**3) throw error('MEMORIA_INSUFICIENTE',{bytes},'PC sin memoria libre')
   comprobar(signal)
+  // Todas las salidas duran lo mismo: alcanza con un aviso.
+  const seguido=musica && avisoDeRepeticion(musica,lineas[0].cuadros*porCuadro(lineas[0].fps))
+  if(seguido) await alAvisar?.(seguido)
   return lineas
 }
 

@@ -54,8 +54,8 @@ async function datosDe(escenas,opciones) {
 
 async function chequeo(escenas,opciones={}) {
   const {modulos,signal,alAvanzar,alAvisar}=opciones
-  const {datos}=await datosDe(escenas,opciones)
-  return revisar(datos,{modulos,signal,alAvanzar,alAvisar})
+  const {datos,musica}=await datosDe(escenas,opciones)
+  return revisar(datos,{modulos,musica,signal,alAvanzar,alAvisar})
 }
 
 async function render(escenas,opciones={}) {
