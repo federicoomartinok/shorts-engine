@@ -158,7 +158,7 @@ test('the package that the guide tells people to install runs the example of the
   assert.equal(direcciones.length,1)
   const copias=JSON.parse(readFileSync('assets.json')).filter(a=>a.ruta.startsWith('tests/publicado/'))
   assert.deepEqual(copias.map(a=>a.origen),direcciones,
-    'Put the file that the guide links in tests/publicado/ and in assets.json, and remove the previous one')
+    'Publish the release first, then download its file into tests/publicado/ in place of the previous one, and then update assets.json')
   assert.deepEqual(readdirSync('tests/publicado').map(n=>'tests/publicado/'+n),[copias[0].ruta])
   assert.equal(hash(readFileSync(copias[0].ruta)),copias[0].sha256)
   const [,version]=/\/v([^/]+)\/shorts-engine-\1\.tgz$/.exec(direcciones[0])
