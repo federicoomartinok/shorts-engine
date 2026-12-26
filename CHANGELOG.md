@@ -9,6 +9,7 @@
 - The number in `dato` now comes in when the voice says it and leaves when the voice moves on, so it no longer shares the screen with the captions. If the voice says the number again later, that time goes in the captions. `en` still sets when it comes in, and the new `dura: "escena"` keeps it until the end of the scene. If the voice moves on in less than 0.6 s you get the warning `NUMERO_CON_SUBTITULOS`. With `contar`, the count starts 0.6 s before the number is said.
 - `chequear` and the `informe` of `renderizar` now include `composicion`: the box, size and time of every text and image, to measure a layout without looking at the video.
 - An error while reading a clip now names the clip and the scene.
+- Captions and the credit over a busy photo or clip now get a soft shade behind them, so they read without effort. Backgrounds that already read well are not touched. Turn it off with `estilo.oscurecer: false`.
 - A title that has the whole sentence the voice is saying now stays until the voice finishes it, if that is within twice its `dura`. Before, it could leave mid-sentence and the rest showed again as a caption.
 - Word times in `palabras.json` are now corrected with the recording next to a pause: the word after it starts where the voice comes back. Before, a late time from an alignment tool highlighted that word late.
 - Estimated word times now count a number, `%`, `$`, `°C` or `km` as the words it is read as, in Spanish or English. Before, words around a number written in digits could be highlighted too early or too late.

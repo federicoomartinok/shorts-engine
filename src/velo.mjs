@@ -6,7 +6,8 @@ import { cajas, visible } from './texto.mjs'
 // detalle hay. Atrás de un texto que ya se lee bien no se toca nada.
 
 // Lo más que se apaga el fondo, y entre qué medidas pasa de nada a todo.
-export const VELO = {maximo:0.55,desde:9,hasta:26}
+// Por debajo de minimo no se nota y no se pone.
+export const VELO = {maximo:0.55,minimo:0.1,desde:9,hasta:26}
 // Cuánto sobresale la mancha de la tinta, en tamaños de letra, antes de desvanecerse.
 const AIRE = 0.35
 
@@ -16,22 +17,27 @@ const luzDe = color=>luz(...[1,3,5].map(i=>parseInt(color.slice(i,i+2),16)))
 // El detalle de un recorte RGBA, de 0 a 255: cuánto cambia la luz entre vecinos del
 // ancho de un trazo. Y qué tan cerca está su luz de la del texto, de 0 a 1.
 export function medir(datos,ancho,alto,celda,texto) {
-  const nx = Math.floor(ancho/celda), ny = Math.floor(alto/celda)
-  if (nx<2 || ny<2) return {detalle:0,cerca:0}
-  const medias = new Float64Array(nx*ny)
-  for (let j=0;j<ny;j++) for (let i=0;i<nx;i++) {
-    let suma = 0
-    for (let y=j*celda;y<(j+1)*celda;y++) for (let x=i*celda,p=4*(y*ancho+x);x<(i+1)*celda;x++,p+=4) suma += luz(datos[p],datos[p+1],datos[p+2])
-    medias[j*nx+i] = suma/(celda*celda)
-  }
-  let cambio = 0, total = 0
-  for (let j=0;j<ny;j++) for (let i=0;i<nx;i++) {
-    const m = medias[j*nx+i]
-    total += m
-    if (i+1<nx) cambio += Math.abs(m-medias[j*nx+i+1])
-    if (j+1<ny) cambio += Math.abs(m-medias[(j+1)*nx+i])
-  }
-  return {detalle:cambio/((nx-1)*ny+nx*(ny-1)),cerca:1-Math.abs(texto-total/(nx*ny))/255}
+  // Con las celdas corridas media celda también: un dibujo parejo puede caer justo
+  // repartido entre vecinas y promediarse.
+  const [entera,corrida] = [0,celda>>1].map(corre=>{
+    const nx = Math.floor((ancho-corre)/celda), ny = Math.floor((alto-corre)/celda)
+    if (nx<2 || ny<2) return {detalle:0,cerca:0}
+    const medias = new Float64Array(nx*ny)
+    for (let j=0;j<ny;j++) for (let i=0;i<nx;i++) {
+      let suma = 0
+      for (let y=corre+j*celda;y<corre+(j+1)*celda;y++) for (let x=corre+i*celda,p=4*(y*ancho+x);x<corre+(i+1)*celda;x++,p+=4) suma += luz(datos[p],datos[p+1],datos[p+2])
+      medias[j*nx+i] = suma/(celda*celda)
+    }
+    let cambio = 0, total = 0
+    for (let j=0;j<ny;j++) for (let i=0;i<nx;i++) {
+      const m = medias[j*nx+i]
+      total += m
+      if (i+1<nx) cambio += Math.abs(m-medias[j*nx+i+1])
+      if (j+1<ny) cambio += Math.abs(m-medias[(j+1)*nx+i])
+    }
+    return {detalle:cambio/((nx-1)*ny+nx*(ny-1)),cerca:1-Math.abs(texto-total/(nx*ny))/255}
+  })
+  return {detalle:Math.max(entera.detalle,corrida.detalle),cerca:entera.cerca}
 }
 
 // De 0 a VELO.maximo. El detalle pesa más si el fondo tiene la luz del texto, y más
@@ -74,7 +80,7 @@ export async function medirVelos(escena,textos,planos,rec,fondo) {
       tramo.alfa = Math.max(tramo.alfa,fuerza(medir(ctx.getImageData(a,c,b-a,d-c).data,b-a,d-c,celda,luzDe(t.color??'#ffffff')),t.size))
     }
   }
-  return tramos.filter(v=>v.alfa>=0.01).map(({id,desde,hasta,alfa})=>({id,desde,hasta,alfa:Math.round(alfa*100)/100}))
+  return tramos.filter(v=>v.alfa>=VELO.minimo).map(({id,desde,hasta,alfa})=>({id,desde,hasta,alfa:Math.round(alfa*100)/100}))
 }
 
 // Apaga el fondo atrás de cada texto que lo necesita en el cuadro f, antes de escribirlo.

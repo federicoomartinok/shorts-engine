@@ -20,9 +20,12 @@ function texto(t,e,rec) {
   const en=f=>unir([...cajas(t,f,e,rec.medir,t.borde),...(t.rect ? [t.rect] : [])])
   const final=en(hasta-1), igual=r=>['a','b','c','d'].every(k=>Math.abs(r[k]-final[k])<.5)
   let quieto=desde
+  const velos=(e.velos??[]).filter(v=>v.id===t.id)
   while (quieto<hasta-1 && !igual(en(quieto))) quieto++
   return {id:t.id,clase,bloque:APARTE.includes(clase) ? clase : 'principal',texto:t.renglones.map(r=>r.texto).join('\n'),
-    desde,hasta,quieto,letra:t.size,renglones:t.renglones.length,contorno:t.borde??0,caja:entera(final)}
+    desde,hasta,quieto,letra:t.size,renglones:t.renglones.length,contorno:t.borde??0,
+    // Cuánto se apaga el fondo atrás de él, lo más que llega en la escena.
+    ...(velos.length && {oscurecido:Math.max(...velos.map(v=>v.alfa))}),caja:entera(final)}
 }
 
 function imagenes(l,e,modulo,franjas) {
