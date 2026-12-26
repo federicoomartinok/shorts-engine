@@ -31,7 +31,7 @@ Each timeline returned by `chequear` has `composicion`, and so does each `inform
 
 An error while reading a clip (`PROCESO_FALLIDO`, `PLAZO_VENCIDO` or `PROGRAMA_AUSENTE`) names the `clip` and the `escena`.
 
-Pass `grabacion` for one file or `voces` for separate files. Never pass both. `voces` is an object from take name to file path, such as `{ shape: 'my-video/voz/shape.wav' }`; then `palabras` is optional. The API never reads folders by itself.
+Pass `grabacion` for one file or `voces` for separate files. Never pass both. `voces` is an object from take name to file path, such as `{ shape: 'my-video/voz/shape.wav' }`; then `palabras` is optional, but without it the caption highlight is approximate, so pass the word times if your voice tool gives them. The API never reads folders by itself.
 
 Both calls copy `escenas`, `palabras` and `voces` before validating them. You can edit either as soon as the call returns a promise. Use plain JSON data. A function in either input causes an `ENTRADA_NO_COPIABLE` error with an English explanation in `ingles`.
 

@@ -10,6 +10,8 @@
 - `chequear` and the `informe` of `renderizar` now include `composicion`: the box, size and time of every text and image, to measure a layout without looking at the video.
 - An error while reading a clip now names the clip and the scene.
 - A title that has the whole sentence the voice is saying now stays until the voice finishes it, if that is within twice its `dura`. Before, it could leave mid-sentence and the rest showed again as a caption.
+- Word times in `palabras.json` are now corrected with the recording next to a pause: the word after it starts where the voice comes back. Before, a late time from an alignment tool highlighted that word late.
+- Estimated word times now count a number, `%`, `$`, `°C` or `km` as the words it is read as, in Spanish or English. Before, words around a number written in digits could be highlighted too early or too late.
 - For work on this repository: `.claude/settings.json` also stops an agent from discarding file changes through `git -C`.
 - When FFmpeg stops answering while it reads a clip, the engine now ends with `PLAZO_VENCIDO`. Before, the check crashed with a `TypeError` and left FFmpeg running, and the render blamed video encoding.
 
