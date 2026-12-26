@@ -79,7 +79,7 @@ const CUENTA_MINIMA = 0.2
 
 // Lo que necesita la cuenta antes de que la voz diga el número, y lo menos que se ve un
 // número para llegar a leerlo con su etiqueta, en segundos.
-const CUENTA = 0.6
+const CUENTA = 0.5
 const NUMERO = 0.6
 
 // Mientras el número está en pantalla, no va el subtítulo que lo dice. Solo se

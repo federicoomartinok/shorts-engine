@@ -320,8 +320,8 @@ test('contar es opcional y llega al valor antes de que la voz lo diga',async()=>
     const r=await dato('Aguanta unos 930 grados sin romperse',{contar:true},{fps}), lista=numeros(r)
     const dicho=Math.round((4800+2*14400)*fps/48000)
     assert.ok(lista.length>5)
-    // La cuenta arranca 0,6 s antes de que la voz diga el número, no con la escena.
-    assert.deepEqual([lista[0].desde,lista.at(-1).renglones[0].texto],[Math.round((4800+2*14400-0.6*48000)*fps/48000),'930 °C'])
+    // La cuenta arranca 0,5 s antes de que la voz diga el número, no con la escena.
+    assert.deepEqual([lista[0].desde,lista.at(-1).renglones[0].texto],[Math.round((4800+2*14400-0.5*48000)*fps/48000),'930 °C'])
     assert.ok(lista.at(-1).desde<=dicho,fps+': '+lista.at(-1).desde+' '+dicho)
   }
   const pronto=await dato('930 grados aguanta sin romperse',{contar:true})
