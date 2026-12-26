@@ -10,6 +10,8 @@
 - `chequear` and the `informe` of `renderizar` now include `composicion`: the box, size and time of every text and image, to measure a layout without looking at the video.
 - An error while reading a clip now names the clip and the scene.
 - A title that has the whole sentence the voice is saying now stays until the sentence ends, up to twice its `dura`. Before, it could leave mid-sentence and the rest showed again as a caption.
+- For work on this repository: `.claude/settings.json` also stops an agent from discarding file changes through `git -C`.
+- When FFmpeg stops answering while it reads a clip, the engine now ends with `PLAZO_VENCIDO`. Before, the check crashed with a `TypeError` and left FFmpeg running, and the render blamed video encoding.
 
 ## 0.2.0 - 2026-12-24
 

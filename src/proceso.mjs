@@ -37,7 +37,7 @@ export function proceso(etapa,args,{
     // trabada: renuevan el plazo el tiempo de salida, el ultimo cuadro y hasta
     // QUIETOS cuadros enviados desde el último avance.
     const codificando=etapa==='CODIFICADOR'
-    let codificados=0, tiempo='', quietos=0
+    let codificados=0, tiempo='', quietos=0, preparando=false
     const salida=[]
     function cancelar(motivo) {
       if(fallo?.corte && (motivo==='cancelado' || motivo==='sin progreso')) fallo=motivo
@@ -47,7 +47,10 @@ export function proceso(etapa,args,{
     const abortar=()=>cancelar('cancelado')
     function avance() {
       clearTimeout(timer)
-      timer=setTimeout(()=>cancelar('sin progreso'),plazo)
+      const vencer=()=>cancelar('sin progreso')
+      // While a frame is being prepared this child is only waiting. One more
+      // timeout lets a stuck clip report first, with its own error.
+      timer=setTimeout(()=>{ if(preparando) timer=setTimeout(vencer,plazo); else vencer() },plazo)
     }
     const fallar=cause=>cancelar({cause})
     hijo.on('error',e=>e.code==='ENOENT'?cancelar(e.message):fallar(e))
@@ -133,7 +136,8 @@ export function proceso(etapa,args,{
       try {
         while (!fallo && cuadros && ultimo+1<cuadros.total) {
           if (cuadros.preparar) {
-            await cuadros.preparar(ultimo+1)
+            preparando=true
+            try { await cuadros.preparar(ultimo+1) } finally { preparando=false }
             if (fallo || hijo.exitCode!==null || hijo.signalCode!==null) return
           }
           const buffer=cuadros.dibujar(ultimo+1)
