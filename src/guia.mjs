@@ -44,9 +44,10 @@ function dentro(titulo,entradas,idioma) {
 // El título se va cuando empieza la frase que sigue o, si no llega ninguna a los 2 s, antes
 // de la primera palabra que él no contiene. Lo dicho hasta ahí no se subtitula: de cada
 // palabra, al menos la mitad se dice con él en pantalla. Si él no lo dice todo, los
-// subtítulos salen igual, a la vez que él, y se avisa. Un título que dice entera la frase
-// que suena se queda hasta que la voz la termina, si es antes del doble de lo que dura:
-// partirla entre él y un subtítulo la muestra dos veces.
+// subtítulos salen igual, a la vez que él, y se avisa. Un título que dice lo que suena más
+// allá de ese punto se queda hasta el último corte que todavía dice entero, si la voz
+// llega ahí antes del doble de lo que dura: partir la frase entre él y un subtítulo la
+// muestra dos veces, y una pausa en el medio no es motivo para sacarlo.
 export function guiarTitulo({parametros:{titulo},palabras,bloques,estilo,limite,instante,idioma}) {
   if (!titulo) return
   const dura = estilo?.titulo?.dura??TITULO.dura, hay = bloques?.length || palabras.length
@@ -66,8 +67,11 @@ export function guiarTitulo({parametros:{titulo},palabras,bloques,estilo,limite,
   const seVe = dentro(titulo,palabras,idioma), final = instante(tope)
   const mitad = p=>instante(p.inicio)<final && 2*(Math.min(final,instante(p.fin))-instante(p.inicio))>=instante(p.fin)-instante(p.inicio)
   const largo = Math.min(limite,TITULO.frase*tope)
-  const entera = frases.find(seVe)===undefined ? lugares.find(n=>n && corta(n) && palabras[n-1].fin<=largo && seVe(n)) : undefined
-  const n = entera ?? frases.find(seVe) ?? enTiempo.findLast(seVe) ?? frases[0] ?? enTiempo.at(-1) ?? palabras.filter(mitad).length
+  // El último corte hasta el que él lo dice todo, si llega más lejos que el primero: una
+  // pausa en medio de la frase no lo saca.
+  const primera = frases.find(seVe), ultima = lugares.findLast(n=>n && corta(n) && palabras[n-1].fin<=largo && seVe(n))
+  const entera = ultima!==undefined && (primera===undefined || ultima>primera) ? ultima : undefined
+  const n = entera ?? primera ?? enTiempo.findLast(seVe) ?? frases[0] ?? enTiempo.at(-1) ?? palabras.filter(mitad).length
   const dichas = palabras.slice(0,n), tiempos = {titulo:entera!==undefined ? instante(Math.min(comienzo(n),Math.max(tope,palabras[n-1].fin))) :
     comienzo(n)<minimo ? final : instante(Math.min(tope,comienzo(n)))}, hasta = tiempos.titulo
   if (!seVe(n)) return {tiempos,avisos:[['VOZ_SIN_SUBTITULO',{dicho:decir(dichas)}]]}

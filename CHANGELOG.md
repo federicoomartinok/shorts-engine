@@ -9,7 +9,7 @@
 - The number in `dato` now comes in when the voice says it and leaves when the voice moves on, so it no longer shares the screen with the captions. If the voice says the number again later, that time goes in the captions. `en` still sets when it comes in, and the new `dura: "escena"` keeps it until the end of the scene. If the voice moves on in less than 0.6 s you get the warning `NUMERO_CON_SUBTITULOS`. With `contar`, the count starts 0.5 s before the number is said.
 - `chequear` and the `informe` of `renderizar` now include `composicion`: the box, size and time of every text and image, to measure a layout without looking at the video.
 - An error while reading a clip now names the clip and the scene.
-- A title that has the whole sentence the voice is saying now stays until the voice finishes it, if that is within twice its `dura`. Before, it could leave mid-sentence and the rest showed again as a caption.
+- A title that has the whole sentence the voice is saying now stays until the voice finishes it, if that is within twice its `dura`, also when the voice pauses in the middle. Before, it could leave mid-sentence and the rest showed again as a caption.
 - A shot that needs one frame more than its clip has now fails with `CLIP_CORTO`. Before, the last frame was held without asking for `"final": "congelar"`. The error now gives the time where the shot ends, so it says exactly how much is missing.
 - Background music now comes in over 0.3 s instead of starting at once. Change it with `audio.musica.entrada`; 0 starts it as before.
 - When a song that ends with a fade-out repeats, the repeats skip the fade-out, so the music no longer drops at each join.
