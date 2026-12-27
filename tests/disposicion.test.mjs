@@ -13,6 +13,7 @@ import { MODULOS } from '../src/modulos.mjs'
 import { proceso } from '../src/proceso.mjs'
 import { medidor, tinta } from '../src/rotulos.mjs'
 import { recursos } from '../src/texto.mjs'
+import { automaticos } from '../src/subtitulos.mjs'
 import { FORMATOS } from '../src/formatos.mjs'
 import { FPS } from '../src/reloj.mjs'
 import { EN_PRUEBA } from './comun.mjs'
@@ -221,8 +222,15 @@ test('ningún grupo termina en una palabra que cuelga ni se achica, y solo ocupa
     const entra=medidor(r.linea,r.linea.zona,r.rec)
     const lista=r.textos[0].filter(t=>t.id.startsWith('subtitulo-')).map(t=>({t,texto:t.renglones.map(r=>r.texto).join(' ')}))
     assert.deepEqual(lista.map(({texto})=>texto),grupos)
+    // Los grupos sin rescate y en qué palabra termina cada uno.
+    const sin=automaticos(decir(frase).map(p=>[p]),{entra:(texto,n=1)=>entra(texto,n),rescate:false}).map(b=>b.texto.split(' ').length)
+    const finales=sin.map((_,k)=>sin.slice(0,k+1).reduce((a,b)=>a+b))
+    let dichas=0
     for (const [i,{t,texto}] of lista.entries()) {
-      const partes=texto.split(' ')
+      const partes=texto.split(' '), desde=dichas
+      dichas+=partes.length
+      // Los grupos sin rescate que este une.
+      const unidos=sin.filter((_,k)=>finales[k]>desde && finales[k]<=dichas)
       if (partes.length===1) {
         // Sola queda únicamente la que no entra con ninguna vecina. Con la cantidad escrita no hay rescate.
         if (!mas.subtitulos) for (const junto of [i && grupos[i-1]+' '+texto,grupos[i+1] && texto+' '+grupos[i+1]].filter(Boolean))
@@ -230,8 +238,8 @@ test('ningún grupo termina en una palabra que cuelga ni se achica, y solo ocupa
         continue
       }
       assert.equal(t.size,88,texto)
-      // Dos renglones, solo si una palabra de la punta quedaba sola: el resto entra en uno.
-      const rescate=!mas.subtitulos && !entra(texto,1) && [partes.slice(1),partes.slice(0,-1)].some(p=>entra(p.join(' '),1))
+      // Dos renglones, solo si une con su vecina una palabra que sin rescate quedaba sola.
+      const rescate=!mas.subtitulos && !entra(texto,1) && unidos.length>1 && unidos.filter(n=>n>1).length<2
       assert.equal(t.renglones.length,rescate ? 2 : 1,texto)
     }
   }
