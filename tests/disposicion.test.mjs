@@ -358,3 +358,18 @@ test('el dato esquiva la región de verdad y, si no hay lugar, falla y dice qué
   assert.equal(tapa.codigo,'REGION_TAPADA')
   assert.match(tapa.ingles,/captions cover the proteger region.*estilo\.lugar/)
 })
+
+// Measured on the boxes the engine reports for what it draws, contour included.
+for (const formato of EN_PRUEBA) test(formato+': 28 px or more between the number and its detail, and between the label and the card text',async()=>{
+  for (const [anim,parametros,arriba,abajo] of [
+    ['dato',{etiqueta:'Shield',valor:930,sufijo:' °C',detalle:'carbon foam'},'numero','detalle'],
+    ['dato',{etiqueta:'Shield',valor:12742.5,sufijo:' km',contar:true,detalle:'carbon foam'},'numero','detalle'],
+    ['dato',{etiqueta:'Camera',valor:'Its own',detalle:'December'},'valor','detalle'],
+    ['tarjeta',{rotulo:'Question',texto:'Four sides?'},'etiqueta','texto']
+  ]) {
+    const {linea}=await revisar([{anim,parametros,ventana:96000}],{formato,idioma:'en'})
+    const caja=id=>linea.composicion.escenas[0].textos.find(t=>t.id===id).caja
+    const hueco=caja(abajo).y-caja(arriba).y-caja(arriba).alto
+    assert.ok(hueco>=28,anim+' '+arriba+'-'+abajo+': '+hueco+' px')
+  }
+})

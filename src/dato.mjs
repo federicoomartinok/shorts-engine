@@ -46,7 +46,7 @@ function componer(p,zona,rec) {
   const m=marco(p,zona,rec), {medida,colores,ancho,vertical}=m
   const dy=entrada(e,fps,en), comun={desde:en,hasta,dy}
   const antes=30, arriba={textos:[m.texto('etiqueta',m.mayusculas(etiqueta),{...comun,nominal:medida.etiqueta})]}
-  const abajo=detalle===undefined ? [] : [{textos:[m.texto('detalle',detalle,{...comun,nominal:medida.detalle})],antes:18}]
+  const abajo=detalle===undefined ? [] : [{textos:[m.texto('detalle',detalle,{...comun,nominal:medida.detalle})],antes:28}]
   // La cuenta son varios textos, uno por vez. Cada fila es una altura del bloque.
   const grande={...comun,nominal:medida.valor,minimo:vertical?72:60,interlineado:1,color:colores.resaltado,
     alto:m.sobra([arriba,...abajo],{antes,desde:en,hasta})}
