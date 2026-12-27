@@ -83,7 +83,8 @@ test('encuadre, fondo, cambio de escena y marcas',async t=>{
       if (n===l.formato) {
         l.marcas=[e.inicio+1]
         d.dibujar(e.inicio+1)
-        const x=n==='horizontal'?64:478
+        // En vertical la marca va en el eje del cuadro: (1080-64)/2.
+        const x=n==='horizontal'?64:508
         for (const i of [0,63]) assert.deepEqual(pixel(d.ctx,x+i,64+i),[255,255,255,255])
       }
     }

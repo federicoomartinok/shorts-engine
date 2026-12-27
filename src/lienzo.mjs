@@ -6,6 +6,7 @@ import { espiar, comparar, comprobarVisibles } from './espia.mjs'
 import { MODULOS } from './modulos.mjs'
 import { imagenDe } from './imagenes.mjs'
 import { ajuste as ajusteFondo, crear as crearFondo, tramos } from './fondo.mjs'
+import { revisarBandas } from './banda.mjs'
 
 // Los planos del fondo de una escena, si el módulo declara alguno, y los lugares
 // libres de texto donde puede ir una región protegida.
@@ -46,14 +47,16 @@ export async function comprobar(l,modulos=MODULOS,signal,originales) {
   // Primero que todas las escenas tengan composición.
   const disposiciones = espiar(ajeno,()=>l.escenas.map(e=>disponer(l,e,rec,modulos)))
   const declarados = []
-  const errores=[]
+  const errores=[], fondos=[]
   l.escenas.forEach((e,i)=>{
     const modulo=modulos[e.anim]
     const {campos}=modulo.componer[l.formato]
     errores.push(...modulo.ajuste?.(l,e,disposiciones[i],rec)??[])
     const fondo=fondoDe(l,e,modulo,disposiciones[i],rec)
     const ordenado=fondo && tramos(fondo.planos,e).ordenados
+    fondos.push(fondo?.franjas)
     if (fondo) errores.push(...ajusteFondo(l,e,fondo.planos,fondo.franjas))
+    if (ordenado) errores.push(...revisarBandas(l,e,fondo,disposiciones[i],rec))
     try {
       validar(e,disposiciones[i],declarados)
     } catch(err) {
@@ -80,6 +83,7 @@ export async function comprobar(l,modulos=MODULOS,signal,originales) {
     await comparar(l,lienzo,declarados)
     await comprobarVisibles(l,lienzo,disposiciones,signal)
   } finally { await lienzo.cerrar() }
+  return {disposiciones,fondos}
 
   // La región que el módulo protege, cuadro por cuadro: entera en la zona segura
   // y sin textos ni placas encima. Cada problema sale una vez, en su primer cuadro.

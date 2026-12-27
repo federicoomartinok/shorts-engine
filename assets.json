@@ -26,85 +26,85 @@
   },
   {
     "ruta": "tests/oro/win32-x64/30.png",
-    "sha256": "51488f065e8525a29b3ea57e33b311bba9216c83623bbc30e857c827e3a39542",
+    "sha256": "47ec5eba9aee614202200b431f0bd40e0b493ea642a4d994dc14b3b43fc7d662",
     "spdx": "Apache-2.0",
     "origen": "Demo sintética, cuadro 30"
   },
   {
     "ruta": "tests/oro/win32-x64/180.png",
-    "sha256": "d1be0c30b4dd1678495826bcfb587889681949b99a4775c0d7173378d328c2ab",
+    "sha256": "1818abd55d9e63bf892d84168ed29c690d9f01af0c8faf7b3e3413f03d6464f3",
     "spdx": "Apache-2.0",
     "origen": "Demo sintética, cuadro 180"
   },
   {
     "ruta": "tests/oro/win32-x64/329.png",
-    "sha256": "c84516b369a18f7d3f2d2fa1a977e1598655c073301f08c95759f16fc24dc716",
+    "sha256": "87ba07383e0214d51f51462096cf280a42f6c383362f3d65c986997d47230843",
     "spdx": "Apache-2.0",
     "origen": "Demo sintética, cuadro 329"
   },
   {
     "ruta": "tests/oro/win32-x64/330.png",
-    "sha256": "5d353f9b965d14d55d754993609aac138927233a3e5502e7435673a71d137809",
+    "sha256": "ef95108314c89b29aaf38c3490f7078d0cd2d4c5510379ad404388ef8e74820d",
     "spdx": "Apache-2.0",
     "origen": "Demo sintética, cuadro 330"
   },
   {
     "ruta": "tests/oro/win32-x64/331.png",
-    "sha256": "a2da3426f6207d613c0e0de680f5e2e0f02ef56b605c6f0a747d0b595caf6bcf",
+    "sha256": "b0562333e759be98930e2f0fef8fa1353ea2408b0dfac238f9d8c91900722fa2",
     "spdx": "Apache-2.0",
     "origen": "Demo sintética, cuadro 331"
   },
   {
     "ruta": "tests/oro/win32-x64/vertical/30.png",
-    "sha256": "622096f8ac251c89e08ebba44ca7b6b7ec4824a523e901243d051875e67a66a8",
+    "sha256": "cd2e64d3e1c022d447d09b1febf3c899f6b398333c374d4ec82cae8b629f04cc",
     "spdx": "Apache-2.0",
     "origen": "Demo sintética en vertical, cuadro 30"
   },
   {
     "ruta": "tests/oro/win32-x64/vertical/180.png",
-    "sha256": "a1a6b9faa7039a8d99d7b9f50e3d7fdaae79a827871d040120078305681e1b3a",
+    "sha256": "8ce33b91cdaeca92f95e7cfc5a2f141063a725ba784651889222275a515f60ac",
     "spdx": "Apache-2.0",
     "origen": "Demo sintética en vertical, cuadro 180"
   },
   {
     "ruta": "tests/oro/win32-x64/vertical/329.png",
-    "sha256": "269d0f5c317a4ce41b77f965075c5420208935085171ce6025cc776fe71937ea",
+    "sha256": "5eb4a1d891589af378c1087e08c5c0eb2cae002d7192b5c3c8efaafb7a5ad0c7",
     "spdx": "Apache-2.0",
     "origen": "Demo sintética en vertical, cuadro 329"
   },
   {
     "ruta": "tests/oro/win32-x64/vertical/330.png",
-    "sha256": "a4782ba5ae3ca5f55ceee6652bb1c35b8043062f606e046ae34478b1e6b88105",
+    "sha256": "032fdb47fcef6327621ccc7e983b666c969fa514b529ac47457d4a1d31a2cc91",
     "spdx": "Apache-2.0",
     "origen": "Demo sintética en vertical, cuadro 330"
   },
   {
     "ruta": "tests/oro/win32-x64/vertical/331.png",
-    "sha256": "d9804bf2f3393004019e1706cfe5aa6a93d0a759419d1f7ebf900b75d352350b",
+    "sha256": "2541f9f8b08219aeae8246c0f390d7ea3939c72e4c96a3579532a7e696f09f6e",
     "spdx": "Apache-2.0",
     "origen": "Demo sintética en vertical, cuadro 331"
   },
   {
     "ruta": "tests/oro/win32-x64/es-30.png",
-    "sha256": "ac37278747cc75c89f3222b9bdb5faac1d74b698d61ce269d88e087d4abc3bb4",
+    "sha256": "d9fe6cce93c7a4f8b4092733ac6322543da33223e7e33037e46138e514b1b394",
     "spdx": "Apache-2.0",
     "origen": "Guion de tests/guion, cuadro 30"
   },
   {
     "ruta": "tests/oro/win32-x64/es-330.png",
-    "sha256": "cc1e76d15a2cbac829fd3d5a266ef72ca9e91198336f79c110011a9a0c037049",
+    "sha256": "ee04d10784612794888a9eb7136ba0089a35c8495f0d416f24245204848a8be6",
     "spdx": "Apache-2.0",
     "origen": "Guion de tests/guion, cuadro 330"
   },
   {
     "ruta": "tests/oro/win32-x64/vertical/es-30.png",
-    "sha256": "389b997afb7b9b4c3cf926492763b7d36441c7759d90465b3544d3178d63f16c",
+    "sha256": "f2f3b3e39641624983338c6d26fefc9de33e5b620d1e624b631cf79a25d541e7",
     "spdx": "Apache-2.0",
     "origen": "Guion de tests/guion en vertical, cuadro 30"
   },
   {
     "ruta": "tests/oro/win32-x64/vertical/es-330.png",
-    "sha256": "1646ce3ab3fb10974d51fd1ae175330d08a7912d6132dbb0257d2e292c7ece8f",
+    "sha256": "2408b0e4ccd0ab874ae22d0bc2033d76ee6234b93a6e3fa3ce21daa46e42c3d3",
     "spdx": "Apache-2.0",
     "origen": "Guion de tests/guion en vertical, cuadro 330"
   },
@@ -128,25 +128,25 @@
   },
   {
     "ruta": "tests/oro/win32-x64/imagen/vertical-alta.png",
-    "sha256": "2748c9f3d325eeec03dd8fb472d0b41b669284fb05348d0682681a08b0e00f2a",
+    "sha256": "59f74300d35a2b8f4543cc3a8dda5913ec64aef83c56ed7ad57e6d8286bc0183",
     "spdx": "Apache-2.0",
     "origen": "Paisaje sintético de tests/oro.test.mjs (vertical-alta)"
   },
   {
     "ruta": "tests/oro/win32-x64/imagen/vertical-ancha.png",
-    "sha256": "9a7c11e762ffc9af22ed8d19b5d882150bad8903f79a148fa054c70d34c885de",
+    "sha256": "1bf5f6f89b2c9c35eca2ccba0308cb7b0a585c95df9a5a8cd5e25a3b5df84c63",
     "spdx": "Apache-2.0",
     "origen": "Paisaje sintético de tests/oro.test.mjs (vertical-ancha)"
   },
   {
     "ruta": "tests/oro/win32-x64/imagen/vertical-dibujo.png",
-    "sha256": "b4c88cda0978871cef7a6673436bbfbd4639ae8ad8427f396d71ae7971b4f3e1",
+    "sha256": "01599f0903849214ad15d8683a867808c4cb39487f060a6bc24be6163c9ccea3",
     "spdx": "Apache-2.0",
     "origen": "Paisaje sintético de tests/oro.test.mjs (vertical-dibujo)"
   },
   {
     "ruta": "tests/oro/win32-x64/imagen/horizontal-dato.png",
-    "sha256": "d7f63ff12afccc910de90d6a0035ca13304e1038048c9c76d1d7390bb17f2bf2",
+    "sha256": "123aa26b0898558a878ce53119e8183651658f4f31350dd81eadf4b76428ec41",
     "spdx": "Apache-2.0",
     "origen": "Paisaje sintético de tests/oro.test.mjs (horizontal-dato)"
   },
@@ -158,13 +158,13 @@
   },
   {
     "ruta": "tests/oro/win32-x64/imagen/vertical-dato.png",
-    "sha256": "2e10616425104c396b7062ce986a3341d46ca658b587728b46b36baf9f8e35d3",
+    "sha256": "3847972e778ed9f77c7af1973b81f55f668e3444552b07bb3b51bc7448ec2298",
     "spdx": "Apache-2.0",
     "origen": "Paisaje sintético de tests/oro.test.mjs (vertical-dato)"
   },
   {
     "ruta": "tests/oro/win32-x64/imagen/vertical-cierre.png",
-    "sha256": "16298ee7fbe78aa8a8d90eee165bafd4d94793721b6e77f5ff14314f0f14e332",
+    "sha256": "2c163c805a6ac4363e910dc3409b9c08c72a7a36eee90cc5d727486b22f26dac",
     "spdx": "Apache-2.0",
     "origen": "Paisaje sintético de tests/oro.test.mjs (vertical-cierre)"
   },

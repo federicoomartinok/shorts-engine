@@ -31,14 +31,24 @@ function lab(color) {
 export const distancia = (uno,otro)=>Math.hypot(...lab(uno).map((v,i)=>v-lab(otro)[i]))
 
 export const colores = Object.freeze({fondo:COLORES.fondo,tinta:COLORES.texto})
+// El eje de los textos y el ancho que les queda. Van centrados en el cuadro: con márgenes
+// desparejos el ancho útil se achica igual de los dos lados. Si eso costara más de un cuarto
+// del ancho de la zona (una zona corrida hacia un costado), van centrados en la zona.
+export function ejeDe(formato,zona) {
+  const medio=FORMATOS[formato].ancho/2, ancho=2*Math.min(medio-zona.x0,zona.x1-medio)
+  if (ancho>=0.75*(zona.x1-zona.x0)) return {x:medio,ancho}
+  const x=Math.round((zona.x0+zona.x1)/2)
+  return {x,ancho:2*Math.min(x-zona.x0,zona.x1-x)}
+}
+
 // Lista cerrada: cada formato tiene que estar probado. minimo es el texto más
 // chico admitido; credito, el tamaño de fuente, que en vertical puede ser menor; marca, la esquina de la marca de sincronía de la demo. En
-// vertical va centrada en el eje del texto, que es el de la zona (en un píxel
+// vertical va centrada en el eje del texto (en un píxel
 // par, para recortarla del video 4:2:0).
 export const FORMATOS = Object.freeze({
   horizontal:{ancho:1920,alto:1080,minimo:28,credito:40,marca:()=>({x:64,y:64})},
   vertical:{ancho:1080,alto:1920,minimo:38,credito:28,
-    marca:zona=>({x:2*Math.round((zona.x0+zona.x1-MARCA)/4),y:64})}
+    marca:zona=>({x:2*Math.round((2*ejeDe('vertical',zona).x-MARCA)/4),y:64})}
 })
 // Segundos de las ráfagas y marcas de sincronía. Son de la demo, no de un video.
 const SEGUNDOS_DEMO = Object.freeze([1,6,11])

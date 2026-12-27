@@ -8,6 +8,7 @@ import { error, diagnostico, conjunto, aviso, comprobar } from './errores.mjs'
 import { proceso } from './proceso.mjs'
 import { huella } from './huella.mjs'
 import { separar } from './subtitulos.mjs'
+import { leer } from './numeros.mjs'
 import { porCuadro, TASA } from './reloj.mjs'
 
 const MAXIMO=3600*TASA
@@ -140,8 +141,11 @@ export function escuchar({niveles,muestras}) {
   return oido
 }
 
-// Un número se dice con unas tres letras por cifra. Nada pesa cero.
-const letras=p=>Math.max(1,p.replace(/\p{N}/gu,'xxx').replace(/[^\p{L}]/gu,'').length)
+// Lo que pesa cada palabra: sus letras, con los números y las unidades como se leen en el
+// idioma del guion. Las cifras que quedan, como «²», cuentan tres letras. Nada pesa cero.
+const letras=(palabras,idioma='es')=>palabras.map((p,i)=>Math.max(1,
+  (['es','en'].includes(idioma) ? leer(p,idioma,/\d[)\]"'”’»]*$/.test(palabras[i-1]??'')) : p)
+    .replace(/\p{N}/gu,'xxx').replace(/[^\p{L}]/gu,'').length))
 const MARCA=/[.;:!?,…]["'»”’)]*$/
 
 // Empareja signos y pausas, ambos en orden: tantos como caigan a menos de CERCA
@@ -165,7 +169,7 @@ function emparejar(signos,pausas) {
 
 // Los tiempos estimados de las palabras de una frase, en muestras de la toma.
 // Solo se reparte el tiempo hablado.
-export function estimar(frase,{inicio,fin,muestras,pausas}) {
+export function estimar(frase,{inicio,fin,muestras,pausas},idioma) {
   const tramos=[]
   let desde=inicio
   for(const [a,b] of pausas) { tramos.push([desde,a]); desde=b }
@@ -182,7 +186,7 @@ export function estimar(frase,{inicio,fin,muestras,pausas}) {
     return fin
   }
   const palabras=separar(frase.normalize('NFC'))
-  const pesos=palabras.map(letras), todas=pesos.reduce((s,n)=>s+n,0)
+  const pesos=letras(palabras,idioma), todas=pesos.reduce((s,n)=>s+n,0)
   let van=0
   const acumuladas=pesos.map(n=>van+=n)
   const signos=palabras.slice(0,-1).flatMap((p,i)=>
@@ -203,8 +207,36 @@ export function estimar(frase,{inicio,fin,muestras,pausas}) {
   })
 }
 
-export const ritmo=(frase,{inicio,fin,pausas})=>
-  separar(frase).reduce((s,p)=>s+letras(p),0)*TASA/pausas.reduce((n,[a,b])=>n-(b-a),fin-inicio)
+// Hasta cuánto después de que vuelve la voz se corrige un comienzo dado: 0,3 s. Los
+// alineadores medidos atrasaron hasta 0,25 s la palabra que sigue a una pausa.
+const ATRASO=0.3*TASA
+// Lo que puede diferir un tiempo exacto de lo que se oye. El sonido débil que abre o
+// cierra una palabra cuenta como silencio, así que hacia la pausa puede faltar más.
+const EXACTO=MARGEN, DEBIL=PAUSA*TRAMO
+// Una entrada que se dice con varias palabras puede tener una pausa adentro.
+const varias=p=>separar(p).length>1 || /\p{N}/u.test(p)
+
+// Los tiempos dados de una toma, con la palabra que sigue a cada pausa puesta donde se
+// oye volver la voz y el final de la anterior donde se calla. Los demás no se tocan.
+export function corregir(palabras,{inicio,pausas}) {
+  const lista=palabras.map(p=>({...p}))
+  for(const [a,b] of [...(inicio>=DEBIL?[[0,inicio]]:[]),...pausas]) {
+    // La primera que empieza en la pausa o después. Una que la cruza es del lado en el
+    // que tiene más sonido.
+    const k=palabras.findIndex(p=>p.inicio>=a || (!varias(p.palabra) && p.fin-b>a-p.inicio))
+    if(k<0) continue
+    const anterior=palabras[k-1], atraso=palabras[k].inicio-b
+    if(atraso>ATRASO || (anterior?.fin>b+EXACTO && varias(anterior.palabra))) continue
+    if(lista[k-1]?.fin>a+DEBIL) lista[k-1].fin=a
+    // Con dos pausas seguidas antes de la misma palabra decide la última.
+    const lejos=(atraso>EXACTO || atraso<-DEBIL) && palabras[k].fin>=b+EXACTO
+    lista[k].inicio=lejos?b:palabras[k].inicio
+  }
+  return lista
+}
+
+export const ritmo=(frase,{inicio,fin,pausas},idioma)=>
+  letras(separar(frase.normalize('NFC')),idioma).reduce((s,n)=>s+n,0)*TASA/pausas.reduce((n,[a,b])=>n-(b-a),fin-inicio)
 
 const MIN_PAUSA=0.8*TASA, PROPORCION=0.8, ANTICIPO=0.2*TASA
 const FACTOR=1.8, FACTOR_BREVE=3, BREVE=2
@@ -255,11 +287,11 @@ function localizar(pesos,tiempos) {
 }
 
 // frases: [{toma,frase}, ...] en orden. Cada oido es relativo a desde.
-export function separarGrabacion(frases,oido) {
+export function separarGrabacion(frases,oido,idioma) {
   const n=frases.length, orden=[...oido.pausas].sort((a,b)=>duracion(b)-duracion(a))
   const largas=orden.filter(p=>duracion(p)>=MIN_PAUSA)
   const palabras=frases.map(f=>separar(f.frase.normalize('NFC')))
-  const pesos=palabras.map(ps=>ps.reduce((s,p)=>s+letras(p),0))
+  const pesos=palabras.map(ps=>letras(ps,idioma).reduce((s,n)=>s+n,0))
   const dudosa=(encontradas,lugares=[])=>({
     falla:diagnostico('CORTES_DUDOSOS',{esperadas:n,encontradas,lugares})})
   const inicio=i=>palabras[i].slice(0,4).join(' ')
@@ -338,7 +370,7 @@ export async function preparar(guion,palabras,voces,{alAvisar,grabacion,...confi
     const {falla,sha256,oido}=await escucharArchivo('voz',ruta,config)
     if(falla) throw conjunto([falla])
     const lista=Array.from(frases,([toma,frase])=>({toma,frase}))
-    const resultado=separarGrabacion(lista,oido)
+    const resultado=separarGrabacion(lista,oido,guion.idioma)
     if(resultado.falla) throw conjunto([resultado.falla])
     unica=new Map(lista.map(({toma},i)=>[toma,{...resultado.cortes[i],sha256,ruta}]))
   } else {
@@ -347,7 +379,7 @@ export async function preparar(guion,palabras,voces,{alAvisar,grabacion,...confi
     for(const toma of Object.keys(voces))
       if(!frases.has(toma)) await alAvisar?.(aviso('GRABACION_SIN_USO',{toma}))
   }
-  const errores=[], estimadas={}, grabadas={}
+  const errores=[], listas={}, grabadas={}
   for(const [toma,frase] of frases) {
     comprobar(config.signal)
     const numero=numeros.get(toma)
@@ -356,18 +388,19 @@ export async function preparar(guion,palabras,voces,{alAvisar,grabacion,...confi
     const {falla,sha256,oido,desde}=corte??await escucharArchivo(toma,ruta,config,numero)
     if(falla) { errores.push(falla); continue }
     grabadas[toma]={numero,ruta,sha256,muestras:oido.hastaVoz??oido.muestras,desde,omitir:oido.desdeVoz}
-    if(!Object.hasOwn(palabras,toma)) estimadas[toma]=estimar(frase,oido)
+    if(!Object.hasOwn(palabras,toma)) listas[toma]=estimar(frase,oido,guion.idioma)
     else {
       const fin=palabras[toma].at(-1).fin
       if(fin<oido.fin-MARGEN || fin>oido.muestras)
         errores.push(diagnostico('TIEMPOS_GRABACION',{toma,numero}))
+      listas[toma]=corregir(palabras[toma],oido)
     }
-    const letrasPorSegundo=ritmo(frase,oido)
+    const letrasPorSegundo=ritmo(frase,oido,guion.idioma)
     if(!(letrasPorSegundo>=RITMO.minimo && letrasPorSegundo<=RITMO.maximo))
       await alAvisar?.(aviso('RITMO_DUDOSO',{toma,numero,ritmo:letrasPorSegundo.toFixed(1),...RITMO}))
   }
   if(errores.length) throw conjunto(errores)
-  return {palabras:{...palabras,...estimadas},grabadas}
+  return {palabras:{...palabras,...listas},grabadas}
 }
 
 // La señal que se mezcla: silencio y cada toma en su muestra, con un fundido

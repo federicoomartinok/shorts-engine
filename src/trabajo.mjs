@@ -9,14 +9,19 @@ import { entorno,modoAAC } from './proceso.mjs'
 import { componer } from './componer.mjs'
 import { huella } from './huella.mjs'
 import { publicar } from './verificar.mjs'
+import { avisoDeRepeticion } from './musica.mjs'
+import { porCuadro } from './reloj.mjs'
 
-export async function revisar(datos,{marcas,modulos,signal,alAvisar,alAvanzar}={}) {
+const demoras=new WeakMap()
+export async function revisar(datos,{marcas,modulos,musica,signal,alAvisar,alAvanzar}={}) {
   const lineas=[], errores=[]
   for (const salida of datos.salidas) {
     await alAvanzar?.({etapa:'chequeo',id:salida.id})
     comprobar(signal)
     try {
-      lineas.push(await compilar(datos,{salida,marcas,modulos,signal,alAvisar}))
+      const inicio=performance.now(), linea=await compilar(datos,{salida,marcas,modulos,signal,alAvisar})
+      demoras.set(linea,performance.now()-inicio)
+      lineas.push(linea)
     } catch(e) {
       if(!deAjuste(e)) throw e
       errores.push(...e.errores)
@@ -28,6 +33,9 @@ export async function revisar(datos,{marcas,modulos,signal,alAvisar,alAvanzar}={
   const bytes=freemem()
   if (bytes<1024**3) throw error('MEMORIA_INSUFICIENTE',{bytes},'PC sin memoria libre')
   comprobar(signal)
+  // Todas las salidas duran lo mismo: alcanza con un aviso.
+  const seguido=musica && avisoDeRepeticion(musica,lineas[0].cuadros*porCuadro(lineas[0].fps))
+  if(seguido) await alAvisar?.(seguido)
   return lineas
 }
 
@@ -144,5 +152,7 @@ async function preparar(dir,l,render,corrida,config) {
   for(const nombre of ['salida.mp4','linea.json','firmas.bin','mezcla.wav'])
     sha256[nombre]=await huella(dir+'/'+nombre)
   return {sha256,informe:{salida:l.salida,formato:l.formato,mp4:dir+'/salida.mp4',...resultado,
-    segundos,segundosTotales:(performance.now()-inicio)/1000,maxKiBNode:process.resourceUsage().maxRSS}}
+    segundos,segundosTotales:(performance.now()-inicio)/1000,maxKiBNode:process.resourceUsage().maxRSS,
+    ...(l.composicion && {composicion:{...l.composicion,etapas:[{nombre:'chequeo',ms:Math.round(demoras.get(l)??0)},
+      {nombre:'render',ms:Math.round(segundos*1000)},{nombre:'verificacion',ms:Math.round(performance.now()-inicio-segundos*1000)}]}})}}
 }

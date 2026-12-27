@@ -5,6 +5,22 @@
 - A number in `dato` without `decimales` now shows the decimals of its `valor`, up to 3. Before, `3.8` showed as `4`.
 - A `valor` with more than 3 decimal places and no `decimales` is now rejected with `DECIMALES_DE_MAS`.
 - The links and the picture in the README that comes with the package now work. Some pointed to files that are not in the package.
+- Text is now centered on the frame, not on the safe area. With unequal side margins the text uses the room left on both sides of the middle, so long titles and captions may wrap or shrink a little more than before. With very unequal side margins, a long title that fit before can now be rejected with `BLOQUE_NO_ENTRA`: shorten it.
+- An image or clip that is lower than the frame is no longer fixed in the middle: the engine places it together with the texts, 60 px above the captions, with the title or the number right above or below it. A text across the edge of the image is rejected with `TEXTO_SOBRE_BORDE`.
+- The number in `dato` now comes in when the voice says it and leaves when the voice moves on, so it no longer shares the screen with the captions. If the voice says the number again later, that time goes in the captions. `en` still sets when it comes in, and the new `dura: "escena"` keeps it until the end of the scene. If the voice moves on in less than 0.6 s you get the warning `NUMERO_CON_SUBTITULOS`. With `contar`, the count starts 0.5 s before the number is said.
+- `chequear` and the `informe` of `renderizar` now include `composicion`: the box, size and time of every text and image, to measure a layout without looking at the video.
+- An error while reading a clip now names the clip and the scene.
+- A title that has the whole sentence the voice is saying now stays until the voice finishes it, if that is within twice its `dura`, also when the voice pauses in the middle. Before, it could leave mid-sentence and the rest showed again as a caption.
+- A shot that needs one frame more than its clip has now fails with `CLIP_CORTO`. Before, the last frame was held without asking for `"final": "congelar"`. The error now gives the time where the shot ends, so it says exactly how much is missing.
+- Background music now comes in over 0.3 s instead of starting at once. Change it with `audio.musica.entrada`; 0 starts it as before.
+- When a song that ends with a fade-out repeats, the repeats skip the fade-out, so the music no longer drops at each join.
+- New warning `MUSICA_REPITE_MUCHO` when the music is so short that it repeats more often than every 4 s.
+- Word times in `palabras.json` are now corrected with the recording next to a pause: the word after it starts where the voice comes back. Before, a late time from an alignment tool highlighted that word late.
+- Estimated word times now count a number, `%`, `$`, `°C` or `km` as the words it is read as, in Spanish or English. Before, words around a number written in digits could be highlighted too early or too late.
+- For work on this repository: `.claude/settings.json` also stops an agent from discarding file changes through `git -C`.
+- When FFmpeg stops answering while it reads a clip, the engine now ends with `PLAZO_VENCIDO`. Before, the check crashed with a `TypeError` and left FFmpeg running, and the render blamed video encoding.
+- Texts of one block have more room between them: 28 px between the number in `dato` and its detail (18 px before), and between the label and the text of `tarjeta` (26 px before). In texts already limited by height, some letters come out a little smaller: at worst the number or value of `dato` goes from 258 to 248 px (10 px), and the text of `tarjeta` from 158 to 156 px (2 px).
+- Because of that extra room, a script whose text only just fitted may now be refused: shorten the text or give the safe area more height.
 
 ## 0.2.0 - 2026-12-24
 

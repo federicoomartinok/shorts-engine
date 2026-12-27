@@ -1,5 +1,5 @@
 import { caja, cajas, conBorde, VISIBLE } from './texto.mjs'
-import { contraste, CONTRASTE, estiloDe, FORMATOS } from './formatos.mjs'
+import { contraste, CONTRASTE, ejeDe, estiloDe, FORMATOS } from './formatos.mjs'
 import { cambios } from './capas.mjs'
 import { diagnostico } from './errores.mjs'
 
@@ -78,7 +78,8 @@ function letras(linea,e,zona,rec) {
   const {colores,escala}=estiloDe(linea)
   const medida={...MEDIDAS[formato]}, minimos={etiqueta:piso,...MINIMOS[formato]}
   for (const k of ['titulo','portada','subtitulo']) medida[k]=Math.round(medida[k]*escala)
-  const x=Math.round((zona.x0+zona.x1)/2), ancho=2*Math.min(x-zona.x0,zona.x1-x)
+  // Lo que no entra en ese ancho se achica o se parte, pero no se corre.
+  const {x,ancho}=ejeDe(formato,zona)
 
   // Un texto con su tamaño y sus renglones. Falta ubicarlo: la línea de base del
   // primero queda en 0.
@@ -224,6 +225,24 @@ export function alturaSubtitulos(linea,zona,rec) {
     fuera:escrito && primero<=ultimo && (pedido<primero || pedido>ultimo)}
 }
 
+// Lo que una imagen más baja que el cuadro tiene que esquivar en una escena: el bloque del
+// módulo, con el lugar y el tamaño que tendría sin ella, y lo que no se mueve.
+export function fijos(linea,e,modulo,rec) {
+  const {zona,formato}=linea, m=letras(linea,e,zona,rec), fila=m.renglon(), centro=linea.centroSubtitulos
+  const {bandas,bloque,...sola}=e
+  const textos=modulo.componer[formato]({parametros:e.parametros,escena:sola,fps:linea.fps,linea},zona,rec)
+  // Hacia afuera, a píxeles enteros: son las cajas que informa la composición.
+  const cajas=textos.map(t=>{ const r=t.rect??tinta(t,sola,rec); return {id:t.id,desde:t.desde,hasta:t.hasta,...r,c:Math.floor(r.c),d:Math.ceil(r.d)} })
+  const de=nombre=>cajas.filter(t=>t.id.startsWith(nombre)), ajenos=['subtitulo-','marcador-','fuente','sello']
+  const marcas=m.marcas()
+  // El renglón de fábrica se reserva mientras haya un subtítulo: así la imagen no cambia de
+  // lugar entre uno de un renglón y otro de dos.
+  const subtitulos=de('subtitulo-').map(t=>({...t,c:Math.min(t.c,centro+fila.c),d:Math.max(t.d,centro+fila.d)}))
+  return {inicio:Math.max(zona.y0,...marcas.map(t=>m.alto(t).d+AIRE)),fin:Math.min(zona.y1,...de('fuente').map(t=>t.c)),
+    bloque:cajas.filter(t=>!ajenos.some(o=>t.id.startsWith(o))),quietos:[...de('fuente'),...de('marcador-')],subtitulos,
+    sello:de('sello')[0],movible:e.parametros?.lugar===undefined}
+}
+
 // Lo común a todos los módulos: el bloque propio, donde lo pide lugar, y lo demás.
 export function marco(p,zona,rec) {
   const {linea,escena:e,fps,parametros:{fuente}}=p
@@ -338,6 +357,8 @@ export function marco(p,zona,rec) {
       return {bloque,sello:otros,todos:[...marcas,...bloque,...subtitulos,...otros,...credito]}
     }
     const [mayor]=huecos(cuando), topar=c=>Math.max(inicio,Math.round(c))
+    // Con una imagen más baja que el cuadro, el lugar del bloque sale junto con el de ella.
+    if (e.bloque!==undefined && textos.length && lugar===undefined && !p.region) return armar(e.bloque,sellos[0]).todos
     if (lugar==='conjunto') return armar(mayor ? topar((mayor.c+mayor.d-h)/2) : inicio,sellos[0]).todos
     const quiere=topar({arriba:inicio,centro:(zona.y0+zona.y1-h)/2,abajo:fin-h}[lugar??'arriba'])
     const bordes=(r,aire)=>[Math.ceil(r.d+aire),Math.floor(r.c-aire-h)]

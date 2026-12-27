@@ -41,6 +41,7 @@ export const catalogo = Object.freeze({
   MUSICA_LARGA:'The music file is longer than one hour. Cut it.',
   MUSICA_CORTA:'The music has sound up to {dura} s and starts at {desde} s. Leave at least 1 s: lower audio.musica.desde or use a longer file.',
   MUSICA_MODIFICADA:'The music file changed after the check. Stop other programs editing it and render again.',
+  MUSICA_REPITE_MUCHO:'The video is longer than the music: {dura} s of the file are used and the same {cada} s repeat, which is easy to notice (repeats: {veces}). Use at least {minimo} s of music: a longer file or a lower audio.musica.desde.',
   RITMO_DUDOSO:'The frase has {ritmo} letters per second of speech, outside {minimo} to {maximo}. Check that the recording says this frase.',
   CARPETA_FALTA:'This folder does not exist. Check the path.',
   ARCHIVO_FALTA:'The file {archivo} is missing. Add it to this folder.',
@@ -109,6 +110,7 @@ export const catalogo = Object.freeze({
   NUMERO_SIN_RECONOCER:'Could not tell which spoken words say the number {valor}, so its caption stays: “{dicho}”. Copy those words into dice, for example “nine hundred thirty degrees”.',
   DICE_NO_ENCONTRADO:'“{dicho}” is not said while the number is on screen. Copy the words exactly as they appear in frase, or move en earlier.',
   DICE_REPETIDO:'“{dicho}” is said more than once while the number {valor} is on screen, so its caption stays. Copy more of the words that say it into dice, such as its unit.',
+  NUMERO_CON_SUBTITULOS:'The number {valor} shares the screen with captions of other words, because the voice goes on before it has been up long enough to read. Check that both can be read, or give the number its own sentence.',
   CUENTA_SIN_LUGAR:'The voice says {valor} too soon after it appears, so it does not count up. Move en earlier or remove contar.',
   FUENTE_FALTA:'The bundled font is missing. Reinstall the engine.',
   FUENTE_INVALIDA:'The bundled font has changed. Reinstall the engine.',
@@ -161,6 +163,7 @@ export const catalogo = Object.freeze({
   BLOQUE_NO_ENTRA:'The text needs {lineas} lines and the limit is {maximo}. Shorten it or allow more lines.',
   SOLAPE:'Text overlaps another element. Move the elements apart or shorten the text.',
   TEXTO_DESBORDA:'Text extends beyond the safe area. Shorten it or reduce the margins.',
+  TEXTO_SOBRE_BORDE:'Text sits on the edge of the picture {imagen}, which does not fill the height of the frame, so half of it is over the picture and half over the blurred fill. Let the picture fill the frame (modo llena), crop it with recorte so it is taller, or move the text with lugar or estilo.lugar.',
   RESTORE_SIN_SAVE:'The animation restores an unsaved state. Save it before restoring.',
   SAVE_SIN_RESTORE:'The animation left a saved state open. Restore it after drawing.',
   ESCALA_DESPAREJA:'The text is distorted (scale {sx} by {sy}). Use equal scales without reflection or skew.',
@@ -183,7 +186,7 @@ const evento=d=>d.valor===undefined?d.campo:camposEvento[d.campo]+' '+d.valor
 const ubicar=(d,idioma='frase')=>(d.numero?idioma+' '+d.numero+', ':'')+d.segundo+' s ('+d.toma+' “'+d.comienzo+'”)'
 const pistas=(d,texto,idioma)=>d.lugares.length?' '+texto+d.lugares.map(l=>ubicar(l,idioma)).join(', ')+'.':''
 const sinMover=d=>d.movimiento?', menos velocidad, otro tipo':''
-const mensajes={
+export const mensajes={
   IMAGEN_FALTA:d=>d.escena+' IMAGEN_FALTA '+d.imagen+(d.formato?' en '+d.formato:''),
   IMAGEN_REPETIDA:d=>d.escena+' IMAGEN_REPETIDA '+d.archivos,
   IMAGEN_ILEGIBLE:d=>d.escena+' IMAGEN_ILEGIBLE '+d.imagen,
@@ -226,11 +229,13 @@ const mensajes={
   MUSICA_LARGA:()=>'Música de más de una hora',
   MUSICA_CORTA:d=>'La música suena hasta '+d.dura+' s y empieza en '+d.desde+' s: tiene que quedar al menos 1 s',
   MUSICA_MODIFICADA:()=>'La música cambió después del chequeo',
+  MUSICA_REPITE_MUCHO:d=>'La música es corta para el video: se usan '+d.dura+' s y se repiten los mismos '+d.cada+' s, '+d.veces+(d.veces===1?' vez':' veces')+'. Usá al menos '+d.minimo+' s: un archivo más largo o un audio.musica.desde menor',
   RITMO_DUDOSO:d=>d.toma+' '+d.ritmo+' letras por segundo, fuera de '+d.minimo+' a '+d.maximo,
   DESTINO_ES_ARCHIVO:d=>'La salida es un archivo '+d.destino,
   CARPETA_FALTA:d=>'No existe la carpeta '+d.ruta,
   ARCHIVO_FALTA:d=>'Falta '+d.archivo+' en '+d.ruta,
   JSON_INVALIDO:d=>'JSON inválido '+d.archivo+' en '+d.ruta,
+  PLAZO_VENCIDO:d=>[d.escena,'PLAZO_VENCIDO',d.clip].filter(x=>x!==undefined).join(' ')+': '+d.programa+' no avanzó en '+d.ms+' ms. Cerrá otras aplicaciones o subí MOTOR_PLAZO_MS',
   ENTRADA_NO_COPIABLE:d=>'No se pudo copiar '+d.campo,
   TRABAJO_FALTA:()=>'Falta trabajo',
   LETRA_FALTA:d=>'estilo.letra LETRA_FALTA '+d.archivo,
@@ -246,6 +251,7 @@ const mensajes={
   NUMERO_SIN_RECONOCER:d=>d.salida+' '+d.escena+' NUMERO_SIN_RECONOCER no sé qué palabras dicen '+d.valor+' en “'+d.dicho+'”: copialas en dice, como dice: "novecientos treinta grados"',
   DICE_NO_ENCONTRADO:d=>d.escena+' DICE_NO_ENCONTRADO “'+d.dicho+'” no se dice mientras el número está en pantalla',
   DICE_REPETIDO:d=>d.salida+' '+d.escena+' DICE_REPETIDO “'+d.dicho+'” se dice más de una vez con el número '+d.valor+' en pantalla: copiá más palabras en dice, como la unidad',
+  NUMERO_CON_SUBTITULOS:d=>d.salida+' '+d.escena+' NUMERO_CON_SUBTITULOS '+d.valor+' se ve a la vez que subtítulos de otras palabras',
   CUENTA_SIN_LUGAR:d=>d.salida+' '+d.escena+' CUENTA_SIN_LUGAR la voz dice '+d.valor+' apenas aparece: no cuenta',
   FUENTE_FALTA:()=>'ENTORNO falta fuente',
   FUENTE_INCOMPATIBLE:()=>'ENTORNO cmap incompatible',
@@ -448,12 +454,13 @@ export function esquema(e,mensaje,datos) {
 }
 
 export const deAjuste = e=>propios.has(e) && ['IMAGEN_CHICA','CLIP_CHICO','CLIP_CORTO','PLANOS_DESORDENADOS','RECORTE_INVALIDO','REGION_FALTA','REGION_INVALIDA','REGION_FUERA','REGION_TAPADA','MOVIMIENTO_SIN_LLENA','MOVIMIENTO_EN_CLIP',
-  'TEXTO_CHICO','BLOQUE_NO_ENTRA','TEXTO_DESBORDA'].includes(e.codigo)
+  'TEXTO_CHICO','BLOQUE_NO_ENTRA','TEXTO_DESBORDA','TEXTO_SOBRE_BORDE'].includes(e.codigo)
 
 export function errorTexto(l,e,id,f,codigo,d={}) {
   const detalle={
     TEXTO_CHICO:' '+d.size+' px, mínimo '+d.minimo,
     BLOQUE_NO_ENTRA:' '+d.lineas+' renglones, máximo '+d.maximo,
+    TEXTO_SOBRE_BORDE:' queda sobre el borde de '+d.imagen+', que no cubre el alto. Usá modo llena, recortá la imagen o mové el texto con lugar o estilo.lugar',
     REGION_TAPADA:' tapa la región de proteger. Mové o acortá el texto, achicá la región'+sinMover(d)+' o usá otra imagen para '+l.formato,
     TEXTO_SIN_DECLARAR:' "'+d.texto+'"',
     ESCALA_DESPAREJA:' '+d.sx+' por '+d.sy,

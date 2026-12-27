@@ -23,5 +23,5 @@ test(formato+': el error de un tab o un salto de línea dice qué corregir',asyn
 
 test('un título que se parte en renglones puede traer un salto de línea',async()=>{
   for(const formato of ['horizontal','vertical'])
-    await revisar('texto','Un cuadrado tiene cuatro lados\niguales y cuatro ángulos',formato)
+    await revisar('texto','Un cuadrado tiene cuatro lados\niguales y un centro',formato)
 })

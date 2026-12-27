@@ -262,11 +262,17 @@ for (const clase of ['dato','titulo']) test(clase+': en miles de textos al azar 
       const tramos=[]
       entradas.forEach((p,n)=>{ if (quedan.has(p)) (quedan.has(entradas[n-1]) ? tramos.at(-1) : (tramos.push([]),tramos.at(-1))).push(n) })
       const hasta=e.tiempos?.titulo??e.fin
-      if (clase==='titulo') assert.ok(hasta<=e.inicio+Math.round(tope*FPS),contexto())
+      // Dura lo que dice el estilo. Solo pasa de ahí, y hasta el doble, si dice entera la frase
+      // que suena: todo lo dicho hasta que se va está en él y termina en un corte.
+      if (clase==='titulo' && hasta>e.inicio+Math.round(tope*FPS)) {
+        const antes=entradas.filter(p=>cuadro(p.inicio)<hasta), ultima=entradas.indexOf(antes.at(-1)), sigue=entradas[ultima+1]
+        assert.ok(hasta<=e.inicio+Math.round(2*tope*FPS) && antes.length && antes.every(p=>quedan.has(p)) && cuadro(antes.at(-1).fin)<=hasta &&
+          (!sigue || /[.!?…]["'”’»)]*$/.test(antes.at(-1).palabra) || sigue.toma!==antes.at(-1).toma || sigue.inicio-antes.at(-1).fin>=PAUSA),'título de más '+contexto())
+      }
       // Del título, al menos la mitad de cada palabra, en cuadros.
       const aTiempo=p=>{
         const a=cuadro(p.inicio), b=cuadro(p.fin)
-        return clase==='titulo' ? a<hasta && Math.min(b,hasta)-a>=(b-a)/2 : a>=e.inicio+en*FPS
+        return clase==='titulo' ? a<hasta && Math.min(b,hasta)-a>=(b-a)/2 : a>=(e.tiempos?.entra??e.inicio+en*FPS) && b<=(e.tiempos?.sale??e.fin)
       }
       for (const tramo of tramos) {
         const dichas=tramo.flatMap(n=>lista(entradas[n].palabra).map((palabra,j,todas)=>({palabra,

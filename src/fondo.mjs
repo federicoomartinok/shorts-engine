@@ -21,7 +21,7 @@ export function tramos(planos,e) {
   const largo=e.fin-e.inicio, n=planos.length
   const conTiempo=planos.slice(1).filter(p=>p.en!==undefined).length
   const desde=planos.map((p,i)=>!i ? e.inicio : conTiempo ? p.en : e.inicio+Math.round(i*largo/n))
-  const lista=planos.map((p,i)=>({...p,desde:desde[i],hasta:desde[i+1]??e.fin}))
+  const lista=planos.map((p,i)=>({...p,desde:desde[i],hasta:desde[i+1]??e.fin,...(typeof e.bandas?.[i]==='number' && {banda:e.bandas[i]})}))
   const ordenados=planos[0].en===undefined && (!conTiempo || conTiempo===n-1) &&
     lista.every(p=>p.desde<p.hasta)
   return {lista,ordenados}
@@ -52,6 +52,8 @@ export function encuadre({formato,zona,fps},fuente,plano,franjas) {
   let ancho=a*escala, alto=b*escala, x=(w-ancho)/2, y=(h-alto)/2
   const vertical=y=>({c:y+r.y*alto,d:y+(r.y+r.alto)*alto})
   if (!llena && Math.max(x,y)<=1) [x,y,ancho,alto]=[0,0,w,h]
+  // Una imagen más baja que el cuadro va donde deja lugar a los textos (src/banda.mjs).
+  else if (!llena && plano.banda!==undefined) y=plano.banda
   // Sin despegar la fuente de los bordes del cuadro, tampoco en las puntas del recorrido.
   const correr=(centro,parte,largo,total,m)=>Math.min(0-m,Math.max(total-largo+m,centro-parte*largo))
   if (llena && r) {
@@ -101,7 +103,7 @@ export function cuadro(foto,{width:w,height:h},{x,y,ancho,alto,corte},color=esti
   const [,,a,b]=origen
   ctx.fillStyle=color
   ctx.fillRect(0,0,w,h)
-  if (Math.max(x,y)>0) {
+  if (Math.max(x,y)>0 || h-y-alto>1) {
     // Desenfocar a 1/8 con margen de cuatro radios fuera del cuadro.
     const fondo=createCanvas(w/8,h/8), c=fondo.getContext('2d')
     const k=Math.max((w/8+32)/a,(h/8+32)/b)
@@ -127,7 +129,7 @@ export function agrandado(p,f,fps) {
   return p.transicion==='golpe' && k<n ? 1+GOLPE.escala*(1-k/n)**3 : 1
 }
 
-const fuenteDe=(linea,p)=>p.clip!==undefined ? linea.clips?.[p.clip] : linea.imagenes?.[p.imagen]
+export const fuenteDe=(linea,p)=>p.clip!==undefined ? linea.clips?.[p.clip] : linea.imagenes?.[p.imagen]
 
 // Los segundos de clip que usa un plano de n cuadros.
 const usa=(p,n,fps)=>(p.inicio??0)+n*(p.velocidad??1)/fps
@@ -153,11 +155,15 @@ export function ajuste(linea,e,planos,franjas) {
       // El plano tiene que empezar a más tardar en el último cuadro. Con el final
       // congelado alcanza con eso.
       const tarde=(p.inicio??0)>fuente.ultimo
-      const hace=usa(p,tarde || p.final==='congelar' ? 0 : p.hasta-p.desde-1,fps)
+      const cuadros=p.hasta-p.desde
+      // The last frame has to start before the picture ends. Files round their
+      // times, so the end can be off by up to one tick of the track.
+      const tick=Math.min(fuente.base ? fuente.base[0]/fuente.base[1] : 0,0.5/(fuente.fps??fps))+2e-6
+      const falta=p.final!=='congelar' && usa(p,cuadros-1,fps)>=fuente.duracion-tick
       // Para abajo, así el inicio que se aconseja pasa.
       const ultimo=(Math.floor(fuente.ultimo*100)/100).toFixed(2)
-      if (tarde || p.final!=='congelar' && hace>fuente.duracion) problemas.push(diagnostico('CLIP_CORTO',{...datos,
-        segundos:hace.toFixed(2),duracion:fuente.duracion.toFixed(2),...(tarde && {ultimo})}))
+      if (tarde || falta) problemas.push(diagnostico('CLIP_CORTO',{...datos,
+        segundos:usa(p,tarde ? 0 : cuadros,fps).toFixed(2),duracion:fuente.duracion.toFixed(2),...(tarde && {ultimo})}))
     }
   }
   return problemas
@@ -195,7 +201,7 @@ export function crear(linea,e,planos,franjas) {
       const {velocidad=1,inicio=0}=s.p, {sitio}=s
       s.lector=abrir(s.fuente,{inicio,salto:k,velocidad,fps:linea.fps,
         recorte:s.p.recorte && parte(s.fuente,s.p.recorte),ancho:sitio.ancho,alto:sitio.alto,
-        ventana:sitio.ventana,cuadros:s.p.hasta-s.p.desde-k})
+        ventana:sitio.ventana,cuadros:s.p.hasta-s.p.desde-k,clip:s.p.clip,escena:e.id})
       s.leidos=k
     }
     let bytes

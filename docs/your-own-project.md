@@ -57,6 +57,8 @@ Save **one** file named `voz.wav`, `voz.m4a` or `voz.mp3` next to `escenas.json`
 
 **Or record one file per take.** Move the full recording out of the project. Create `my-video/voz/` and save each phrase under its `toma` name, for example `my-video/voz/shape.wav`. You can also use `.m4a` or `.mp3`. Start and stop close to your words.
 
+**Without word times, the caption highlight is approximate.** If your voice tool knows when it says each word, save one file per take and add those times.
+
 **Optional word times.** The engine estimates them for you. Only if you use separate files or want to try the engine without recording, you can add `my-video/palabras.json`:
 
 Create `my-video` inside the folder where you installed the package, and run these commands from that folder. Outside it, `npx` would look for `shorts-engine` in the public npm registry, where this package is not published, and could offer someone else's. `--no-install` keeps it from installing anything.
@@ -76,7 +78,11 @@ For more than 10 phrases, pause for 1.5 seconds. With 40 phrases, the engine spl
 
 A scene without `ventana` lasts as long as its takes and pauses. With `ventana`, the takes must fit. Use `recortarVoz` to trim on purpose. The engine never edits your files. Without recordings, you need `palabras.json` and the sound is test tones.
 
-**Estimated times are approximate.** The engine finds the pauses, shares the spoken time by the letters of each word and gives each punctuation mark of the `frase` the closest pause, so punctuate as you speak. Measured on 1163 synthetic narrations of one sentence with known times, the typical error was 0.10 s, 90 % were below 0.27 s and 2.3 % were above 0.5 s. With one recording for the whole script, the median word timing error was 0.10 s, 90% of errors were below 0.27 s and 2.4% were above 0.5 s. With separate files, you can override estimates per take in `palabras.json`. Delete or correct any entry that cuts off speech or goes past the file.
+**Estimated times are approximate.** The engine finds the pauses, shares the spoken time by the letters of each word and gives each punctuation mark of the `frase` the closest pause, so punctuate as you speak. Measured on 1163 synthetic narrations of one sentence with known times, the typical error was 0.10 s, 90 % were below 0.27 s and 2.3 % were above 0.5 s. With one recording for the whole script, the median word timing error was 0.10 s, 90% of errors were below 0.27 s and 2.4% were above 0.5 s. With separate files, you can override estimates per take in `palabras.json`, which is more precise if your voice tool gives the times. Delete or correct any entry that cuts off speech or goes past the file.
+
+**Numbers in the `frase`.** A number written in digits is timed as the words it is read as, in the language of `idioma`: 930 counts as “novecientos treinta” or “nine hundred thirty”. So are units and symbols next to a number, such as `%`, `$`, `°C` or `km`. A number can be read in several ways and the engine always assumes one: the whole amount, with decimals digit by digit. In English, four digits together are read like a year (“twenty twenty-four”). A number that starts with 0 is read digit by digit. If you say it another way, as with a code, write it in words.
+
+**Times you give are checked against the recording.** Tools that align words with a voice tend to place the word after a pause late. When the start you give is up to 0.3 s after the voice comes back, or inside the pause, the engine moves it to where the voice comes back, and ends the word before it where the voice stops. Differences of up to 0.05 s after the voice comes back or 0.15 s before it are left alone, and so are all the other words: if a time is wrong away from a pause, correct it yourself. Your files do not change.
 
 `palabras.json` maps a take name to its words, in order and without overlap. `inicio` and `fin` are whole numbers of samples at 48 kHz, counted from the start of the take, and the words joined must match the `frase` of that take.
 
