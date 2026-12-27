@@ -18,6 +18,8 @@
 - Estimated word times now count a number, `%`, `$`, `°C` or `km` as the words it is read as, in Spanish or English. Before, words around a number written in digits could be highlighted too early or too late.
 - For work on this repository: `.claude/settings.json` also stops an agent from discarding file changes through `git -C`.
 - When FFmpeg stops answering while it reads a clip, the engine now ends with `PLAZO_VENCIDO`. Before, the check crashed with a `TypeError` and left FFmpeg running, and the render blamed video encoding.
+- Texts of one block have more room between them: 28 px between the number in `dato` and its detail (18 px before), and between the label and the text of `tarjeta` (26 px before). In texts already limited by height, some letters come out a little smaller: at worst the number or value of `dato` goes from 258 to 248 px (10 px), and the text of `tarjeta` from 158 to 156 px (2 px).
+- Because of that extra room, a script whose text only just fitted may now be refused: shorten the text or give the safe area more height.
 
 ## 0.2.0 - 2026-12-24
 
