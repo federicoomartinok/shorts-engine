@@ -115,6 +115,27 @@ function juntar(grupos,entra) {
   return lista
 }
 
+// Una palabra que quedó sola va con un grupo vecino, en hasta dos renglones y sin achicarse. No
+// se une por encima de una pausa. Entre los dos vecinos gana el que no cierra una frase
+// antes de ella y, después, el que deja el texto más corto.
+function rescatar(grupos,entra) {
+  const lista = [...grupos], texto = g=>g.map(p=>p.palabra).join(' ')
+  for (let i=0;i<lista.length;i++) {
+    if (separar(texto(lista[i])).length>1) continue
+    const [con] = [i-1,i].flatMap(en=>{
+      const a = lista[en], b = lista[en+1]
+      if (!a || !b || b[0].inicio-a.at(-1).fin>=PAUSA) return []
+      const junto = texto([...a,...b])
+      if (separar(junto).length>PALABRAS+1 || !entra(junto,RENGLONES)) return []
+      return [{en,cierra:/\p{P}$/u.test(texto(a)),largo:junto.length}]
+    }).sort((a,b)=>a.cierra-b.cierra || a.largo-b.largo)
+    if (!con) continue
+    lista.splice(con.en,2,[...lista[con.en],...lista[con.en+1]])
+    i = con.en
+  }
+  return lista
+}
+
 // Un grupo queda en pantalla hasta que entra el que sigue. Si viene una pausa, se
 // va un rato después de la última palabra: 0,4 s. Entre uno y otro, la pantalla
 // queda vacía al menos ese tiempo o nada, así no parpadea.
@@ -127,10 +148,14 @@ export const sostener = (bloques,limite)=>bloques.map((b,i)=>{
 // Sin configuración: de a dos o tres palabras, con la que se dice resaltada. Va una
 // más si así el grupo no termina en una preposición o un artículo. Cada
 // grupo que llega son palabras que se muestran juntas porque alguna no llega a un cuadro.
+// Con rescate, una palabra que queda sola se une a su vecina; alRescatar avisa si pasó.
 const PALABRAS = 3
-export function automaticos(juntas,{resaltar=true,entra=()=>true}={}) {
+export function automaticos(juntas,{resaltar=true,entra=()=>true,rescate=true,alRescatar}={}) {
   const entradas = juntas.map(g=>({...g[0],palabra:g.map(p=>p.palabra).join(' '),fin:g.at(-1).fin}))
-  return juntar(agrupar(entradas,{palabras:PALABRAS,extra:1,entra}),entra).map(g=>{
+  const armados = juntar(agrupar(entradas,{palabras:PALABRAS,extra:1,entra}),entra)
+  const grupos = rescate ? rescatar(armados,entra) : armados
+  if (grupos.length<armados.length) alRescatar?.()
+  return grupos.map(g=>{
     const palabras = g.flatMap(partes)
     return {seguida:true,texto:palabras.map(p=>p.palabra).join(' '),inicio:g[0].inicio,fin:g.at(-1).fin,renglones:RENGLONES,maximo:palabras.length,
       enfasis:resaltar ? palabras.map(({inicio,fin},palabra)=>({palabra,inicio,fin})) : []}
