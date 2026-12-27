@@ -119,7 +119,7 @@ The background takes the same fields as `imagen`, with clips and shots.
 "parametros": { "imagen": "probe", "pregunta": "WOULD YOU GO?", "opciones": ["Yes", "No"], "indicacion": "Pick one" }
 ```
 
-The question comes in at `en` (the start of the scene if missing), and then each option and the hint, 0.4 s apart or closer in a short scene. It takes the background fields, `lugar` and `fuente` like `dato`, and `destacado` like a title. A sentence that the question already shows in full gets no caption, if the voice starts it with the question on screen.
+The question comes in at `en` (the start of the scene if missing), and then each option and the hint, 0.4 s apart or closer in a short scene. It takes the background fields, `lugar` and `fuente` like `dato`, and `destacado` like a title. The captions skip what the voice says of the question when it starts a sentence with the first word of the question, follows it in order with no other words and reaches a closing question mark, with the question on screen from the first word. The end of a take does not end a sentence. Anything else is captioned.
 
 ### Text style
 

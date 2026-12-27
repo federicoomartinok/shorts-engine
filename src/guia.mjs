@@ -8,6 +8,7 @@ const TASA = 48000
 // que suena, la acompaña hasta el doble.
 const TITULO = {dura:2,minimo:1,frase:2}
 const FIN_DE_FRASE = /[.!?…]["'”’»)]*$/
+const FIN_DE_PREGUNTA = /\?["'”’»)]*$/
 
 // Suelta en una frase, una «A» es la preposición y no los amperios.
 const igual = (palabra,exacta=false)=>vista(palabra,exacta).replace(/^A$/,'a')
@@ -23,8 +24,8 @@ const pausas = palabras=>i=>palabras[i+1]!==undefined && palabras[i+1].de!==pala
 
 // Si lo que se dice en las primeras n entradas está escrito en el título, en el mismo orden
 // y seguido. Un número con la palabra que lo sigue, como «20 min», también se puede decir
-// «veinte minutos».
-function dentro(titulo,entradas,idioma) {
+// «veinte minutos». Con alPrincipio, además tiene que empezar con la primera palabra del título.
+function dentro(titulo,entradas,idioma,alPrincipio=false) {
   const palabras = sueltas(entradas), textos = palabras.map(p=>p.palabra), propias = titulo.split(/\s+/).filter(Boolean), corta = pausas(palabras)
   const exacta = propias.map((_,t)=>t>0 && esNumero(propias[t-1],idioma)), formas = propias.map((p,t)=>/\d/.test(p) ? [2,1].map(n=>[n,iguales(textos,{valor:propias.slice(t,t+n).join(' ')},idioma,corta)]) : [])
   return n=>{
@@ -37,7 +38,7 @@ function dentro(titulo,entradas,idioma) {
       probados.add(par)
       return misma(textos[i],propias[t],exacta[t]) && seguir(i+1,t+1) || formas[t].some(([n,f])=>f.desde(i).some(k=>seguir(i+k,t+n)))
     }
-    return propias.some((_,t)=>seguir(0,t))
+    return alPrincipio ? seguir(0,0) : propias.some((_,t)=>seguir(0,t))
   }
 }
 
@@ -78,18 +79,17 @@ export function guiarTitulo({parametros:{titulo},palabras,bloques,estilo,limite,
   return {tiempos,callar:dichas.map((_,i)=>i),...(instante(comienzo(n))<hasta && {avisos:conviven})}
 }
 
-// La pregunta del cierre queda hasta el final de la escena. Una frase que ella ya muestra
-// entera, y que empieza con ella en pantalla, no se repite en los subtítulos. De una frase
-// que dice algo más no se calla nada: quedaría cortada.
+// La pregunta del cierre queda hasta el final de la escena. No se repite en los subtítulos
+// lo que la voz dice de ella: desde un comienzo de frase, con ella ya en pantalla, desde su
+// primera palabra, en orden y sin otras, hasta un signo de cierre de pregunta. El punto de
+// una abreviatura y el fin de una toma no cortan ese tramo. Ante la duda, no se calla.
 export function guiarPregunta({parametros:{pregunta,en},palabras,instante,inicio,idioma}) {
   const callar = []
-  let primera = 0
   palabras.forEach((p,i)=>{
-    if (!FIN_DE_FRASE.test(p.palabra) && palabras[i+1]?.toma===p.toma) return
-    const frase = palabras.slice(primera,i+1)
-    if (instante(frase[0].inicio)>=(en??inicio) && dentro(pregunta,frase,idioma)(frase.length))
-      callar.push(...frase.map((_,k)=>primera+k))
-    primera = i+1
+    if (i && !FIN_DE_FRASE.test(palabras[i-1].palabra) || instante(p.inicio)<(en??inicio)) return
+    const resto = palabras.slice(i), seVe = dentro(pregunta,resto,idioma,true)
+    const n = resto.findLastIndex((q,k)=>FIN_DE_PREGUNTA.test(q.palabra) && seVe(k+1))+1
+    for (let k=0;k<n;k++) callar.push(i+k)
   })
   return {callar}
 }
