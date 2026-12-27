@@ -2,6 +2,7 @@ import { conFondo } from './imagen.mjs'
 import { sobreFondo } from './dato.mjs'
 import { marco, titular, entrada, conCredito, conDestacado } from './rotulos.mjs'
 import { VISIBLE } from './texto.mjs'
+import { guiarPregunta } from './guia.mjs'
 
 // Segundos entre una entrada y la que sigue. En una escena corta se juntan para
 // que todas lleguen a verse.
@@ -36,7 +37,7 @@ componer.campos={pregunta:'pregunta',indicacion:'indicacion',fuente:'fuente',sub
 const texto={type:'string',pattern:VISIBLE}
 
 export const cierre=conDestacado('pregunta',conCredito({
-  nombre:'cierre',version:1,dibujaCapas:true,...sobreFondo,
+  nombre:'cierre',version:1,dibujaCapas:true,...sobreFondo,guiar:guiarPregunta,
   ejemplo:{imagen:'foto',pregunta:'¿Pregunta?'},
   esquema:{type:'object',additionalProperties:false,required:['pregunta'],anyOf:conFondo.anyOf,properties:{
     ...conFondo.properties,pregunta:texto,opciones:{type:'array',items:texto,minItems:2,maxItems:2},indicacion:texto,

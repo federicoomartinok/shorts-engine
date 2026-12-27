@@ -78,6 +78,22 @@ export function guiarTitulo({parametros:{titulo},palabras,bloques,estilo,limite,
   return {tiempos,callar:dichas.map((_,i)=>i),...(instante(comienzo(n))<hasta && {avisos:conviven})}
 }
 
+// La pregunta del cierre queda hasta el final de la escena. Una frase que ella ya muestra
+// entera, y que empieza con ella en pantalla, no se repite en los subtítulos. De una frase
+// que dice algo más no se calla nada: quedaría cortada.
+export function guiarPregunta({parametros:{pregunta,en},palabras,instante,inicio,idioma}) {
+  const callar = []
+  let primera = 0
+  palabras.forEach((p,i)=>{
+    if (!FIN_DE_FRASE.test(p.palabra) && palabras[i+1]?.toma===p.toma) return
+    const frase = palabras.slice(primera,i+1)
+    if (instante(frase[0].inicio)>=(en??inicio) && dentro(pregunta,frase,idioma)(frase.length))
+      callar.push(...frase.map((_,k)=>primera+k))
+    primera = i+1
+  })
+  return {callar}
+}
+
 // Una cuenta más corta que esto no se ve.
 const CUENTA_MINIMA = 0.2
 

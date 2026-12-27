@@ -373,3 +373,17 @@ for (const formato of EN_PRUEBA) test(formato+': 28 px or more between the numbe
     assert.ok(hueco>=28,anim+' '+arriba+'-'+abajo+': '+hueco+' px')
   }
 })
+
+test('el subtítulo no repite la pregunta del cierre que ya está en pantalla',async()=>{
+  const cierre=async(frase,parametros={},mas={},opciones={})=>subtitulos(await revisar([{frase,anim:'cierre',
+    parametros:{pregunta:'¿Subirías a la cima?',opciones:['Sí','No'],...parametros},...mas}],opciones)).join('|')
+  for (const formato of ['vertical','horizontal'])
+    assert.equal(await cierre('¿Subirías a la cima? ¿Sí o no?',{},{},{formato}),'¿Sí o no?')
+  // Una parte de la pregunta también está a la vista.
+  assert.equal(await cierre('¿Subirías? ¿Sí o no?'),'¿Sí o no?')
+  // Se dice antes de que aparezca, con otras palabras o con alguna de más: va todo.
+  for (const [frase,parametros] of [['¿Subirías a la cima? ¿Sí o no?',{en:1}],['¿Irías a la cima? ¿Sí o no?'],['¿Vos subirías a la cima? ¿Sí o no?']])
+    assert.equal((await cierre(frase,parametros)).replaceAll('|',' '),frase)
+  // Los tiempos escritos a mano se respetan.
+  assert.equal(await cierre('¿Subirías a la cima?',{},{subtitulos:{bloques:[{texto:'¿Subirías a la cima?',inicio:4800,fin:60000}]}}),'¿Subirías a la cima?')
+})
