@@ -4,6 +4,7 @@
 
 - A number in `dato` without `decimales` now shows the decimals of its `valor`, up to 3. Before, `3.8` showed as `4`.
 - A `valor` with more than 3 decimal places and no `decimales` is now rejected with `DECIMALES_DE_MAS`.
+- The links and the picture in the README that comes with the package now work. Some pointed to files that are not in the package.
 - Text is now centered on the frame, not on the safe area. With unequal side margins the text uses the room left on both sides of the middle, so long titles and captions may wrap or shrink a little more than before. With very unequal side margins, a long title that fit before can now be rejected with `BLOQUE_NO_ENTRA`: shorten it.
 - An image or clip that is lower than the frame is no longer fixed in the middle: the engine places it together with the texts, 60 px above the captions, with the title or the number right above or below it. A text across the edge of the image is rejected with `TEXTO_SOBRE_BORDE`.
 - The number in `dato` now comes in when the voice says it and leaves when the voice moves on, so it no longer shares the screen with the captions. If the voice says the number again later, that time goes in the captions. `en` still sets when it comes in, and the new `dura: "escena"` keeps it until the end of the scene. If the voice moves on in less than 0.6 s you get the warning `NUMERO_CON_SUBTITULOS`. With `contar`, the count starts 0.5 s before the number is said.
