@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url'
 import { chequear,renderizar } from '../src/index.mjs'
 import { mezclar } from '../src/audio.mjs'
 import { decodificar } from '../src/grabacion.mjs'
-import { PAUSA_LARGA,conMusica,potencia,prepararMusica,repetir,subidas,topes } from '../src/musica.mjs'
+import { PAUSA_LARGA,conMusica,potencia,prepararMusica,repetir,subidas,topes,vueltas } from '../src/musica.mjs'
 import { proceso } from '../src/proceso.mjs'
 import { voz,wav } from './voces.mjs'
 import { escenas as guion,palabras,temporal } from './paquete.mjs'
@@ -244,7 +244,7 @@ test('una canción pareja sale con los mismos bytes que sin tope',async t=>{
   const dir=temporal(t), ruta=join(dir,'musica.wav')
   const iguales=async x=>{
     wav(ruta,x)
-    const {con,sin}=await mezclas(await abrir(ruta))
+    const {con,sin}=await mezclas(await abrir(ruta,{entrada:0}))
     return Buffer.from(con.buffer).equals(Buffer.from(sin.buffer))
   }
   const golpes=bpm=>Float32Array.from({length:DURA},(_,i)=>{
@@ -261,6 +261,95 @@ test('una canción pareja sale con los mismos bytes que sin tope',async t=>{
   assert.ok(!await iguales(escalon(3.1)))
 })
 
+test('the music comes in smoothly and the voice at frame 0 does not change',async t=>{
+  const dir=temporal(t), ruta=join(dir,'musica.wav'), total=6*T
+  wav(ruta,tono(8*T,440,.2))
+  const dichas=[{muestra:0,largo:T},{muestra:2*T,largo:2*T}]
+  const hablado=new Float32Array(total)
+  for(const {muestra,largo} of dichas) hablado.set(tono(largo,1000,.1),muestra)
+  const linea={escenas:[{voz:[{palabras:dichas}]}]}
+  const sola=async entrada=>{
+    const musica=await abrir(ruta,entrada===undefined?{}:{entrada})
+    const y=await conMusica(linea,Float32Array.from(hablado),musica,{})
+    // With the voice inverted, only the voice may change sign.
+    const otra=await conMusica(linea,hablado.map(v=>-v),musica,{})
+    const fondo=y.map((v,i)=>(v+otra[i])/2)
+    assert.ok(y.every((v,i)=>Math.abs(v-fondo[i]-hablado[i])<1e-6))
+    return fondo
+  }
+  const nivel=(y,a,b)=>db(potencia(y,[{muestra:Math.round(a*T),largo:Math.round((b-a)*T)}]))
+  const golpe=await sola(0), suave=await sola(), lenta=await sola(1)
+  const curva=y=>Array.from({length:10},(_,k)=>nivel(y,k*.05,(k+1)*.05)-nivel(golpe,.5,1))
+  t.diagnostic('entrada 0: '+curva(golpe).map(v=>v.toFixed(1)).join(' '))
+  t.diagnostic('default: '+curva(suave).map(v=>v.toFixed(1)).join(' '))
+  // Negative control: at once, it is already loud in the first 50 ms.
+  assert.ok(curva(golpe)[0]>-3)
+  assert.ok(curva(suave)[0]<-20)
+  assert.ok(curva(suave).every((v,i,c)=>!i || v>c[i-1]-.1))
+  assert.ok(Math.abs(curva(suave)[6])<.1)
+  assert.ok(nivel(lenta,.4,.5)<nivel(golpe,.4,.5)-3)
+  // After coming in, every sample is the same.
+  assert.ok(suave.subarray(.3*T).every((v,i)=>v===golpe[.3*T+i]))
+  // The setting is part of the fingerprint of the run.
+  assert.equal((await abrir(ruta)).ficha.entrada,.3)
+  const huellas=[]
+  for(const entrada of [.3,0]) huellas.push((await chequear(conAjustes({entrada}),{palabras,musica:ruta}))[0].huella)
+  assert.notEqual(huellas[0],huellas[1])
+})
+
+test('repeats skip a fade-out at the end of the file and nothing else',async t=>{
+  const dir=temporal(t), ruta=join(dir,'musica.wav'), total=26*T
+  const medio=(y,i)=>db(potencia(y,[{muestra:i*T/2,largo:T/2}]))
+  const bajon=y=>Math.min(...Array.from({length:2*y.length/T-1},(_,i)=>medio(y,i+1)))-medio(y,4)
+  const forma=(dura,volumen)=>tono(dura*T,440,.3).map((v,i)=>v*volumen(i/T))
+  const apaga=dura=>s=>Math.min(1,(12-s)/dura)
+  for(const dura of [2,4]) {
+    const x=forma(12,apaga(dura))
+    wav(ruta,x)
+    const musica=await abrir(ruta)
+    const antes=bajon(await repetir({...musica,cola:0},total,{})), ahora=bajon(await repetir(musica,total,{}))
+    t.diagnostic('fade-out of '+dura+' s: '+antes.toFixed(1)+' dB with it, '+ahora.toFixed(1)+' without')
+    assert.ok(antes<-5)
+    assert.ok(ahora>-3)
+    // A video no longer than the file plays it whole, and so does the last repeat.
+    for(const largo of [musica.fin-1000,musica.fin])
+      assert.ok((await repetir(musica,largo,{})).every((v,i)=>Math.abs(v-x[i])<1e-4))
+    const {periodo}=vueltas(musica,total), final=musica.fin+periodo
+    const y=await repetir(musica,final,{})
+    assert.ok(y.subarray(final-6*T).every((v,i)=>Math.abs(v-x[musica.fin-6*T+i])<1e-4))
+  }
+  // Their own way of sounding: these repeat as before.
+  const nota=cada=>s=>Math.exp(-(s%cada))
+  for(const [nombre,dura,volumen] of [
+    ['steady',12,()=>1],['with pauses',12,s=>s%4<2.8 ? 1 : 0],['stops at once',11.5,s=>s%4<2.8 ? 1 : 0],
+    ['quiet ending',12,s=>s<9 ? 1 : .3],['notes that die away',16,nota(4)],['only a fade-out',12,apaga(12)]
+  ]) {
+    wav(ruta,forma(dura,volumen))
+    assert.equal((await abrir(ruta)).cola,0,nombre)
+  }
+})
+
+test('warns when the music repeats too often',async t=>{
+  const dir=temporal(t), ruta=join(dir,'musica.wav')
+  const avisos=async(largo,ventana)=>{
+    wav(ruta,tono(Math.round(largo*T),440,.2))
+    const lista=[]
+    const datos={...guion,escenas:[{id:'sola',anim:'tarjeta',parametros:{texto:'Hola'},voz:[],ventana}],total:0}
+    await chequear(datos,{palabras:{},musica:ruta,alAvisar:a=>lista.push(a)})
+    return lista
+  }
+  const [corta,...mas]=await avisos(1.2,6*T)
+  assert.deepEqual(mas,[])
+  assert.equal(corta.codigo,'MUSICA_REPITE_MUCHO')
+  assert.match(corta.ingles,/1\.2 s of the file are used and the same 0\.6 s repeat.*\(repeats: 9\)\. Use at least 5 s/)
+  assert.match(corta.mensaje,/1\.2 s.*0\.6 s, 9 veces.*al menos 5 s/)
+  // Both sides of the limit: one repeat every 4 s.
+  assert.equal((await avisos(4.9,6*T)).length,1)
+  assert.deepEqual(await avisos(5,6*T),[])
+  // It does not repeat.
+  assert.deepEqual(await avisos(1.2,T),[])
+})
+
 test('errores de la música',async t=>{
   const dir=temporal(t), ruta=join(dir,'musica.wav')
   const rechaza=(musica,codigo,datos=guion)=>assert.rejects(chequear(datos,{palabras,musica}),{codigo})
@@ -269,6 +358,7 @@ test('errores de la música',async t=>{
   await rechaza(5,'TIPO_INVALIDO')
   await rechaza(ruta,'LIMITE_INVALIDO',conAjustes({volumen:1}))
   await rechaza(ruta,'LIMITE_INVALIDO',conAjustes({desde:-1}))
+  for(const entrada of [-0.1,10.1]) await rechaza(ruta,'LIMITE_INVALIDO',conAjustes({entrada}))
   await rechaza(ruta,'CAMPO_DESCONOCIDO',conAjustes({pausa:1}))
   await rechaza(ruta,'MUSICA_CORTA',conAjustes({desde:2.1}))
   await chequear(conAjustes({desde:2}),{palabras,musica:ruta})

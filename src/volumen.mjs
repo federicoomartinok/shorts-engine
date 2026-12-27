@@ -6,9 +6,10 @@ export const LUFS = -14
 export const RANGO_LUFS = Object.freeze({minimo:-24,maximo:-12})
 export const TOLERANCIA_LUFS = 1
 export const PICO = -1.5
-// La música: dB respecto de la voz mientras hay voz, dB que sube en las pausas y
-// segundo del archivo donde empieza.
-export const MUSICA = Object.freeze({volumen:-13,subida:5,desde:0})
+// La música: dB respecto de la voz mientras hay voz, dB que sube en las pausas,
+// segundo del archivo donde empieza y segundos que tarda en entrar.
+export const MUSICA = Object.freeze({volumen:-13,subida:5,desde:0,entrada:0.3})
 export const RANGO_MUSICA = Object.freeze({
-  volumen:{minimum:-40,maximum:0},subida:{minimum:0,maximum:12},desde:{minimum:0,maximum:3600}
+  volumen:{minimum:-40,maximum:0},subida:{minimum:0,maximum:12},desde:{minimum:0,maximum:3600},
+  entrada:{minimum:0,maximum:10}
 })
