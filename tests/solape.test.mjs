@@ -51,7 +51,7 @@ test('SOLAPE no manda acortar un subtítulo que sale de lo que se dice',async ()
   const frase='Los pulpos tienen tres corazones de verdad'
   const palabras={voz:frase.split(' ').map((palabra,i)=>({palabra,inicio:i*24000,fin:(i+1)*24000}))}
   const escenas=subtitulos=>({version:1,fps:30,total:0,salidas:[{id:'uno',formato:'horizontal',zonas:[
-    {nombre:'general',arriba:54,derecha:96,abajo:786,izquierda:96}]}],
+    {nombre:'general',arriba:54,derecha:96,abajo:785,izquierda:96}]}],
   escenas:[{id:'a',anim:'tarjeta',parametros:{rotulo:'01',texto:'Corazones'},voz:[{toma:'voz',frase}],...subtitulos}]})
   const error=datos=>chequear(datos,{palabras}).then(()=>assert.fail('pasó'),e=>e)
   // Palabra por palabra no hay nada escrito que acortar.
