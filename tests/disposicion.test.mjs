@@ -45,9 +45,9 @@ function decir(frase) {
 }
 async function revisar(escenas,{formato='vertical',fps=30,idioma='es',estilo,total=0,zona=ZONAS[formato],modulos=MODULOS}={}) {
   const palabras={}, avisos=[]
-  const lista=escenas.map(({frase,...e},i)=>{
-    if (frase) palabras['t'+i]=decir(frase)
-    return {id:'e'+i,anim:'imagen',voz:frase ? [{toma:'t'+i,frase}] : [],...e,
+  const lista=escenas.map(({frase,tomas=frase ? [frase] : [],...e},i)=>{
+    const voz=tomas.map((frase,k)=>{ const toma='t'+i+(k ? '-'+k : ''); palabras[toma]=decir(frase); return {toma,frase} })
+    return {id:'e'+i,anim:'imagen',voz,...e,
       parametros:{...(e.parametros?.clip || e.anim==='tarjeta' ? {} : {imagen:'foto'}),...e.parametros}}
   })
   const [linea]=await chequear({version:1,fps,idioma,total,...(estilo && {estilo}),
@@ -431,4 +431,29 @@ for (const formato of EN_PRUEBA) test(formato+': 28 px or more between the numbe
     const hueco=caja(abajo).y-caja(arriba).y-caja(arriba).alto
     assert.ok(hueco>=28,anim+' '+arriba+'-'+abajo+': '+hueco+' px')
   }
+})
+
+test('el subtítulo no repite la pregunta del cierre que ya está en pantalla',async()=>{
+  const cierre=async(frase,parametros={},mas={},opciones={})=>subtitulos(await revisar([{frase,anim:'cierre',
+    parametros:{pregunta:'¿Subirías a la cima?',opciones:['Sí','No'],...parametros},...mas}],opciones)).join('|')
+  for (const formato of ['vertical','horizontal'])
+    assert.equal(await cierre('¿Subirías a la cima? ¿Sí o no?',{},{},{formato}),'¿Sí o no?')
+  // Una parte de la pregunta también está a la vista.
+  assert.equal(await cierre('¿Subirías? ¿Sí o no?'),'¿Sí o no?')
+  // Se dice antes de que aparezca, con otras palabras o con alguna de más: va todo.
+  for (const [frase,parametros] of [['¿Subirías a la cima? ¿Sí o no?',{en:1}],['¿Irías a la cima? ¿Sí o no?'],['¿Vos subirías a la cima? ¿Sí o no?']])
+    assert.equal((await cierre(frase,parametros)).replaceAll('|',' '),frase)
+  // Los tiempos escritos a mano se respetan.
+  assert.equal(await cierre('¿Subirías a la cima?',{},{subtitulos:{bloques:[{texto:'¿Subirías a la cima?',inicio:4800,fin:60000}]}}),'¿Subirías a la cima?')
+})
+
+for (const [caso,pregunta,tomas,quedan] of [
+  ['una respuesta que repite una palabra de la pregunta','¿Por qué no volvimos?',['¿Por qué no volvimos? No. Hay razones.'],'No. Hay razones.'],
+  ['una pregunta que sigue en la otra toma con otras palabras','¿Subirías a la cima?',['¿Subirías a la cima','del Everest mañana?']],
+  ['una abreviatura seguida de otro nombre','¿Subirías a la cima con el Dr. Gil?',['¿Subirías a la cima con el Dr. Paz?']],
+  ['una abreviatura dentro de la pregunta entera','¿Subirías a la cima con el Dr. Gil?',['¿Subirías a la cima con el Dr. Gil?'],''],
+  ['una pregunta repartida en dos tomas','¿Subirías a la cima?',['¿Subirías a','la cima?'],'']
+]) test('el subtítulo del cierre ante '+caso,async()=>{
+  const r=await revisar([{tomas,anim:'cierre',parametros:{pregunta}}])
+  assert.equal(subtitulos(r).join(' '),quedan??tomas.join(' '))
 })

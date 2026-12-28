@@ -11,6 +11,7 @@
 - `chequear` and the `informe` of `renderizar` now include `composicion`: the box, size and time of every text and image, to measure a layout without looking at the video.
 - Automatic captions no longer leave a word alone when it can join the caption next to it: that caption can take two lines, at the same size. If the second line does not fit in the layout, the scene keeps the word alone.
 - An error while reading a clip now names the clip and the scene.
+- In `cierre`, the captions no longer repeat the question when the voice says it from its first word up to a question mark while it is on screen.
 - A title that has the whole sentence the voice is saying now stays until the voice finishes it, if that is within twice its `dura`, also when the voice pauses in the middle. Before, it could leave mid-sentence and the rest showed again as a caption.
 - A shot that needs one frame more than its clip has now fails with `CLIP_CORTO`. Before, the last frame was held without asking for `"final": "congelar"`. The error now gives the time where the shot ends, so it says exactly how much is missing.
 - Background music now comes in over 0.3 s instead of starting at once. Change it with `audio.musica.entrada`; 0 starts it as before.
