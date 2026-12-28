@@ -169,9 +169,9 @@
     "origen": "Paisaje sintético de tests/oro.test.mjs (vertical-cierre)"
   },
   {
-    "ruta": "tests/publicado/shorts-engine-0.2.0.tgz",
-    "sha256": "9c7c63ba84a7ab45467fada2ad9c5f4e06982c5dc7838efbf41e51522e38f15d",
+    "ruta": "tests/publicado/shorts-engine-0.3.0.tgz",
+    "sha256": "ef3eb95602d90ad4085d7267fbc30091d25e95caf9e096c90dbad314580256ae",
     "spdx": "Apache-2.0",
-    "origen": "https://github.com/federicoomartinok/shorts-engine/releases/download/v0.2.0/shorts-engine-0.2.0.tgz"
+    "origen": "https://github.com/federicoomartinok/shorts-engine/releases/download/v0.3.0/shorts-engine-0.3.0.tgz"
   }
 ]
