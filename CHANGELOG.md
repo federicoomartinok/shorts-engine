@@ -52,6 +52,7 @@ The same script can look or sound different:
 - It does not recognize speech. Word times are estimated unless you write them, so check the subtitles.
 - Only Windows x64 and Linux x64 are tested.
 - With sustained music, a silence of about 9 s inside one take can make a good video fail with `FRASE_AMBIGUA`. To avoid it, split that take in two at the silence and set the gap with `pausa` on the first one (432000 is 9 s): the check only listens inside each take.
+- A correct video with a still image (no `movimiento`) can be rejected every time with `IMAGEN_ORDEN`. It was seen at the end of `"transicion": "golpe"`, where the image almost stops. Keeping `movimiento` on the image, which needs `"modo": "llena"`, avoided it. See [issue 89](https://github.com/federicoomartinok/shorts-engine/issues/89).
 
 ## 0.2.0 - 2026-12-24
 
