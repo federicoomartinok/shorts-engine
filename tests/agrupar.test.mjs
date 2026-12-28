@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import fc from 'fast-check'
 import { agrupar, automaticos } from '../src/subtitulos.mjs'
 
 const decir=texto=>texto.split(' ').map((palabra,i)=>({palabra,inicio:i*5,fin:i*5+3}))
@@ -53,4 +54,62 @@ test('ninguna palabra que pide la que sigue cierra un grupo',()=>{
     const grupos=agrupar(decir(frase.replace('*',palabra)),{palabras:3}).map(g=>g.map(p=>p.palabra).join(' '))
     assert.deepEqual(grupos,frase.replace('*','|'+palabra).split(' |'))
   }
+})
+
+// Cuántas letras entran en un renglón, para no depender de ninguna tipografía.
+const renglones=ancho=>(texto,n=1)=>{
+  let usados=1, junto=''
+  for (const palabra of texto.split(' ')) {
+    if (palabra.length>ancho) return false
+    if (junto && junto.length+1+palabra.length>ancho) { usados++; junto='' }
+    junto+=(junto && ' ')+palabra
+  }
+  return usados<=n
+}
+const grupos=(dichas,opciones)=>automaticos(dichas.map(p=>[p]),opciones).map(b=>b.texto)
+
+test('una palabra suelta va con su vecina en dos renglones',()=>{
+  // Medio segundo cada palabra: el largo de los grupos lo decide solo el ancho.
+  const lento=texto=>texto.split(' ').map((palabra,i)=>({palabra,inicio:i*24000,fin:i*24000+20000}))
+  const entra=renglones(12)
+  for (const [antes,despues] of [
+    ['extraordinary|instruments','extraordinary|instruments'],
+    ['temperatura|altísima','temperatura altísima'],
+    // Gana la vecina de la misma frase, aunque la otra sea más corta.
+    ['Se fue.|Temperatura|altísima','Se fue.|Temperatura altísima']
+  ]) {
+    const dichas=lento(antes.replaceAll('|',' '))
+    assert.equal(grupos(dichas,{entra,rescate:false}).join('|'),antes)
+    assert.equal(grupos(dichas,{entra}).join('|'),despues)
+  }
+  // Una pausa de 0,4 s la deja sola; un poco menos, no.
+  for (const [pausa,esperado] of [[19200,'temperatura|altísima'],[19199,'temperatura altísima']])
+    assert.equal(grupos([{palabra:'temperatura',inicio:0,fin:24000},{palabra:'altísima',inicio:24000+pausa,fin:60000}],{entra}).join('|'),esperado)
+})
+
+test('el rescate no pierde palabras, no pasa de dos renglones y no deja sola a ninguna que podía unirse',()=>{
+  const palabra=fc.constantFrom('a','de','sol','nave','calor','escudo','temperatura','atmósfera,','grados.','instrumentos','otorrinolaringólogos')
+  fc.assert(fc.property(fc.array(fc.tuple(palabra,fc.integer({min:4800,max:40000}),fc.constantFrom(0,0,0,4800,19199,19200,30000)),{minLength:1,maxLength:14}),
+    fc.integer({min:8,max:22}),(lista,ancho)=>{
+      let t=0
+      const dichas=lista.map(([palabra,dura,pausa])=>{ const p={palabra,inicio:t,fin:t+dura}; t+=dura+pausa; return p })
+      const entra=renglones(ancho), juntas=dichas.map(p=>[p])
+      const sin=automaticos(juntas,{entra,rescate:false}), con=automaticos(juntas,{entra}), solo=b=>!b.texto.includes(' ')
+      assert.equal(con.map(b=>b.texto).join(' '),dichas.map(p=>p.palabra).join(' '))
+      assert.deepEqual(con.flatMap(b=>b.enfasis.map(({inicio,fin})=>[inicio,fin])),dichas.map(p=>[p.inicio,p.fin]))
+      // Sin ninguna palabra suelta, todo queda como estaba.
+      if (!sin.some(solo)) assert.deepEqual(con,sin)
+      for (const [i,b] of con.entries()) {
+        // Lo que no viene de un rescate sigue en un renglón.
+        if (!solo(b) && !entra(b.texto)) {
+          assert.ok(entra(b.texto,2) && b.texto.split(' ').length<=4,b.texto)
+          assert.ok(sin.some(s=>solo(s) && s.inicio>=b.inicio && s.fin<=b.fin),b.texto)
+        }
+        if (!solo(b)) continue
+        for (const [x,y] of [[con[i-1],b],[b,con[i+1]]]) if (x && y && y.inicio-x.fin<19200) {
+          const junto=x.texto+' '+y.texto
+          assert.ok(junto.split(' ').length>4 || !entra(junto,2),junto)
+        }
+      }
+    }),{numRuns:2000,seed:7})
 })

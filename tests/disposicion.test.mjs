@@ -8,10 +8,12 @@ import { mkdtempSync,rmSync,writeFileSync } from 'node:fs'
 import { setPriority,tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { chequear } from '../src/index.mjs'
+import { errorTexto } from '../src/errores.mjs'
 import { MODULOS } from '../src/modulos.mjs'
 import { proceso } from '../src/proceso.mjs'
-import { tinta } from '../src/rotulos.mjs'
+import { medidor, tinta } from '../src/rotulos.mjs'
 import { recursos } from '../src/texto.mjs'
+import { automaticos } from '../src/subtitulos.mjs'
 import { FORMATOS } from '../src/formatos.mjs'
 import { FPS } from '../src/reloj.mjs'
 import { EN_PRUEBA } from './comun.mjs'
@@ -41,7 +43,7 @@ function decir(frase) {
     return p
   })
 }
-async function revisar(escenas,{formato='vertical',fps=30,idioma='es',estilo,total=0}={}) {
+async function revisar(escenas,{formato='vertical',fps=30,idioma='es',estilo,total=0,zona=ZONAS[formato],modulos=MODULOS}={}) {
   const palabras={}, avisos=[]
   const lista=escenas.map(({frase,tomas=frase ? [frase] : [],...e},i)=>{
     const voz=tomas.map((frase,k)=>{ const toma='t'+i+(k ? '-'+k : ''); palabras[toma]=decir(frase); return {toma,frase} })
@@ -49,11 +51,11 @@ async function revisar(escenas,{formato='vertical',fps=30,idioma='es',estilo,tot
       parametros:{...(e.parametros?.clip || e.anim==='tarjeta' ? {} : {imagen:'foto'}),...e.parametros}}
   })
   const [linea]=await chequear({version:1,fps,idioma,total,...(estilo && {estilo}),
-    salidas:[{id:formato,formato,zonas:[{nombre:'z',...ZONAS[formato]}]}],escenas:lista},
-  {palabras,imagenes,clips,alAvisar:a=>{ avisos.push(a) }})
+    salidas:[{id:formato,formato,zonas:[{nombre:'z',...zona}]}],escenas:lista},
+  {palabras,imagenes,clips,modulos,alAvisar:a=>{ avisos.push(a) }})
   const rec=recursos(linea.fuente)
   // Con el mismo recorrido que el motor: sin la región, que solo mueve al bloque.
-  const textos=linea.escenas.map(e=>MODULOS[e.anim].componer[formato]({escena:e,parametros:e.parametros,fps,linea},linea.zona,rec))
+  const textos=linea.escenas.map(e=>modulos[e.anim].componer[formato]({escena:e,parametros:e.parametros,fps,linea},linea.zona,rec))
   return {linea,avisos:avisos.filter(a=>a.codigo!=='VERSION_NO_PROBADA'),rec,textos,
     caja:(t,i=0)=>t.rect??tinta(t,linea.escenas[i],rec)}
 }
@@ -206,7 +208,7 @@ test('un lugar fuera de la zona falla con el rango, y el rango es justo',async()
 })
 
 const COLGADAS=/(?:^|\s)(?:y|o|que|de|del|a|al|en|con|por|para|sin|el|la|los|las|un|una|su|se|no|and|or|that|the|an|of|to|in|on|at|by|for|with|as|its)$/i
-test('ningún grupo termina en una palabra que cuelga, y todos entran en un renglón sin achicarse',async()=>{
+test('ningún grupo termina en una palabra que cuelga ni se achica, y solo ocupa dos renglones para no dejar una palabra sola',async()=>{
   for (const [idioma,frase] of [
     ['es','Esta nave voló ahí dentro y no se derritió con el calor de la corona del Sol porque lleva un escudo de carbono'],
     ['es','Los otorrinolaringólogos internacionales investigan las particularidades del oído de los murciélagos extraordinarios'],
@@ -217,9 +219,66 @@ test('ningún grupo termina en una palabra que cuelga, y todos entran en un reng
     assert.equal(grupos.join(' '),frase)
     // Con palabras que no entran junto a su artículo, no hay otra.
     if (!mas.subtitulos && !/otorr|uncharac/.test(frase)) assert.deepEqual(grupos.filter(g=>COLGADAS.test(g)),[])
-    for (const t of r.textos[0].filter(t=>t.id.startsWith('subtitulo-') && t.renglones[0].texto.includes(' ')))
-      assert.deepEqual([t.size,t.renglones.length],[88,1],t.renglones[0].texto)
+    const entra=medidor(r.linea,r.linea.zona,r.rec)
+    const lista=r.textos[0].filter(t=>t.id.startsWith('subtitulo-')).map(t=>({t,texto:t.renglones.map(r=>r.texto).join(' ')}))
+    assert.deepEqual(lista.map(({texto})=>texto),grupos)
+    // Los grupos sin rescate y en qué palabra termina cada uno.
+    const sin=automaticos(decir(frase).map(p=>[p]),{entra:(texto,n=1)=>entra(texto,n),rescate:false}).map(b=>b.texto.split(' ').length)
+    const finales=sin.map((_,k)=>sin.slice(0,k+1).reduce((a,b)=>a+b))
+    let dichas=0
+    for (const [i,{t,texto}] of lista.entries()) {
+      const partes=texto.split(' '), desde=dichas
+      dichas+=partes.length
+      // Los grupos sin rescate que este une.
+      const unidos=sin.filter((_,k)=>finales[k]>desde && finales[k]<=dichas)
+      if (partes.length===1) {
+        // Sola queda únicamente la que no entra con ninguna vecina. Con la cantidad escrita no hay rescate.
+        if (!mas.subtitulos) for (const junto of [i && grupos[i-1]+' '+texto,grupos[i+1] && texto+' '+grupos[i+1]].filter(Boolean))
+          assert.ok(junto.split(' ').length>4 || !entra(junto,2),junto)
+        continue
+      }
+      assert.equal(t.size,88,texto)
+      // Dos renglones, solo si une con su vecina una palabra que sin rescate quedaba sola.
+      const rescate=!mas.subtitulos && !entra(texto,1) && unidos.length>1 && unidos.filter(n=>n>1).length<2
+      assert.equal(t.renglones.length,rescate ? 2 : 1,texto)
+    }
   }
+})
+
+// Las palabras que quedaron solas y podían ir con una vecina en dos renglones.
+function evitables(r,i=0) {
+  const grupos=subtitulos(r,i), entra=medidor(r.linea,r.linea.zona,r.rec)
+  return grupos.filter((g,k)=>!g.includes(' ') && [k && grupos[k-1]+' '+g,k<grupos.length-1 && g+' '+grupos[k+1]]
+    .some(junto=>junto && junto.split(' ').length<=4 && entra(junto,2)))
+}
+const LARGA='Entró atravesando la atmósfera transparente'
+for (const [choque,escena,libre,opciones] of [
+  ['el crédito',{parametros:{fuente:'Foto: archivo'}},{},{estilo:{tamano:'grande',lugar:77},zona:{arriba:120,derecha:120,abajo:300,izquierda:120}}],
+  ['el sello',{veredicto:{valor:'CIERTO',en:0.6}},{},{estilo:{tamano:'grande'},total:1,zona:{arriba:500,derecha:180,abajo:1000,izquierda:60}}],
+  ['la zona protegida',{parametros:{imagen:'alta',modo:'llena',proteger:{x:0.4,y:0.48,ancho:0.2,alto:0.1}}},
+    {parametros:{imagen:'alta'}},{estilo:{tamano:'grande'},zona:{arriba:120,derecha:120,abajo:300,izquierda:120}}]
+]) test('si el segundo renglón choca con '+choque+', vuelve la palabra suelta y el guion pasa',async()=>{
+  const con=await revisar([{frase:LARGA,...escena}],opciones)
+  assert.ok(evitables(con).length,subtitulos(con).join('|'))
+  assert.ok(con.textos[0].filter(t=>t.id.startsWith('subtitulo-')).every(t=>t.renglones.length===1))
+  // Sin el obstáculo, la misma frase no deja ninguna sola.
+  const sin=await revisar([{frase:LARGA,...libre}],{...opciones,total:0})
+  assert.deepEqual(evitables(sin),[],subtitulos(sin).join('|'))
+})
+
+test('un choque solo quita los rescates de su escena, y los avisos salen una vez',async()=>{
+  // Un módulo que rechaza en la segunda escena cualquier subtítulo de dos renglones.
+  const {tarjeta}=MODULOS, doble=t=>t.id.startsWith('subtitulo-') && t.renglones.length>1
+  const escenas=['a','b'].map(texto=>({frase:LARGA,anim:'tarjeta',parametros:{texto,rotulo:'x'}}))
+  const con=ajuste=>revisar(escenas,{estilo:{tamano:'grande'},modulos:{...MODULOS,tarjeta:{...tarjeta,ajuste,
+    guiar:o=>({...tarjeta.guiar?.(o),avisos:[['CUENTA_SIN_LUGAR',{}]]})}}})
+  const r=await con((l,e,textos)=>e.id==='e1' && textos.some(doble) ?
+    errorTexto(l,e,textos.find(doble).id,e.inicio,'TEXTO_SOBRE_BORDE',{imagen:'foto'}).errores : [])
+  assert.deepEqual(evitables(r,0),[])
+  assert.ok(evitables(r,1).length)
+  assert.deepEqual(r.avisos.map(a=>a.codigo),['CUENTA_SIN_LUGAR','CUENTA_SIN_LUGAR'])
+  // Si falla también sin rescates, el error sale igual.
+  await assert.rejects(con((l,e,textos)=>errorTexto(l,e,textos[0].id,e.inicio,'TEXTO_SOBRE_BORDE',{imagen:'foto'}).errores),{codigo:'TEXTO_SOBRE_BORDE'})
 })
 
 const dato=(frase,parametros,opciones)=>revisar([{frase,anim:'dato',parametros:{etiqueta:'Escudo',valor:930,sufijo:' °C',...parametros}}],opciones)
