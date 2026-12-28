@@ -7,12 +7,14 @@
 A script that passed with 0.2.0 can now be rejected:
 
 - `DECIMALES_DE_MAS`: the `valor` of a `dato` is a number with more than 3 decimal places and no `decimales`. Round `valor`, or set `decimales` from 0 to 3.
+- `TEXTO_DESBORDA`: a number now shows its decimals, so a `valor` such as 12.345 without `decimales` and with a long `sufijo` may no longer fit. With `"decimales": 0` it looks as before.
 - `CLIP_CORTO`: a shot needs one frame more than its clip has. Before, the last frame was held without asking. The error gives the time where the shot ends, so it says how much is missing. Set `"final": "congelar"`, start the shot earlier with `inicio`, make it shorter or lower `velocidad`.
-- `TEXTO_SOBRE_BORDE`: a text sits across the edge of an image or clip that is lower than the frame, or less than 30 px from that edge. Use `"modo": "llena"`, crop with `recorte` so the picture is taller, or move the text with `lugar` or `estilo.lugar`.
-- `SOLAPE`: with a picture lower than the frame and captions moved up with `estilo.lugar`, the captions and the title or number may no longer both fit. Change `estilo.lugar` or shorten the text.
-- `BLOQUE_NO_ENTRA`: with unequal side margins, text is now centered on the frame and has less width, so a long title that fit before may not fit. Shorten it or make the side margins more even.
+- `TEXTO_SOBRE_BORDE`: a text sits across the edge of an image or clip that is lower than the frame, or less than 30 px from that edge. Things to try: crop with `recorte` so the picture is taller, use `"modo": "llena"`, or move the text with `lugar` or `estilo.lugar`.
+- `SOLAPE`: with a picture lower than the frame and captions moved up with `estilo.lugar`, the captions and the title or number may no longer both fit. Change `estilo.lugar`, shorten the text or use `"modo": "llena"`.
+- `BLOQUE_NO_ENTRA` or `TEXTO_DESBORDA`: with unequal side margins, text is now centered on the frame and has less width, so a long title, the `opciones` of `cierre` or a caption with a very long word that fit before may not fit. Shorten it or make the side margins more even.
+- `REGION_TAPADA`: with unequal side margins, text centered on the frame can now cover the `proteger` region. Move or shorten the text, use a smaller region or use another image.
 - `TEXTO_DESBORDA` or `BLOQUE_NO_ENTRA`: there is more room between the texts of one block, so a `tarjeta` with a label or a `dato` with a detail that only just fitted may be refused. Shorten the text or give the safe area more height.
-- `CORTES_DUDOSOS`: in one recording of the whole script, numbers and units now count as they are read when the engine looks for the cuts, so a recording with numbers may be cut in other places or rejected. Check the captions, or record one file per take.
+- `RITMOS_DISTINTOS` or `CORTES_DUDOSOS`: in one recording of the whole script, numbers and units now count as they are read when the engine looks for the cuts, so a recording with numbers may be rejected. Some recordings that failed before now pass. Record one file per take.
 
 ### Changes
 
