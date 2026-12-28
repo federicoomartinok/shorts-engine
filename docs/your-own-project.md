@@ -7,7 +7,7 @@ You need [Node.js](https://nodejs.org) 22+ and [FFmpeg with libx264](install-and
 Install the package first. In your own folder, run:
 
 ```sh
-npm install https://github.com/federicoomartinok/shorts-engine/releases/download/v0.2.0/shorts-engine-0.2.0.tgz
+npm install https://github.com/federicoomartinok/shorts-engine/releases/download/v0.3.0/shorts-engine-0.3.0.tgz
 ```
 
 That installs the `shorts-engine` command.
