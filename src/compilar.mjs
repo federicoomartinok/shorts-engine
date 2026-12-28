@@ -119,8 +119,29 @@ function resolver(en, lista, muestras, limite, id, campo='veredicto.en') {
 
 export const VERSION=JSON.parse(readFileSync(new URL('../package.json',import.meta.url))).version
 
-export async function compilar({escenas,total,fps,idioma,estilo,audio,palabras,salidas,huella,fuente,imagenes,musica,clips},
-  {salida=salidas[0],marcas=[],modulos=MODULOS,signal,alAvisar}={}) {
+// Un subtítulo de dos renglones, el que rescata una palabra suelta, ocupa más y puede
+// chocar con otro texto o con la imagen. Entonces esa escena vuelve a la palabra suelta. Si
+// el error no nombra una escena con rescate, vuelven todas: un guion que pasa sin
+// rescates nunca se rechaza por ellos, y el error que se ve es el de siempre.
+export async function compilar(datos,opciones={}) {
+  const sinRescate = new Set()
+  for (;;) {
+    const rescatadas = new Set()
+    let armada
+    try { armada = await armar(datos,opciones,sinRescate,rescatadas) }
+    catch(e) {
+      if (!rescatadas.size || opciones.signal?.aborted) throw e
+      const suyas = (e.errores??[]).map(d=>d.escena).filter(id=>rescatadas.has(id))
+      for (const id of suyas.length ? suyas : rescatadas) sinRescate.add(id)
+      continue
+    }
+    for (const a of armada.avisos) await opciones.alAvisar?.(a)
+    return armada.linea
+  }
+}
+
+async function armar({escenas,total,fps,idioma,estilo,audio,palabras,salidas,huella,fuente,imagenes,musica,clips},
+  {salida=salidas[0],marcas=[],modulos=MODULOS,signal},sinRescate,rescatadas) {
   const zona = zonaSegura(salida)
   const paso = porCuadro(fps), cuadro = muestra=>Math.round(muestra/paso)
   const duraciones = largos(escenas,palabras,paso)
@@ -195,7 +216,8 @@ export async function compilar({escenas,total,fps,idioma,estilo,audio,palabras,s
     // Sin quien los dibuje no hay subtítulos automáticos; la voz queda igual.
     const bloques = !modulo.dibujaCapas ? [] :
       escena.subtitulos ? bloquear(escena,sueltos.flat(),errores,avisos,{resaltar:estilo?.resaltar,calladas:todas.filter((_,i)=>fuera.has(i)),entra}) :
-      sueltos.flatMap(dichas=>automaticos(agrupar(dichas,instante),{resaltar:estilo?.resaltar,entra}))
+      sueltos.flatMap(dichas=>automaticos(agrupar(dichas,instante),{resaltar:estilo?.resaltar,entra,
+        rescate:!sinRescate.has(id),alRescatar:()=>rescatadas.add(id)}))
     // Los tiempos escritos a mano en bloques se respetan.
     const mostrados = escritos ? bloques : sostener(bloques,limite)
       .map(b=>({...b,visible:Math.min(b.visible,...cortes.filter(c=>c>=b.fin))}))
@@ -240,6 +262,5 @@ export async function compilar({escenas,total,fps,idioma,estilo,audio,palabras,s
   // La composición se deduce de la línea: no se guarda con ella ni cambia su huella.
   Object.defineProperty(linea,'composicion',{value:describir(linea,modulos,recursos(fuente),disposiciones,fondos,
     avisos.map(a=>({codigo:a.codigo,escena:deEscena.get(a),mensaje:a.mensaje,ingles:a.ingles})))})
-  for(const a of avisos) await alAvisar?.(a)
-  return linea
+  return {linea,avisos}
 }
