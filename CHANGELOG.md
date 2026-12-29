@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### Breaking changes
+
+A script that passed with 0.3.0 can now be rejected:
+
+- `REGION_TAPADA`: a title, or the question of `cierre`, with `destacado` that used to come out small is now larger and takes more height, so it can reach the `proteger` region of an image. Move or shorten the title, use a smaller region or use another image.
+
 ### Changes
 
 - Checking a script with clips is much faster: each clip is read once per pass instead of being opened again for almost every frame looked at, and clips are inspected up to four at a time. What is checked, and the error reported, are the same.
