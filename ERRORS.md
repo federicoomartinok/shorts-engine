@@ -105,7 +105,7 @@ The code ending in SOBRE_BORDE is about an image or clip that is lower than the 
 
 `BLOQUE_LEJOS_DE_LA_VOZ`, `CANDADO_RECUPERADO`, `INDICADOR_ILEGIBLE`, `CORRIDA_AUSENTE`, `LIMPIEZA_FALLIDA`, `ORDEN_SIN_VERIFICAR`
 
-The last one means the order of the frames could not be fully checked in part of a scene with movement. Either the image changes too little there, or it repeats or changes in a way that could hide a freeze or a delay, even if it changes a lot. A render gives one warning per output, with the total seconds, the scenes and the first parts; the report lists every part. Watch those parts before publishing. With real video clips this is expected in most scenes: the check covers only part of a clip.
+The last one means the order of the frames could not be fully checked in part of a scene with movement. Either the image changes too little there, or it repeats or changes in a way that could hide a freeze or a delay, even if it changes a lot. Parts where the image limits (`IMAGEN_DETALLE`) would reject the wrong frame anyway are not counted. A render gives one warning per output, with the total seconds, the scenes and the first parts; the report lists every part. Watch those parts before publishing. With real video clips this is expected in most scenes: the check covers only part of a clip.
 
 ## Cancellation and unexpected failures
 

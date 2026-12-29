@@ -208,14 +208,19 @@ export function comparar(referencia,cuadros,columnas=240,fps=30,escenas=[]) {
       throw error('IMAGEN_ORDEN',{cuadro:f,fps,corridos:Math.abs(corridos)},
         'QA IMAGEN cuadro '+f+' está corrido unos '+Math.abs(corridos)+' cuadros')
     }
-    if(!cerca[-1] && !cerca[1]) return sumar(cuenta.ciegos,{})
     const {escapan:n,mas}=prometer(escena,cerca,pares,propia)
-    if(n>2) sumar(cuenta.dudosos,{escapan:n,mas})
+    // Sin nada con qué ordenar es ciego, salvo que el detalle ya rechace todo corrimiento
+    // de más de dos cuadros. Si ninguno de los de la escena se rechaza, no hay nada probado.
+    if(!cerca[-1] && !cerca[1] && (n>2 || n===Math.max(f-escena.inicio,escena.fin-1-f))) sumar(cuenta.ciegos,{})
+    else if(n>2) sumar(cuenta.dudosos,{escapan:n,mas})
     else cuenta.escapan=Math.max(cuenta.escapan,n)
   }
   // Cuántos cuadros tarde o adelantada puede ir la imagen acá sin que se note. Se
   // prueba con las referencias: si en lugar de este cuadro se viera otro, a k cuadros,
-  // ¿se rechazaría? Nunca menos que lo medido, porque la compresión hace medir de menos.
+  // ¿se rechazaría? El orden nunca promete menos que lo medido, porque la compresión hace
+  // medir de menos. Pero cada cuadro pasa antes por el detalle: si las dos referencias
+  // difieren en más del doble de la tolerancia, una imagen dentro de la tolerancia de la
+  // otra está fuera de la de este, y se rechaza igual.
   function prometer(escena,cerca,pares,propia) {
     let n=0,mas=false
     // El par más lejano casi siempre decide solo.
@@ -224,11 +229,15 @@ export function comparar(referencia,cuadros,columnas=240,fps=30,escenas=[]) {
       const medidos=[cerca[sentido],ambos(cerca[-sentido]) ? cerca[-sentido] : undefined].filter(Boolean)
       const piso=Math.min(hay,...medidos.map(d=>d>CERCA ? escapan : d>=JUSTO ? 3 : Math.floor(limite(d,fps)/10)))
       let k=Math.min(hay,lejos)
-      const pasa=k=>!juzgar(orden,buffer.get(f+sentido*k))
+      const pasa=k=>{
+        const otra=buffer.get(f+sentido*k)
+        // Lo que cambia DISTINTO o menos no se cuenta, como en lo quieto.
+        return (k<=piso || !juzgar(orden,otra) && (k===lejos || distancia(propia,otra).peor>DISTINTO)) &&
+          diferencias(propia,otra,columnas).every((v,c)=>v<=2*TOLERANCIA[c])
+      }
       // Si pasa el más lejano que se guarda, la falla puede seguir más allá.
       if(k===lejos && pasa(k)) mas=true
-      // Lo que cambia DISTINTO o menos no se cuenta, como en lo quieto.
-      else while(k>piso && !(pasa(k) && distancia(propia,buffer.get(f+sentido*k)).peor>DISTINTO)) k--
+      else while(k>0 && !pasa(k)) k--
       n=Math.max(n,k)
     }
     return {escapan:n,mas}

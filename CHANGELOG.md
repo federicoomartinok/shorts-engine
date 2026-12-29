@@ -5,6 +5,7 @@
 ### Changes
 
 - A title with `destacado` no longer comes out tiny. The highlighted words get lines of their own only while the letters are at least 0.8 of the size the title would have without that; otherwise the title wraps as usual and those words keep their colour. Some highlighted titles now look bigger and wrap differently than before.
+- `ORDEN_SIN_VERIFICAR` no longer counts the parts where a frame in the wrong place would be rejected anyway by the image limits (`IMAGEN_DETALLE`), so the warning and `orden` in the render report list fewer seconds. What is rejected does not change.
 
 ## 0.3.0 - 2026-12-27
 
