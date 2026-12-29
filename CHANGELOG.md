@@ -2,8 +2,15 @@
 
 ## Unreleased
 
+### Breaking changes
+
+A script that passed with 0.3.0 can now be rejected:
+
+- `REGION_TAPADA`: a title, or the question of `cierre`, with `destacado` that used to come out small is now larger and takes more height, so it can reach the `proteger` region of an image. Move or shorten the title, use a smaller region or use another image.
+
 ### Changes
 
+- Checking a script with clips is much faster: each clip is read once per pass instead of being opened again for almost every frame looked at, and clips are inspected up to four at a time. What is checked is the same, and with several texts failing the error reported is the same; if reading a clip also fails, that error may be reported first.
 - A title with `destacado` no longer comes out tiny. The highlighted words get lines of their own only while the letters are at least 0.8 of the size the title would have without that; otherwise the title wraps as usual and those words keep their colour. Some highlighted titles now look bigger and wrap differently than before.
 - `ORDEN_SIN_VERIFICAR` no longer counts the parts where the image limits (`IMAGEN_DETALLE`) would reject anyway any frame of the scene shown three or more frames from its place, up to 30 frames away (24 at 24 fps, 25 at 25), so the warning and `orden` in the render report list fewer seconds. What is rejected does not change.
 
