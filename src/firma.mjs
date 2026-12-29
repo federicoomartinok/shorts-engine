@@ -208,30 +208,49 @@ export function comparar(referencia,cuadros,columnas=240,fps=30,escenas=[]) {
       throw error('IMAGEN_ORDEN',{cuadro:f,fps,corridos:Math.abs(corridos)},
         'QA IMAGEN cuadro '+f+' está corrido unos '+Math.abs(corridos)+' cuadros')
     }
-    if(!cerca[-1] && !cerca[1]) return sumar(cuenta.ciegos,{})
     const {escapan:n,mas}=prometer(escena,cerca,pares,propia)
-    if(n>2) sumar(cuenta.dudosos,{escapan:n,mas})
+    // Sin nada con qué ordenar es ciego, salvo que el detalle ya rechace todo corrimiento
+    // de más de dos cuadros. Si ninguno de los de la escena se rechaza, no hay nada probado.
+    if(!cerca[-1] && !cerca[1] && (n>2 || n===Math.max(f-escena.inicio,escena.fin-1-f))) sumar(cuenta.ciegos,{})
+    else if(n>2) sumar(cuenta.dudosos,{escapan:n,mas})
     else cuenta.escapan=Math.max(cuenta.escapan,n)
   }
   // Cuántos cuadros tarde o adelantada puede ir la imagen acá sin que se note. Se
   // prueba con las referencias: si en lugar de este cuadro se viera otro, a k cuadros,
-  // ¿se rechazaría? Nunca menos que lo medido, porque la compresión hace medir de menos.
+  // ¿se rechazaría? El orden nunca promete menos que lo medido, porque la compresión hace
+  // medir de menos.
   function prometer(escena,cerca,pares,propia) {
-    let n=0,mas=false
     // El par más lejano casi siempre decide solo.
     const orden=pares.toSorted((a,b)=>b.d-a.d)
-    for(const [sentido,hay] of [[-1,f-escena.inicio],[1,escena.fin-1-f]]) {
+    const lados=[[-1,f-escena.inicio],[1,escena.fin-1-f]].map(([sentido,hay])=>{
       const medidos=[cerca[sentido],ambos(cerca[-sentido]) ? cerca[-sentido] : undefined].filter(Boolean)
-      const piso=Math.min(hay,...medidos.map(d=>d>CERCA ? escapan : d>=JUSTO ? 3 : Math.floor(limite(d,fps)/10)))
-      let k=Math.min(hay,lejos)
-      const pasa=k=>!juzgar(orden,buffer.get(f+sentido*k))
-      // Si pasa el más lejano que se guarda, la falla puede seguir más allá.
-      if(k===lejos && pasa(k)) mas=true
-      // Lo que cambia DISTINTO o menos no se cuenta, como en lo quieto.
-      else while(k>piso && !(pasa(k) && distancia(propia,buffer.get(f+sentido*k)).peor>DISTINTO)) k--
-      n=Math.max(n,k)
+      return {sentido,hay,piso:Math.min(hay,...medidos.map(d=>d>CERCA ? escapan : d>=JUSTO ? 3 : Math.floor(limite(d,fps)/10)))}
+    })
+    // La falla más larga que el orden no ve y que cuenta.
+    function buscar(cuenta) {
+      let n=0,mas=false
+      for(const {sentido,hay,piso} of lados) {
+        const pasa=k=>{
+          const otra=buffer.get(f+sentido*k)
+          return (k<=piso || !juzgar(orden,otra)) && cuenta(otra,k===lejos || k<=piso)
+        }
+        let k=Math.min(hay,lejos)
+        // Si pasa el más lejano que se guarda, la falla puede seguir más allá.
+        if(k===lejos && pasa(k)) mas=true
+        else while(k>0 && !pasa(k)) k--
+        n=Math.max(n,k)
+      }
+      return {escapan:n,mas}
     }
-    return {escapan:n,mas}
+    // Lo que cambia DISTINTO o menos no se cuenta, como en lo quieto.
+    const solo=buscar((otra,siempre)=>siempre || distancia(propia,otra).peor>DISTINTO)
+    if(solo.escapan<=2 && (cerca[-1] || cerca[1])) return solo
+    // Donde el orden no alcanza queda el detalle, por el que cada cuadro pasa antes: si las
+    // dos referencias difieren en más del doble de la tolerancia, una imagen dentro de la
+    // tolerancia de la otra está fuera de la de este, y se rechaza. Lo que no rechaza
+    // cuenta también si solo cambia el color, que el orden no mira.
+    return buscar((otra,siempre)=>(siempre || propia.some((v,i)=>Math.abs(v-otra[i])>DISTINTO)) &&
+      diferencias(propia,otra,columnas).every((v,c)=>v<=2*TOLERANCIA[c]))
   }
   const segundos=t=>({...t,desde:t.inicio/fps,hasta:t.fin/fps,...(t.escapan && {segundos:t.escapan/fps})})
   function sumar(tramos,{escapan,mas}) {
