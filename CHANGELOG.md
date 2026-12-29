@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Changes
+
+- Checking a script with clips is much faster: each clip is read once per pass instead of being opened again for almost every frame looked at, and clips are inspected up to four at a time. What is checked, and the error reported, are the same.
+
 ## 0.3.0 - 2026-12-27
 
 ### Breaking changes

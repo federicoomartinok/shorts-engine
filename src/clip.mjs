@@ -91,19 +91,40 @@ async function leer({ruta,codigo,archivos:nombres},config) {
   return ficha
 }
 
+// How many clips are probed at once.
+const PROBES_AT_ONCE=4
+// Runs run over the list in order, at most n at once. After a failure nothing else starts;
+// it waits for what is running and throws the failure that comes first in the list, the one
+// that would come out going one at a time.
+async function atMost(n,list,run) {
+  const results=[], failures=[]
+  let next=0
+  await Promise.all(Array.from({length:Math.min(n,list.length)},async()=>{
+    while (!failures.length && next<list.length) {
+      const i=next++
+      try { results[i]=await run(list[i]) }
+      catch(e) { failures[i]=e }
+    }
+  }))
+  const [failure]=Object.values(failures)
+  if (failure) throw failure
+  return results
+}
+
 // Los clips que nombran los fondos del guion, una vez cada uno.
 export async function cargarClips(datos,modulos=MODULOS,rutas={},dir,config={}) {
-  const usados=new Map(), errores=[]
-  let encontrar
-  for (const {id,anim,parametros} of datos.escenas) {
+  const asked=datos.escenas.flatMap(({id,anim,parametros})=>{
     const nombres=new Set(datos.salidas.flatMap(s=>
       (modulos[anim].fondo?.(parametros,s.formato)??[]).map(p=>p.clip).filter(c=>c!==undefined)))
-    for (const clip of nombres) {
-      encontrar??=dir ? buscar(dir) : nombre=>({ruta:Object.hasOwn(rutas,nombre)?rutas[nombre]:undefined})
-      if (!usados.has(clip)) usados.set(clip,await leer(encontrar(clip),config))
-      const {codigo,...detalle}=usados.get(clip)
-      if (codigo) errores.push(diagnostico(codigo,{escena:id,clip,...detalle}))
-    }
+    return [...nombres].map(clip=>({id,clip}))
+  })
+  const names=[...new Set(asked.map(p=>p.clip))]
+  const encontrar=names.length && (dir ? buscar(dir) : nombre=>({ruta:Object.hasOwn(rutas,nombre)?rutas[nombre]:undefined}))
+  const found=await atMost(PROBES_AT_ONCE,names,clip=>leer(encontrar(clip),config))
+  const usados=new Map(names.map((clip,i)=>[clip,found[i]])), errores=[]
+  for (const {id,clip} of asked) {
+    const {codigo,...detalle}=usados.get(clip)
+    if (codigo) errores.push(diagnostico(codigo,{escena:id,clip,...detalle}))
   }
   if (errores.length) throw conjunto(errores)
   if (usados.size) {

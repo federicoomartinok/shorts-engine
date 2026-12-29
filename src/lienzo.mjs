@@ -217,7 +217,8 @@ export function dibujante(l,modulos=MODULOS) {
   // Las dimensiones previas a decode() pueden ignorar la orientación EXIF.
   // Esperar fuera del espía, incluso al volver a muestrear el último cuadro.
   // Con f, además deja listo ese cuadro del fondo: un clip se lee hasta ahí.
-  async function preparar(e,f=e.inicio) {
+  // With onward, a clip is read up to f however far it is: the caller only goes forwards.
+  async function preparar(e,f=e.inicio,onward) {
     if (preparada!==e) {
       await fondo?.cerrar()
       cache={}
@@ -227,7 +228,7 @@ export function dibujante(l,modulos=MODULOS) {
       else imagen=await imagenDe(l,modulo,e)
       preparada=e
     }
-    await fondo?.preparar(f)
+    await fondo?.preparar(f,onward)
   }
   const save = ctx.save.bind(ctx), restore = ctx.restore.bind(ctx)
   ctx.save = ()=>{ profundidad++; save() }

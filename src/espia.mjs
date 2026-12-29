@@ -143,9 +143,13 @@ export async function comprobarVisibles(l,lienzo,disposiciones,signal) {
     }
     // Las cajas de tinta ya se comprobaron disjuntas. Se pueden quitar todas
     // las letras a la vez manteniendo los fondos y las demás capas.
-    for (const [f,grupo] of cuadros) {
-      if (!grupo.length) continue
-      if (l.imagenes || l.clips) await lienzo.preparar(e,f)
+    // Frames are read forwards, so each clip is decoded once. The turn of a frame is its
+    // place in the order above: with several failures, the one with the first turn is reported.
+    const inOrder = [...cuadros].map(([f,grupo],turn)=>({f,grupo,turn})).sort((a,b)=>a.f-b.f)
+    let first
+    for (const {f,grupo,turn} of inOrder) {
+      if (!grupo.length || first?.turn<turn) continue
+      if (l.imagenes || l.clips) await lienzo.preparar(e,f,true)
       lienzo.dibujar(f)
       const lecturas = grupo.map(({t,parte})=>{
         const medida = lectura(mascara,e,t,f,parte)
@@ -154,11 +158,15 @@ export async function comprobarVisibles(l,lienzo,disposiciones,signal) {
       filtrando(()=>false,()=>lienzo.dibujar(f))
       for (const {id,tinta,con,leer} of lecturas) {
         const vista = visibilidad(tinta,con,leer(lienzo.ctx))
-        if (!(vista>=PARTE)) throw errorTexto(l,e,id,f,'TEXTO_NO_SE_VE',{porcentaje:Math.floor(vista*100)})
+        if (!(vista>=PARTE)) {
+          first = {turn,error:errorTexto(l,e,id,f,'TEXTO_NO_SE_VE',{porcentaje:Math.floor(vista*100)})}
+          break
+        }
       }
       // El canvas libera la memoria nativa de getImageData al ceder el turno.
       await new Promise(setImmediate)
       comprobar(signal)
     }
+    if (first) throw first.error
   }
 }

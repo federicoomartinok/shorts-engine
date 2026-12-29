@@ -183,7 +183,7 @@ export function crear(linea,e,planos,franjas) {
   const SALTO=30
 
   let anterior
-  async function preparar(f) {
+  async function preparar(f,onward) {
     const s=en(f)
     // Un solo FFmpeg abierto por escena: al cambiar de plano se cierra el del anterior.
     if (anterior!==s) await anterior?.lector?.cerrar()
@@ -196,7 +196,7 @@ export function crear(linea,e,planos,franjas) {
     const k=f-s.p.desde, llena=s.p.modo==='llena'
     s.sitio??=entero(s.lugar,{ancho:w,alto:h},llena)
     if (s.listo===k) return
-    if (!s.lector || s.lector.cerrado || k<s.leidos || k-s.leidos>SALTO) {
+    if (!s.lector || s.lector.cerrado || k<s.leidos || (!onward && k-s.leidos>SALTO)) {
       await s.lector?.cerrar()
       const {velocidad=1,inicio=0}=s.p, {sitio}=s
       s.lector=abrir(s.fuente,{inicio,salto:k,velocidad,fps:linea.fps,
