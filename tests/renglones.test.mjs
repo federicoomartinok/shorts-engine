@@ -103,3 +103,24 @@ test('si no hay con quién juntarla, la palabra corta queda sola y el título pa
     catch(e) { assert.ok(n>4,e.message); assert.deepEqual(lista,['YA','M'.repeat(n-1)]); break }
   }
 })
+
+test('lo destacado va en renglones propios solo si la letra no queda mucho más chica',async()=>{
+  const cielo='Why does the sky turn red at sunset?', faro='The old lighthouse still guides small boats home'
+  for (const [formato,anim,contenido,destacado,propios] of [
+    ['vertical','imagen',cielo,'red',false],
+    ['vertical','imagen',cielo,'red at sunset?',true],
+    ['vertical','cierre',cielo,'red',false],
+    ['horizontal','imagen',faro+' before every winter storm arrives','home',false],
+    ['horizontal','tarjeta',faro,'lighthouse',false],
+    ['horizontal','tarjeta',cielo,'red',true]]) {
+    const liso=await titulo(formato,anim,contenido), con=await titulo(formato,anim,contenido,destacado)
+    const donde=[formato,anim,destacado,con.size,'contra',liso.size,...con.lista].join(' / ')
+    assert.equal(con.resaltado,destacado.toUpperCase(),donde)
+    assert.ok(con.size>=0.8*liso.size,donde)
+    if (propios) {
+      // Más chica que sin destacar, pero no tanto: lo destacado empieza y termina renglón.
+      assert.ok(con.size<liso.size,donde)
+      assert.ok(con.lista.includes(destacado.toUpperCase()),donde)
+    } else assert.deepEqual([con.size,con.lista],[liso.size,liso.lista],donde)
+  }
+})

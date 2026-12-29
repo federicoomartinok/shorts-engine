@@ -88,15 +88,17 @@ function letras(linea,e,zona,rec) {
     // De alto, los renglones llevan además el contorno, un acento y un descendente.
     const medir={ancho:w-2*grosor(nominal),alto:alto-2*grosor(nominal)-Math.round(nominal*0.12),
       piso:minimo,maximo,interlineado,partirSiempre}
-    const partido=(destacado && enPartes(contenido,destacado,{...medir,nominal})) ??
-      rec.ajustar(contenido,{...medir,nominal})
-    const {size,renglones,pasos}=juntar ? sinSueltas(contenido,partido,destacado,medir) : partido
+    const acabar=partido=>juntar ? sinSueltas(contenido,partido,destacado,medir) : partido
+    const normal=acabar(rec.ajustar(contenido,{...medir,nominal}))
+    // Lo destacado va en renglones propios solo si la letra no queda mucho más chica.
+    const suelto=destacado && enPartes(contenido,destacado,{...medir,nominal}), aparte=suelto && acabar(suelto)
+    const {size,renglones,pasos}=aparte && aparte.size>=normal.size*JUNTAR ? aparte : normal
     let y=0
     return {id,desde,hasta,size,maximo,familia:rec.familia,color,borde:grosor(size),contorno:colores.contorno,
       destacado:colores.resaltado,...(dy && {dy}),
       renglones:renglones.map((texto,i)=>({texto,x:cx,y:y+=pasos[i-1]??0}))}
   }
-  // La parte destacada va en renglones propios, si entra.
+  // La disposición con la parte destacada en renglones propios, si entra.
   function enPartes(contenido,destacado,{nominal,piso,maximo,interlineado,alto,...medir}) {
     const palabras=contenido.split(/\s+/).filter(Boolean), {desde,hasta}=destacado
     const partes=[palabras.slice(0,desde),palabras.slice(desde,hasta),palabras.slice(hasta)]
