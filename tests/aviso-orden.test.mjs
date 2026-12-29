@@ -72,10 +72,29 @@ test('a doubtful part is verified when the color of those frames is far enough',
   assert.deepEqual(spans(report(frames(ramp(6,7/3),240,luma)).dudosos),[[4,5,3,undefined]])
   const far=report(frames(ramp(6,8/3),240,luma))
   assert.deepEqual([far.verificado,far.dudosos],['todo',[]])
-  // The luma repeats every two frames. At 30 the color differs by 6 levels, and then by 9.
+  // The luma repeats every two frames, so only the color can tell. Up to 7 levels pass:
+  // that is 30 frames or more with a slow change, 26 with a faster one, and 2 with the last.
   const back=Array.from({length:62},(_,f)=>f%2*14)
-  assert.deepEqual(spans(report(frames(ramp(62,.2),240,back)).dudosos),[[0,62,30,true]])
-  assert.deepEqual(report(frames(ramp(62,.3),240,back)).verificado,'todo')
+  const repeat=step=>report(frames(ramp(62,step),240,back))
+  assert.deepEqual(spans(repeat(.2).dudosos),[[0,62,30,true]])
+  const faster=repeat(.3)
+  assert.deepEqual([faster.dudosos.some(t=>t.mas),Math.max(...faster.dudosos.map(t=>t.escapan))],[false,26])
+  assert.deepEqual([repeat(3).verificado,repeat(3).escapan],['todo',2])
+})
+
+test('a freeze that changes only the color keeps its warning',()=>{
+  // The luma jumps once at frame 3. A small patch changes one level of Cb per frame: the
+  // detail limits reject the frame 30 places away, but not the nearer ones.
+  const references=Array.from({length:50},(_,f)=>{
+    const b=Buffer.alloc(TAM,50)
+    if(f>=3) b.fill(90,0,40)
+    for(let y=64;y<68;y++) b.fill(50+f,CELDAS+y*240+64,CELDAS+y*240+68)
+    return b
+  })
+  const frozen=references.map((_,f)=>f>=7 && f<=14 ? references[6] : undefined)
+  assert.ok(judge(references,frozen,240).slice(7,15).every(r=>r==='passes'))
+  const o=report(references,240), at=f=>o.dudosos.find(t=>t.inicio<=f && f<t.fin)
+  for(let f=7;f<=14;f++) assert.ok(at(f)?.escapan>=8,f+' '+JSON.stringify(o))
 })
 
 test('no wrong frame passes beyond what the report says, with errors within the limits',()=>{
