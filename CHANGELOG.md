@@ -6,9 +6,9 @@
 
 A script that passed with 0.3.0 can now be rejected:
 
-- `REGION_TAPADA`: a title, or the question of `cierre`, with `destacado` that used to come out small is now larger and takes more height, so it can reach the `proteger` region of an image or a clip. Move the title with `lugar` or leave `lugar` out, or use a region that the title does not reach.
-- `REGION_FUERA`: with `"modo": "llena"`, the engine places the picture around that larger title, and the `proteger` region can end up outside the safe area, together with `REGION_TAPADA`. Use a smaller region or `"modo": "entera"`.
-- `TEXTO_SOBRE_BORDE`: over an image lower than the frame, that larger title can sit across its edge or too close to it, also without `proteger`. Use `"modo": "llena"` (with `proteger` or `centro`), or crop with `recorte` so the image fills the frame. Without captions, `lugar` `centro` or `abajo` can also work.
+- `REGION_TAPADA`: a title, or the question of `cierre`, with `destacado` that used to come out small is now larger and takes more height, so it can reach the `proteger` region of an image or a clip. Moving the title with `lugar`, leaving `lugar` out or using a region that the title does not reach can work.
+- `REGION_FUERA`: with `"modo": "llena"`, the engine places the picture around that larger title, and the `proteger` region can end up outside the safe area, together with `REGION_TAPADA`. A smaller region or `"modo": "entera"` can work.
+- `TEXTO_SOBRE_BORDE`: over an image lower than the frame, that larger title can sit across its edge or too close to it, also without `proteger`. `"modo": "llena"` (with `proteger` or `centro`) can work, and so can cropping with `recorte` so the image fills the frame; with `proteger`, the region must also stay clear of the title and inside the safe area. Without captions, `lugar` `centro` or `abajo` can work too.
 
 ### Changes
 
@@ -18,7 +18,7 @@ A script that passed with 0.3.0 can now be rejected:
 
 ### Known issues
 
-- In vertical, with captions, a picture lower than the frame and a large title whose `lugar` is written as `arriba`, the picture can end up below the captions, mostly outside the safe area, and `check` does not reject it (seen with a 1920 × 1080 image and three-line titles of 104 and 70 px). Leave out `lugar` so the engine places the title and the picture together. 0.3.0 already does this with a 104 px title without `destacado`; now it can also happen to highlighted titles.
+- In vertical, with captions, a picture lower than the frame and a large title whose `lugar` is written as `arriba`, the picture can end up below the captions, mostly outside the safe area, and `check` does not reject it (seen with a 1920 × 1080 image and three-line titles of 104 and 70 px). Leaving out `lugar`, so the engine places the title and the picture together, avoided it in these cases. 0.3.0 already does this with large titles; now more highlighted titles are large enough for it to happen.
 
 ## 0.3.0 - 2026-12-27
 
