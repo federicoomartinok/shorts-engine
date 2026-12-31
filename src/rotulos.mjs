@@ -396,13 +396,25 @@ export function parte(contenido,trozo) {
   return desde<0 ? undefined : {desde,hasta:desde+busca.length}
 }
 
+// Cuántos renglones puede probar un título sobre una foto, en vertical, cuando en tres
+// queda más chico que los subtítulos. Los prueba el chequeo, de más a menos.
+export const RENGLONES_DE_MAS=[5,4]
+export const bajoSubtitulos=(linea,textos)=>linea.formato==='vertical' &&
+  textos.some(t=>t.id==='titulo' && t.size<Math.round(MEDIDAS.vertical.subtitulo*estiloDe(linea).escala))
+
 // El título grande, en mayúsculas, con una parte destacada si se pide.
 // Va en tres renglones o menos; en más, solo si el módulo lo admite y no hay otra.
-export function titular(m,id,contenido,trozo,{maximo=3,...otros}) {
+export function titular(m,id,contenido,trozo,{maximo=3,renglonesDeMas=3,...otros}) {
   const texto=m.mayusculas(contenido), destacado=parte(contenido,trozo)
-  const armar=maximo=>m.texto(id,texto,{nominal:m.medida.titulo,maximo,interlineado:1,destacado,juntar:true,...otros})
+  const armar=(maximo,cambios)=>m.texto(id,texto,{nominal:m.medida.titulo,maximo,interlineado:1,destacado,juntar:true,...otros,...cambios})
   let t=armar(3)
   if (t.renglones.length>3 && maximo>3) t=armar(maximo)
+  // Con renglones de más: la menor cantidad que da la letra más grande, hasta la del subtítulo.
+  const tope=m.medida.subtitulo
+  for (let n=4;n<=renglonesDeMas && t.size<tope;n++) {
+    const q=armar(n,{nominal:tope})
+    if (q.size>t.size && q.renglones.length<=n) t=q
+  }
   m.entrar([t],t.desde)
   if (!destacado) return t
   return m.resaltar(t,Array.from({length:destacado.hasta-destacado.desde},(_,i)=>
@@ -413,7 +425,7 @@ export function componer(p,zona,rec) {
   const {escena:e,fps,parametros:{titulo,destacado,lugar}}=p
   const m=marco(p,zona,rec), hasta=e.tiempos?.titulo??e.fin
   return m.cerrar(titulo ? [{textos:[titular(m,'titulo',titulo,destacado,
-    {nominal:m.medida.portada,dy:entrada(e,fps,e.inicio),hasta,alto:m.sobra([],{hasta})})]}] : [],lugar)
+    {nominal:m.medida.portada,dy:entrada(e,fps,e.inicio),hasta,alto:m.sobra([],{hasta}),renglonesDeMas:e.renglonesTitulo})]}] : [],lugar)
 }
 
 componer.campos={titulo:'titulo',fuente:'fuente',subtitulos:true}

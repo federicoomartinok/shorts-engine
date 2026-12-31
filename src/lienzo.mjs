@@ -6,7 +6,8 @@ import { espiar, comparar, comprobarVisibles } from './espia.mjs'
 import { MODULOS } from './modulos.mjs'
 import { imagenDe } from './imagenes.mjs'
 import { ajuste as ajusteFondo, crear as crearFondo, tramos } from './fondo.mjs'
-import { revisarBandas } from './banda.mjs'
+import { revisarBandas, ubicarBandas } from './banda.mjs'
+import { RENGLONES_DE_MAS, bajoSubtitulos } from './rotulos.mjs'
 
 // Los planos del fondo de una escena, si el módulo declara alguno, y los lugares
 // libres de texto donde puede ir una región protegida.
@@ -49,22 +50,37 @@ export async function comprobar(l,modulos=MODULOS,signal,originales) {
   const declarados = []
   const errores=[], fondos=[]
   l.escenas.forEach((e,i)=>{
+    let r=revisarEscena(e,i,disposiciones[i])
+    if (!r.errores.length && bajoSubtitulos(l,r.textos)) r=conMasRenglones(e,i,r)
+    disposiciones[i]=r.textos
+    Object.assign(declarados,r.declarados)
+    errores.push(...r.errores)
+    fondos.push(r.franjas)
+  })
+  if (errores.length) throw conjunto(errores)
+  try {
+    await comparar(l,lienzo,declarados)
+    await comprobarVisibles(l,lienzo,disposiciones,signal)
+  } finally { await lienzo.cerrar() }
+  return {disposiciones,fondos}
+
+  // Todo lo que se revisa de la disposición de una escena.
+  function revisarEscena(e,i,textos) {
     const modulo=modulos[e.anim]
     const {campos}=modulo.componer[l.formato]
-    errores.push(...modulo.ajuste?.(l,e,disposiciones[i],rec)??[])
-    const fondo=fondoDe(l,e,modulo,disposiciones[i],rec)
+    const errores=[...modulo.ajuste?.(l,e,textos,rec)??[]], declarados=[]
+    const fondo=fondoDe(l,e,modulo,textos,rec)
     const ordenado=fondo && tramos(fondo.planos,e).ordenados
-    fondos.push(fondo?.franjas)
     if (fondo) errores.push(...ajusteFondo(l,e,fondo.planos,fondo.franjas))
-    if (ordenado) errores.push(...revisarBandas(l,e,fondo,disposiciones[i],rec))
+    if (ordenado) errores.push(...revisarBandas(l,e,fondo,textos,rec))
     try {
-      validar(e,disposiciones[i],declarados)
+      validar(e,textos,declarados)
     } catch(err) {
-      if (err.codigo==='SOLAPE') throw acortar(modulos,campos,err,l,e,disposiciones[i],originales?.[i],rec,validar)
+      if (err.codigo==='SOLAPE') throw acortar(modulos,campos,err,l,e,textos,originales?.[i],rec,validar)
       if (!deAjuste(err)) throw err
       // Solo en caso de error, aislar cada texto para que un bloque demasiado
       // grande no oculte los siguientes con solapes secundarios.
-      for (const t of disposiciones[i]) {
+      for (const t of textos) {
         try { validar(e,[t],undefined,Math.max(e.inicio,t.desde),Math.min(e.fin,t.hasta)) }
         catch(fallo) {
           if (!deAjuste(fallo)) throw fallo
@@ -75,15 +91,41 @@ export async function comprobar(l,modulos=MODULOS,signal,originales) {
         }
       }
     }
-    if (modulo.region) errores.push(...revisarRegion(modulo.region,e,disposiciones[i]))
-    else if (ordenado) errores.push(...revisarRegion(crearFondo(l,e,fondo.planos,fondo.franjas).region,e,disposiciones[i]))
-  })
-  if (errores.length) throw conjunto(errores)
-  try {
-    await comparar(l,lienzo,declarados)
-    await comprobarVisibles(l,lienzo,disposiciones,signal)
-  } finally { await lienzo.cerrar() }
-  return {disposiciones,fondos}
+    if (modulo.region) errores.push(...revisarRegion(modulo.region,e,textos))
+    else if (ordenado) errores.push(...revisarRegion(crearFondo(l,e,fondo.planos,fondo.franjas).region,e,textos))
+    return {textos,errores,declarados,franjas:fondo?.franjas}
+  }
+
+  // La foto y el bloque se vuelven a ubicar: dependen de cuánto ocupa el texto.
+  function reubicar(e) {
+    delete e.bandas
+    delete e.bloque
+    ubicarBandas({...l,escenas:[e]},modulos,rec)
+  }
+  // La escena entera otra vez, desde dónde va cada cosa. Sin resultado si no pasa.
+  function probar(e,i) {
+    reubicar(e)
+    try {
+      const r=revisarEscena(e,i,espiar(ajeno,()=>disponer(l,e,rec,modulos)))
+      if (!r.errores.length) return r
+    } catch(err) {
+      if (err.codigo!=='SOLAPE' && !deAjuste(err)) throw err
+    }
+  }
+
+  // Más renglones solo para una escena que ya pasa en tres, y solo si sigue pasando: así
+  // ningún guion deja de armarse, ni se acepta uno que antes no.
+  function conMasRenglones(e,i,actual) {
+    const letra=r=>r.textos.find(t=>t.id==='titulo').size
+    for (const n of RENGLONES_DE_MAS) {
+      e.renglonesTitulo=n
+      const r=probar(e,i)
+      if (r && letra(r)>letra(actual)) return r
+    }
+    delete e.renglonesTitulo
+    reubicar(e)
+    return actual
+  }
 
   // La región que el módulo protege, cuadro por cuadro: entera en la zona segura
   // y sin textos ni placas encima. Cada problema sale una vez, en su primer cuadro.

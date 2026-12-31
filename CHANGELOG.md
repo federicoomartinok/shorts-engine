@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- In vertical, a title over an image or a clip that would come out smaller than the captions now takes up to five lines, at most at caption size, so it can look larger and taller and a low picture can sit elsewhere. Where more lines would fail the check (for example next to a `proteger` region), it keeps fewer, down to the three of before. Nothing that passed is rejected and nothing rejected is now accepted. Horizontal is unchanged: there a title only goes under caption size past about 100 characters.
+
 ## 0.4.0 - 2026-12-29
 
 ### Breaking changes
