@@ -260,3 +260,12 @@ test('a step that sticks out only at full size, never at the size drawn, keeps i
   assert.ok(r.x+rec.medir(r.texto,step.size).actualBoundingBoxRight+step.borde>l.zona.x1)
   assert.equal(r.x,alignedX(l,step,last))
 })
+
+test('a step that would move far makes the letters of the whole count smaller instead',async()=>{
+  const l=await counted('horizontal',24,1111111111), steps=numeros(textos(l)), last=steps.at(-1)
+  const still=numeros(textos(await counted('horizontal',24,1111111111,{contar:false})))[0]
+  const moves=steps.map(t=>t.renglones[0].x-alignedX(l,t,last))
+  assert.ok(moves.every((d,i)=>Math.abs(d-(moves[i-1]??0))<=0.02*last.size),moves.join(' '))
+  assert.ok(steps.every(s=>s.size===last.size) && last.size<still.size,last.size+' '+still.size)
+  assert.equal(last.renglones[0].x,still.renglones[0].x)
+})

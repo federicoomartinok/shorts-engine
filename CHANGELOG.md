@@ -4,7 +4,7 @@
 
 ### Fixed
 
-- A number that counts up in `dato` is no longer refused with `TEXTO_DESBORDA` when it fits without counting. Some steps of the count reached a few pixels past the safe area: only those steps now move inside, by up to 5 px in vertical and 12 px in horizontal in the cases tried. In some cases the whole number is set at the size it has without counting, about 2 px smaller. Scripts that passed before look the same.
+- A number that counts up in `dato` is no longer refused with `TEXTO_DESBORDA` when it fits without counting. Some steps of the count reached past the safe area. Such a step now moves inside, by at most 2% of the letter size; if that is not enough, the letters of the whole count are smaller. How far and how much smaller depends on the font. Largest move measured: 5 px with the default font, 4 with Arial, 6 with Georgia bold italic and 6 with Impact. Largest reduction measured: 2.8%, 5.9%, 15.6% and 16.9%. Scripts that passed before look the same. A count can still be refused when one of its steps is wider than the safe area at the smallest letter size, which was only seen in Impact with suffixes of 13 characters or more.
 
 ## 0.4.0 - 2026-12-29
 
