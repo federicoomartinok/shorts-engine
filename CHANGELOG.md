@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Changes
+
+- A picture lower than the frame is no longer left under the captions with more than a third of it past the safe area or the credit. Vertical scripts with captions can render differently, `imagen` and `dato` alike, with the captions at any height, not only the default, and with one-line titles too: the picture moves up, and in some of them the title or the number moves with it. In a scene with two shots, the second picture is then placed again and can move too, also down and past that limit, even if it was well placed before. They stay as they were when the picture already started above the bottom of the captions, when a third of it or less was past that limit, without captions and with `proteger`. No horizontal script and no script without a title changed in the comparison made for this fix.
+
 ### Fixed
 
 - A number that counts up in `dato` is no longer refused with `TEXTO_DESBORDA` when it fits without counting. Some steps of the count reached past the safe area. Such a step now moves inside, by at most 2% of the letter size; if that is not enough, the letters of the whole count are smaller. How far and how much smaller depends on the font. Largest move measured: 5 px with the default font, 4 with Arial, 6 with Georgia bold italic and 6 with Impact. Largest reduction measured: 2.8%, 5.9%, 15.6% and 16.9%. Scripts that passed before look the same. A count can still be refused when one of its steps is wider than the safe area at the smallest letter size, which was only seen in Impact with suffixes of 13 characters or more.
