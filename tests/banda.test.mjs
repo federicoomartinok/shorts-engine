@@ -43,6 +43,15 @@ test('sin subtítulos la imagen queda al medio, y sola con ellos va pegada encim
   assert.ok(bien && y!==(1920-1000)/2 && libre(y,1000,BASE.fijos[0]))
 })
 
+test('with a title written at the top, the picture does not drop below the captions: they sit over it',()=>{
+  const titulo={c:250,d:455}, subtitulos={c:1140,d:1221}
+  // Under the captions no text would be on the picture, but it would end past fin.
+  assert.deepEqual(ubicar({...BASE,alto:608,fijos:[titulo],subtitulos}),{y:subtitulos.d+AIRE-608,bien:true})
+  // Captions high in the frame: under them is still inside, so nothing changes.
+  const altos={c:500,d:581}
+  assert.deepEqual(ubicar({...BASE,alto:608,fijos:[{c:250,d:400}],subtitulos:altos}),{y:altos.d+AIRE,bien:true})
+})
+
 test('cuando no hay dónde, lo dice',()=>{
   // Tres cajas quietas y una imagen que siempre cruza alguna: no entra entre dos, no puede
   // tener adentro a una sin cruzar a su vecina, y afuera de todas no hay lugar.
@@ -76,8 +85,8 @@ test('en 5.000 casos al azar, lo que queda bien no deja ningún texto a menos de
 
 const dir=mkdtempSync(join(tmpdir(),'banda-'))
 test.after(()=>rmSync(dir,{recursive:true,force:true}))
-const imagenes={apaisada:join(dir,'apaisada.png'),alta:join(dir,'alta.png')}
-for (const [ruta,w,h] of [[imagenes.apaisada,1920,1080],[imagenes.alta,1080,1920]]) {
+const imagenes={apaisada:join(dir,'apaisada.png'),alta:join(dir,'alta.png'),cuadrada:join(dir,'cuadrada.png')}
+for (const [ruta,w,h] of [[imagenes.apaisada,1920,1080],[imagenes.alta,1080,1920],[imagenes.cuadrada,1200,1200]]) {
   const lienzo=createCanvas(w,h), g=lienzo.getContext('2d')
   g.fillStyle='#777'
   g.fillRect(0,0,w,h)
@@ -141,6 +150,17 @@ test('un texto sobre el borde de la imagen se rechaza; a 30 px pasa y a 29 no',a
     const e=await revisar(escena,{modulos:corrido(falta)}).then(()=>assert.fail('pasó con '+falta),e=>e)
     assert.equal(e.codigo,'TEXTO_SOBRE_BORDE',e.message)
     assert.match(e.ingles,/^Output vertical, Scene e0, Image apaisada, Text ID titulo, Frame 0 .* edge of the picture apaisada/)
+  }
+})
+
+test('a low picture stays inside the safe area with lugar arriba, and in the second shot of a scene',async()=>{
+  const frase='uno dos tres un sol mas', titulo='Three hidden rooms under northern bridge'
+  const casos=[{imagen:'apaisada',titulo,lugar:'arriba'},{imagen:undefined,titulo,planos:[{imagen:'cuadrada'},{imagen:'apaisada'}]}]
+  for (const parametros of casos) {
+    const {linea}=await revisar([{frase,parametros}]), [{textos,imagenes:fotos}]=linea.composicion.escenas
+    const {y,alto}=fotos.at(-1).caja
+    assert.ok(textos.some(t=>t.clase==='subtitulo') && fotos.at(-1).relleno)
+    assert.ok(y+alto<=1920-ZONA.abajo,JSON.stringify(fotos.map(f=>f.caja)))
   }
 })
 

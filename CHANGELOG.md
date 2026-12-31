@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Changes
+
+- A picture lower than the frame is no longer placed below the captions and past the safe area. It happened in vertical with captions and a title of two lines or more: with `lugar` written, or, without it, in a later shot of the same scene. The picture now sits higher and the title or the captions go on top of it, so those scripts render differently; other scripts render as before.
+
 ## 0.4.0 - 2026-12-29
 
 ### Breaking changes
