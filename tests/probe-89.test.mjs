@@ -65,104 +65,91 @@ const part=(own,other,seen,min)=>{
   for(let i=0;i<CELDAS;i++) { const d=other[i]-own[i]; if(Math.abs(d)>min){a+=(seen[i]-own[i])*d;b+=d*d;n++} }
   return [n,b?a/b:0]
 }
-// The images with the most faint cells per clear cell, ranked from the references alone.
-const CASES={
- "horizontal/60": [
-  "a50-f1-g20-b0-z1.37",
-  "a50-f1-g20-b0-z1",
-  "a30-f1-g20-b40-z1.37",
-  "a50-f0.85-g0-b40-z1.37",
-  "a50-f1-g20-b40-z1.37",
-  "a50-f1-g20-b40-z1",
-  "a30-f1-g20-b40-z1",
-  "a50-f0.85-g0-b40-z1"
- ],
- "vertical/60": [
-  "a30-f1-g20-b40-z1.37",
-  "a50-f0.85-g0-b40-z1.37",
-  "a15-f0.85-g0-b40-z1.37",
-  "a30-f0.62-g8-b40-z1.37",
-  "a30-f1-g20-b40-z1",
-  "a4-f0.62-g8-b40-z1.37",
-  "a50-f0.62-g8-b40-z1.37",
-  "a15-f1-g20-b40-z1"
- ],
- "horizontal/30": [
-  "a30-f0.85-g0-b0-z1.37",
-  "a30-f0.85-g0-b0-z1",
-  "a15-f1-g20-b0-z1.37",
-  "a50-f0.62-g8-b0-z1",
-  "a15-f0.85-g0-b0-z1",
-  "a15-f0.85-g0-b0-z1.37",
-  "a50-f0.62-g8-b0-z1.37",
-  "a8-f1-g20-b0-z1"
- ],
- "vertical/30": [
-  "a15-f1-g20-b0-z1.37",
-  "a15-f1-g20-b0-z1",
-  "a50-f0.62-g8-b0-z1",
-  "a15-f0.85-g0-b0-z1",
-  "a15-f0.85-g0-b0-z1.37",
-  "a50-f0.62-g8-b0-z1.37",
-  "a8-f1-g20-b0-z1",
-  "a8-f1-g20-b0-z1.37"
- ]
+// Leaves: many small high contrast shapes over a softer texture, drawn at full size.
+function leaves(w,h,{amp,fine,n,tone,small,edge,seed}) {
+  const c=paint(w,h,{amp,fine,grain:0,bars:0,seed}), x=c.getContext('2d'), r=rng(seed)
+  const dot=(px,py,v,a,b)=>{ x.fillStyle='rgb('+[v,v,v]+')'; x.beginPath(); x.ellipse(px,py,a,b,r()*3,0,7); x.fill() }
+  for(let i=0;i<n;i++) dot(r()*w,r()*h,120+(r()*2-1)*tone|0,small+r()*small*2,small/2+r()*small)
+  // Hard shapes in the corners, where the zoom moves the most.
+  for(let i=0;i<edge;i++) { const u=r()*.12,v=r()*.12; dot((r()<.5?u:1-u)*w,(r()<.5?v:1-v)*h,r()<.5?0:255,6+r()*14,6+r()*14) }
+  return c
 }
+// Ranked from the references alone: the last step of the zoom changes a few cells by four
+// levels and thousands by one.
+const CASES=[
+ "L10-t80-s3-e60-z1.37/horizontal/30",
+ "L10-t120-s3-e60-z1/horizontal/30",
+ "L10-t120-s3-e60-z1/vertical/30",
+ "L40-t40-s3-e60-z1.37/vertical/30",
+ "L40-t80-s3-e60-z1/horizontal/30",
+ "L10-t80-s8-e60-z1/vertical/30",
+ "L10-t40-s8-e60-z1/vertical/30",
+ "L40-t40-s3-e60-z1.37/horizontal/30",
+ "L10-t80-s3-e60-z1/horizontal/30",
+ "L10-t80-s8-e60-z1/horizontal/30",
+ "L40-t80-s8-e60-z1/horizontal/30",
+ "L10-t40-s3-e60-z1/horizontal/30",
+ "L40-t40-s3-e60-z1/vertical/30",
+ "L10-t120-s8-e60-z1/vertical/30"
+]
 const BUDGET=260000
 
-async function measure(t,dir,name,key) {
-  const [,amp,fine,grain,bars,size]=name.match(/a(.+)-f(.+)-g(.+)-b(.+)-z(.+)/).map(Number)
-  const [format,fps]=[key.split('/')[0],+key.split('/')[1]], {ancho:w,alto:h}=FORMATOS[format]
-  writeFileSync(dir+'/p.png',png(paint(Math.round(w*size),Math.round(h*size),{amp,fine,grain,bars,seed:amp+bars+grain})))
-  const N=Math.round(fps*.8), end=Math.round(.3*fps), keep=end+1, near=vecinos(fps)
+async function measure(t,dir,id) {
+  const [name,format,rate]=id.split('/'), fps=+rate, {ancho:w,alto:h}=FORMATOS[format]
+  const [amp,tone,small,edge,size]=name.match(/L(.+)-t(.+)-s(.+)-e(.+)-z(.+)/).slice(1).map(Number)
+  writeFileSync(dir+'/p.png',png(leaves(Math.round(w*size),Math.round(h*size),
+    {amp,fine:.62,n:small===3 ? 20000 : 5000,tone,small,edge,seed:amp+tone+small+edge})))
+  const end=Math.round(.3*fps), keep=end+1, near=vecinos(fps), own=Math.round(fps*.8)
   const [l]=await chequear({version:1,fps,total:0,salidas:[{id:'s',formato:format,zonas:[{nombre:'z',arriba:0,derecha:0,abajo:0,izquierda:0}]}],
-    escenas:[{id:'e',anim:'imagen',voz:[],ventana:N*48000/fps,parametros:{imagen:'p',modo:'llena',centro:{x:.5,y:.5},transicion:'golpe'}}]},
+    escenas:[{id:'e',anim:'imagen',voz:[],ventana:own*48000/fps,parametros:{imagen:'p',modo:'llena',centro:{x:.5,y:.5},transicion:'golpe'}}]},
   {imagenes:{p:dir+'/p.png'},palabras:{}})
-  const d=dibujante(l), refs=[], raw=[]
-  for(let f=0;f<N;f++) {
-    if(f>keep) { refs[f]=refs[keep]; continue }
+  const d=dibujante(l), raw=[]
+  for(let f=0;f<=keep;f++) {
     await d.preparar(l.escenas[0],f)
     raw[f]=Buffer.from(d.dibujar(f).data())
-    refs[f]=firmar(raw[f],w)
     await new Promise(setImmediate)
   }
   await d.cerrar()
-  const pairs=[]
-  for(let f=0;f<N;f++) for(let j=Math.max(0,f-near);j<=Math.min(N-1,f+near);j++) {
-    let worst=0
-    for(let i=0;i<CELDAS;i++) worst=Math.max(worst,Math.abs(refs[f][i]-refs[j][i]))
-    if(worst>DISTINTO) pairs.push({f,j,worst})
-  }
-  const last=Math.max(...pairs.filter(p=>p.f===p.j+1).map(p=>p.f))
-  const good=Array.from({length:N},(_,f)=>f)
-  const orders={good,repeat:good.with(last,last-1),delay:good.map(f=>f>=last ? f-1 : f),swap:good.with(last,last-1).with(last-1,last)}
-  for(const [fault,order] of Object.entries(orders)) {
-    const mp4=dir+'/v.mp4', seen=[]
-    await proceso('CODIFICADOR',['-hide_banner','-y','-f','rawvideo','-pix_fmt','rgba','-s',w+'x'+h,'-r',''+fps,'-i','pipe:0',
-      '-vf','scale=out_color_matrix=bt709:out_range=tv,format=yuv420p','-colorspace','bt709','-color_primaries','bt709',
-      '-color_trc','bt709','-color_range','tv','-c:v','libx264','-preset','veryfast','-threads:v','4','-crf','16',
-      '-x264-params','colorprim=bt709:transfer=bt709:colormatrix=bt709:no-deblock=1',mp4],
-    {cuadros:{total:N,dibujar:f=>raw[Math.min(order[f],keep)]}})
-    await vistas(mp4,format,b=>seen.push(Buffer.from(b)))
-    let i=0, result='accepted'
-    const control=comparar({siguiente:()=>refs[i++]},N,w/8,fps,[])
-    try { seen.forEach(control.recibir); control.terminar() } catch(e) { result='rejected '+e.codigo+' '+(e.message.match(/cuadro.*/)?.[0] ?? '') }
-    t.diagnostic(['#',name,key,fault,result].join(' | '))
-    const value=(p,min)=>part(refs[p.f],refs[p.j],seen[p.f],min)
-    const rows=pairs.map(p=>({...p,all:value(p,0),clear:value(p,2)})).filter(p=>fault==='good' || order[p.f]===p.j)
-    // Frame>neighbor, largest change, cells over two levels / cells that change, value with
-    // all cells, value with the clear ones, and the RMS between the two references in luma.
-    for(const p of rows.sort((a,b)=>b.all[1]-a.all[1]).filter((p,n)=>!n || fault!=='good' || p.all[1]>=.4).slice(0,6)) t.diagnostic(['=',p.f+'>'+p.j,p.worst,p.clear[0]+'/'+p.all[0],
-      'all '+p.all[1].toFixed(3),'clear '+p.clear[1].toFixed(3),'rms '+diferencias(refs[p.f],refs[p.j],w/8)[0].toFixed(2)].join(' | '))
+  const FLAT=raw.push(Buffer.alloc(w*h*4,90))-1, signs=raw.map(b=>firmar(b,w))
+  // What comes before the shot changes how the encoder spends its bits on it.
+  for(const [lead,shown] of [[0,keep],[12,FLAT],[12,keep],[13,keep]]) {
+    const N=lead+own, frames=Array.from({length:N},(_,f)=>f<lead ? shown : Math.min(f-lead,keep)), refs=frames.map(n=>signs[n])
+    const pairs=[], last=lead+end
+    for(let f=lead;f<N;f++) for(let j=Math.max(lead,f-near);j<=Math.min(N-1,f+near);j++) {
+      let worst=0
+      for(let i=0;i<CELDAS;i++) worst=Math.max(worst,Math.abs(refs[f][i]-refs[j][i]))
+      if(worst>DISTINTO) pairs.push({f,j,worst})
+    }
+    const good=frames.map((_,f)=>f)
+    const orders={good,repeat:good.with(last,last-1),delay:good.map(f=>f>=last ? f-1 : f),swap:good.with(last,last-1).with(last-1,last)}
+    for(const [fault,order] of Object.entries(orders)) {
+      const mp4=dir+'/v.mp4', seen=[]
+      await proceso('CODIFICADOR',['-hide_banner','-y','-f','rawvideo','-pix_fmt','rgba','-s',w+'x'+h,'-r',''+fps,'-i','pipe:0',
+        '-vf','scale=out_color_matrix=bt709:out_range=tv,format=yuv420p','-colorspace','bt709','-color_primaries','bt709',
+        '-color_trc','bt709','-color_range','tv','-c:v','libx264','-preset','veryfast','-threads:v','4','-crf','16',
+        '-x264-params','colorprim=bt709:transfer=bt709:colormatrix=bt709:no-deblock=1',mp4],
+      {cuadros:{total:N,dibujar:f=>raw[frames[order[f]]]}})
+      await vistas(mp4,format,b=>seen.push(Buffer.from(b)))
+      let i=0, result='accepted'
+      const control=comparar({siguiente:()=>refs[i++]},N,w/8,fps,[])
+      try { seen.forEach(control.recibir); control.terminar() } catch(e) { result='rejected '+e.codigo+' '+(e.message.match(/cuadro.*/)?.[0] ?? '') }
+      t.diagnostic(['#',id,'lead '+lead+(shown===FLAT ? ' flat' : ''),fault,result].join(' | '))
+      const value=(p,min)=>part(refs[p.f],refs[p.j],seen[p.f],min)
+      const list=pairs.map(p=>({...p,all:value(p,0),clear:value(p,2)})).filter(p=>fault==='good' || order[p.f]===p.j)
+      // Frame>neighbor in the shot, largest change, cells over two levels / cells that change,
+      // value with all cells, value with the clear ones, and the luma RMS between references.
+      for(const p of list.sort((a,b)=>b.all[1]-a.all[1]).filter((p,n)=>n<2 || fault!=='good' || p.all[1]>=.4).slice(0,5))
+        t.diagnostic(['=',(p.f-lead)+'>'+(p.j-lead),p.worst,p.clear[0]+'/'+p.all[0],'all '+p.all[1].toFixed(3),
+          'clear '+p.clear[1].toFixed(3),'rms '+diferencias(refs[p.f],refs[p.j],w/8)[0].toFixed(2)].join(' | '))
+    }
   }
 }
 
 test('probe for issue 89',async t=>{
   const start=Date.now(), dir=carpeta(t,'probe-89'), half=process.platform==='win32' ? 1 : 0
-  for(let rank=half;rank<8;rank+=2) for(const [key,names] of Object.entries(CASES)) {
-    if(!names[rank]) continue
-    if(Date.now()-start>BUDGET) { t.diagnostic('no time for '+names[rank]+' '+key); continue }
-    try { await measure(t,dir,names[rank],key) } catch(e) { t.diagnostic('! '+names[rank]+' '+key+' '+e.message) }
+  for(const id of CASES.filter((_,n)=>n%2===half)) {
+    if(Date.now()-start>BUDGET) { t.diagnostic('no time for '+id); continue }
+    try { await measure(t,dir,id) } catch(e) { t.diagnostic('! '+id+' '+e.message) }
   }
   t.diagnostic('seconds '+Math.round((Date.now()-start)/1000))
 })
