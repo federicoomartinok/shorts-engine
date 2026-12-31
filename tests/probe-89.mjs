@@ -6,10 +6,12 @@ import { crc32,deflateSync } from 'node:zlib'
 import { createCanvas,ImageData } from '@napi-rs/canvas'
 import { chequear } from '../src/index.mjs'
 import { dibujante } from '../src/lienzo.mjs'
-import { comparar,diferencias,firmar,vecinos,CELDAS,DISTINTO } from '../src/firma.mjs'
+import { comparar,diferencias,firmar,lector,vecinos,CELDAS,DISTINTO } from '../src/firma.mjs'
+import { componer } from '../src/componer.mjs'
 import { FORMATOS } from '../src/formatos.mjs'
-import { proceso } from '../src/proceso.mjs'
-import { vistas } from '../src/verificar.mjs'
+import { modoAAC,proceso } from '../src/proceso.mjs'
+import { verificar,vistas } from '../src/verificar.mjs'
+import { hash } from '../scripts/reglas.mjs'
 import { carpeta } from './carpetas.mjs'
 
 setPriority(10)
@@ -112,21 +114,48 @@ export const SOFT=[["a50-f1-g20-b0-z1.37","horizontal/60"],["a50-f1-g20-b0-z1","
   ["a50-f0.62-g8-b40-z1.37","vertical/60"],["a15-f0.85-g0-b40-z1.37","vertical/60"],["a15-f1-g20-b0-z1.37","vertical/30"],["a15-f1-g20-b0-z1","vertical/30"]].map(c=>c.join('/'))
 
 const TODAY='no-deblock=1'
-// Against skipped blocks, against small residuals rounded to nothing, without the cheaper
-// B-frames, and simply more bits.
-const SKIP=TODAY+':no-fast-pskip=1:no-dct-decimate=1', DEAD=SKIP+':deadzone-inter=2:deadzone-intra=2'
-export const SETTINGS={today:[TODAY,16],skip:[SKIP,16],dead:[DEAD,16],deadnob:[DEAD+':bframes=0',16],crf12:[TODAY,12]}
-
-async function encode(dir,format,fps,setting,total,draw) {
-  const [params,crf]=SETTINGS[setting], {ancho:w,alto:h}=FORMATOS[format], mp4=dir+'/v.mp4', seen=[]
-  const {log}=await proceso('CODIFICADOR',['-hide_banner','-benchmark','-y','-f','rawvideo','-pix_fmt','rgba','-s',w+'x'+h,'-r',''+fps,'-i','pipe:0',
-    '-vf','scale=out_color_matrix=bt709:out_range=tv,format=yuv420p','-colorspace','bt709','-color_primaries','bt709',
-    '-color_trc','bt709','-color_range','tv','-c:v','libx264','-preset','veryfast','-threads:v','4','-crf',''+crf,
-    '-x264-params','colorprim=bt709:transfer=bt709:colormatrix=bt709:'+params,mp4],{cuadros:{total,dibujar:draw}})
+const SKIP=',no-fast-pskip=1,no-dct-decimate=1'
+// Only some frames change. last is the last step of the zoom that the order rule compares,
+// and end the frame where the zoom is over. In x264, a zone sets the quantizer of P frames
+// and of a key frame that follows another one, not of B frames or of a lone key frame, and it
+// ignores the deadzones.
+const SETTINGS={
+  today:()=>({}),
+  // A key frame on that step, or on the last three frames of the zoom.
+  key1:({last})=>({keys:[last]}),
+  key3:({end})=>({keys:[end-2,end-1,end]}),
+  // A low quantizer and no skipped blocks around that step.
+  zone:({last})=>({zone:(last-1)+','+(last+3)+',q=10'+SKIP}),
+  // Two key frames in a row, so that the second one takes the quantizer of the zone.
+  both:({last})=>({keys:[last-1,last],zone:(last-1)+','+(last+1)+',q=12'+SKIP}),
+  // Whole video without B frames, only as a reference.
+  nob:()=>({params:':bframes=0'}),
+  // To see which options of a zone do something.
+  zoneq:({last})=>({zone:(last-1)+','+(last+3)+',q=10'}),
+  zonedead:({last})=>({zone:(last-1)+','+(last+3)+',q=10'+SKIP+',deadzone-inter=0,deadzone-intra=0'})
+}
+const video=(o)=>['-vf','scale=out_color_matrix=bt709:out_range=tv,format=yuv420p','-colorspace','bt709','-color_primaries','bt709',
+  '-color_trc','bt709','-color_range','tv','-c:v','libx264','-preset','veryfast','-threads:v','4','-crf','16',
+  '-x264-params','colorprim=bt709:transfer=bt709:colormatrix=bt709:'+TODAY+(o.params ?? '')+(o.zone ? ':zones='+o.zone : ''),
+  ...(o.keys ? ['-force_key_frames','expr:'+o.keys.map(n=>'eq(n,'+n+')').join('+')] : [])]
+const input=(format,fps)=>['-hide_banner','-benchmark','-y','-f','rawvideo','-pix_fmt','rgba',
+  '-s',FORMATOS[format].ancho+'x'+FORMATOS[format].alto,'-r',''+fps,'-i','pipe:0']
+async function see(mp4,format) {
+  const seen=[]
   await vistas(mp4,format,b=>seen.push(Buffer.from(b)))
+  return seen
+}
+async function encode(dir,format,fps,setting,total,draw,at) {
+  const mp4=dir+'/v.mp4'
+  const {log}=await proceso('CODIFICADOR',[...input(format,fps),...video(SETTINGS[setting](at)),mp4],{cuadros:{total,dibujar:draw}})
   // CPU time, because the machine runs other tests at the same time.
   const cpu=[...log.matchAll(/[us]time=([\d.]+)s/g)].reduce((s,m)=>s+ +m[1],0)
-  return {seen,cpu,kb:Math.round(statSync(mp4).size/1024)}
+  return {mp4,cpu,seen:await see(mp4,format),kb:Math.round(statSync(mp4).size/1024),said:log.split('\n').filter(l=>/zone|error|invalid|unknown/i.test(l))}
+}
+// The type and the bytes of each frame, in the order they are shown.
+async function types(mp4) {
+  const {datos}=await proceso('sondeo',['-v','error','-select_streams','v','-show_entries','frame=pict_type,key_frame,pkt_size','-of','json',mp4],{bin:'ffprobe'})
+  return JSON.parse(datos).frames.map(f=>[f.pict_type+(f.key_frame ? '*' : ''),+f.pkt_size])
 }
 function judge(refs,seen,format,fps,scenes) {
   let i=0
@@ -155,7 +184,8 @@ function measures(own,other,seen,f,j,min) {
   return [cells,...[all,move,after,power].map(x=>r3(x/size))]
 }
 
-export async function still(t,dir,id,plan) {
+// The drawn frames of a still image from the start of the zoom to the frame after it.
+async function draw(dir,id) {
   const [name,format,rate]=id.split('/'), fps=+rate, {ancho:w,alto:h}=FORMATOS[format], leafy=name.startsWith('L')
   const o=(leafy ? name.match(/L(.+)-t(.+)-s(.+)-e(.+)-z(.+)/) : name.match(/a(.+)-f(.+)-g(.+)-b(.+)-z(.+)/)).slice(1).map(Number)
   const [amp,second,third,fourth,size]=o, W=Math.round(w*size), H=Math.round(h*size)
@@ -172,6 +202,10 @@ export async function still(t,dir,id,plan) {
     await new Promise(setImmediate)
   }
   await d.cerrar()
+  return {raw,fps,format,w,h,end,keep,near,own}
+}
+export async function still(t,dir,id,plan) {
+  const {raw,fps,format,w,h,end,keep,near,own}=await draw(dir,id)
   const FLAT=raw.push(Buffer.alloc(w*h*4,90))-1, signs=raw.map(b=>firmar(b,w)), columns=w/8
   const far=new Map()
   const worst=(a,b)=>{
@@ -188,7 +222,7 @@ export async function still(t,dir,id,plan) {
       // The same delay, but it starts earlier: at the second frame, or in the slow part.
       early:good.map(f=>f>lead ? f-1 : f),late:good.map(f=>f>=last-3 ? f-1 : f)}
     for(const fault of faults) {
-      const order=orders[fault], {seen,cpu,kb}=await encode(dir,format,fps,setting,N,f=>raw[frames[order[f]]])
+      const order=orders[fault], {seen,cpu,kb,said}=await encode(dir,format,fps,setting,N,f=>raw[frames[order[f]]],{last,end:lead+end})
       const list=[]
       for(const [f,j] of pairs) {
         const all=measures(refs[f],refs[j],seen,f,j,0)
@@ -197,37 +231,89 @@ export async function still(t,dir,id,plan) {
         list.push([f-lead,j-lead,worst(frames[f],frames[j]),order[f]-f,...all,...measures(refs[f],refs[j],seen,f,j,2)])
       }
       const rms=r3(Math.max(...refs.slice(lead).map((r,n)=>diferencias(r,seen[n+lead],columns)[0])))
-      t.diagnostic('@'+JSON.stringify({id,setting,kind,fault,result:judge(refs,seen,format,fps,[]),last:last-lead,rms,cpu:r3(cpu),kb,pairs:list}))
+      t.diagnostic('@'+JSON.stringify({id,setting,kind,fault,result:judge(refs,seen,format,fps,[]),last:last-lead,rms,cpu:r3(cpu),kb,...(said.length && {said}),pairs:list}))
     }
   }
 }
 
-// Ordinary videos, only for the cost of each setting: a slow zoom, a hand-held pan with
-// grain, and a flat drawing that moves.
-export async function ordinary(t,dir,format) {
-  const {ancho:w,alto:h}=FORMATOS[format], N=45, fps=30, c=createCanvas(w,h), x=c.getContext('2d')
-  const W=Math.round(w*1.2), H=Math.round(h*1.2), photo=leaves(W,H,{amp:40,fine:.7,n:3000,tone:90,small:12,edge:0,seed:5})
-  const grain=paint(512,512,{amp:1,fine:.5,grain:60,bars:0,seed:9})
-  const VIDEOS={
-    zoom(f) { const k=1+f*.0007; x.drawImage(photo,(w-W*k)/2,(h-H*k)/2,W*k,H*k) },
-    clip(f) {
-      x.drawImage(photo,-60-f*1.7+6*Math.sin(f*.9),-50+5*Math.sin(f*.7))
-      x.globalAlpha=.12
-      for(let a=-(f*197%512);a<w;a+=512) for(let b=-(f*131%512);b<h;b+=512) x.drawImage(grain,a,b)
-      x.globalAlpha=1
-    },
-    flat(f) {
-      x.fillStyle='#103050'; x.fillRect(0,0,w,h)
-      x.fillStyle='#f0c040'; x.fillRect(w*.1+f*9,h*.3,w*.2,h*.1)
-      x.fillStyle='#e8f0f8'; x.beginPath(); x.arc(w*.6,h*.7-f*6,w*.1,0,7); x.fill()
+const raw=async(mp4,filter,pix)=>(await proceso('look',['-v','error','-i',mp4,'-vf',filter,'-fps_mode','passthrough','-f','rawvideo','-pix_fmt',pix,'-'])).datos
+const LOOK=['today','key1','key3','zone','both']
+// How the picture looks around that step, with a correct video: the error of each frame
+// against its drawing, how much it changes from the frame before, and a crop to look at.
+export async function look(t,dir,id) {
+  const {raw:frames,fps,format,w,h,end,keep}=await draw(dir,id), N=Math.round(fps*.8), signs=frames.map(b=>firmar(b,w))
+  const last=[end,end-1,end-2].find(f=>signs[f].subarray(0,CELDAS).some((v,i)=>Math.abs(v-signs[f-1][i])>DISTINTO))
+  const luma=b=>{ const y=new Uint8Array(w*h); for(let i=0,k=0;i<y.length;i++,k+=4) y[i]=Math.round(16+219*(.2126*b[k]+.7152*b[k+1]+.0722*b[k+2])/255); return y }
+  const from=last-3, count=8, drawn=Array.from({length:count},(_,n)=>luma(frames[Math.min(from+n,keep)]))
+  const cw=300, ch=200, sheet=createCanvas(cw*5,ch*LOOK.length*2), x=sheet.getContext('2d')
+  let first
+  for(const [row,setting] of [...LOOK,'zoneq','zonedead'].entries()) {
+    const {mp4,seen,kb}=await encode(dir,format,fps,setting,N,f=>frames[Math.min(f,keep)],{last,end})
+    const list=await types(mp4), between='select=between(n\\,'+from+'\\,'+(from+count-1)+')'
+    const y=await raw(mp4,between+',extractplanes=y','gray'), error=[], change=[]
+    for(let n=0;n<count;n++) {
+      let e=0,c=0,d=0
+      for(let i=0,o=n*w*h;i<w*h;i++) {
+        e+=(y[o+i]-drawn[n][i])**2
+        if(n) { c+=Math.abs(y[o+i]-y[o+i-w*h]); d+=Math.abs(drawn[n][i]-drawn[n-1][i]) }
+      }
+      error.push(r3(10*Math.log10(255*255/(e/(w*h)))))
+      if(n) change.push([r3(c/(w*h)),r3(d/(w*h))])
+    }
+    t.diagnostic('%'+JSON.stringify({id,setting,last,kb,from,psnr:error,change,types:list.slice(from,from+count),keys:list.flatMap((l,n)=>l[0].includes('*') ? [n] : []),
+      sameAsToday:first ? seen.every((v,n)=>v.equals(first[n])) : undefined,hash:hash(Buffer.concat(seen)).slice(0,12)}))
+    first??=seen
+    if(row>=LOOK.length) continue
+    // Two rows: the picture in a corner, and its change from the frame before, eight times larger.
+    const crop=await raw(mp4,between+',crop='+cw+':'+ch+':0:0','rgba'), size=cw*ch*4
+    for(let n=1;n<=5;n++) {
+      const now=crop.subarray(n*size,(n+1)*size), before=crop.subarray((n-1)*size,n*size)
+      x.putImageData(new ImageData(new Uint8ClampedArray(now),cw,ch),(n-1)*cw,row*2*ch)
+      x.putImageData(new ImageData(Uint8ClampedArray.from(now,(v,i)=>i%4===3 ? 255 : 128+8*(v-before[i])),cw,ch),(n-1)*cw,(row*2+1)*ch)
     }
   }
-  for(const [name,paintFrame] of Object.entries(VIDEOS)) for(const setting of Object.keys(SETTINGS)) {
-    const refs=[]
-    const {seen,cpu,kb}=await encode(dir,format,fps,setting,N,f=>{ paintFrame(f); const b=Buffer.from(c.data()); refs[f]=firmar(b,w); return b })
-    const rms=r3(Math.max(...refs.map((r,n)=>diferencias(r,seen[n],w/8)[0])))
-    t.diagnostic('@'+JSON.stringify({id:name+'/'+format,setting,fault:'ordinary',result:judge(refs,seen,format,fps,[{id:'e',inicio:0,fin:N,movimiento:true}]),rms,cpu:r3(cpu),kb,pairs:[]}))
+  const text=sheet.encodeSync('jpeg',70).toString('base64')
+  for(let i=0;i*6000<text.length;i++) t.diagnostic('&'+id+' '+i+' '+text.slice(i*6000,(i+1)*6000))
+}
+
+// The engine renders two shots with the zoom punch. The same video is encoded again with
+// the frames of each setting and goes through the whole verification of the MP4.
+export async function whole(t,dir,id) {
+  const {format,fps,w,h,end}=await draw(dir,id)
+  const plane=imagen=>({imagen,modo:'llena',centro:{x:.5,y:.5},transicion:'golpe'})
+  const [l]=await chequear({version:1,fps,total:0,salidas:[{id:'s',formato:format,zonas:[{nombre:'z',arriba:0,derecha:0,abajo:0,izquierda:0}]}],
+    escenas:[{id:'e',anim:'imagen',voz:[],ventana:96000,parametros:{planos:[plane('p'),plane('p')]}}]},{imagenes:{p:dir+'/p.png'},palabras:{}})
+  await componer(l,dir,{})
+  const aac=await modoAAC(), engine=dir+'/salida.part.mp4', signs=[], reader=lector(dir+'/firmas.bin')
+  for(let f=0;f<l.cuadros;f++) signs.push(Buffer.from(reader.siguiente()))
+  reader.cerrar()
+  // The second shot starts at half of the scene.
+  const ends=[end,l.cuadros/2+end], lasts=ends.map(e=>[e,e-1,e-2].find(f=>signs[f].subarray(0,CELDAS).some((v,i)=>Math.abs(v-signs[f-1][i])>DISTINTO)))
+  const check=async(name,mp4,keys)=>{
+    let result='approved'
+    try { await verificar(mp4,dir) } catch(e) { result=(e.codigo ?? '')+' '+e.message.slice(0,120) }
+    // Seeking to a forced frame has to show the same picture as playing up to it.
+    const seen=await see(mp4,format), jumps=[]
+    for(const f of keys) {
+      const one=[]
+      await proceso('firmas',['-hide_banner','-ss',''+(f/fps),'-i',mp4,'-an','-frames:v','1','-vf','scale='+w/8+':'+h/8+':flags=area:in_h_chr_pos=128:in_v_chr_pos=128,format=yuv444p',
+        '-f','rawvideo','-'],{bloque:3*CELDAS,recibir:b=>one.push(Buffer.from(b))})
+      jumps.push([f,!!one[0]?.equals(seen[f])])
+    }
+    t.diagnostic('$'+JSON.stringify({id,name,result,kb:Math.round(statSync(mp4).size/1024),lasts,keys:(await types(mp4)).flatMap((x,n)=>x[0].includes('*') ? [n] : []),jumps}))
   }
+  await check('engine',engine,[])
+  const render=dibujante(l)
+  for(const setting of LOOK.slice(1)) {
+    const parts=lasts.map((last,n)=>SETTINGS[setting]({last,end:ends[n]})), keys=parts.flatMap(p=>p.keys ?? [])
+    const o={...(keys.length && {keys}),...(parts[0].zone && {zone:parts.map(p=>p.zone).join('/')})}, mp4=dir+'/w.mp4'
+    const [,,,...rest]=input(format,fps)
+    await proceso('CODIFICADOR',['-hide_banner','-y',...rest,'-i',dir+'/mezcla.wav',...video(o),'-c:a','aac',...aac,'-b:a','192k','-ar','48000',
+      '-metadata','comment='+l.corrida,'-movie_timescale','48000',mp4],
+    {cuadros:{total:l.cuadros,preparar:f=>render.preparar(l.escenas[0],f),dibujar:f=>render.dibujar(f).data()}})
+    await check(setting,mp4,keys)
+  }
+  await render.cerrar()
 }
 
 export async function probe(t,jobs) {
