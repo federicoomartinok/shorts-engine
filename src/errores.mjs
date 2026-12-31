@@ -329,6 +329,24 @@ const parte=id=>PARTES[id]??(id.startsWith('marcador-')?'the score counter':
   id.startsWith('subtitulo-')?'a caption':
   /^numero(-\d+)?$/.test(id)?'the number':id)
 
+// Lo que el chequeo probó contra un título que tapa la región, y pasó.
+function remedios({id,remedios:{lugares,letras,velocidad}}) {
+  const nombre=id==='pregunta' ? 'question' : 'title'
+  const puestos=lugares.filter(Boolean)
+  const lista=[puestos.length && 'set lugar to '+puestos.join(' or '),lugares.includes(null) && 'remove lugar',
+    letras && 'cut the '+nombre+' to its first '+letras+' characters',
+    velocidad && 'use a lower velocidad, such as '+velocidad].filter(Boolean)
+  return 'The text covers the proteger region. '+(lista.length ? 'Tried and passing: '+lista.join('; or ')+'.' :
+    'Move the region off the text or use another image for this format.')
+}
+function probado({id,remedios:{lugares,letras,velocidad}},formato) {
+  const puestos=lugares.filter(Boolean)
+  const lista=[puestos.length && 'poné lugar en '+puestos.join(' o '),lugares.includes(null) && 'sacá lugar',
+    letras && 'dejá '+(id==='pregunta' ? 'la pregunta' : 'el título')+' en sus primeras '+letras+' letras',
+    velocidad && 'usá menos velocidad, como '+velocidad].filter(Boolean)
+  return lista.length ? '. Probado y pasa: '+lista.join('; o ') : '. Corré la región fuera del texto o usá otra imagen para '+formato
+}
+
 function guia(codigo,d) {
   const choque=d.con?'It overlaps '+parte(d.con)+'. ':''
   // Un bloque escrito repite lo que se dice: no se acorta, se parte. Si no se
@@ -338,6 +356,7 @@ function guia(codigo,d) {
     return choque+d.letras+' characters, about '+d.entran+' fit depending on the letters.'+
       (d.larga?' The first word is too long.':'')+
       (bloque?' Split this block into two or more blocks.':d.bajar?' Lower subtitulos.palabras.':' Shorten the text.')
+  if (d.remedios) return remedios(d)
   // Los subtítulos no se corren: el arreglo está en lo demás.
   if (codigo==='REGION_TAPADA' && d.id?.startsWith('subtitulo-'))
     return 'The captions cover the proteger region. They stay at one height in the whole video: change estilo.lugar, use a smaller region or another image for this format.'
@@ -461,7 +480,8 @@ export function errorTexto(l,e,id,f,codigo,d={}) {
     TEXTO_CHICO:' '+d.size+' px, mínimo '+d.minimo,
     BLOQUE_NO_ENTRA:' '+d.lineas+' renglones, máximo '+d.maximo,
     TEXTO_SOBRE_BORDE:' queda sobre el borde de '+d.imagen+', que no cubre el alto. Usá modo llena, recortá la imagen o mové el texto con lugar o estilo.lugar',
-    REGION_TAPADA:' tapa la región de proteger. Mové o acortá el texto, achicá la región'+sinMover(d)+' o usá otra imagen para '+l.formato,
+    REGION_TAPADA:' tapa la región de proteger'+(d.remedios ? probado({id,...d},l.formato) :
+      '. Mové o acortá el texto, achicá la región'+sinMover(d)+' o usá otra imagen para '+l.formato),
     TEXTO_SIN_DECLARAR:' "'+d.texto+'"',
     ESCALA_DESPAREJA:' '+d.sx+' por '+d.sy,
     TEXTO_NO_SE_VE:' cambia el '+d.porcentaje+' % de su tinta'

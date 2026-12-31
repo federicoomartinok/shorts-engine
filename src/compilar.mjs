@@ -247,8 +247,11 @@ async function armar({escenas,total,fps,idioma,estilo,audio,palabras,salidas,hue
     }
     errores.push(...deParametros)
     for (const a of avisos.slice(avisados)) deEscena.set(a,id)
-    linea.escenas.push({...tramo,muestras,id,anim,version:modulo.version,parametros,voz,subtitulos,
-      ...(guia.tiempos && {tiempos:guia.tiempos}),...(modulo.mueve?.(parametros,salida.formato) && {movimiento:true})})
+    const armada={...tramo,muestras,id,anim,version:modulo.version,parametros,voz,subtitulos,
+      ...(guia.tiempos && {tiempos:guia.tiempos}),...(modulo.mueve?.(parametros,salida.formato) && {movimiento:true})}
+    // Para el chequeo, sin guardarlo en la línea: esta escena calla palabras que ya se ven.
+    if (fuera.size) Object.defineProperty(armada,'calla',{value:true})
+    linea.escenas.push(armada)
   })
   const veredictos=linea.eventos.filter(e=>e.valor!=='?').length
   if (veredictos!==total) errores.push(diagnostico('TOTAL_INCORRECTO',{campo:'total',total,veredictos}))

@@ -3,6 +3,7 @@
 ## Unreleased
 
 - In vertical, a title over an image or a clip that would come out smaller than the captions now takes up to five lines, at most at caption size, so it can look larger and taller and a low picture can sit elsewhere. Where more lines would fail the check (for example next to a `proteger` region), it keeps fewer, down to the three of before. Nothing that passed is rejected and nothing rejected is now accepted. Horizontal is unchanged: there a title only goes under caption size past about 100 characters.
+- `REGION_TAPADA` on a title, or on the question of `cierre`, now names only what the engine tried and that passes: a value of `lugar` or removing it, a shorter title with its length, and `velocidad` 1 for a moving region. If none passes it says to move the region off the text or use another image. A shorter title is not tried where the title stands in for captions.
 
 ## 0.4.0 - 2026-12-29
 
