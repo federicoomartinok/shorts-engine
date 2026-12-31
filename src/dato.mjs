@@ -1,12 +1,16 @@
 import { imagen, conFondo } from './imagen.mjs'
 import { marco, entrada, conCredito } from './rotulos.mjs'
 import { guiarNumero } from './guia.mjs'
-import { VISIBLE } from './texto.mjs'
+import { VISIBLE, cajas } from './texto.mjs'
 import { decimalesDe } from './numeros.mjs'
 
 // Lo que dura la cuenta, como mucho. En una escena corta usa la mitad de lo que
 // queda, para que el número también se pueda leer quieto.
 const CUENTA=0.9
+
+// Lo más que se corre un paso para entrar en la zona, como parte del tamaño de la
+// letra: unos 5 px en un número de 250. Más se ve como un salto de costado.
+const CORRIMIENTO=0.02
 
 // Los miles y decimales siguen el idioma del guion.
 export function cifra(n,decimales,idioma='es') {
@@ -50,17 +54,48 @@ function componer(p,zona,rec) {
   // La cuenta son varios textos, uno por vez. Cada fila es una altura del bloque.
   const grande={...comun,nominal:medida.valor,minimo:vertical?72:60,interlineado:1,color:colores.resaltado,
     alto:m.sobra([arriba,...abajo],{antes,desde:en,hasta})}
-  let numeros
+  // Cuánto correr un número para que su tinta quede en la zona, medida como la ve el
+  // chequeo en su último cuadro, que es el de la letra más grande.
+  const corrida=t=>{
+    const f=t.hasta-1, {a,b}=cajas(t,f,e,rec.medir,t.borde)[0], escala=t.golpe?.escalas[f-e.inicio]??1
+    if (b>zona.x1) return Math.floor((zona.x1-b)/escala)
+    return a<zona.x0 ? Math.ceil((zona.x0-a)/escala) : 0
+  }
+  let puestos
   if (typeof valor==='number') {
     const tramos=cuenta(parametros,e,{desde:en,hasta},linea)
     // La letra sale del más ancho y el borde derecho queda donde termina.
     const ancha=tramos.map(t=>t.texto).reduce((a,b)=>rec.anchoDe(b,medida.valor)>rec.anchoDe(a,medida.valor)?b:a)
-    const {size}=m.texto('numero',ancha,{...grande,maximo:1})
-    const final=rec.medir(tramos.at(-1).texto,size).width
-    numeros=tramos.map((t,i)=>m.texto(i===tramos.length-1?'numero':'numero-'+i,t.texto,{...grande,nominal:size,minimo:size,maximo:1,
-      desde:t.desde,hasta:t.hasta,cx:m.x+(final-rec.medir(t.texto,size).width)/2}))
-  } else numeros=[m.texto('valor',valor,grande)]
-  return m.cerrar([arriba,{textos:m.entrar(numeros,en),antes},...abajo],lugar)
+    const armar=(id,texto,nominal,otros)=>m.texto(id,texto,{...grande,nominal,minimo:nominal,maximo:1,...otros})
+    const ultimo=tramos.at(-1), fin=ultimo.texto
+    let {size}=m.texto('numero',ancha,{...grande,maximo:1})
+    // La tinta no crece igual que la letra: la del más ancho puede dejar afuera al
+    // final. Entonces va la que tendría sin contar.
+    if (corrida(m.entrar([armar('numero',fin,size,{desde:ultimo.desde,hasta})],en)[0]))
+      size=Math.min(size,m.texto('numero',fin,{...grande,maximo:1}).size)
+    const cuentaDe=size=>{
+      const final=rec.medir(fin,size).width
+      return m.entrar(tramos.map((t,i)=>armar(i===tramos.length-1?'numero':'numero-'+i,t.texto,size,
+        {desde:t.desde,hasta:t.hasta,cx:m.x+(final-rec.medir(t.texto,size).width)/2})),en)
+    }
+    // Si un paso tiene que correrse mucho, o ni corrido entra, va más chica la letra de
+    // toda la cuenta. En la más chica que se admite, se corre lo que haga falta.
+    const noAlcanza=t=>{
+      const dx=corrida(t)
+      if (!dx || Math.abs(dx)>CORRIMIENTO*size) return !!dx
+      const r=t.renglones[0], x=r.x
+      r.x+=dx
+      const falta=corrida(t)
+      r.x=x
+      return !!falta
+    }
+    puestos=cuentaDe(size)
+    while (size>grande.minimo && puestos.slice(0,-1).some(noAlcanza)) puestos=cuentaDe(--size)
+  } else puestos=m.entrar([m.texto('valor',valor,grande)],en)
+  // La tinta de un paso puede llegar más lejos que la del final y salirse por un lado:
+  // solo ese se corre, lo justo. El final queda donde va sin contar.
+  for (const t of puestos.slice(0,-1)) t.renglones[0].x+=corrida(t)
+  return m.cerrar([arriba,{textos:puestos,antes},...abajo],lugar)
 }
 
 componer.campos={etiqueta:'etiqueta',valor:'valor',detalle:'detalle',fuente:'fuente',subtitulos:true}

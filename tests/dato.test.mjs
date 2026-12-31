@@ -213,3 +213,59 @@ test('dato y cierre llevan planos y clips como imagen, y su en es solo del texto
     await assert.rejects(revisar('vertical',{imagen:undefined,...textos},{anim}),e=>/imagen|clip|planos/.test(e.message))
   }
 })
+
+// A counting number in zones where it fills the width, so a few pixels matter.
+const ZONES={
+  vertical:{nombre:'z',arriba:200,derecha:140,abajo:480,izquierda:80},
+  uneven:{nombre:'z',arriba:250,derecha:180,abajo:440,izquierda:60},
+  horizontal:{nombre:'z',arriba:54,derecha:96,abajo:54,izquierda:96}
+}
+async function counted(zone,fps,valor,{contar=true,frase='It takes six hundred days.'}={}) {
+  const formato=zone==='horizontal'?'horizontal':'vertical'
+  const words=frase.split(' ').map((palabra,i)=>({palabra,inicio:i*24000,fin:i*24000+20000}))
+  const [l]=await chequear({version:1,fps,idioma:'en',total:0,salidas:[{id:formato,formato,zonas:[ZONES[zone]]}],
+    escenas:[{id:'e',anim:'dato',ventana:240000,parametros:{imagen:'foto',modo:'entera',etiqueta:'IT TAKES',valor,contar},
+      voz:[{toma:'a',frase}],subtitulos:{palabras:4}}]},{palabras:{a:words},imagenes})
+  return l
+}
+// How far right of the final number a step sits when both end at the same advance.
+function alignedX(l,step,last) {
+  const rec=recursos(l.fuente), width=t=>rec.medir(t.renglones[0].texto,t.size).width
+  return last.renglones[0].x+(width(last)-width(step))/2
+}
+
+test('a count with a step that reaches past a side is accepted and only that step moves',async()=>{
+  for (const [zone,fps,valor,side] of [['vertical',30,2000,'right'],['vertical',24,20000,'right'],['horizontal',24,1111111111,'left']]) {
+    const l=await counted(zone,fps,valor), steps=numeros(textos(l)), last=steps.at(-1)
+    const still=numeros(textos(await counted(zone,fps,valor,{contar:false})))[0]
+    assert.equal(last.renglones[0].x,still.renglones[0].x)
+    const moved=steps.map(t=>t.renglones[0].x-alignedX(l,t,last)).filter(d=>Math.abs(d)>1e-6)
+    assert.ok(moved.length>0 && moved.length<steps.length/2,valor+' moved '+moved.length)
+    assert.ok(moved.every(d=>side==='right' ? d<0 && d>-8 : d>0 && d<16),valor+' '+moved.join(' '))
+  }
+})
+
+test('a count is not refused for a letter size its final number does not fit',async()=>{
+  const frase='It takes 38368 days in the shade of it.'
+  const last=numeros(textos(await counted('uneven',24,38368,{frase}))).at(-1)
+  const still=numeros(textos(await counted('uneven',24,38368,{frase,contar:false})))[0]
+  assert.deepEqual([last.size,last.renglones[0].x],[still.size,still.renglones[0].x])
+})
+
+// 141,234 is wider than the safe area only at full size, and it is drawn while it grows in.
+test('a step that sticks out only at full size, never at the size drawn, keeps its place',async()=>{
+  const l=await counted('vertical',30,300000), steps=numeros(textos(l)), last=steps.at(-1)
+  const step=steps.find(t=>t.renglones[0].texto==='141,234')
+  const rec=recursos(l.fuente), [r]=step.renglones
+  assert.ok(r.x+rec.medir(r.texto,step.size).actualBoundingBoxRight+step.borde>l.zona.x1)
+  assert.equal(r.x,alignedX(l,step,last))
+})
+
+test('a step that would move far makes the letters of the whole count smaller instead',async()=>{
+  const l=await counted('horizontal',24,1111111111), steps=numeros(textos(l)), last=steps.at(-1)
+  const still=numeros(textos(await counted('horizontal',24,1111111111,{contar:false})))[0]
+  const moves=steps.map(t=>t.renglones[0].x-alignedX(l,t,last))
+  assert.ok(moves.every((d,i)=>Math.abs(d-(moves[i-1]??0))<=0.02*last.size),moves.join(' '))
+  assert.ok(steps.every(s=>s.size===last.size) && last.size<still.size,last.size+' '+still.size)
+  assert.equal(last.renglones[0].x,still.renglones[0].x)
+})
