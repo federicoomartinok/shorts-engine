@@ -5,8 +5,8 @@
 ### Changes
 
 - A picture lower than the frame is no longer left under the captions with more than a third of it past the safe area or the credit. Vertical scripts with captions can render differently, `imagen` and `dato` alike, with the captions at any height, not only the default, and with one-line titles too: the picture moves up, and in some of them the title or the number moves with it. In a scene with two shots, the second picture is then placed again and can move too, also down and past that limit, even if it was well placed before. They stay as they were when the picture already started above the bottom of the captions, when a third of it or less was past that limit, without captions and with `proteger`. No horizontal script and no script without a title changed in the comparison made for this fix.
-- A correct video with a still image and `"transicion": "golpe"` is no longer rejected with `IMAGEN_ORDEN` at the end of the zoom. That frame is now a key frame, which adds a few hundred KB per `golpe` when the image has a lot of fine detail. Videos without `golpe` on a still image do not change.
-- Some repeated frames at the end of that zoom passed at 60 fps and are now rejected. The limits are the same.
+- A correct video with a still image and `"transicion": "golpe"` is no longer rejected with `IMAGEN_ORDEN` because of a step of the zoom that barely changes the picture. One frame of each `golpe` is now a key frame: the later one of the two compared frames that differ the least. It is usually near the end of the zoom in detailed images and can be in the middle in smooth or low-contrast ones. It adds up to a few hundred KB per `golpe` and can change the sharpness at that frame, also in videos that were already approved. Videos without `golpe` on a still image do not change.
+- Some repeated frames near the end of that zoom passed at 60 fps and are now rejected. The limits are the same.
 
 ### Fixed
 

@@ -6,12 +6,15 @@ import { FORMATOS } from './formatos.mjs'
 import { dibujante } from './lienzo.mjs'
 import { MODULOS } from './modulos.mjs'
 
-// Al final de un golpe la imagen quieta se corre una décima de píxel, y x264 deja casi
-// todo el cuadro anterior: un video bueno se parecía más al vecino que al suyo y se
-// rechazaba. Es clave el segundo cuadro del par que menos cambia, y si hay varios
+// En un golpe, cuando la imagen quieta casi no cambia de un cuadro a otro, x264 deja casi
+// todo el anterior: un video bueno se parecía más al vecino que al suyo y se rechazaba.
+// Es clave el segundo cuadro del par que menos cambia en todo el golpe, y si hay varios
 // iguales, del último. Son los mismos pares que compara el control, no solo los seguidos:
-// a veces un cuadro recién se distingue del que está dos atrás. No alcanza con buscar el
-// último par, porque ahí puede cambiar un subtítulo.
+// a veces un cuadro recién se distingue del que está dos atrás. Con mucho detalle suele
+// quedar cerca del final. En una imagen lisa o de poco contraste los últimos pasos no
+// llegan a compararse y puede quedar en el medio: ahí el cuadro clave suma peso y un
+// cambio de nitidez durante el zoom, aunque el video ya se aprobara sin él. No alcanza
+// con buscar el último par, porque ahí puede cambiar un subtítulo.
 // Las escenas con movimiento llevan otro control. Se dibuja antes de codificar porque
 // FFmpeg recibe la lista al arrancar.
 export async function claves(l,{modulos=MODULOS,signal}={}) {
