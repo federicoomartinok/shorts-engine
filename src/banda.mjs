@@ -8,6 +8,10 @@ import { fijos, tinta } from './rotulos.mjs'
 import { errorTexto } from './errores.mjs'
 
 export const AIRE = 60
+// Debajo de los subtítulos, desde qué parte de la imagen más allá de fin se la evita. El
+// tercio es un criterio: hasta 156 px de sobra los cuadros mirados se veían bien, los datos no
+// tienen un corte limpio y el tercio cae en el hueco más ancho (entre 31 % y 39 %).
+const FUERA = 1/3
 
 // Si una franja de alto h puesta en y deja a la caja r entera afuera o entera encima.
 const afuera = (y,h,r,aire)=>y+h<=r.c-aire || y>=r.d+aire
@@ -19,7 +23,8 @@ export const libre = (y,h,r,aire=AIRE)=>afuera(y,h,r,aire) || encima(y,h,r,aire)
 // que no se mueven; inicio y fin, entre dónde van los textos. La imagen sí puede pasar de
 // ahí: no es texto. El grupo se arma contra los subtítulos, de abajo hacia arriba; sin
 // ellos la imagen queda al medio. Con bloque hay tres
-// maneras de armarlo: el bloque encima de la imagen, debajo de ella o sobre ella. Gana la que
+// maneras de armarlo: el bloque encima de la imagen, debajo de ella o sobre ella. Queda última
+// la que manda la imagen debajo de los subtítulos con más de FUERA de ella pasada de fin. De las demás gana la que
 // deja menos texto sobre la imagen; después, en ese orden; después, la más cercana a lo que
 // quería. Devuelve y, dónde empieza el bloque y si quedó bien; sin lugar bueno devuelve el
 // que quería, y lo dice el chequeo.
@@ -29,6 +34,7 @@ export function ubicar({alto,total,inicio,fin,bloque=0,fijos:cajas=[],subtitulos
   const piso=subtitulos ? subtitulos.c-aire : fin
   const bordes=quietas.flatMap(r=>[r.c-aire-h,r.d+aire,r.c-aire,r.d+aire-h])
   const sobre=y=>quietas.filter(r=>encima(y,h,r,aire)).length
+  const caida=y=>subtitulos && y>=subtitulos.d && y+h-fin>h*FUERA ? 1 : 0
   const maneras=b ? [
     {quiere:subtitulos ? piso-h : (inicio+fin+b+aire-h)/2,caja:y=>y-aire-b,vale:y=>y>=inicio+b+aire},
     {quiere:piso-b-aire-h,caja:y=>y+h+aire,vale:y=>y+h+aire>=inicio && y+h+aire+b<=fin},
@@ -38,7 +44,7 @@ export function ubicar({alto,total,inicio,fin,bloque=0,fijos:cajas=[],subtitulos
     [...new Set([quiere,0,total-h,inicio+b+aire,inicio-aire,inicio+b+aire-h,...bordes,...bordes.map(y=>y-b-aire)].map(topar))]
       .filter(y=>vale(y) && quietas.every(r=>libre(y,h,r,aire) && (!caja || afuera(caja(y),b,r,aire))))
       .map(y=>({y,orden,textos:sobre(y)+texto,lejos:Math.abs(y-topar(quiere)),...(caja && {bloque:Math.round(caja(y))})})))
-    .sort((p,q)=>p.textos-q.textos || p.orden-q.orden || p.lejos-q.lejos || p.y-q.y)
+    .sort((p,q)=>caida(p.y)-caida(q.y) || p.textos-q.textos ||p.orden-q.orden || p.lejos-q.lejos || p.y-q.y)
   if (lugares.length) { const [{y,bloque:c}]=lugares; return {y,bien:true,...(c!==undefined && {bloque:c})} }
   return {y:topar(maneras[0].quiere),bien:false,...(b && {bloque:inicio})}
 }
