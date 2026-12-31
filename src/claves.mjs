@@ -1,6 +1,6 @@
 // Los cuadros que se codifican sin partir del anterior (cuadros clave).
 import { comprobar } from './errores.mjs'
-import { comparable,firmar } from './firma.mjs'
+import { comparable,firmar,vecinos } from './firma.mjs'
 import { golpes } from './fondo.mjs'
 import { FORMATOS } from './formatos.mjs'
 import { dibujante } from './lienzo.mjs'
@@ -8,8 +8,10 @@ import { MODULOS } from './modulos.mjs'
 
 // Al final de un golpe la imagen quieta se corre una décima de píxel, y x264 deja casi
 // todo el cuadro anterior: un video bueno se parecía más al vecino que al suyo y se
-// rechazaba. Es el paso que menos cambia de los que el control compara; si hay varios
-// iguales, el último. No alcanza con buscar el último: ahí puede cambiar un subtítulo.
+// rechazaba. Es clave el segundo cuadro del par que menos cambia, y si hay varios
+// iguales, del último. Son los mismos pares que compara el control, no solo los seguidos:
+// a veces un cuadro recién se distingue del que está dos atrás. No alcanza con buscar el
+// último par, porque ahí puede cambiar un subtítulo.
 // Las escenas con movimiento llevan otro control. Se dibuja antes de codificar porque
 // FFmpeg recibe la lista al arrancar.
 export async function claves(l,{modulos=MODULOS,signal}={}) {
@@ -22,14 +24,18 @@ export async function claves(l,{modulos=MODULOS,signal}={}) {
     const d=dibujante(l,modulos)
     try {
       for (const {desde,ultimo} of tramos) {
-        let anterior, menor=Infinity, clave
+        const previas=[]
+        let menor=Infinity, clave
         for (let f=desde;f<=ultimo;f++) {
           comprobar(signal)
           await d.preparar(e,f)
           const firma=firmar(d.dibujar(f).data(),FORMATOS[l.formato].ancho)
-          const cambio=anterior && comparable(anterior,firma)
-          if (cambio && cambio<=menor) [menor,clave]=[cambio,f]
-          anterior=firma
+          for (const previa of previas) {
+            const cambio=comparable(previa,firma)
+            if (cambio && cambio<=menor) [menor,clave]=[cambio,f]
+          }
+          previas.push(firma)
+          if (previas.length>vecinos(l.fps)) previas.shift()
           // La memoria nativa del lienzo se libera recién al ceder el turno.
           await new Promise(setImmediate)
         }

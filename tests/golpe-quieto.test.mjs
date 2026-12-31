@@ -56,6 +56,19 @@ test(format+' at '+fps+' fps: a correct still image is approved, and its faults 
   for(const [name,wrong] of Object.entries(faults(l.cuadros,small))) assert.equal(await result(wrong,keys),'IMAGEN_ORDEN',name)
 })
 
+test('a frame that only differs from the one two before it is the key frame',async t=>{
+  const dir=photo(t,'horizontal',leaves,{amp:10,tone:80,small:8,edge:60})
+  const l=await script(dir+'/p.png','horizontal',60,{parameters:{...STILL,titulo:'Two words'}},{},salidaDe('horizontal').zonas)
+  const raw=await draw(l), signs=raw.map(b=>firmar(b,1920)), keys=await claves(l), order=raw.map((_,f)=>f)
+  assert.deepEqual([[16,17],[17,18],[16,18]].map(([a,b])=>comparable(signs[a],signs[b])>0),[false,false,true])
+  assert.deepEqual(keys,[18])
+  const result=async(...a)=>(await encode(l,raw,dir+'/v.mp4',...a)).code
+  assert.equal(await result(order,keys),undefined)
+  // On the last step between consecutive frames, the key frame makes it worse.
+  assert.equal(await result(order,[16]),'IMAGEN_ORDEN')
+  assert.ok(await result(faults(l.cuadros,18,2).repeat,keys))
+})
+
 for(const [format,options] of [['horizontal',{amp:50,fine:1,grain:20,bars:0,seed:70}],['vertical',{amp:30,fine:1,grain:20,bars:40,seed:90}]])
 test(format+' at 60 fps: a repeated frame that used to pass is rejected',async t=>{
   const dir=photo(t,format,texture,options), l=await script(dir+'/p.png',format,60), raw=await draw(l), keys=await claves(l)

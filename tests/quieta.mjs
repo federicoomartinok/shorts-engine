@@ -86,8 +86,8 @@ export async function encode(l,raw,mp4,order,keys) {
   try { seen.forEach(control.recibir); control.terminar() } catch(e) { code=e.codigo }
   return {code,seen,references}
 }
-// The frame k shown as the one before it, everything after it one frame late, or both swapped.
-export function faults(n,k) {
+// The frame k shown as the one d before it, everything from it d frames late, or both swapped.
+export function faults(n,k,d=1) {
   const good=Array.from({length:n},(_,f)=>f)
-  return {repeat:good.with(k,k-1),delay:good.map(f=>f>=k ? f-1 : f),swap:good.with(k,k-1).with(k-1,k)}
+  return {repeat:good.with(k,k-d),delay:good.map(f=>f>=k ? f-d : f),swap:good.with(k,k-d).with(k-d,k)}
 }
