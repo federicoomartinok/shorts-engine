@@ -4,11 +4,13 @@ import { dibujante } from './lienzo.mjs'
 import { FORMATOS } from './formatos.mjs'
 import { firmar,escritor } from './firma.mjs'
 import { mezclar } from './audio.mjs'
+import { claves } from './claves.mjs'
 import { proceso,modoAAC } from './proceso.mjs'
 
 export async function componer(l,dir,config={},senal) {
   const mezcla=await mezclar(l,dir,config,senal)
   const aac=config.aac??await modoAAC(config)
+  const sueltos=await claves(l,config)
   const d=dibujante(l,config.modulos)
   const {ancho,alto}=FORMATOS[l.formato]
   const ruta=dir+'/firmas.bin'
@@ -27,6 +29,7 @@ export async function componer(l,dir,config={},senal) {
     // entran, y la verificación rechaza esos cuadros. Más suave (deblock -3:-3)
     // pasa, pero a veces cerca del límite.
     '-x264-params','colorprim=bt709:transfer=bt709:colormatrix=bt709:no-deblock=1',
+    ...(sueltos.length ? ['-force_key_frames','expr:'+sueltos.map(f=>'eq(n,'+f+')').join('+')] : []),
     // El AAC de FFmpeg 9.1 falla de dos maneras a 192k en mono. El modo
     // predeterminado puede colgarse al salir del silencio
     // (https://code.ffmpeg.org/FFmpeg/FFmpeg/issues/25580) y -aac_coder fast
