@@ -8,6 +8,10 @@
 - A correct video with a still image and `"transicion": "golpe"` is no longer rejected with `IMAGEN_ORDEN` at the end of the zoom. That frame is now a key frame, which adds a few hundred KB per `golpe` when the image has a lot of fine detail. Videos without `golpe` on a still image do not change.
 - Some repeated frames at the end of that zoom passed at 60 fps and are now rejected. The limits are the same.
 
+### Fixed
+
+- A number that counts up in `dato` is no longer refused with `TEXTO_DESBORDA` when it fits without counting. Some steps of the count reached past the safe area. Such a step now moves inside, by at most 2% of the letter size; if that is not enough, the letters of the whole count are smaller. How far and how much smaller depends on the font. Largest move measured: 5 px with the default font, 4 with Arial, 6 with Georgia bold italic and 6 with Impact. Largest reduction measured: 2.8%, 5.9%, 15.6% and 16.9%. Scripts that passed before look the same. A count can still be refused when one of its steps is wider than the safe area at the smallest letter size, which was only seen in Impact with suffixes of 13 characters or more.
+
 ## 0.4.0 - 2026-12-29
 
 ### Breaking changes
