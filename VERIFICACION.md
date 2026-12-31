@@ -19,7 +19,7 @@ In a still scene, the zoom punch (`golpe`) ends in a step of about a tenth of a 
 | Before | 15 of 100 | 0.635 | 300 of 300 | 0.542 |
 | With the key frame | 100 of 100 | 0.308 | 300 of 300 | 0.703 |
 
-In another set of images, 6 of 8 repeated frames at 60 fps passed without a warning, with values from 0.417 to 0.473. With the key frame all 8 are rejected, from 0.766 up. Other steps that are nearly still, such as a text coming in, were not measured.
+In another set of images, 6 of 8 repeated frames at 60 fps passed without a warning, with values from 0.417 to 0.473. With the key frame all 8 are rejected, from 0.766 up. With a title or captions over two of the images, at 24, 25, 30, 50 and 60 fps, 35 of 76 correct videos were approved before and all 76 with the key frame, with 0.287 as the highest value of any pair compared. Other steps that are nearly still, such as a text coming in after the zoom or a clip with `golpe`, do not get a key frame and were not measured.
 
 Scenes with movement use another order rule, because compression leaves sharp edges up to half a pixel away from their place and a good frame can look like its neighbor. A pair of frames is compared only when some cell differs by more than 13 levels, and only the cells that differ by more than two levels count. These are levels of luma (Y); color does not take part in the order. If no neighbor on one side differs that much, the check goes on to the nearest frame of the scene that does, up to 30 frames and never more than one second away. That keeps at most 61 references in memory, about 6 MB.
 

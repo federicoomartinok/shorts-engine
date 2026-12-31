@@ -7,6 +7,7 @@ import { setPriority } from 'node:os'
 import { claves } from '../src/claves.mjs'
 import { componer } from '../src/componer.mjs'
 import { comparable,firmar } from '../src/firma.mjs'
+import { golpes } from '../src/fondo.mjs'
 import { FORMATOS } from '../src/formatos.mjs'
 import { verificar } from '../src/verificar.mjs'
 import { carpeta } from './carpetas.mjs'
@@ -30,6 +31,9 @@ test('the key frame is the last small step of each zoom punch, and only in still
   const {transicion,...cut}=STILL
   assert.deepEqual(await claves(await make(30,{seconds:2,parameters:{planos:[STILL,cut,STILL]}})),[9,40+9])
   assert.deepEqual(await claves(await make(30,{parameters:cut})),[])
+  // The picture of a clip changes by itself.
+  const shots=[{clip:'c',transicion:'golpe'},{imagen:'p',transicion:'golpe',desde:60}]
+  assert.deepEqual(golpes(shots,{inicio:0,fin:120},30),[{desde:60,ultimo:69}])
   // With movement the scene has another order rule.
   assert.deepEqual(await claves(await make(30,{parameters:{...STILL,movimiento:{tipo:'acercar'}}})),[])
 })
