@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- A number that counts up in `dato` is no longer refused with `TEXTO_DESBORDA` when it fits without counting. Some steps of the count reached a few pixels past the safe area: only those steps now move inside, by up to 5 px in vertical and 12 px in horizontal in the cases tried. In some cases the whole number is set at the size it has without counting, about 2 px smaller. Scripts that passed before look the same.
+
 ## 0.4.0 - 2026-12-29
 
 ### Breaking changes
