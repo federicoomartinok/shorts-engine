@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+### Changes
+
+- A correct video with a still image and `"transicion": "golpe"` is no longer rejected with `IMAGEN_ORDEN` at the end of the zoom. That frame is now a key frame, which adds a few hundred KB per `golpe` when the image has a lot of fine detail. Videos without `golpe` on a still image do not change.
+- Some repeated frames at the end of that zoom passed at 60 fps and are now rejected. The limits are the same.
+
 ## 0.4.0 - 2026-12-29
 
 ### Breaking changes

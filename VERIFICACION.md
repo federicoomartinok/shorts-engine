@@ -12,6 +12,15 @@ In each frame, the R, G and B values of each 8×8 pixel cell are averaged. The e
 
 The root mean square (RMS) of the errors is taken in each region of 16×16 cells (128×128 pixels). The last region is shifted inward to include the bottom or right edge without reducing the evaluated area. A single region of a single channel of one frame above the limit is enough to block. The temporal luma comparison with neighboring frames is also kept when they differ by more than three levels in some cell. Up to three per side are considered at 24, 25 and 30 fps, five at 50 fps and six at 60 fps. A still frame repeated in place of an identical one cannot be told apart by content.
 
+In a still scene, the zoom punch (`golpe`) ends in a step of about a tenth of a pixel. The encoder kept most of the frame before it there, so a correct video could look more like its neighbor than like its own reference and be rejected with `IMAGEN_ORDEN`. That step is now encoded as a key frame, which does not start from the frame before. It is the step that changes the least among those that the order rule compares, and it is found by drawing the zoom before encoding. The limit did not change. It was measured in 100 correct videos and 300 with a repeated, delayed or swapped frame, made with 32 images drawn by code to be hard to order, in both formats, at 30 and 60 fps. The value is 0 for the expected frame and 1 for its neighbor, and the check rejects from 0.5:
+
+| | Correct videos approved | Highest correct value | Faults rejected | Lowest fault value |
+|---|---:|---:|---:|---:|
+| Before | 15 of 100 | 0.635 | 300 of 300 | 0.542 |
+| With the key frame | 100 of 100 | 0.308 | 300 of 300 | 0.703 |
+
+In another set of images, 6 of 8 repeated frames at 60 fps passed without a warning, with values from 0.417 to 0.473. With the key frame all 8 are rejected, from 0.766 up. Other steps that are nearly still, such as a text coming in, were not measured.
+
 Scenes with movement use another order rule, because compression leaves sharp edges up to half a pixel away from their place and a good frame can look like its neighbor. A pair of frames is compared only when some cell differs by more than 13 levels, and only the cells that differ by more than two levels count. These are levels of luma (Y); color does not take part in the order. If no neighbor on one side differs that much, the check goes on to the nearest frame of the scene that does, up to 30 frames and never more than one second away. That keeps at most 61 references in memory, about 6 MB.
 
 Each comparison measures how many frames the image has shifted toward the other frame, and rejects from half the distance between them, up to a cap. From the fourth frame on it also rejects a shift the other way, which matters at the start and end of a scene. The numbers were chosen with eleven images at 1 %/s, and the table shows that measurement:

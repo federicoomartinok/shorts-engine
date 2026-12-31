@@ -124,10 +124,16 @@ export function cuadro(foto,{width:w,height:h},{x,y,ancho,alto,corte},color=esti
 // El golpe de entrada: el plano llega un poco agrandado y vuelve a su tamaño,
 // rápido al principio. Corte seco, sin mezclar con el plano anterior.
 export const GOLPE={escala:0.08,segundos:0.3}
+const cuadrosDeGolpe=fps=>Math.round(GOLPE.segundos*fps)
 export function agrandado(p,f,fps) {
-  const n=Math.round(GOLPE.segundos*fps), k=f-p.desde
+  const n=cuadrosDeGolpe(fps), k=f-p.desde
   return p.transicion==='golpe' && k<n ? 1+GOLPE.escala*(1-k/n)**3 : 1
 }
+
+// El primer y el último cuadro de cada golpe de una escena. En el último el plano ya
+// está en su tamaño, salvo que dure menos que el golpe.
+export const golpes=(planos,e,fps)=>tramos(planos,e).lista.filter(p=>p.transicion==='golpe')
+  .map(p=>({desde:p.desde,ultimo:Math.min(p.desde+cuadrosDeGolpe(fps),p.hasta-1)}))
 
 export const fuenteDe=(linea,p)=>p.clip!==undefined ? linea.clips?.[p.clip] : linea.imagenes?.[p.imagen]
 

@@ -105,6 +105,13 @@ function distancia(a,b) {
   return {suma,peor}
 }
 
+// En una escena quieta solo se ordenan dos cuadros si alguna celda cambia más de
+// DISTINTO. Devuelve cuánto cambia la que más cambia, o 0 si no se comparan.
+export function comparable(a,b) {
+  const {peor}=distancia(a,b)
+  return peor>DISTINTO ? peor : 0
+}
+
 // En una escena con movimiento, x264 deja los bordes nítidos hasta medio píxel
 // corridos: un cuadro bueno puede parecerse más al vecino. Solo ordenan los pares
 // con una celda que cambia más de MOVIDO, y en ellos las celdas que cambian más de
@@ -282,7 +289,7 @@ export function comparar(referencia,cuadros,columnas=240,fps=30,escenas=[]) {
       else {
         const costo=distancia(propia,vista).suma
         for(const [j,otra] of buffer) {
-          if(Math.abs(j-f)>lado || otra===propia || distancia(propia,otra).peor<=DISTINTO) continue
+          if(Math.abs(j-f)>lado || otra===propia || !comparable(propia,otra)) continue
           if(distancia(otra,vista).suma<=costo) rechazar(j)
         }
       }
