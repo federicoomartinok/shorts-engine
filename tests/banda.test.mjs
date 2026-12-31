@@ -52,6 +52,14 @@ test('with a title written at the top, the picture does not drop below the capti
   assert.deepEqual(ubicar({...BASE,alto:608,fijos:[{c:250,d:400}],subtitulos:altos}),{y:altos.d+AIRE,bien:true})
 })
 
+test('under the captions, a third of the picture past the limit stays and one pixel more moves it',()=>{
+  const caso=d=>ubicar({...BASE,alto:600,fijos:[{c:250,d:455}],subtitulos:{c:d-80,d}})
+  // Under the captions the picture ends d+60+600: 200 px past 1452 with d=992.
+  assert.deepEqual(caso(992),{y:992+AIRE,bien:true})
+  const {y,bien}=caso(993)
+  assert.ok(bien && y+600<=BASE.fin,String(y))
+})
+
 test('cuando no hay dónde, lo dice',()=>{
   // Tres cajas quietas y una imagen que siempre cruza alguna: no entra entre dos, no puede
   // tener adentro a una sin cruzar a su vecina, y afuera de todas no hay lugar.
@@ -162,6 +170,23 @@ test('a low picture stays inside the safe area with lugar arriba, and in the sec
     assert.ok(textos.some(t=>t.clase==='subtitulo') && fotos.at(-1).relleno)
     assert.ok(y+alto<=1920-ZONA.abajo,JSON.stringify(fotos.map(f=>f.caja)))
   }
+})
+
+test('a dato moves its picture up at the default caption height, and one barely past the limit stays',async()=>{
+  const frase='uno dos tres un sol mas'
+  const foto=async estilo=>{
+    const [linea]=await chequear({version:1,fps:30,idioma:'es',total:0,salidas:[{id:'vertical',formato:'vertical',zonas:[ZONA]}],
+      escenas:[{id:'e0',anim:'dato',voz:[{toma:'t',frase}],parametros:{imagen:'apaisada',etiqueta:'Height',valor:'Ninety metres high',lugar:'arriba'}}],
+      ...(estilo && {estilo})},{palabras:{t:decir(frase)},imagenes})
+    const [{textos,imagenes:[i]}]=linea.composicion.escenas
+    const subtitulos=textos.filter(t=>t.clase==='subtitulo').map(t=>t.caja.y+t.caja.alto)
+    return {arriba:i.caja.y,abajo:i.caja.y+i.caja.alto,subtitulos:Math.max(...subtitulos)}
+  }
+  const limite=1920-ZONA.abajo, fabrica=await foto()
+  assert.ok(fabrica.abajo<=limite,JSON.stringify(fabrica))
+  // Captions at 40 %: the picture stays under them, a few pixels past the limit.
+  const altos=await foto({lugar:40})
+  assert.ok(altos.arriba>=altos.subtitulos && altos.abajo>limite && altos.abajo<limite+20,JSON.stringify(altos))
 })
 
 test('la composición dice dónde quedó cada cosa y no se guarda con la línea',async()=>{

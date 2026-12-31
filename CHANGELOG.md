@@ -4,7 +4,7 @@
 
 ### Changes
 
-- A picture lower than the frame is no longer placed below the captions and past the safe area. It happened in vertical with captions and a title of two lines or more: with `lugar` written, or, without it, in a later shot of the same scene. The picture now sits higher and the title or the captions go on top of it, so those scripts render differently; other scripts render as before.
+- A picture lower than the frame is no longer left under the captions with more than a third of it past the safe area or the credit. Vertical scripts with captions can render differently, `imagen` and `dato` alike, with the captions at any height, not only the default, and with one-line titles too: the picture moves up, and in some of them the title or the number moves with it. They stay as they were when the picture already started above the bottom of the captions, when a third of it or less was past that limit, without captions and with `proteger`. No horizontal script and no script without a title changed in the comparison made for this fix.
 
 ## 0.4.0 - 2026-12-29
 
