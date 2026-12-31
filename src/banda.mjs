@@ -18,6 +18,10 @@ const afuera = (y,h,r,aire)=>y+h<=r.c-aire || y>=r.d+aire
 const encima = (y,h,r,aire)=>y<=r.c-aire && y+h>=r.d+aire
 export const libre = (y,h,r,aire=AIRE)=>afuera(y,h,r,aire) || encima(y,h,r,aire)
 
+// Si una franja de alto h puesta en y manda la imagen debajo de los subtítulos con más de
+// FUERA de ella pasada de fin.
+const cae = (y,h,fin,subtitulos)=>!!subtitulos && y>=subtitulos.d && y+h-fin>h*FUERA
+
 // El lugar de una franja de alto h en un cuadro de alto total. bloque es el alto del texto
 // propio de la escena (título, o etiqueta y número) que se ve a la vez, o 0; fijos, las cajas
 // que no se mueven; inicio y fin, entre dónde van los textos. La imagen sí puede pasar de
@@ -34,7 +38,7 @@ export function ubicar({alto,total,inicio,fin,bloque=0,fijos:cajas=[],subtitulos
   const piso=subtitulos ? subtitulos.c-aire : fin
   const bordes=quietas.flatMap(r=>[r.c-aire-h,r.d+aire,r.c-aire,r.d+aire-h])
   const sobre=y=>quietas.filter(r=>encima(y,h,r,aire)).length
-  const caida=y=>subtitulos && y>=subtitulos.d && y+h-fin>h*FUERA ? 1 : 0
+  const caida=y=>cae(y,h,fin,subtitulos) ? 1 : 0
   const maneras=b ? [
     {quiere:subtitulos ? piso-h : (inicio+fin+b+aire-h)/2,caja:y=>y-aire-b,vale:y=>y>=inicio+b+aire},
     {quiere:piso-b-aire-h,caja:y=>y+h+aire,vale:y=>y+h+aire>=inicio && y+h+aire+b<=fin},
@@ -73,6 +77,7 @@ export function ubicarBandas(linea,modulos,rec) {
     // El bloque lo ubica la primera franja que lo ve. Para las demás, y cuando tiene lugar
     // escrito, es una caja más que no se mueve.
     let puesto
+    const caidas=[]
     const puestos=lista.map((p,i)=>{
       if (altos[i]===undefined) return
       const suyo=caja(bloque.filter(t=>juntos(t,p))), mueve=suyo && movible && puesto===undefined
@@ -80,10 +85,13 @@ export function ubicarBandas(linea,modulos,rec) {
       const lugar=ubicar({alto:altos[i],total,inicio,fin,bloque:mueve ? suyo.d-suyo.c : 0,
         fijos:[...quietos.filter(t=>juntos(t,p)),...quieto],subtitulos:caja(subtitulos.filter(t=>juntos(t,p)))})
       if (mueve) puesto=lugar.bloque
+      caidas[i]=cae(lugar.y,Math.ceil(altos[i]),fin,caja(subtitulos.filter(t=>juntos(t,p))))
       return lugar
     })
     e.bandas=puestos.map(l=>l ? l.y : null)
     if (puesto!==undefined) e.bloque=puesto
+    // Qué fotos quedaron caídas, para el chequeo: no se guarda en la línea.
+    Object.defineProperty(e,'caidas',{value:caidas,configurable:true})
   }
 }
 

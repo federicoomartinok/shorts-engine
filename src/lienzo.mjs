@@ -107,6 +107,7 @@ export async function comprobar(l,modulos=MODULOS,signal,originales) {
   function reubicar(e) {
     delete e.bandas
     delete e.bloque
+    delete e.caidas
     ubicarBandas({...l,escenas:[e]},modulos,rec)
   }
   // La escena entera otra vez, desde dónde va cada cosa. Sin resultado si no pasa.
@@ -121,13 +122,15 @@ export async function comprobar(l,modulos=MODULOS,signal,originales) {
   }
 
   // Más renglones solo para una escena que ya pasa en tres, y solo si sigue pasando: así
-  // ningún guion deja de armarse, ni se acepta uno que antes no.
+  // ningún guion deja de armarse, ni se acepta uno que antes no. Tampoco si con ellos una
+  // foto cae debajo de los subtítulos y en tres no caía.
   function conMasRenglones(e,i,actual) {
     const letra=r=>r.textos.find(t=>t.id==='titulo').size
+    const antes=e.caidas
     for (const n of RENGLONES_DE_MAS) {
       e.renglonesTitulo=n
       const r=probar(e,i)
-      if (r && letra(r)>letra(actual)) return r
+      if (r && letra(r)>letra(actual) && !e.caidas?.some((cae,k)=>cae && !antes?.[k])) return r
     }
     delete e.renglonesTitulo
     reubicar(e)

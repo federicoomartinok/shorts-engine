@@ -23,10 +23,10 @@ const ZONES={vertical:{arriba:288,derecha:192,abajo:480,izquierda:120},horizonta
 // Caption size of each format.
 const CAPTION={vertical:88,horizontal:80}
 
-async function check(formato,parametros,said) {
+async function check(formato,parametros,said,estilo) {
   let t=4800
   const palabras=said ? {t:said.split(' ').map(palabra=>({palabra,inicio:t,fin:t+=14400}))} : {}
-  const [linea]=await chequear({version:1,fps:30,idioma:'en',total:0,
+  const [linea]=await chequear({version:1,fps:30,idioma:'en',total:0,...(estilo && {estilo}),
     salidas:[{id:formato,formato,zonas:[{nombre:'z',...ZONES[formato]}]}],
     escenas:[{id:'e',anim:'imagen',ventana:192000,voz:said ? [{toma:'t',frase:said}] : [],
       parametros:{imagen:formato==='vertical' ? 'tall' : 'wide',...parametros}}]},{imagenes,palabras})
@@ -63,6 +63,15 @@ test('where more lines would reach the proteger region, the title stays small an
   assert.deepEqual(await drawn('vertical',{titulo:MEDIUM,...region}),[68,3])
   // Five lines would reach the region and four do not.
   assert.deepEqual(await drawn('vertical',{titulo:LONG,...region}),[66,4])
+})
+
+// With the captions in the middle, a taller title would send a low picture under them.
+test('a title takes no more lines where they would drop a low picture below the captions',async()=>{
+  const args=[{imagen:'wide',titulo:MEDIUM,lugar:'centro'},'This is a new day for us all here',{lugar:'centro'}]
+  const linea=await check('vertical',...args)
+  assert.deepEqual([title(linea).letra,title(linea).renglones],[68,3])
+  const escena=linea.composicion.escenas[0], captions=escena.textos.filter(t=>t.clase==='subtitulo')
+  assert.ok(escena.imagenes[0].caja.y<Math.max(...captions.map(t=>t.caja.y+t.caja.alto)))
 })
 
 // The region sits where a title placed at the top goes.
