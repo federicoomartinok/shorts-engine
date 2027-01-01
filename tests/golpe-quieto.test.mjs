@@ -23,7 +23,7 @@ function photo(t,format,paint,options) {
 }
 const LEAVES={vertical:{amp:10,tone:120,small:8,edge:60},horizontal:{amp:25,tone:60,small:6,edge:90}}
 
-test('the key frame is the last small step of each zoom punch, and only in still scenes',async t=>{
+test('the key frame is the later frame of the compared pair that changes least in each zoom punch, and only in still scenes',async t=>{
   const p=photo(t,'horizontal',leaves,LEAVES.horizontal)+'/p.png', make=(fps,o,...rest)=>script(p,'horizontal',fps,o,...rest)
   // At 30 fps the ninth step still moves the corners; at 60, the one before the last.
   assert.deepEqual(await claves(await make(30)),[9])
