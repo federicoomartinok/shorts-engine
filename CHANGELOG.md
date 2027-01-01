@@ -9,6 +9,7 @@
 - `REGION_TAPADA` on a title, or on the question of `cierre`, now names only what the engine tried and that passes: a value of `lugar` or removing it, a shorter title with its length, and `velocidad` 1 for a moving region. If none passes it says to move the region off the text or use another image. A shorter title is not tried where the title stands in for captions.
 - A correct video with a still image and `"transicion": "golpe"` is no longer rejected with `IMAGEN_ORDEN` because of a step of the zoom that barely changes the picture. One frame of each `golpe` is now a key frame: the later one of the two compared frames that differ the least. It is usually near the end of the zoom in detailed images and can be in the middle in smooth or low-contrast ones. It adds up to a few hundred KB per `golpe` and can change the sharpness at that frame, also in videos that were already approved. Videos without `golpe` on a still image do not change.
 - Some repeated frames near the end of that zoom passed at 60 fps and are now rejected. The limits are the same.
+- The final MP4 has its index (the `moov` atom) before the media data, as [YouTube asks for uploads](https://support.google.com/youtube/answer/1722171). The picture, the sound and the encoder settings do not change.
 
 ### Fixed
 
