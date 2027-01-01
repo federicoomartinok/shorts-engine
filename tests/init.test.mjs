@@ -75,7 +75,7 @@ test('the video lasts from 8 to 12 seconds and README.txt names what exists',t=>
     assert.ok(readme.includes(name),name)
     assert.ok(existsSync(join(folder,name)),name)
   }
-  assert.deepEqual([...readme.matchAll(/^ {2}(npx .*)$/gm)].map(m=>m[1]),commandsFor('my-video'))
+  assert.deepEqual([...readme.matchAll(/^ {2}(npx .*)$/gm)].map(m=>m[1]),commandsFor('my-video')[0].commands)
   // The sentences to record are the phrases of the script, in order.
   assert.deepEqual([...readme.matchAll(/^ {5}(.+)$/gm)].map(m=>m[1]),script.scenes.flatMap(s=>s.voice.map(v=>v.phrase)))
   // Each name given for the recording is one that the engine reads.
@@ -251,10 +251,34 @@ test('starts no process and opens no connection',t=>{
 })
 
 test('the commands quote a name when the shell needs it',()=>{
+  const lines=(name,shells)=>({shells,commands:['check','render'].map(o=>'npx --no-install shorts-engine '+o+' '+name)})
   for (const [written,name] of [['my-video','my-video'],['./a/b','./a/b'],['C:\\videos\\one','C:\\videos\\one'],
     ['vídeo','vídeo'],['my video','"my video"'],['my video/','"my video"'],['my video\\','"my video"'],
-    ['a&b','"a&b"'],['one (2)','"one (2)"'],["it's",'"it\'s"'],['-x','./-x'],['.','.']])
-    assert.deepEqual(commandsFor(written),['check','render'].map(o=>'npx --no-install shorts-engine '+o+' '+name),written)
+    ['a&b','"a&b"'],['one (2)','"one (2)"'],["it's",'"it\'s"'],['100%','"100%"'],['-x','./-x'],['.','.']])
+    assert.deepEqual(commandsFor(written),[lines(name)],written)
+  assert.deepEqual(commandsFor('a$b'),[lines("'a$b'",'PowerShell or sh'),lines('"a$b"','cmd')])
+  assert.deepEqual(commandsFor("it's `x`"),
+    [lines("'it''s `x`'",'PowerShell'),lines("'it'\\''s `x`'",'sh'),lines('"it\'s `x`"','cmd')])
+  assert.deepEqual(commandsFor('a"b'),[lines("'a\"b'",'PowerShell or sh')])
+})
+
+test('each shell of this system reads the name in its line as it is',t=>{
+  const cwd=temporal(t), windows=process.platform==='win32'
+  writeFileSync(join(cwd,'echo.cjs'),'process.stdout.write(process.argv.at(-1))')
+  const run=(file,args,options)=>spawnSync(file,args,{cwd,encoding:'utf8',windowsHide:true,...options}).stdout
+  const shells=windows ? {
+    // The output in UTF-8, and the command encoded, so that nothing but PowerShell reads the line.
+    PowerShell:line=>run('powershell',['-NoProfile','-EncodedCommand',Buffer.from(
+      '$ProgressPreference="SilentlyContinue"; [Console]::OutputEncoding=[Text.Encoding]::UTF8; '+line,'utf16le').toString('base64')]),
+    cmd:line=>run(line,[],{shell:true})
+  } : {sh:line=>run('sh',['-c',line])}
+  for (const name of ['my video','a$b','a$HOME','a`b','a$(x)b',"it's $x",'a’$b','a!b','a&b','one (2)','vídeo $1'])
+    for (const [shell,read] of Object.entries(shells)) {
+      const variants=commandsFor(name)
+      const {commands}=variants.find(v=>v.shells===undefined || v.shells.split(' or ').includes(shell))
+      const line=commands[0].replace('npx --no-install shorts-engine check','node echo.cjs')
+      assert.equal(read(line),name,shell+': '+line)
+    }
 })
 
 test('init takes one folder and no option',t=>{

@@ -8,7 +8,7 @@ import { filesOf,isFolder,settings } from './files.mjs'
 import { carpetaImagenes } from './imagenes.mjs'
 import { carpetaClips } from './clip.mjs'
 import { recordingName } from './grabacion.mjs'
-import { commandsFor,init } from './init.mjs'
+import { init,nextSteps } from './init.mjs'
 import { englishOutputs } from './outputs.mjs'
 import { setPriority } from 'node:os'
 import { parseArgs } from 'node:util'
@@ -155,8 +155,7 @@ async function ejecutar({orden,carpeta,out},signal) {
     // The project it writes has a script.json, so its codes are the English ones.
     english=true
     await init(carpeta,{signal})
-    console.log('Created '+carpeta+' with script.json, words.json, images/ and README.txt.\nNext:\n'+
-      commandsFor(carpeta).map(c=>'  '+c+'\n').join('')+
+    console.log('Created '+carpeta+' with script.json, words.json, images/ and README.txt.\nNext:\n'+nextSteps(carpeta)+
       'The render needs FFmpeg. The sound is test tones until you add your voice: see README.txt.')
     return
   }

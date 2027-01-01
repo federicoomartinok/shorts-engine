@@ -87,7 +87,7 @@ function picture() {
   return canvas.encode('png')
 }
 
-const readme=commands=>`A first video about the square, made by "shorts-engine init".
+const readme=steps=>`A first video about the square, made by "shorts-engine init".
 
 WHAT EACH FILE IS
   script.json        What the video shows and says.
@@ -97,9 +97,7 @@ WHAT EACH FILE IS
 
 THE TWO COMMANDS
 Run them in the folder where you ran init.
-  ${commands[0]}
-  ${commands[1]}
-check looks for mistakes and makes no video. render makes a horizontal and a vertical video,
+${steps}check looks for mistakes and makes no video. render makes a horizontal and a vertical video,
 and says where they are. The render needs FFmpeg.
 
 ADD YOUR OWN VOICE
@@ -113,13 +111,24 @@ ADD YOUR OWN VOICE
 4. Check and render again.
 `
 
-// The folder as it is written in a command to copy. Double quotes work in PowerShell, cmd and sh.
+// The folder as it is written in the commands to copy. Double quotes work in PowerShell, cmd and sh, except
+// for a name that sh or PowerShell would change inside them. Nothing quotes such a name in all three, so each
+// one gets its own lines. cmd still replaces %NAME% if there is a variable with that name.
 export function commandsFor(written) {
   let name=written.replace(/(?<=[^\\/:])[\\/]+$/,'')
   if (name.startsWith('-')) name='./'+name
-  if (!/^[\p{L}\p{M}\p{N}_./\\:-]+$/u.test(name)) name='"'+name+'"'
-  return ['check','render'].map(order=>'npx --no-install shorts-engine '+order+' '+name)
+  const lines=(quoted,shells)=>({shells,commands:['check','render'].map(order=>'npx --no-install shorts-engine '+order+' '+quoted)})
+  if (/^[\p{L}\p{M}\p{N}_./\\:-]+$/u.test(name)) return [lines(name)]
+  if (!/[$`!"“”„]/.test(name)) return [lines('"'+name+'"')]
+  const sh="'"+name.replaceAll("'","'\\''")+"'"
+  // PowerShell also ends a text in single quotes at a curly one. Each is written twice.
+  const powershell="'"+name.replace(/['‘’‚‛]/g,'$&$&')+"'"
+  return [...sh===powershell ? [lines(sh,'PowerShell or sh')] : [lines(powershell,'PowerShell'),lines(sh,'sh')],
+    // Windows has no name with a double quote.
+    ...name.includes('"') ? [] : [lines('"'+name+'"','cmd')]]
 }
+export const nextSteps=written=>commandsFor(written).map(({shells,commands})=>
+  (shells ? 'In '+shells+':\n' : '')+commands.map(c=>'  '+c+'\n').join('')).join('')
 
 const BLOCKED=['EACCES','EPERM','EROFS']
 const found=path=>{
@@ -189,7 +198,7 @@ export async function init(written,{signal,onStep,write=(file,data)=>file.writeF
   }
   try {
     const files=[['script.json',SCRIPT],['words.json',words()],['images/square.png',await picture()],
-      ['README.txt',readme(commandsFor(written))]]
+      ['README.txt',readme(nextSteps(written))]]
     for (const path of missingFolders(folder)) await makeFolder(path)
     // Something may have arrived since the folder was looked at.
     if (readdirSync(folder).length) throw error('FOLDER_NOT_EMPTY',{ruta:folder})
