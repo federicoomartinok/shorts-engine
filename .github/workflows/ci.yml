@@ -82,7 +82,7 @@ jobs:
           path: ${{ runner.temp }}/ffmpeg-9.1
           key: ffmpeg-9.1-${{ runner.os }}-v1
       - &ffmpeg
-        name: Instalar FFmpeg 9.1
+        name: Install FFmpeg 9.1
         shell: bash
         run: |
           dir="$RUNNER_TEMP/ffmpeg-9.1"
@@ -115,7 +115,7 @@ jobs:
             pwd >> "$GITHUB_PATH"
           fi
           ./ffmpeg -version
-      - name: Pruebas que leen documentos
+      - name: Tests that read documents
         run: |
           pruebas="$(node scripts/clasificar.mjs pruebas)"
           test -n "$pruebas"

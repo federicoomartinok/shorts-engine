@@ -30,11 +30,11 @@ export function comparar(linux,windows,resumir=()=>{}) {
         errores.push(sistema+' '+p.resultado+' '+id)
       }
     }
-    resumir(sistema+' ejecutó '+ejecutadas+' pruebas.')
+    resumir(sistema+' ran '+ejecutadas+' tests.')
     return cantidades
   }
   const a=contar('Linux',linux), b=contar('Windows',windows)
-  resumir('Excepciones de Windows ('+excepciones.length+')')
+  resumir('Windows exceptions ('+excepciones.length+')')
   for(const e of excepciones) resumir(clave(e)+' — '+e.motivo)
   for(const id of new Set([...a.keys(),...b.keys()])) {
     if(a.get(id)!==b.get(id)) errores.push(id+' Linux '+(a.get(id)??0)+' Windows '+(b.get(id)??0))

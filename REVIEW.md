@@ -15,7 +15,7 @@ Every finding gives `file:line` and what goes wrong: the input or state, and the
 ## Skip
 
 - What CI already checks: the tests, `npm run check` (privacy, sizes, licenses of npm packages, asset hashes, commit messages), the secret scan and the Linux/Windows comparison. Do report a change that weakens one of them.
-- Generated files: `package-lock.json`, `assets/diagramas/` and `build/`.
+- Generated files: `package-lock.json`, `assets/diagramas/`, `assets/diagrams/` and `build/`.
 
 ## Minor findings
 

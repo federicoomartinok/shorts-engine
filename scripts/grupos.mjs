@@ -1,5 +1,5 @@
 // Reparte los archivos de prueba entre las máquinas de CI y corre un grupo:
-//   npm run grupo -- <parte> <total>
+//   npm run group -- <parte> <total>
 // Un archivo nuevo entra solo, con el peso común.
 import { appendFileSync,globSync } from 'node:fs'
 import { cpus } from 'node:os'
@@ -77,7 +77,7 @@ export function descubrir(cwd='.') {
   const buscar=patron=>globSync(patron,{cwd,exclude:['node_modules/**','build/**']}).map(a=>a.replaceAll('\\','/'))
   const archivos=buscar('**/*.test.{js,cjs,mjs}').sort()
   const fuera=[...new Set(buscar(DE_NODE))].filter(a=>!archivos.includes(a)).sort()
-  if(fuera.length) throw Error('CI no corre estos archivos; nombralos *.test.mjs: '+fuera.join(', '))
+  if(fuera.length) throw Error('CI does not run these files; name them *.test.mjs: '+fuera.join(', '))
   return archivos
 }
 
@@ -120,7 +120,7 @@ export async function correr(archivos,juntas,salida=process.stdout) {
 
 if(import.meta.main) {
   const [parte,total]=process.argv.slice(2).map(Number)
-  if(!(Number.isInteger(parte) && Number.isInteger(total) && parte>=1 && parte<=total)) throw Error('Uso: grupos.mjs <parte> <total>')
+  if(!(Number.isInteger(parte) && Number.isInteger(total) && parte>=1 && parte<=total)) throw Error('Usage: grupos.mjs <part> <total>')
   const archivos=repartir(descubrir(),total)[parte-1]
   console.log(archivos.join('\n'))
   const tandas=[[archivos.filter(a=>!SOLAS.includes(a)),A_LA_VEZ],[archivos.filter(a=>SOLAS.includes(a)),2]]
@@ -133,7 +133,7 @@ if(import.meta.main) {
   // Comprimida: una variable de entorno de Linux no puede pasar de 128 KiB.
   if(GITHUB_OUTPUT) appendFileSync(GITHUB_OUTPUT,'g'+parte+'='+gzipSync(JSON.stringify({parte,total,pruebas})).toString('base64')+'\n')
   if(GITHUB_STEP_SUMMARY) appendFileSync(GITHUB_STEP_SUMMARY,
-    RUNNER_OS+' '+parte+'/'+total+' tardó '+Math.round((performance.now()-inicio)/1000)+' s en '+cpus()[0].model.trim()+'\n')
+    RUNNER_OS+' '+parte+'/'+total+' took '+Math.round((performance.now()-inicio)/1000)+' s on '+cpus()[0].model.trim()+'\n')
   if(resultados.some(r=>!r.bien)) process.exitCode=1
-  else if(pruebas.filter(p=>p.resultado==='pass').length<=archivos.length) throw Error('Grupo sin suficientes pruebas')
+  else if(pruebas.filter(p=>p.resultado==='pass').length<=archivos.length) throw Error('The group ran too few tests')
 }

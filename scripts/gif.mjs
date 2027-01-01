@@ -14,6 +14,7 @@ import { dirname, join, resolve } from 'node:path'
 import { createCanvas, GlobalFonts, ImageData } from '@napi-rs/canvas'
 import { voz, wav } from '../tests/voces.mjs'
 import { hash } from './reglas.mjs'
+import { settings } from '../src/files.mjs'
 
 // No está en el repo por su peso. Se baja de la página de cada uno.
 const MATERIAL = [
@@ -31,9 +32,12 @@ try { setPriority(10) } catch {}
 
 const [origen, opcion] = process.argv.slice(2)
 const salir = mensaje => { console.error(mensaje); process.exit(1) }
-const SIN_FFMPEG = 'Falta FFmpeg. Instalalo o indicá su ruta con MOTOR_FFMPEG.'
-if (!origen || (opcion && opcion !== '--reusar')) salir('Uso: npm run gif -- <carpeta con el material> [--reusar]')
-if (!GlobalFonts.has('Cascadia Mono')) salir('Falta la fuente Cascadia Mono: https://github.com/microsoft/cascadia-code')
+const SIN_FFMPEG = 'FFmpeg is missing. Install it or give its path in SHORTS_ENGINE_FFMPEG.'
+if (!origen || (opcion && opcion !== '--reusar')) salir('Usage: npm run gif -- <folder with the two files> [--reusar]')
+// Las mismas variables que el comando, con las mismas reglas.
+let programa
+try { programa = settings().ffmpeg } catch (e) { salir(e.ingles) }
+if (!GlobalFonts.has('Cascadia Mono')) salir('The font Cascadia Mono is missing: https://github.com/microsoft/cascadia-code')
 const base = resolve('build/gif'), proyecto = join(base, 'my-video')
 const guion = JSON.parse(readFileSync('ejemplos/nasa/escenas.json', 'utf8'))
 
@@ -42,8 +46,8 @@ function armar(carpeta, datos) {
   for (const sub of ['clips', 'imagenes', 'voz']) mkdirSync(join(carpeta, sub), { recursive: true })
   for (const { archivo, destino, sha256 } of MATERIAL) {
     const ruta = join(origen, archivo)
-    if (!existsSync(ruta)) salir('Falta ' + ruta + '. La página de donde se baja está en scripts/gif.mjs.')
-    if (hash(readFileSync(ruta)) !== sha256) salir('No es el archivo esperado: ' + archivo)
+    if (!existsSync(ruta)) salir(ruta + ' is missing. The page to download it from is in scripts/gif.mjs.')
+    if (hash(readFileSync(ruta)) !== sha256) salir('This is not the expected file: ' + archivo)
     copyFileSync(ruta, join(carpeta, destino))
   }
   const palabras = {}
@@ -63,7 +67,7 @@ async function correr(orden) {
   let texto = ''
   for (const s of [p.stderr, p.stdout]) s.setEncoding('utf8').on('data', t => { texto += t })
   const [codigo] = await once(p, 'close')
-  if (codigo !== 0) salir('Falló ' + orden + '\n' + texto)
+  if (codigo !== 0) salir(orden + ' failed\n' + texto)
   writeFileSync(join(base, orden + '.txt'), texto)
 }
 if (!opcion) await Promise.all(['check', 'render'].map(correr))
@@ -97,11 +101,11 @@ function alisar(datos, w) {
 
 // El comienzo del MP4, achicado.
 function tramo(mp4, w, h) {
-  const r = spawnSync(process.env.MOTOR_FFMPEG || 'ffmpeg', ['-v', 'error', '-threads', '2', '-i', mp4,
+  const r = spawnSync(programa, ['-v', 'error', '-threads', '2', '-i', mp4,
     '-t', String(DURA), '-vf', `fps=${FPS},scale=${w}:${h}:flags=lanczos`, '-f', 'rawvideo', '-pix_fmt', 'rgba', 'pipe:1'],
   { maxBuffer: 2 ** 30, windowsHide: true })
   if (r.error?.code === 'ENOENT') salir(SIN_FFMPEG)
-  if (r.status !== 0) throw Error('No se pudo leer ' + mp4 + ': ' + (r.error?.message ?? r.stderr))
+  if (r.status !== 0) throw Error('Could not read ' + mp4 + ': ' + (r.error?.message ?? r.stderr))
   const largo = w * h * 4
   alisar(r.stdout, w)
   return Array.from({ length: r.stdout.length / largo }, (_, i) => {
@@ -185,7 +189,7 @@ function dibujar(n) {
 
 // Se escribe aparte y se renombra al final: una falla no toca el GIF anterior.
 const temporal = SALIDA + '.tmp'
-const ffmpeg = spawn(process.env.MOTOR_FFMPEG || 'ffmpeg', ['-hide_banner', '-loglevel', 'error', '-y',
+const ffmpeg = spawn(programa, ['-hide_banner', '-loglevel', 'error', '-y',
   '-filter_complex_threads', '2', '-f', 'rawvideo', '-pix_fmt', 'rgba', '-s', `${ANCHO}x${ALTO}`, '-r', String(FPS), '-i', 'pipe:0',
   '-filter_complex', `[0:v]split[a][b];[a]palettegen=max_colors=${COLORES}[p];[b][p]paletteuse=dither=none:diff_mode=rectangle`,
   '-threads', '2', '-loop', '0', '-fflags', '+bitexact', '-flags:v', '+bitexact', '-f', 'gif', temporal],
@@ -194,8 +198,8 @@ const ffmpeg = spawn(process.env.MOTOR_FFMPEG || 'ffmpeg', ['-hide_banner', '-lo
 let falla
 const fin = new Promise(listo => {
   ffmpeg.on('error', e => listo(falla = e.code === 'ENOENT'
-    ? SIN_FFMPEG : 'No se pudo iniciar FFmpeg: ' + e.message))
-  ffmpeg.on('close', codigo => listo(falla ??= codigo === 0 ? '' : 'FFmpeg terminó con código ' + codigo))
+    ? SIN_FFMPEG : 'Could not start FFmpeg: ' + e.message))
+  ffmpeg.on('close', codigo => listo(falla ??= codigo === 0 ? '' : 'FFmpeg ended with code ' + codigo))
 })
 // Si FFmpeg se cierra antes, lo informa su código de salida.
 ffmpeg.stdin.on('error', () => {})

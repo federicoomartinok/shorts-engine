@@ -22,7 +22,7 @@ if (modo === 'mensaje') {
       privacidadArchivo(ruta,datos,item)
     } catch (e) { throw Error(e.message+' en archivo '+archivos.indexOf(ruta)) }
   }
-  for (const item of recursos) if (!archivos.includes(item.ruta)) throw Error('Falta recurso')
+  for (const item of recursos) if (!archivos.includes(item.ruta)) throw Error('Missing asset')
   if (modo !== 'staged') {
     mensaje(git('log','--format=%B').toString(),true)
     mensaje(process.env.PR_BODY ?? '')
