@@ -7,7 +7,7 @@ import { carpetaImagenes } from './imagenes.mjs'
 import { carpetaClips } from './clip.mjs'
 import { setPriority } from 'node:os'
 import { parseArgs } from 'node:util'
-import { toInternal } from './names.mjs'
+import { toInternal,writtenBefore } from './names.mjs'
 import { chequear,renderizar,VERSION } from './index.mjs'
 import { diagnostico,conjunto,error,inesperado,salidaDemo } from './errores.mjs'
 
@@ -109,10 +109,10 @@ function leerProyecto(ruta) {
     catch(e) { errores.push(diagnostico('JSON_INVALIDO',{ruta,archivo,...lugar(e.message,texto)})) }
   })
   if(errores.length) throw conjunto(errores)
-  const [escenas,palabras]=toInternal(...leidos)
+  const [escenas,palabras,names]=toInternal(...leidos)
   // La letra propia va al lado de escenas.json.
   if(typeof escenas?.estilo?.letra==='string') escenas.estilo.letra=resolve(ruta,escenas.estilo.letra)
-  return {escenas,palabras,voces:leerVoces(ruta,escenas),grabacion,
+  return {escenas,palabras,names,voces:leerVoces(ruta,escenas),grabacion,
     musica:musicas.length?join(ruta,musicas[0]):undefined}
 }
 
@@ -147,12 +147,13 @@ async function ejecutar({orden,carpeta,out},signal) {
   const opciones={signal,alAvanzar:avance(),alAvisar:aviso=>linea('Warning '+aviso.codigo+': '+guia(aviso)),
     ffmpeg:process.env.MOTOR_FFMPEG || 'ffmpeg',ffprobe:process.env.MOTOR_FFPROBE || 'ffprobe',
     plazo:Number(process.env.MOTOR_PLAZO_MS??30000)}
-  const {escenas,palabras,voces,grabacion,musica}=leerProyecto(carpeta)
+  const {escenas,palabras,names,voces,grabacion,musica}=leerProyecto(carpeta)
   // Con música y sin frases suena la música sola.
   const sola=musica && Array.isArray(escenas?.escenas) && !escenas.escenas.some(e=>e?.voz?.length)
   if(orden==='render' && !voces && !grabacion && !sola) linea(TONOS)
   opciones.grabacion=grabacion
   opciones.musica=musica
+  opciones[writtenBefore]=names
   opciones[carpetaImagenes]=join(carpeta,'imagenes')
   opciones[carpetaClips]=join(carpeta,'clips')
   const archivo=out && archivoEnRuta(out)

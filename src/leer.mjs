@@ -1,4 +1,4 @@
-import { error, diagnostico, conjunto, esquema } from './errores.mjs'
+import { error, diagnostico, conjunto, esquema, withNames } from './errores.mjs'
 import Ajv from 'ajv/dist/2020.js'
 import { readFileSync } from 'node:fs'
 import { hash, recurso } from '../scripts/reglas.mjs'
@@ -173,7 +173,8 @@ export function validar(datos, palabras, modulos=MODULOS) {
 
 export function leer(dir='ejemplos/demo') {
   const json = ruta => JSON.parse(readFileSync(ruta))
-  return cargar(...toInternal(json(dir+'/escenas.json'),json(dir+'/palabras.json')))
+  const [escenas,palabras,names] = toInternal(json(dir+'/escenas.json'),json(dir+'/palabras.json'))
+  return withNames(names,()=>cargar(escenas,palabras))
 }
 
 // voces y musica: las huellas de los archivos, que entran en la de la corrida.
