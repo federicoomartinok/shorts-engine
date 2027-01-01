@@ -3,7 +3,7 @@ import { cargar, validarEsquemas } from './leer.mjs'
 import { cargarImagenes, carpetaImagenes } from './imagenes.mjs'
 import { cargarClips, carpetaClips } from './clip.mjs'
 import { preparar, senal } from './grabacion.mjs'
-import { toInternal, writtenBefore } from './names.mjs'
+import { toInternal, writtenBefore, fromApi } from './names.mjs'
 import { prepararMusica } from './musica.mjs'
 import { componer } from './componer.mjs'
 import { revisar, trabajo } from './trabajo.mjs'
@@ -28,7 +28,7 @@ function copiar(valor,campo) {
 async function withInput(escenas,opciones,hacer) {
   const copias={escenas:copiar(escenas,'escenas')}
   for(const campo of ['palabras','voces','imagenes','clips']) copias[campo]=copiar(opciones[campo],campo)
-  const [script,timings,names]=toInternal(copias.escenas,copias.palabras,opciones.modulos)
+  const [script,timings,names]=toInternal(copias.escenas,copias.palabras,opciones.modulos,opciones[fromApi])
   return withNames(names??opciones[writtenBefore],()=>hacer({...copias,escenas:script,palabras:timings}))
 }
 

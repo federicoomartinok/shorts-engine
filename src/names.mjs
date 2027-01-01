@@ -6,11 +6,11 @@ import { MODULOS } from './modulos.mjs'
 
 // An object: its fields as English:Spanish, and what is inside each one, by its Spanish name.
 const object=(names,inside={})=>({names,inside})
-const list=items=>({items})
+export const list=items=>({items})
 // An object whose keys are chosen by the user, such as take names. They are never translated.
-const map=each=>({each})
+export const map=each=>({each})
 // A field with fixed words. Any other value is left as it is, for validation to judge.
-const words=values=>({values})
+export const words=values=>({values})
 const anchor={anchor:true}
 
 const POSITION=words({top:'arriba',center:'centro',bottom:'abajo'})
@@ -50,7 +50,7 @@ const SCENE=object({voice:'voz',params:'parametros',duration:'ventana',trimVoice
   voz:list(object({take:'toma',phrase:'frase',pause:'pausa'})),subtitulos:CAPTIONS,
   veredicto:object({value:'valor',at:'en'},{valor:words({TRUE:'CIERTO',FALSE:'FALSO'}),en:anchor})
 })
-const STYLE=object({font:'letra',size:'tamano',position:'lugar',title:'titulo',entrance:'entrada',highlight:'resaltar',
+export const STYLE=object({font:'letra',size:'tamano',position:'lugar',title:'titulo',entrance:'entrada',highlight:'resaltar',
   colors:'colores'},{
   tamano:words({small:'chico',large:'grande'}),lugar:POSITION,titulo:object({duration:'dura'},{dura:WHOLE_SCENE}),
   entrada:words({punch:'golpe',soft:'suave'}),
@@ -58,9 +58,10 @@ const STYLE=object({font:'letra',size:'tamano',position:'lugar',title:'titulo',e
 })
 const OUTPUT=object({format:'formato',margins:'zonas'},
   {zonas:list(object({name:'nombre',top:'arriba',right:'derecha',bottom:'abajo',left:'izquierda'}))})
+export const MUSIC=object({volume:'volumen',pauseBoost:'subida',start:'desde',fadeIn:'entrada'})
 const SCRIPT=object({language:'idioma',style:'estilo',outputs:'salidas',scenes:'escenas'},{
   estilo:STYLE,salidas:list(OUTPUT),escenas:list(SCENE),
-  audio:object({music:'musica'},{musica:object({volume:'volumen',pauseBoost:'subida',start:'desde',fadeIn:'entrada'})})
+  audio:object({music:'musica'},{musica:MUSIC})
 })
 const TIMINGS=map(list(object({word:'palabra',start:'inicio',end:'fin'})))
 
@@ -71,7 +72,7 @@ const ANY_PARAMS=object(Object.assign({},...SHAPES.map(s=>s.names)),Object.assig
 const has=Object.hasOwn
 const isObject=v=>v!==null && typeof v==='object' && !Array.isArray(v)
 
-const keyOf=(table,value)=>Object.keys(table).find(k=>table[k]===value)
+export const keyOf=(table,value)=>Object.keys(table).find(k=>table[k]===value)
 const builtIn=(modules,name)=>PARAMS.get(has(modules,name) ? modules[name]?.esquema : undefined)
 
 // Every Spanish field and fixed value with an English name: what a message may not name directly.
@@ -88,6 +89,15 @@ export function spanishNames() {
   return all
 }
 
+// The English name of a built-in animation. One that the user brought keeps its name, and takes the English
+// one from the engine's if it is called the same.
+function animationName(modules,value) {
+  const name=Object.keys(SCENES).find(k=>SCENES[k][0]===value)
+  return name && builtIn(modules,value) && !has(modules,name) ? name : value
+}
+// Its name, and its parameters unless the user brought it.
+export const ANIMATIONS={nameOf:animationName,paramsOf:builtIn}
+
 // The shape of one scene: its parameters depend on the animation.
 function sceneShape(scene,modules) {
   if (!isObject(scene)) return [scene,SCENE]
@@ -103,7 +113,9 @@ function sceneShape(scene,modules) {
 // such as escenas/0/ventana, and whether the person used English anywhere.
 // A name that was written is shown as it was written. One that is missing, or a value to choose,
 // is shown in English if the script has an English name, and in Spanish otherwise.
-function writtenNames({script,fields,values,english,modules}) {
+// api comes from the English entry, with the names of its options and of the drawn texts. There everything missing is in English.
+function writtenNames({script,fields,values,english,modules,api}) {
+  if (api) english={fields:true,values:true,timings:true}
   const scenes=Array.isArray(script?.escenas) ? script.escenas : [], outputs=Array.isArray(script?.salidas) ? script.salidas : []
   const sceneOf=i=>{ const s=scenes[i]; return isObject(s) ? builtIn(modules,s.anim) : ANY_PARAMS }
 
@@ -126,6 +138,8 @@ function writtenNames({script,fields,values,english,modules}) {
   function nameAt(path) {
     const spanish=path.at(-1), written=fields.get(path.join('/'))
     if (written!==undefined) return written
+    const option=path.length===1 && api?.option(spanish)
+    if (option) return option
     if (!english.fields && !(path[0]==='palabras' && english.timings)) return spanish
     return keyOf(shapeAt(path.slice(0,-1))?.names??{},spanish)??spanish
   }
@@ -133,13 +147,11 @@ function writtenNames({script,fields,values,english,modules}) {
     const written=values.get(path.join('/'))
     if (written?.internal===value) return written.given
     if (!english.fields && !english.values) return value
-    if (path.at(-1)==='anim') {
-      const name=Object.keys(SCENES).find(k=>SCENES[k][0]===value)
-      return name && builtIn(modules,value) && !has(modules,name) ? name : value
-    }
+    if (path.at(-1)==='anim') return animationName(modules,value)
     return keyOf(shapeAt(path)?.values??{},value)??value
   }
 
+  const isBuiltIn=id=>!!builtIn(modules,scenes.find(s=>s?.id===id)?.anim)
   const isRoot=key=>Object.values(SCRIPT.names).includes(key) || key==='audio'
   // A place as messages give it, from the script or from the scene they name.
   function full(path,{escena}) {
@@ -197,15 +209,25 @@ function writtenNames({script,fields,values,english,modules}) {
     options:(campo,list,data)=>list.map(v=>typeof v==='string' ? valueAt(full(split(campo),data),v) : v),
     // A place with its separators, each name as it was written.
     path(campo,data) {
+      if (api && campo==='voces/grabacion' && !api.written.has('voces')) return api.option('grabacion')
+      // A caption as subtitulos.bloques[2].texto.
+      const index=api && /^(subtitulos\.bloques)(\[\d+\])(\.texto)$/.exec(campo)
+      if (index) return this.path(index[1],data)+index[2]+'.'+field(['subtitulos','bloques','texto'],data)
       const parts=split(campo)
       if (campo==='enfasis') return field(['subtitulos','enfasis'],data)
       const path=full(parts,data), skipped=path.length-parts.length
       return parts.map((_,i)=>nameAt(path.slice(0,skipped+i+1))).join(campo.includes('/') ? '/' : '.')
     },
+    // Only for the English entry: an option, or the script, and the id of a drawn text.
+    option:name=>api?.option(name)??name,
+    input:name=>api && name==='escenas' ? 'script' : api?.option(name)??name,
+    textId:(id,{escena})=>api ? api.textId(id,isBuiltIn(escena)) : id,
+    isBuiltIn,
     // What a message shows before its text. Nothing if it has no name of the script.
     label(key,data) {
       const value=data[key]
       if (key==='campo') return this.path(value,data)
+      if (key==='id') return this.textId(value,data)
       if (key==='modulo' && data.escena!==undefined) return valueAt(full(['anim'],data),value)
       if (['valor','ancla'].includes(key) && data.campo) {
         const written=values.get(full(split(data.campo),data).join('/'))
@@ -217,11 +239,13 @@ function writtenNames({script,fields,values,english,modules}) {
 
 // How the command hands over the names of a script it has already translated.
 export const writtenBefore=Symbol('names')
+// How the English entry says that it is the one calling: see src/api.mjs.
+export const fromApi=Symbol('api')
 
 // The script and the word timings with the Spanish names, in the same order, because the hash
 // depends on it. What has no English name comes back as the same object. Both may hold anything:
 // validation comes later. The third result is for withNames, and is missing if nothing was in English.
-export function toInternal(script,timings,modules=MODULOS) {
+export function toInternal(script,timings,modules=MODULOS,api) {
   const conflicts=[], fields=new Map(), values=new Map(), english={}
   const wrote=(path,given,internal)=>{
     values.set(path,{given,internal})
@@ -265,8 +289,9 @@ export function toInternal(script,timings,modules=MODULOS) {
     return changed ? Object.fromEntries(result) : value
   }
   const result=[translate(script,SCRIPT,'',{}),translate(timings,TIMINGS,'palabras',{})]
-  const names=Object.keys(english).some(k=>english[k]) ?
-    writtenNames({script:result[0],fields,values,english,modules}) : undefined
+  const names=api || Object.keys(english).some(k=>english[k]) ?
+    writtenNames({script:result[0],fields,values,english,modules,api}) : undefined
+  if (api) api.names=names
   if (conflicts.length) throw withNames(names,()=>conjunto(conflicts.map(c=>diagnostico('NAME_CONFLICT',c))))
   return [...result,names]
 }
