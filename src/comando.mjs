@@ -8,6 +8,7 @@ import { filesOf,isFolder,settings } from './files.mjs'
 import { carpetaImagenes } from './imagenes.mjs'
 import { carpetaClips } from './clip.mjs'
 import { recordingName } from './grabacion.mjs'
+import { commandsFor,init } from './init.mjs'
 import { englishOutputs } from './outputs.mjs'
 import { setPriority } from 'node:os'
 import { parseArgs } from 'node:util'
@@ -37,6 +38,7 @@ function argumentos() {
     const [orden,carpeta]=positionals, opciones=Object.keys(values).length
     if((values.help || values.version) && opciones===1 && !positionals.length) return values
     if(values.help || values.version || positionals.length!==2 || !carpeta) return null
+    if(orden==='init' && !opciones) return {orden,carpeta}
     if(orden==='check' && !opciones) return {orden,carpeta:resolve(carpeta)}
     if(orden==='render' && values.out!=='') return {orden,carpeta:resolve(carpeta),out:resolve(values.out??join(carpeta,'build'))}
     return null
@@ -148,6 +150,16 @@ function mostrar(e) {
 }
 
 async function ejecutar({orden,carpeta,out},signal) {
+  // init takes the folder as it was written, to say it the same way.
+  if(orden==='init') {
+    // The project it writes has a script.json, so its codes are the English ones.
+    english=true
+    await init(carpeta,{signal})
+    console.log('Created '+carpeta+' with script.json, words.json, images/ and README.txt.\nNext:\n'+
+      commandsFor(carpeta).map(c=>'  '+c+'\n').join('')+
+      'The render needs FFmpeg. The sound is test tones until you add your voice: see README.txt.')
+    return
+  }
   const opciones={signal,alAvanzar:avance(),alAvisar:avisar,...settings()}
   const {escenas,palabras,names,voces,grabacion,musica,imagenes,clips}=leerProyecto(carpeta)
   // Con música y sin frases suena la música sola.

@@ -9,6 +9,10 @@ The first entry sets the error code. Multiple errors also show a count in Englis
 
 `CARPETA_FALTA`, `ARCHIVO_FALTA`, `JSON_INVALIDO`, `DESTINO_ES_ARCHIVO`
 
+`FOLDER_NOT_EMPTY`, `FOLDER_IS_FILE`, `FOLDER_IS_LINK`, `FOLDER_NOT_WRITABLE`
+
+The last four are about `shorts-engine init <folder>`, which only writes in a new or empty folder. Not released yet: 0.4.0 does not have this command.
+
 ## Image files
 
 `IMAGEN_FALTA`, `IMAGEN_REPETIDA` (command only), `IMAGEN_ILEGIBLE`, `IMAGEN_GRANDE`, `IMAGEN_CHICA`, `REGION_FALTA`, `REGION_INVALIDA`, `REGION_FUERA`, `REGION_TAPADA`, `MOVIMIENTO_SIN_LLENA`, `MOVIMIENTO_EN_CLIP`
