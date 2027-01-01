@@ -44,6 +44,7 @@ npx --no-install shorts-engine render my-video
 - [Making a video with someone](https://github.com/federicoomartinok/shorts-engine/blob/main/docs/making-a-video.md)
 - [Your own project](https://github.com/federicoomartinok/shorts-engine/blob/main/docs/your-own-project.md)
 - [Script format](https://github.com/federicoomartinok/shorts-engine/blob/main/docs/script-format.md)
+- [English names](https://github.com/federicoomartinok/shorts-engine/blob/main/docs/english-names.md), not released yet
 - [Compatibility](https://github.com/federicoomartinok/shorts-engine/blob/main/docs/compatibility.md)
 - [ERRORS.md](ERRORS.md), [CONTRIBUTING.md](https://github.com/federicoomartinok/shorts-engine/blob/main/CONTRIBUTING.md)
 - [License](LICENSE), [third-party notices](THIRD_PARTY_NOTICES.md)

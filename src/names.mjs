@@ -33,7 +33,7 @@ const SHOT=object({...BACKGROUND,at:'en'},{...BOTH_FORMATS,en:anchor})
 const withBackground=(names,inside={})=>object({...BACKGROUND,shots:'planos',highlight:'destacado',credit:'fuente',
   position:'lugar',...names},{...BOTH_FORMATS,planos:list(SHOT),lugar:POSITION,...inside})
 
-const SCENES={
+export const SCENES={
   card:['tarjeta',object({label:'rotulo',text:'texto',highlight:'destacado'})],
   image:['imagen',withBackground({title:'titulo'})],
   fact:['dato',withBackground({label:'etiqueta',value:'valor',detail:'detalle',prefix:'prefijo',suffix:'sufijo',
@@ -59,11 +59,11 @@ export const STYLE=object({font:'letra',size:'tamano',position:'lugar',title:'ti
 const OUTPUT=object({format:'formato',margins:'zonas'},
   {zonas:list(object({name:'nombre',top:'arriba',right:'derecha',bottom:'abajo',left:'izquierda'}))})
 export const MUSIC=object({volume:'volumen',pauseBoost:'subida',start:'desde',fadeIn:'entrada'})
-const SCRIPT=object({language:'idioma',style:'estilo',outputs:'salidas',scenes:'escenas'},{
+export const SCRIPT=object({language:'idioma',style:'estilo',outputs:'salidas',scenes:'escenas'},{
   estilo:STYLE,salidas:list(OUTPUT),escenas:list(SCENE),
   audio:object({music:'musica'},{musica:MUSIC})
 })
-const TIMINGS=map(list(object({word:'palabra',start:'inicio',end:'fin'})))
+export const TIMINGS=map(list(object({word:'palabra',start:'inicio',end:'fin'})))
 
 // The parameters of any scene, for a message that does not say which animation it is about.
 const SHAPES=Object.values(SCENES).map(([,params])=>params)

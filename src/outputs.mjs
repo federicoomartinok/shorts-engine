@@ -21,7 +21,7 @@ export const englishOutputs=Symbol('outputs')
 export const formOf=english=>english ? ENGLISH : OLD
 
 // Besides those, what a run that failed or was cut can have.
-const CANDIDATE=['salida.part.mp4','video.part.mp4']
+export const CANDIDATE=['salida.part.mp4','video.part.mp4']
 const ENGINE=new Set([...OLD.files,...ENGLISH.files,...CANDIDATE,'senal.f32','mezcla.wav.part.wav','linea.part.json','timeline.part.json'])
 const RUN=/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/
 

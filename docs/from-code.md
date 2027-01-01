@@ -2,6 +2,8 @@
 
 The same package has an API. You can run this module from any directory.
 
+Not released yet (0.4.0 does not have it): an entry with [English names](english-names.md#from-a-program), `shorts-engine/api`. This one does not change.
+
 ```js
 import { chequear, renderizar, entorno, VERSION } from 'shorts-engine'
 import escenas from './escenas.json' with { type: 'json' }

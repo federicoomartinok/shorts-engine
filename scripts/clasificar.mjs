@@ -10,9 +10,10 @@ export const DOCUMENTOS=[
   '.claude/skills/test-design/SKILL.md','.claude/skills/verify/SKILL.md','.github/pull_request_template.md',
   'AGENTS.md','CHANGELOG.md','CLAUDE.md','CONTRIBUTING.md','README.md','REVIEW.md','SECURITY.md',
   'VERIFICACION.md','VERIFICATION.md',
-  'docs/about.md','docs/checks-before-a-render.md','docs/compatibility.md','docs/from-code.md',
+  'docs/about.md','docs/checks-before-a-render.md','docs/compatibility.md',
+  'docs/english-names.md','docs/error-codes.md','docs/from-code.md',
   'docs/how-a-render-works.md','docs/how-changes-are-made.md','docs/install-and-run.md',
-  'docs/making-a-video.md','docs/script-format.md','docs/your-own-project.md'
+  'docs/making-a-video.md','docs/name-tables.md','docs/script-format.md','docs/your-own-project.md'
 ]
 
 // Los demás .md versionados, con el motivo por el que corren todo. Un .md nuevo
@@ -23,7 +24,8 @@ export const EXCLUIDOS={
 }
 
 // Las pruebas que leen esos documentos corren también en el camino corto.
-export const PRUEBAS=['tests/clasificar.test.mjs','tests/control.test.mjs','tests/paquete-instalado.test.mjs','tests/skills.test.mjs']
+export const PRUEBAS=['tests/clasificar.test.mjs','tests/control.test.mjs',
+  'tests/english-docs.test.mjs','tests/english-docs-render.test.mjs','tests/paquete-instalado.test.mjs','tests/skills.test.mjs']
 
 export const modo=archivos=>archivos.length && archivos.every(a=>DOCUMENTOS.includes(a)) ? 'corto' : 'completo'
 

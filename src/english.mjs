@@ -236,7 +236,7 @@ export const ERROR_DATA=fields(`salida output, apartado setAside, escena scene, 
 })
 
 // The texts that the engine draws. Those of a module brought by the user keep its own ids.
-const TEXT_IDS=table(`subtitulo caption, marcador score, sello stamp, fuente credit, titulo title, numero number,
+export const TEXT_IDS=table(`subtitulo caption, marcador score, sello stamp, fuente credit, titulo title, numero number,
   valor value, etiqueta label, detalle detail, texto text, pregunta question, opcion option, indicacion hint`)
 const DRAWN_BY_ENGINE=['subtitulo','marcador','sello']
 // For withNames: the names that only this entry has. written has the options that were given, by their name
