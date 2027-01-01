@@ -1,6 +1,6 @@
 // The files of an output folder, which has two forms: the names of always and the English ones, for
 // script.json projects and the English entry. A folder can have both, from renders of each one.
-// Everything that is deleted from people's folders, except a run that is being made, is deleted here.
+// What is deleted for having two forms is deleted here. The old form still cleans its own runs in trabajo.mjs.
 import { existsSync,lstatSync,readFileSync,readdirSync,renameSync,rmSync,rmdirSync,unlinkSync,writeFileSync } from 'node:fs'
 import { randomUUID } from 'node:crypto'
 import { aviso,error } from './errores.mjs'
