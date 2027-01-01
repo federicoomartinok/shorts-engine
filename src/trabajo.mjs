@@ -1,5 +1,5 @@
 import { conjunto, deAjuste, comprobar, error, enSalida, aviso as advertencia } from './errores.mjs'
-import { statSync,mkdirSync,rmSync,readdirSync,readFileSync,renameSync,writeFileSync } from 'node:fs'
+import { statSync,mkdirSync,rmSync,readdirSync,readFileSync,writeFileSync } from 'node:fs'
 import { randomUUID } from 'node:crypto'
 import { tomar } from './guardia.mjs'
 import { freemem } from 'node:os'
@@ -9,6 +9,7 @@ import { entorno,modoAAC } from './proceso.mjs'
 import { componer } from './componer.mjs'
 import { huella } from './huella.mjs'
 import { publicar } from './verificar.mjs'
+import { approvalText,approve,clean,formOf,renameFailed,renameRun } from './outputs.mjs'
 import { avisoDeRepeticion } from './musica.mjs'
 import { porCuadro } from './reloj.mjs'
 
@@ -42,9 +43,10 @@ export async function revisar(datos,{marcas,modulos,musica,signal,alAvisar,alAva
 // Las salidas se hacen de a una, cada una en su carpeta. Todas se compilan antes
 // del primer render. Un solo indicador, dir/aprobado.json, nombra la corrida de
 // cada salida y se cambia una vez, cuando todas pasaron: si algo falla, sigue
-// nombrando las anteriores.
+// nombrando las anteriores. Con config.english, los archivos llevan los nombres en
+// inglés de outputs.mjs: se verifica con los de siempre y después se cambian.
 export async function trabajo(dir,datos=leer(),render=componer,config={}) {
-  const {signal,alAvisar,alAvanzar,candado}=config
+  const {signal,alAvisar,alAvanzar,candado,english}=config, form=formOf(english)
   const lineas=await revisar(datos,config)
   config.alTerminarChequeo?.()
   mkdirSync(dir,{recursive:true})
@@ -56,35 +58,46 @@ export async function trabajo(dir,datos=leer(),render=componer,config={}) {
     // Una sola consulta por render, para todas las salidas.
     const conModo={...config,aac:await modoAAC(config)}
     const lote=[], temporal=dir+'/'+randomUUID()+'.tmp'
+    let publicado=false, guardado
     try {
       for(const l of lineas) {
         await alAvanzar?.({etapa:'salida',id:l.salida})
         comprobar(signal)
         const corrida=randomUUID()
-        const carpeta=dir+'/'+l.salida+'/corridas/'+corrida
+        const carpeta=dir+'/'+l.salida+'/'+form.runs+'/'+corrida
         try {
           mkdirSync(carpeta,{recursive:true})
           const item={id:l.salida,corrida}
           lote.push(item)
-          Object.assign(item,await preparar(carpeta,l,render,corrida,conModo))
+          try {
+            const hecha=await preparar(carpeta,l,render,corrida,conModo)
+            if(english) {
+              hecha.sha256=await renameRun(carpeta,hecha.sha256,l,config.modulos)
+              hecha.informe.mp4=carpeta+'/'+form.files[0]
+            }
+            Object.assign(item,hecha)
+          } catch(e) {
+            if(english) renameFailed(carpeta,l,config.modulos,e)
+            throw e
+          }
         } catch(e) { throw enSalida(e,l.salida,config.devolverLote) }
       }
       // Lo verificado antes pudo cambiar mientras se hacían las otras salidas.
       for(const {id,corrida,sha256} of lote) for(const [nombre,verificada] of Object.entries(sha256)) {
-        const actual=await huella(dir+'/'+id+'/corridas/'+corrida+'/'+nombre).catch(e=>{
+        const actual=await huella(dir+'/'+id+'/'+form.runs+'/'+corrida+'/'+nombre).catch(e=>{
           if(e.code!=='ENOENT') throw e
           return null
         })
         if(actual!==verificada) throw error('ARCHIVO_MODIFICADO',{salida:id,archivo:nombre},'PUBLICACION '+id+' '+nombre+' cambió después de verificado')
       }
-      const salidas=lote.map(({id,corrida,sha256})=>({id,corrida,sha256}))
       comprobar(signal)
-      writeFileSync(temporal,JSON.stringify({salidas},null,2))
-      renameSync(temporal,dir+'/aprobado.json')
+      writeFileSync(temporal,approvalText(form,lote))
+      guardado=approve(dir,form,temporal)
+      publicado=true
       return config.devolverLote ? lote : lote.map(item=>item.informe)
     } finally {
       rmSync(temporal,{force:true})
-      const avisos=[...limpiar(dir,lote)]
+      const avisos=[...(english ? [] : limpiar(dir,lote)),...clean(dir,form,lote,publicado,guardado)]
       for(const mensaje of avisos) {
         // La publicación o el error original ya decidieron el resultado.
         try { await alAvisar?.(mensaje) } catch {}
@@ -107,7 +120,7 @@ function* limpiar(dir,lote) {
   } catch(e) {
     // Una carpeta sin nada aprobado todavía no tiene indicador.
     if(e.code==='ENOENT') return
-    yield advertencia('INDICADOR_ILEGIBLE',{ruta:dir,motivo:e.code??e.message})
+    yield advertencia('INDICADOR_ILEGIBLE',{ruta:dir,archivo:'aprobado.json',motivo:e.code??e.message})
     return
   }
   for(const {id,corrida} of lote) {
