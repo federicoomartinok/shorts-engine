@@ -1,6 +1,6 @@
 # Install and run
 
-Needs [Node.js](https://nodejs.org) 22+, plus FFmpeg with `libx264` and FFprobe, on your `PATH` or named in `MOTOR_FFMPEG` and `MOTOR_FFPROBE`. [Compatibility](compatibility.md) says which versions work. The audio is AAC at 192 kbit/s in ABR mode (`-aac_rc abr`). In FFmpeg 9.1 the default mode can hang after digital silence in mono audio, and the fast coder clips loud low voices; ABR did neither in our measurements. If your FFmpeg does not list `aac_rc`, the engine uses its normal AAC coder; those versions were not measured, and the verification and the timeout still apply. The engine does not ship or install FFmpeg.
+Needs [Node.js](https://nodejs.org) 22+, plus FFmpeg with `libx264` and FFprobe, on your `PATH` or named in `MOTOR_FFMPEG` and `MOTOR_FFPROBE`. [Compatibility](compatibility.md) says which versions work. macOS is not tested. The audio is AAC at 192 kbit/s in ABR mode (`-aac_rc abr`). In FFmpeg 9.1 the default mode can hang after digital silence in mono audio, and the fast coder clips loud low voices; ABR did neither in our measurements. If your FFmpeg does not list `aac_rc`, the engine uses its normal AAC coder; those versions were not measured, and the verification and the timeout still apply. The engine does not ship or install FFmpeg.
 
 ## Get FFmpeg
 

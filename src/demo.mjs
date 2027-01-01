@@ -25,7 +25,7 @@ try {
   }
   for(const informe of await trabajo('build/demo',datos,componer,config)) {
     console.log(informe)
-    console.log('MP4 aprobado',informe.mp4)
+    console.log('Approved MP4',informe.mp4)
   }
 }
 catch(e) {
