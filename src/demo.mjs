@@ -36,7 +36,7 @@ try {
 }
 catch(e) {
   console.error(e.errores ? e.errores.map(say).join('\n') : e.message)
-  if(e.detalle) console.error('Technical details:\n'+e.detalle)
+  if(e.detalle && e.codigo!=='CANCELADO') console.error('Technical details:\n'+e.detalle)
   else if(e.codigo==='INESPERADO') console.error('Original message: '+(e.cause?.message??e.message))
   process.exitCode=salidaDemo(e)
 } finally {
