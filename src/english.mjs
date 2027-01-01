@@ -212,7 +212,7 @@ export const WARNING={...fields('codigo code, escena scene, ingles message, nume
 
 // What the data of an error holds. The fields of the schema validator keep their names.
 const PHRASE='toma take, numero phraseNumber, segundo second, comienzo phraseStart'
-export const ERROR_DATA=fields(`salida output, escena scene, campo field, ${PHRASE}, cuadro frame, imagen image, clip,
+export const ERROR_DATA=fields(`salida output, apartado setAside, escena scene, campo field, ${PHRASE}, cuadro frame, imagen image, clip,
   formato format, archivo file, archivos files, ruta path, destino outputPath, ancho width, alto height,
   minAncho minWidth, minAlto minHeight, porcentaje percent, modo mode, movimiento motion, remedios fixes,
   letras characters, entran fits, larga firstWordTooLong, bajar fewerWords, partible canSplit, con with,
