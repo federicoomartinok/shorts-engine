@@ -21,7 +21,7 @@ The clone holds only committed work, so commit first. Run each block whole, from
   npm ci || exit 1
   npm run check || exit 1   # ends silently with exit code 0
   node --test tests/oro.test.mjs || exit 1   # frames against tests/oro
-  npm run demo || exit 1   # prints "MP4 aprobado" once per output
+  npm run demo || exit 1   # prints "Approved MP4" once per output
   cat build/demo/aprobado.json || exit 1   # names the approved run of both outputs
 )
 ```

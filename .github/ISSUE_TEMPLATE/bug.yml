@@ -1,0 +1,36 @@
+name: Bug report
+description: Something does not work as the documentation says.
+body:
+  - type: markdown
+    attributes:
+      value: Do not attach private voice recordings or pictures. Remove private text and paths from what you paste.
+  - type: textarea
+    attributes:
+      label: What happened
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: What you expected
+    validations:
+      required: true
+  - type: input
+    attributes:
+      label: Command
+      placeholder: npx --no-install shorts-engine check my-video
+  - type: textarea
+    attributes:
+      label: Error code and text
+      render: text
+  - type: input
+    attributes:
+      label: Engine version
+      description: Run `npx --no-install shorts-engine --version`. In a clone, see `version` in package.json.
+  - type: input
+    attributes:
+      label: Node version
+      description: Run `node --version`.
+  - type: input
+    attributes:
+      label: Operating system
+      placeholder: Windows 11 x64
