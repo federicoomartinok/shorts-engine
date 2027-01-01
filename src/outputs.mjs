@@ -44,13 +44,23 @@ function approved(dir,form) {
   } catch { return null }
 }
 
+// The approvals that were set aside, of this render or of any other, also of one that was cut there. runs has
+// every id of a run that is in the file, wherever it is, and it is missing if the file cannot be read.
+const KEPT=ENGLISH.approval+'.kept-'
+const setAside=dir=>readdirSync(dir).filter(n=>n.startsWith(KEPT) && RUN.test(n.slice(KEPT.length))).map(name=>{
+  try {
+    const text=JSON.stringify(JSON.parse(readFileSync(dir+'/'+name,'utf8')))
+    return {name,runs:text.toLowerCase().match(/[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}/g)??[]}
+  } catch { return {name} }
+})
+
 // Puts the new approval in place, in one step. In the English form, a file with that name that the engine did not
 // write is not lost: it stays beside it, and its new name is given back.
 export function approve(dir,form,temporal) {
   const path=dir+'/'+form.approval
   let kept
   if (form===ENGLISH && approved(dir,form)===null) {
-    kept=form.approval+'.kept-'+randomUUID()
+    kept=KEPT+randomUUID()
     renameSync(path,dir+'/'+kept)
   }
   try { renameSync(temporal,path) }
@@ -80,14 +90,23 @@ const exists=(folder,form,run)=>existsSync(folder+'/'+form.runs+'/'+run+'/'+form
 
 // After a render, good or bad. batch has its outputs, published says if its approval is in place, and kept is
 // what approve gave back. A run that an approval file names is never deleted, nor those of this render. If one of
-// the files is not as the engine writes it, the runs of its form stay. The approval of the other form goes last,
-// and only if this render has put its own: its runs wait for the next render.
+// the files is not as the engine writes it, the runs of its form stay. So do those of the other form, and its
+// approval, if a run that it names is missing. What was set aside keeps the runs it names, or all of them if it
+// cannot be read. The approval of the other form goes last, and only if this render has put its own: its runs
+// wait for the next render.
 export function* clean(dir,form,batch,published,kept) {
   const {other}=form, named=new Map([form,other].map(f=>[f,approved(dir,f)]))
+  const missing=new Set([form,other].flatMap(f=>(named.get(f)??[]).filter(o=>!exists(dir+'/'+o.id,f,o.run)).map(o=>o.id)))
+  const broken=!named.get(other) || named.get(other).some(o=>!exists(dir+'/'+o.id,other,o.run))
+  const aside=setAside(dir), stay=new Set([form,other].filter(f=>named.get(f)===null))
+  if (named.get(other) && broken) stay.add(other)
+  if (kept || aside.some(a=>!a.runs)) stay.add(ENGLISH)
   if (form===ENGLISH) {
-    if (kept) named.set(form,null)
-    for (const f of [form,other]) if (named.get(f)===null)
-      yield aviso('INDICADOR_ILEGIBLE',{ruta:dir,archivo:f===form && kept || f.approval,motivo:'form'})
+    for (const f of [form,other]) if (named.get(f)===null) yield aviso('INDICADOR_ILEGIBLE',{ruta:dir,archivo:f.approval,motivo:'form'})
+    for (const {name,runs} of aside)
+      if (name===kept || !runs || batch.some(({id})=>runs.some(run=>existsSync(dir+'/'+id+'/'+form.runs+'/'+run))))
+        yield aviso('INDICADOR_ILEGIBLE',{ruta:dir,archivo:name,motivo:'form',apartado:true})
+    for (const id of missing) if (!batch.some(o=>o.id===id)) yield aviso('CORRIDA_AUSENTE',{ruta:dir+'/'+id})
   }
   // A folder where nothing was approved yet, or with nothing of the other form.
   if (!named.get(form) && !named.get(other) && !published) return
@@ -95,18 +114,18 @@ export function* clean(dir,form,batch,published,kept) {
     const folder=dir+'/'+id, runs=f=>(named.get(f)??[]).filter(o=>o.id===id).map(o=>o.run)
     const ours=published ? [corrida] : runs(form)
     try {
-      const safe=[form,other].every(f=>runs(f).every(run=>exists(folder,f,run))) &&
-        (ours.length>0 || runs(other).length>0)
+      const safe=!missing.has(id) && (ours.length>0 || runs(other).length>0)
       if (!safe) {
         if (form===ENGLISH) yield aviso('CORRIDA_AUSENTE',{ruta:folder})
         continue
       }
       // The old form already cleans its own runs, in trabajo.mjs, and without one of them approved it deletes nothing.
       if (form===OLD && !ours.length) continue
-      for (const f of form===OLD ? [other] : [form,other]) if (named.get(f)!==null) sweep(folder,f,[corrida,...runs(f)])
+      for (const f of form===OLD ? [other] : [form,other]) if (!stay.has(f))
+        sweep(folder,f,[corrida,...runs(f),...(f===ENGLISH ? aside.flatMap(a=>a.runs) : [])])
     } catch(e) { yield aviso('LIMPIEZA_FALLIDA',{ruta:folder,motivo:e.code}) }
   }
-  if (!published || !named.get(other)) return
+  if (!published || broken) return
   try { unlinkSync(dir+'/'+other.approval) }
   catch(e) { yield aviso('LIMPIEZA_FALLIDA',{ruta:dir,motivo:e.code}) }
 }

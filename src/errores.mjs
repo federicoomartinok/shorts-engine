@@ -446,6 +446,7 @@ function guia(codigo,d) {
   }
   if (codigo==='EVENTO_FUERA_DE_ESCENA')
     valores.rango=instante(d.inicio,d.fps)+' through '+instante(d.final?d.fin:d.fin-1,d.fps)
+  if (codigo==='INDICADOR_ILEGIBLE' && d.apartado) return 'An approval file that this engine did not write was set aside. The runs that it names, or all of them if it cannot be read, stay while it is there. Check '+d.archivo+'. You can delete it if you do not need it.'
   if (codigo==='FILES_NOT_USED' && d.otro) return 'These are not used: '+d.archivos+t('. Their names are for projects with a script.json of this engine, and this one has {file:escenas.json}. If they are for this video, give them the names that go with {file:escenas.json}.')
   if (codigo==='NAME_CONFLICT' && d.archivos) return d.archivos+' are two names for the same thing. Keep only one.'
   if (codigo==='ENTRADA_NO_COPIABLE') valores.campo=escritos()?.input(d.campo)??d.campo

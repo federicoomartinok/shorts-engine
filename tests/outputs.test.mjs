@@ -196,6 +196,59 @@ test('without an approval, or with one whose run is missing, no run is deleted',
   }
 })
 
+for (const [name,form,other] of FORMS) test(name+' names: an approval of the other form with a missing run stays, with all its runs, after a good render',()=>{
+  // The output with the missing run is in the render, or is not.
+  for (const ids of [['wide','tall'],['wide']]) {
+    const dir=folder(), good=run(dir,other,'wide'), extra=[['wide',run(dir,other,'wide')],['tall',run(dir,other,'tall')]], lost=randomUUID()
+    approval(dir,other,{wide:good,tall:lost})
+    const text=readFileSync(join(dir,other.approval),'utf8')
+    let now
+    for (let i=0;i<3;i++) {
+      now=Object.fromEntries(ids.map(id=>[id,run(dir,form,id)]))
+      assert.deepEqual(codes(publish(dir,form,now)),form===ENGLISH ? ['CORRIDA_AUSENTE'] : [])
+      assert.deepEqual(JSON.parse(readFileSync(join(dir,form.approval)))[form.outputs].map(o=>o[form.run]),Object.values(now))
+      assert.equal(readFileSync(join(dir,other.approval),'utf8'),text)
+      for (const [id,r] of [['wide',good],...extra]) assert.ok(has(dir,other,id,r))
+    }
+    // Once it is back, the cleaning goes on.
+    run(dir,other,'tall',other.files,lost)
+    for (let i=0;i<2;i++) publish(dir,form,now)
+    assert.ok(!existsSync(join(dir,other.approval)))
+    for (const id of ids) assert.deepEqual(readdirSync(join(dir,id,other.runs)),[])
+  }
+})
+
+test('the runs of an approval that was set aside stay while it is there, also after a cut',()=>{
+  const cases=before=>{
+    const good=JSON.parse(approvalText(ENGLISH,[{id:'wide',corrida:before,sha256:sums(ENGLISH)}]))
+    return [[JSON.stringify({...good,note:1}),'named'],[JSON.stringify(good).slice(0,-3),'unreadable'],['{"mine":true}','none']]
+  }
+  for (const cut of [false,true]) for (const form of [ENGLISH,OLD]) for (const i of [0,1,2]) {
+    const dir=folder(), before=run(dir,ENGLISH,'wide'), extra=run(dir,ENGLISH,'wide'), [text,kind]=cases(before)[i]
+    writeFileSync(join(dir,'approved.json'),text)
+    const first=run(dir,ENGLISH,'wide')
+    if (cut) {
+      // The temporal is written and the file set aside. The new approval does not get to its place.
+      const r=spawnSync(process.execPath,['--input-type=module','-e',CUT,dir,'true',JSON.stringify([{id:'wide',corrida:first,sha256:sums(ENGLISH)}]),'2'],{encoding:'utf8',windowsHide:true})
+      assert.equal(r.status,9,r.stderr)
+      assert.ok(!existsSync(join(dir,'approved.json')))
+    } else publish(dir,ENGLISH,{wide:first})
+    const kept=readdirSync(dir).filter(n=>n.startsWith('approved.json.kept-'))
+    assert.equal(kept.length,1)
+    for (let n=0;n<3;n++) {
+      const warnings=publish(dir,form,{wide:run(dir,form,'wide')})
+      assert.equal(has(dir,ENGLISH,'wide',before),kind!=='none')
+      assert.equal(has(dir,ENGLISH,'wide',extra),kind==='unreadable')
+      assert.deepEqual(codes(warnings),form===ENGLISH && kind!=='none' ? ['INDICADOR_ILEGIBLE'] : [])
+      for (const w of warnings) assert.match(w.ingles,/stay while it is there\. Check approved\.json\.kept-[\w-]+\. You can delete it/)
+      assert.equal(readFileSync(join(dir,kept[0]),'utf8'),text)
+    }
+    rmSync(join(dir,kept[0]))
+    for (let n=0;n<2;n++) assert.deepEqual(publish(dir,form,{wide:run(dir,form,'wide')}),[])
+    assert.ok(!has(dir,ENGLISH,'wide',before) && !has(dir,ENGLISH,'wide',extra))
+  }
+})
+
 test('English names: a render deletes the runs that no approval names, as always',()=>{
   const dir=folder(), first=run(dir,ENGLISH,'wide'), failed=run(dir,ENGLISH,'wide',['mix.wav','video.part.mp4'])
   publish(dir,ENGLISH,{wide:first})
