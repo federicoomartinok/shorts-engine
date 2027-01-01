@@ -1,10 +1,11 @@
 // The English entry, shorts-engine/api: the same engine as src/index.mjs with other names. Every name that
 // comes in or out is in the lists of src/english.mjs, and a new one without its English name fails here.
+// Nothing here renders: that is in api-render.test.mjs.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import { execFileSync } from 'node:child_process'
-import { existsSync,mkdirSync,mkdtempSync,readFileSync,readdirSync,rmSync,writeFileSync } from 'node:fs'
+import { mkdtempSync,readFileSync,readdirSync,rmSync,writeFileSync } from 'node:fs'
 import { syncBuiltinESMExports } from 'node:module'
 import { setPriority,tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -14,8 +15,9 @@ import * as engine from 'shorts-engine'
 import { catalogo } from '../src/errores.mjs'
 import { CODES,ERROR_DATA,OPTIONS,STAGES,WARNING,results,tables } from '../src/english.mjs'
 import { MODULOS } from '../src/modulos.mjs'
-import { escenas,palabras,temporal } from './paquete.mjs'
+import { escenas,palabras } from './paquete.mjs'
 import { minimo } from './minimo.mjs'
+import { builtIn,compare } from './untranslated.mjs'
 import { voz,wav } from './voces.mjs'
 
 setPriority(10)
@@ -125,37 +127,6 @@ test('every value in the data of an error has its English name',()=>{
   assert.ok(total>300,total)
   assert.deepEqual([...unknown],[])
 })
-
-// Goes over a result of the engine with the lists, and gives what they do not have.
-const SAME=new Set(['id','anim','clip','x','y','normal'])
-function compare(value,shape,path,missing,seen) {
-  if (typeof shape==='function') shape=shape(value)
-  if (value===null || value===undefined || shape?.convert) return
-  if (shape?.values) {
-    if (typeof value==='string' && !SAME.has(value) && !Object.values(shape.values).includes(value)) missing.add(path+'='+value)
-    return
-  }
-  if (typeof value!=='object') return
-  if (Array.isArray(value)) {
-    if (value.every(v=>typeof v!=='object' || v===null)) return
-    if (!shape?.items) missing.add(path)
-    else for (const v of value) compare(v,shape.items,path,missing,seen)
-    return
-  }
-  if (!shape) {
-    if (!Object.keys(value).every(k=>SAME.has(k))) missing.add(path)
-    return
-  }
-  for (const [key,v] of Object.entries(value)) {
-    const inner=shape.each ?? (Object.hasOwn(shape.inside??{},key) ? shape.inside[key] : undefined)
-    if (!shape.each) {
-      if (key!==shape.without && !SAME.has(key) && !Object.values(shape.names).includes(key)) missing.add(path+'/'+key)
-      seen.add(path+'/'+key)
-    }
-    compare(v,inner,path+'/'+(shape.each ? '*' : key),missing,seen)
-  }
-}
-const builtIn=()=>true
 
 // Each kind of scene, with every field of a result.
 const LONG='one two three four five six seven eight'
@@ -366,6 +337,19 @@ test('an own animation keeps its contract: its parameters, times and text ids ar
   assert.deepEqual([wide.code,wide.errors[0].id],['TEXT_OUTSIDE_SAFE_AREA','texto'])
 })
 
+test('an own animation called like one of the engine: a result tells them apart',async()=>{
+  for (const [own,engines,params] of [['card','tarjeta',{texto:'Two'}],['image','imagen',{imagen:'photo'}],
+    ['fact','dato',{imagen:'photo',etiqueta:'L',valor:2}],['closing','cierre',{imagen:'photo',pregunta:'Why?',opciones:['a','b']}]]) {
+    const modules={...MODULOS,[own]:{...minimo,nombre:own}}
+    const input=script({},{scenes:[scene({anim:own,params:{texto:'Own',desde:0,sale:'fin'}}),
+      scene({id:'t',anim:engines,voice:[],duration:96000,params})]})
+    const [line]=await check(input,{words,images:{photo},modules})
+    assert.deepEqual(line.scenes.map(s=>s.anim),[own,engines])
+    assert.equal(line.scenes[0].params.texto,'Own')
+    assert.ok(!Object.hasOwn(line.scenes[1].params,Object.keys(params)[0]))
+  }
+})
+
 test('the input is copied before the promise comes back',async()=>{
   const input=script(), times=structuredClone(words)
   const promise=check(input,{words:times})
@@ -430,40 +414,4 @@ test('cancel, callbacks that throw and failures of the system behave as in the o
   assert.equal((await failure(check(script(),null))).code,'UNEXPECTED')
   const getter=await failure(check({get version(){ throw reason }}))
   assert.deepEqual([getter.code,getter.cause],['UNEXPECTED',reason])
-})
-
-test('a render through each entry gives the same video and sound',async t=>{
-  const folder=temporal(t), before=[], stages=[]
-  const old=await engine.renderizar(escenas,{palabras,trabajo:join(folder,'old'),alAvanzar:e=>before.push(e)})
-  const english={version:1,fps:30,total:0,outputs:[{id:'uno',format:'horizontal',margins:[{name:'general',top:54,right:96,bottom:54,left:96}]}],
-    scenes:[{id:'inicio',anim:'card',duration:96000,params:{label:'01',text:'Una nube'},voice:[{take:'cielo',phrase:'Nube'}]}]}
-  const now=await render(english,{words:{cielo:[{word:'Nube',start:16000,end:48000}]},outDir:join(folder,'new'),onProgress:e=>stages.push(e)})
-  const [a]=old.salidas, [b]=now.outputs
-  const sums=file=>ffmpeg('-i',file,'-map','0:v','-f','md5','-','-map','0:a','-f','md5','-').toString()
-  assert.match(sums(a.mp4),/MD5=\w+\s+MD5=\w+/)
-  assert.equal(sums(b.mp4),sums(a.mp4))
-  assert.ok(existsSync(b.mp4))
-
-  // What a render gives back, in both.
-  const missing=new Set()
-  compare(old,results(MODULOS,builtIn).result,'render',missing,new Set())
-  assert.deepEqual([...missing],[])
-  assert.deepEqual(Object.keys(now),['version','outputs'])
-  assert.deepEqual(Object.keys(b),['id','mp4','sha256','report'])
-  assert.deepEqual([b.report.output,b.report.frames,b.report.lufs,b.report.peak],[a.informe.salida,a.informe.cuadros,a.informe.lufs,a.informe.pico])
-  assert.deepEqual(b.report.layout.stages.map(s=>s.name),['check','render','verify'])
-  assert.deepEqual(new Set(stages.map(e=>STAGES.values[e.stage])),new Set(before.map(e=>e.etapa)))
-  for (const e of stages) assert.ok(Object.hasOwn(STAGES.values,e.stage) && Object.keys(e).every(k=>['stage','id','pid','type','peak'].includes(k)),JSON.stringify(e))
-
-  // A cancel in the middle, and the lock of a run that stopped.
-  const c=new AbortController(), reason=Error('stop')
-  const e=await failure(render(english,{words:{cielo:[{word:'Nube',start:16000,end:48000}]},outDir:join(folder,'new'),signal:c.signal,
-    onProgress(p) { if (p.stage==='encode') c.abort(reason) }}))
-  assert.deepEqual([e.name,e.code,e.cause],['AbortError','CANCELED',reason])
-  const lock=join(folder,'new','render.lock'), notes=[]
-  assert.ok(!existsSync(lock))
-  mkdirSync(lock)
-  await assert.rejects(render(english,{words:{cielo:[{word:'Nube',start:16000,end:48000}]},outDir:join(folder,'new'),
-    onWarning(w) { notes.push(w); throw reason }}),x=>x===reason)
-  assert.deepEqual(notes.map(w=>[w.code,Object.keys(w).join()]),[['LOCK_RECOVERED','code,message']])
 })

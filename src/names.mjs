@@ -89,8 +89,14 @@ export function spanishNames() {
   return all
 }
 
-// The built-in animations: their names, and the parameters of one unless the user brought it.
-export const ANIMATIONS={names:words(Object.fromEntries(Object.entries(SCENES).map(([k,[name]])=>[k,name]))),paramsOf:builtIn}
+// The English name of a built-in animation. One that the user brought keeps its name, and takes the English
+// one from the engine's if it is called the same.
+function animationName(modules,value) {
+  const name=Object.keys(SCENES).find(k=>SCENES[k][0]===value)
+  return name && builtIn(modules,value) && !has(modules,name) ? name : value
+}
+// Its name, and its parameters unless the user brought it.
+export const ANIMATIONS={nameOf:animationName,paramsOf:builtIn}
 
 // The shape of one scene: its parameters depend on the animation.
 function sceneShape(scene,modules) {
@@ -141,10 +147,7 @@ function writtenNames({script,fields,values,english,modules,api}) {
     const written=values.get(path.join('/'))
     if (written?.internal===value) return written.given
     if (!english.fields && !english.values) return value
-    if (path.at(-1)==='anim') {
-      const name=Object.keys(SCENES).find(k=>SCENES[k][0]===value)
-      return name && builtIn(modules,value) && !has(modules,name) ? name : value
-    }
+    if (path.at(-1)==='anim') return animationName(modules,value)
     return keyOf(shapeAt(path)?.values??{},value)??value
   }
 

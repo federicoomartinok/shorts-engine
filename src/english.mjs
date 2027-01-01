@@ -307,7 +307,7 @@ export function results(modules,isBuiltIn) {
   return {
     timelines:list(within(TIMELINE,{composicion:layout,escenas:list(({anim})=>{
       const params=ANIMATIONS.paramsOf(modules,anim)
-      return params ? within(SCENE,{anim:ANIMATIONS.names,parametros:params,tiempos:TIMES}) : SCENE
+      return params ? within(SCENE,{anim:{convert:name=>ANIMATIONS.nameOf(modules,name)},parametros:params,tiempos:TIMES}) : SCENE
     })})),
     result:within(RESULT,{salidas:list(within(OUTPUT,{informe:within(REPORT,{composicion:layout})}))})
   }
