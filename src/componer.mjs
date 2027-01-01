@@ -35,7 +35,9 @@ export async function componer(l,dir,config={},senal) {
     // (https://code.ffmpeg.org/FFmpeg/FFmpeg/issues/25580) y -aac_coder fast
     // recorta los graves fuertes. -aac_rc abr no hizo ninguna de las dos.
     '-c:a','aac',...aac,'-b:a','192k','-ar','48000','-metadata','comment='+l.corrida,
-    '-movie_timescale','48000',dir+'/salida.part.mp4']
+    // The index goes before the media, so the file can be read while it arrives.
+    // FFmpeg rewrites the file once at the end for this.
+    '-movflags','+faststart','-movie_timescale','48000',dir+'/salida.part.mp4']
   const firmas=escritor(ruta)
   const cuadros={total:l.cuadros,dibujar}
   if (l.imagenes || l.clips) cuadros.preparar=f=>d.preparar(l.escenas.find(e=>e.inicio<=f && f<e.fin),f)
