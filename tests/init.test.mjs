@@ -6,7 +6,7 @@ import { execFileSync,spawnSync } from 'node:child_process'
 import { chmodSync,existsSync,lstatSync,mkdirSync,mkdtempSync,readFileSync,readdirSync,renameSync,rmSync,
   symlinkSync,writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join,relative } from 'node:path'
+import { dirname,join,relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { filesOf } from '../src/files.mjs'
 import { commandsFor,init } from '../src/init.mjs'
@@ -75,7 +75,7 @@ test('the video lasts from 8 to 12 seconds and README.txt names what exists',t=>
     assert.ok(readme.includes(name),name)
     assert.ok(existsSync(join(folder,name)),name)
   }
-  assert.deepEqual([...readme.matchAll(/^ {2}(npx .*)$/gm)].map(m=>m[1]),commandsFor('my-video')[0].commands)
+  assert.deepEqual([...readme.matchAll(/^ {2}(npx .*)$/gm)].map(m=>m[1]),commandsFor('my-video').commands)
   // The sentences to record are the phrases of the script, in order.
   assert.deepEqual([...readme.matchAll(/^ {5}(.+)$/gm)].map(m=>m[1]),script.scenes.flatMap(s=>s.voice.map(v=>v.phrase)))
   // Each name given for the recording is one that the engine reads.
@@ -250,35 +250,65 @@ test('starts no process and opens no connection',t=>{
   assert.deepEqual([r.status,r.stderr],[0,''])
 })
 
-test('the commands quote a name when the shell needs it',()=>{
-  const lines=(name,shells)=>({shells,commands:['check','render'].map(o=>'npx --no-install shorts-engine '+o+' '+name)})
-  for (const [written,name] of [['my-video','my-video'],['./a/b','./a/b'],['C:\\videos\\one','C:\\videos\\one'],
-    ['vídeo','vídeo'],['my video','"my video"'],['my video/','"my video"'],['my video\\','"my video"'],
-    ['a&b','"a&b"'],['one (2)','"one (2)"'],["it's",'"it\'s"'],['100%','"100%"'],['-x','./-x'],['.','.']])
-    assert.deepEqual(commandsFor(written),[lines(name)],written)
-  assert.deepEqual(commandsFor('a$b'),[lines("'a$b'",'PowerShell or sh'),lines('"a$b"','cmd')])
-  assert.deepEqual(commandsFor("it's `x`"),
-    [lines("'it''s `x`'",'PowerShell'),lines("'it'\\''s `x`'",'sh'),lines('"it\'s `x`"','cmd')])
-  assert.deepEqual(commandsFor('a"b'),[lines("'a\"b'",'PowerShell or sh')])
+test('a name or a path that cannot be a folder asks for another one, and nothing is left',t=>{
+  const cwd=temporal(t)
+  symlinkSync(join(cwd,'gone'),join(cwd,'broken'),'junction')
+  // Windows also refuses some characters that are fine elsewhere.
+  for (const written of ['x'.repeat(300),'new/'+'x'.repeat(300),'broken/my-video','broken/a/b',
+    ...process.platform==='win32' ? ['que?','a<b','new/a|b'] : []])
+    refused(cwd,written,'FOLDER_PATH_INVALID: Folder '+join(cwd,written)+
+      ' — Cannot create a folder with this name or path. Nothing was changed. Choose another name or path.')
 })
 
-test('each shell of this system reads the name in its line as it is',t=>{
+test('the commands name the folder when one form works everywhere, and else are for inside it',()=>{
+  const lines=(name,inside=false)=>({inside,commands:['check','render'].map(o=>'npx --no-install shorts-engine '+o+' '+name)})
+  for (const [written,name] of [['my-video','my-video'],['./a/b','./a/b'],['vídeo','vídeo'],['my video','"my video"'],
+    ['my video/','"my video"'],['my video\\','"my video"'],['sub\\dir','"sub\\dir"'],['C:\\videos\\one','"C:\\videos\\one"'],
+    ['-x','./-x'],['.','.'],['v1.2_final','v1.2_final']])
+    assert.deepEqual(commandsFor(written),lines(name),written)
+  for (const written of ['a&b','a^b','a$b','a`b','a!b','a"b',"it's",'100%','%TEMP%','one (2)','a;b','a=b','\\\\server\\videos'])
+    assert.deepEqual(commandsFor(written),lines('.',true),written)
+})
+
+test('for such a name, the screen and README.txt say to open a terminal inside the folder',t=>{
+  const cwd=temporal(t), r=run(cwd,['init','a&b'])
+  assert.equal(r.status,0,r.stderr)
+  const commands=['check','render'].map(o=>'  npx --no-install shorts-engine '+o+' .\n').join('')
+  assert.equal(r.stdout,'Created a&b with script.json, words.json, images/ and README.txt.\n'+
+    'Next, open a terminal inside the new folder and run:\n'+commands+
+    'The render needs FFmpeg. The sound is test tones until you add your voice: see README.txt.\n')
+  assert.ok(readFileSync(join(cwd,'a&b/README.txt'),'utf8').includes('Open a terminal inside this folder and run:\n'+commands))
+})
+
+// With the installed package and the real npx, which on Windows goes through cmd again.
+test('the printed check command works in each shell of this system',t=>{
   const cwd=temporal(t), windows=process.platform==='win32'
-  writeFileSync(join(cwd,'echo.cjs'),'process.stdout.write(process.argv.at(-1))')
-  const run=(file,args,options)=>spawnSync(file,args,{cwd,encoding:'utf8',windowsHide:true,...options}).stdout
+  const npm=process.env.npm_execpath??join(dirname(process.execPath),'node_modules/npm/bin/npm-cli.js')
+  const node=(args,dir)=>execFileSync(process.execPath,args,{cwd:dir,windowsHide:true,encoding:'utf8'})
+  const [pack]=JSON.parse(node([npm,'pack','--ignore-scripts','--json','--pack-destination',cwd],'.'))
+  node([npm,'install','--ignore-scripts','--no-audit','--no-fund','--prefer-offline','./'+pack.filename],cwd)
+  // The variables that npm test leaves would make npx look at the repository.
+  const env=Object.fromEntries(Object.entries(process.env).filter(([k])=>!/^npm_/i.test(k)))
+  const start=(file,args,options)=>spawnSync(file,args,{env,encoding:'utf8',windowsHide:true,...options})
+  // The command is encoded, so that nothing but PowerShell reads the line.
+  const powershell=(line,dir)=>start('powershell',['-NoProfile','-EncodedCommand',
+    Buffer.from('$ProgressPreference="SilentlyContinue"; '+line,'utf16le').toString('base64')],{cwd:dir})
+  // The bash that comes with Git, not the one of WSL.
+  const bash=windows && join(execFileSync('git',['--exec-path'],{encoding:'utf8'}).trim(),'../../../bin/bash.exe')
   const shells=windows ? {
-    // The output in UTF-8, and the command encoded, so that nothing but PowerShell reads the line.
-    PowerShell:line=>run('powershell',['-NoProfile','-EncodedCommand',Buffer.from(
-      '$ProgressPreference="SilentlyContinue"; [Console]::OutputEncoding=[Text.Encoding]::UTF8; '+line,'utf16le').toString('base64')]),
-    cmd:line=>run(line,[],{shell:true})
-  } : {sh:line=>run('sh',['-c',line])}
-  for (const name of ['my video','a$b','a$HOME','a`b','a$(x)b',"it's $x",'a’$b','a!b','a&b','one (2)','vídeo $1'])
-    for (const [shell,read] of Object.entries(shells)) {
-      const variants=commandsFor(name)
-      const {commands}=variants.find(v=>v.shells===undefined || v.shells.split(' or ').includes(shell))
-      const line=commands[0].replace('npx --no-install shorts-engine check','node echo.cjs')
-      assert.equal(read(line),name,shell+': '+line)
+    PowerShell:powershell,
+    'PowerShell with npx.cmd':(line,dir)=>powershell(line.replace(/^npx/,'npx.cmd'),dir),
+    cmd:(line,dir)=>start(line,[],{cwd:dir,shell:true}),
+    'Git Bash':(line,dir)=>start(bash,['-c',line],{cwd:dir})
+  } : {sh:(line,dir)=>start('sh',['-c',line],{cwd:dir})}
+  for (const name of ['my video','vídeo',windows ? 'sub\\dir' : 'sub/dir','a&b','a^b','a$b `c`','%TEMP%',"it's!"]) {
+    assert.equal(run(cwd,['init',name]).status,0,name)
+    const {inside,commands:[check]}=commandsFor(name)
+    for (const [shell,start] of Object.entries(shells)) {
+      const r=start(check,inside ? join(cwd,name) : cwd)
+      assert.equal(r.stdout.trim(),'Check passed.',shell+': '+check+' for '+name+'\n'+r.stderr)
     }
+  }
 })
 
 test('init takes one folder and no option',t=>{

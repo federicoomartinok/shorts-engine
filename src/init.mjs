@@ -87,7 +87,7 @@ function picture() {
   return canvas.encode('png')
 }
 
-const readme=steps=>`A first video about the square, made by "shorts-engine init".
+const readme=({inside,commands})=>`A first video about the square, made by "shorts-engine init".
 
 WHAT EACH FILE IS
   script.json        What the video shows and says.
@@ -96,8 +96,8 @@ WHAT EACH FILE IS
   README.txt         This page.
 
 THE TWO COMMANDS
-Run them in the folder where you ran init.
-${steps}check looks for mistakes and makes no video. render makes a horizontal and a vertical video,
+${inside ? 'Open a terminal inside this folder and run:' : 'Run them in the folder where you ran init.'}
+${listed(commands)}check looks for mistakes and makes no video. render makes a horizontal and a vertical video,
 and says where they are. The render needs FFmpeg.
 
 ADD YOUR OWN VOICE
@@ -111,26 +111,26 @@ ADD YOUR OWN VOICE
 4. Check and render again.
 `
 
-// The folder as it is written in the commands to copy. Double quotes work in PowerShell, cmd and sh, except
-// for a name that sh or PowerShell would change inside them. Nothing quotes such a name in all three, so each
-// one gets its own lines. cmd still replaces %NAME% if there is a variable with that name.
+// The commands to copy. The folder goes in them only if it is made of letters, numbers, spaces, . _ - and
+// path separators: then one form, in double quotes if needed, works in PowerShell, cmd and sh. For any other
+// name, and for a doubled backslash, which sh reads as one, they are run from inside the folder.
 export function commandsFor(written) {
   let name=written.replace(/(?<=[^\\/:])[\\/]+$/,'')
   if (name.startsWith('-')) name='./'+name
-  const lines=(quoted,shells)=>({shells,commands:['check','render'].map(order=>'npx --no-install shorts-engine '+order+' '+quoted)})
-  if (/^[\p{L}\p{M}\p{N}_./\\:-]+$/u.test(name)) return [lines(name)]
-  if (!/[$`!"“”„]/.test(name)) return [lines('"'+name+'"')]
-  const sh="'"+name.replaceAll("'","'\\''")+"'"
-  // PowerShell also ends a text in single quotes at a curly one. Each is written twice.
-  const powershell="'"+name.replace(/['‘’‚‛]/g,'$&$&')+"'"
-  return [...sh===powershell ? [lines(sh,'PowerShell or sh')] : [lines(powershell,'PowerShell'),lines(sh,'sh')],
-    // Windows has no name with a double quote.
-    ...name.includes('"') ? [] : [lines('"'+name+'"','cmd')]]
+  const inside=!/^(?!.*\\\\)[\p{L}\p{M}\p{N} ._/\\:-]+$/u.test(name)
+  if (inside) name='.'
+  else if (/[ \\]/.test(name)) name='"'+name+'"'
+  return {inside,commands:['check','render'].map(order=>'npx --no-install shorts-engine '+order+' '+name)}
 }
-export const nextSteps=written=>commandsFor(written).map(({shells,commands})=>
-  (shells ? 'In '+shells+':\n' : '')+commands.map(c=>'  '+c+'\n').join('')).join('')
+const listed=commands=>commands.map(c=>'  '+c+'\n').join('')
+export function nextSteps(written) {
+  const {inside,commands}=commandsFor(written)
+  return (inside ? 'Next, open a terminal inside the new folder and run:\n' : 'Next:\n')+listed(commands)
+}
 
 const BLOCKED=['EACCES','EPERM','EROFS']
+// What making a folder answers when its name or its path cannot be used: Windows and Linux do not say the same.
+const UNUSABLE=['EINVAL','ENAMETOOLONG','ENOENT','ENOTDIR','ELOOP']
 const found=path=>{
   // Linux answers ENOTDIR inside a file; Windows, that it does not exist.
   try { return lstatSync(path,{throwIfNoEntry:false}) }
@@ -198,8 +198,13 @@ export async function init(written,{signal,onStep,write=(file,data)=>file.writeF
   }
   try {
     const files=[['script.json',SCRIPT],['words.json',words()],['images/square.png',await picture()],
-      ['README.txt',readme(nextSteps(written))]]
-    for (const path of missingFolders(folder)) await makeFolder(path)
+      ['README.txt',readme(commandsFor(written))]]
+    try {
+      for (const path of missingFolders(folder)) await makeFolder(path)
+    } catch(e) {
+      if (!UNUSABLE.includes(e.code)) throw e
+      throw Object.assign(error('FOLDER_PATH_INVALID',{ruta:folder}),{cause:e})
+    }
     // Something may have arrived since the folder was looked at.
     if (readdirSync(folder).length) throw error('FOLDER_NOT_EMPTY',{ruta:folder})
     await makeFolder(join(folder,'images'))

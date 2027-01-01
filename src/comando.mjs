@@ -155,7 +155,7 @@ async function ejecutar({orden,carpeta,out},signal) {
     // The project it writes has a script.json, so its codes are the English ones.
     english=true
     await init(carpeta,{signal})
-    console.log('Created '+carpeta+' with script.json, words.json, images/ and README.txt.\nNext:\n'+nextSteps(carpeta)+
+    console.log('Created '+carpeta+' with script.json, words.json, images/ and README.txt.\n'+nextSteps(carpeta)+
       'The render needs FFmpeg. The sound is test tones until you add your voice: see README.txt.')
     return
   }
