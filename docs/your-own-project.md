@@ -2,6 +2,8 @@
 
 A project is one folder with a script and your recordings. You do not need to write any code. Use your own voice, or one you have permission to use.
 
+Not released yet (0.4.0 does not have them): the files and the script can have [English names](english-names.md).
+
 You need [Node.js](https://nodejs.org) 22+ and [FFmpeg with libx264](install-and-run.md#get-ffmpeg).
 
 ## 1. Install

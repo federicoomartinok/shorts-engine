@@ -6,8 +6,9 @@ import { aviso,conjunto,diagnostico } from './errores.mjs'
 import { namesOfEntry } from './english.mjs'
 
 // Each one with its name in the texts of errors, then the English one.
-const SCRIPT=['escenas.json','script.json'], WORDS=['palabras.json','words.json']
-const VOICE=['voz','voice'], MUSIC=['musica','music'], IMAGES=['imagenes','images'], CLIPS='clips'
+export const SCRIPT=['escenas.json','script.json'], WORDS=['palabras.json','words.json']
+export const VOICE=['voz','voice'], MUSIC=['musica','music'], IMAGES=['imagenes','images']
+const CLIPS='clips'
 const AUDIO='\\.(wav|m4a|mp3)$'
 
 export const isFolder=path=>statSync(path,{throwIfNoEntry:false})?.isDirectory()===true
@@ -72,7 +73,7 @@ function namesOfProject({words,voices}) {
   return {...entry,file:name=>files[name],setting:name=>name==='palabras' ? words : entry.option(name)}
 }
 
-const VARIABLES={ffmpeg:['MOTOR_FFMPEG','SHORTS_ENGINE_FFMPEG'],ffprobe:['MOTOR_FFPROBE','SHORTS_ENGINE_FFPROBE'],
+export const VARIABLES={ffmpeg:['MOTOR_FFMPEG','SHORTS_ENGINE_FFMPEG'],ffprobe:['MOTOR_FFPROBE','SHORTS_ENGINE_FFPROBE'],
   plazo:['MOTOR_PLAZO_MS','SHORTS_ENGINE_TIMEOUT_MS']}
 // The options that come from the environment. Empty is the same as not set, except in MOTOR_PLAZO_MS, where it
 // has always been an error.
