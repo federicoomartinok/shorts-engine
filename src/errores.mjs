@@ -446,6 +446,7 @@ function guia(codigo,d) {
   }
   if (codigo==='EVENTO_FUERA_DE_ESCENA')
     valores.rango=instante(d.inicio,d.fps)+' through '+instante(d.final?d.fin:d.fin-1,d.fps)
+  if (codigo==='FILES_NOT_USED' && d.otro) return 'These are not used: '+d.archivos+t('. Their names are for projects with a script.json of this engine, and this one has {file:escenas.json}. If they are for this video, give them the names that go with {file:escenas.json}.')
   if (codigo==='NAME_CONFLICT' && d.archivos) return d.archivos+' are two names for the same thing. Keep only one.'
   if (codigo==='ENTRADA_NO_COPIABLE') valores.campo=escritos()?.input(d.campo)??d.campo
   if (codigo==='FUENTES_DE_VOZ') valores.archivos=d.archivos?.split(', ').map(n=>escritos()?.option(n)??n).join(', ')

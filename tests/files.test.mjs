@@ -161,6 +161,34 @@ test('English files beside escenas.json are not used, and one warning lists them
   passes({'script.json':NEW,'words.json':NEW_WORDS,'clips/':''})
 })
 
+test('beside a script.json of another program, the warning does not say to rename escenas.json',()=>{
+  const old={'escenas.json':OLD,'palabras.json':OLD_WORDS}
+  const unused=list=>`Warning FILES_NOT_USED: These are not used: ${list}. Their names are for projects with a script.json of this engine, and this one has escenas.json. If they are for this video, give them the names that go with escenas.json.\n`
+  passes({...old,'script.json':{name:'x'},'images/':''},unused('images/'))
+  passes({...old,'script.json':'no','words.json':'[]','voice.wav':''},unused('words.json, voice.wav'))
+  passes({...old,'script.json/':'','music.wav':''},unused('music.wav'))
+})
+
+test('a folder is not taken for a file, nor a file for a folder',()=>{
+  const missing=name=>'Folder <folder> — The file '+name+' is missing. Add it to this folder.'
+  // Without a script the folder is as if it were empty.
+  for (const files of [{'script.json/':''},{'script.json/':'','words.json':NEW_WORDS}])
+    fails(files,['ARCHIVO_FALTA: '+missing('escenas.json'),'ARCHIVO_FALTA: '+missing('palabras.json')])
+  for (const name of ['words.json/','palabras.json/','voice.wav/','voz.mp3/','voice','voz']) fails({'script.json':NEW,[name]:''},'FILE_MISSING: '+missing('words.json'))
+  for (const [name,file] of [['words.json/','palabras.json'],['palabras.json/','words.json']]) passes({'script.json':NEW,[name]:'',[file]:NEW_WORDS})
+  passes({'script.json':NEW,'words.json/':'','voice.wav':recording})
+  for (const name of ['voice.mp3/','voz.wav/','voice','voz']) passes({'script.json':NEW,'voice.wav':recording,[name]:''})
+  for (const name of ['music.mp3/','musica.wav/']) passes({'script.json':WITH_MUSIC,'words.json':NEW_WORDS,'music.wav':song,[name]:''})
+  for (const [name,folder] of [['images','imagenes'],['imagenes','images']]) passes({'script.json':IMAGE,'words.json':NEW_WORDS,[name]:'',[folder+'/photo.png']:photo})
+  fails({'script.json':IMAGE,'words.json':NEW_WORDS,images:''},'IMAGE_MISSING: Scene s, Image photo — Image missing. Add a JPEG, PNG or WebP file with this name.')
+  fails({'script.json':withScene(NEW,{anim:'image',params:{shots:[{clip:'moving'}]}}),'words.json':NEW_WORDS,clips:''},
+    'CLIP_MISSING: Scene s, Clip moving — Clip missing. Add an MP4, MOV, M4V, WebM or MKV file with this name.')
+  // Nothing of this is a file that escenas.json does not use.
+  passes({'escenas.json':OLD,'palabras.json':OLD_WORDS,'words.json/':'','voice.wav/':'','music.mp3/':'',images:'',voice:''})
+  // A folder called escenas.json is not a project with the old names either.
+  passes({'script.json':NEW,'words.json':NEW_WORDS,'escenas.json/':''})
+})
+
 test('check writes nothing in the folder',()=>{
   const folder=project({'script.json':NEW,'words.json':NEW_WORDS})
   assert.equal(run(['check',folder])[0],0)

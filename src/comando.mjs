@@ -95,7 +95,7 @@ function leerProyecto(ruta) {
     let texto
     try { texto=readFileSync(join(ruta,archivo),'utf8') }
     catch(e) {
-      if(e.code!=='ENOENT') throw e
+      if(e.code!=='ENOENT' && !(english && e.code==='EISDIR')) throw e
       // Con grabaciones, los tiempos se estiman.
       if(archivo===archivos.words && fuentes.length) return
       errores.push(diagnostico('ARCHIVO_FALTA',{ruta,archivo}))
@@ -112,7 +112,7 @@ function leerProyecto(ruta) {
   if(typeof escenas?.estilo?.letra==='string') escenas.estilo.letra=resolve(ruta,escenas.estilo.letra)
   const en=nombre=>nombre && join(ruta,nombre)
   return {escenas,palabras,names,voces:archivos.voices && leerVoces(en(archivos.voices),escenas),grabacion:en(archivos.recording),
-    musica:en(musicas[0]),imagenes:en(archivos.images)}
+    musica:en(musicas[0]),imagenes:en(archivos.images),clips:en(archivos.clips)}
 }
 
 const linea=texto=>process.stderr.write(texto+'\n')
@@ -148,7 +148,7 @@ function mostrar(e) {
 
 async function ejecutar({orden,carpeta,out},signal) {
   const opciones={signal,alAvanzar:avance(),alAvisar:avisar,...settings()}
-  const {escenas,palabras,names,voces,grabacion,musica,imagenes}=leerProyecto(carpeta)
+  const {escenas,palabras,names,voces,grabacion,musica,imagenes,clips}=leerProyecto(carpeta)
   // Con música y sin frases suena la música sola.
   const sola=musica && Array.isArray(escenas?.escenas) && !escenas.escenas.some(e=>e?.voz?.length)
   if(orden==='render' && !voces && !grabacion && !sola) linea(TONOS)
@@ -157,7 +157,7 @@ async function ejecutar({orden,carpeta,out},signal) {
   opciones[writtenBefore]=names
   if(english && grabacion) opciones[recordingName]=parse(grabacion).name
   opciones[carpetaImagenes]=imagenes
-  opciones[carpetaClips]=join(carpeta,'clips')
+  opciones[carpetaClips]=clips
   const archivo=out && archivoEnRuta(out)
   if(archivo) throw error('DESTINO_ES_ARCHIVO',{destino:archivo})
   if(orden==='check') {
