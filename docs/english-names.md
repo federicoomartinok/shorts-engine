@@ -4,6 +4,8 @@
 
 The files and the script of a project can have English names. The video is the same. **If you already have a project, you do not have to change anything:** a project with `escenas.json` works as before.
 
+You need [Node.js](https://nodejs.org) 22+ and [FFmpeg with libx264](install-and-run.md#get-ffmpeg). `check` can pass without FFmpeg, but `render` needs it.
+
 ## Make one
 
 Create a folder named `first-video` with these two files. You can copy them as they are.
@@ -125,8 +127,9 @@ To go back, rename `script.json` to `escenas.json` and give the other files thei
 
 - The first render that ends well writes `approved.json` and then removes `aprobado.json`. If a render fails or you cancel it, `aprobado.json` stays.
 - The video that `aprobado.json` named stays until the next render, which deletes it even if that render then fails. **If you want to keep an old video, copy it out of `build/` before you render again.**
-- Going back to `escenas.json` does the same the other way.
-- A folder in which you put a file of your own is not deleted by this change. Neither is anything if the engine cannot tell which videos are approved.
+- If you go back to `escenas.json`, the first render that ends well writes `aprobado.json` and removes `approved.json`, and the next one deletes the English video.
+- **Keep your own files outside `build/`.** With `script.json`, a folder of a render that has a file of yours inside is not deleted. With `escenas.json` it is: a render deletes the folders in `corridas/` that are not approved, with everything in them, also your files.
+- If the engine cannot tell which videos are approved, it does not delete the old ones.
 - If there was an `approved.json` that the engine did not write, it is renamed to `approved.json.kept-` and an identifier. While that file is there, the runs it names are not deleted, or none in `runs/` if it cannot be read. When you do not need it or those runs, delete it.
 - **Version 0.4.0 and the ones before it do not see the English files.** They do not read `script.json`, and they leave `approved.json` and `runs/` as they are. If you need to go back to one of them, use the copy of step 1.
 
