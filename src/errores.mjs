@@ -1,14 +1,16 @@
+import { AsyncLocalStorage } from 'node:async_hooks'
+
 export const catalogo = Object.freeze({
   IMAGEN_FALTA:'Image missing{destino}.{alternativa} Add a JPEG, PNG or WebP file with this name.',
   IMAGEN_REPETIDA:'Multiple files match: {archivos}. Keep only one.',
   IMAGEN_ILEGIBLE:'Cannot read the complete image. Export it again as JPEG, PNG or WebP.',
   IMAGEN_CHICA:'Image is {ancho} × {alto}. At this aspect ratio use at least {minAncho} × {minAlto} for {formato}.',
-  REGION_FALTA:'modo "llena" crops the image. In {formato}, set proteger to the part that must stay visible.',
-  REGION_INVALIDA:'The proteger region for {formato} must be inside the image and have a size. Use fractions: x + ancho and y + alto up to 1, ancho and alto above 0.',
-  REGION_FUERA:'Only {porcentaje}% of the proteger region is inside the {formato} safe area. Use a smaller region{alternativa} or another image for {formato}.',
-  REGION_TAPADA:'The text covers the proteger region. Move or shorten the text, use a smaller region{alternativa} or another image for this format.',
-  MOVIMIENTO_SIN_LLENA:'movimiento needs modo "llena" in {formato}. Set it, or move movimiento to the format that uses "llena".',
-  MOVIMIENTO_EN_CLIP:'movimiento only works with images. Remove it from this clip in {formato}.',
+  REGION_FALTA:'{=parametros/modo} "{=parametros/modo=llena}" crops the image. In {formato}, set {=parametros/proteger} to the part that must stay visible.',
+  REGION_INVALIDA:'The {=parametros/proteger} region for {formato} must be inside the image and have a size. Use fractions: x + {=parametros/proteger/ancho} and y + {=parametros/proteger/alto} up to 1, {=parametros/proteger/ancho} and {=parametros/proteger/alto} above 0.',
+  REGION_FUERA:'Only {porcentaje}% of the {=parametros/proteger} region is inside the {formato} safe area. Use a smaller region{alternativa} or another image for {formato}.',
+  REGION_TAPADA:'The text covers the {=parametros/proteger} region. Move or shorten the text, use a smaller region{alternativa} or another image for this format.',
+  MOVIMIENTO_SIN_LLENA:'{=parametros/movimiento} needs {=parametros/modo} "{=parametros/modo=llena}" in {formato}. Set it, or move {=parametros/movimiento} to the format that uses "{=parametros/modo=llena}".',
+  MOVIMIENTO_EN_CLIP:'{=parametros/movimiento} only works with images. Remove it from this clip in {formato}.',
   IMAGEN_GRANDE:'Image is {ancho} × {alto}. Resize it to at most 64 megapixels.',
   CLIP_FALTA:'Clip missing.{alternativa} Add an MP4, MOV, M4V, WebM or MKV file with this name.',
   CLIP_REPETIDO:'Multiple files match: {archivos}. Keep only one.',
@@ -17,32 +19,32 @@ export const catalogo = Object.freeze({
   CLIP_CHICO:'Clip is {ancho} × {alto}. At this aspect ratio use at least {minAncho} × {minAlto} for {formato}.',
   CLIP_CORTO:'{problema}',
   CLIP_MODIFICADO:'The clip changed after it was checked. Render again.',
-  PLANOS_DESORDENADOS:'Give en to every shot after the first or to none, in increasing order and inside the scene. The first shot starts with the scene.',
-  RECORTE_INVALIDO:'recorte must be inside the picture and have a size. Use fractions: x + ancho and y + alto up to 1, ancho and alto above 0.',
-  GRABACION_SIN_FRASES:'The script has no phrases for this recording. Remove the recording or add phrases to voz.',
+  PLANOS_DESORDENADOS:'Give {=parametros/planos/en} to every shot after the first or to none, in increasing order and inside the scene. The first shot starts with the scene.',
+  RECORTE_INVALIDO:'{=parametros/recorte} must be inside the picture and have a size. Use fractions: x + {=parametros/recorte/ancho} and y + {=parametros/recorte/alto} up to 1, {=parametros/recorte/ancho} and {=parametros/recorte/alto} above 0.',
+  GRABACION_SIN_FRASES:'The script has no phrases for this recording. Remove the recording or add phrases to {=voz}.',
   FUENTES_DE_VOZ:'Keep one voice source and remove the others from this list: {archivos}.',
-  TIEMPOS_SIN_ORIGEN:'Remove palabras.json or switch to one recording per take in voz/.',
-  TIEMPOS_GRABACION:'The last word cuts off speech or extends past the recording. Remove this entry from palabras.json or correct its times.',
-  FRASES_JUNTAS:'At {segundo} s, check “{comienzo}” and take {siguiente} “{otra}”. Check that you said both phrases with a one-second pause between them or use one file per take in voz/.',
-  FRASE_PARTIDA:'At {segundo} s, check “{comienzo}”. Record it without a long pause or remove extra speech. Or use one file per take in voz/.',
-  RITMOS_DISTINTOS:'Slowest for its text: {lenta}. Fastest: {rapida}. Listen to both and check that each matches the script, or use one file per take in voz/.',
-  CORTES_DUDOSOS:'Cannot tell which phrase to check. Expected {esperadas} phrases and found {encontradas}.{pistas} Check pauses and repeats or use one file per take in voz/.',
+  TIEMPOS_SIN_ORIGEN:'Remove {file:palabras.json} or switch to one recording per take in {file:voz/}.',
+  TIEMPOS_GRABACION:'The last word cuts off speech or extends past the recording. Remove this entry from {file:palabras.json} or correct its times.',
+  FRASES_JUNTAS:'At {segundo} s, check “{comienzo}” and take {siguiente} “{otra}”. Check that you said both phrases with a one-second pause between them or use one file per take in {file:voz/}.',
+  FRASE_PARTIDA:'At {segundo} s, check “{comienzo}”. Record it without a long pause or remove extra speech. Or use one file per take in {file:voz/}.',
+  RITMOS_DISTINTOS:'Slowest for its text: {lenta}. Fastest: {rapida}. Listen to both and check that each matches the script, or use one file per take in {file:voz/}.',
+  CORTES_DUDOSOS:'Cannot tell which phrase to check. Expected {esperadas} phrases and found {encontradas}.{pistas} Check pauses and repeats or use one file per take in {file:voz/}.',
   GRABACION_FALTA:'No recording for these takes: {faltan}. Add one .wav, .m4a or .mp3 file per take, named after the take.',
   GRABACION_REPETIDA:'More than one file records this take: {archivos}. Keep only one.',
   GRABACION_ILEGIBLE:'Could not read audio from this recording. Export it again as WAV, M4A or MP3 and check that it has sound.',
   GRABACION_MUDA:'This recording is silent. Check the microphone and record the take again.',
   GRABACION_LARGA:'This recording is longer than one hour. Cut it to the words of the take.',
   GRABACION_MODIFICADA:'This recording changed after the check. Stop other programs editing it and render again.',
-  GRABACION_SIN_USO:'No take uses this recording. Name it after a take in escenas.json or remove it.',
-  MUSICA_FALTA:'These settings need a music file. Add musica.wav, musica.m4a or musica.mp3 next to escenas.json, pass musica to the API or remove audio.musica.',
+  GRABACION_SIN_USO:'No take uses this recording. Name it after a take in {file:escenas.json} or remove it.',
+  MUSICA_FALTA:'These settings need a music file. Add {file:musica.wav}, {file:musica.m4a} or {file:musica.mp3} next to {file:escenas.json}, pass {option:musica} to the API or remove {=audio.musica}.',
   MUSICA_REPETIDA:'More than one music file: {archivos}. Keep only one.',
   MUSICA_ILEGIBLE:'Could not read audio from the music file. Export it again as WAV, M4A or MP3 and check the path.',
-  MUSICA_MUDA:'The music is silent where it should be heard. Use another file or change audio.musica.desde.',
+  MUSICA_MUDA:'The music is silent where it should be heard. Use another file or change {=audio.musica.desde}.',
   MUSICA_LARGA:'The music file is longer than one hour. Cut it.',
-  MUSICA_CORTA:'The music has sound up to {dura} s and starts at {desde} s. Leave at least 1 s: lower audio.musica.desde or use a longer file.',
+  MUSICA_CORTA:'The music has sound up to {dura} s and starts at {desde} s. Leave at least 1 s: lower {=audio.musica.desde} or use a longer file.',
   MUSICA_MODIFICADA:'The music file changed after the check. Stop other programs editing it and render again.',
-  MUSICA_REPITE_MUCHO:'The video is longer than the music: {dura} s of the file are used and the same {cada} s repeat, which is easy to notice (repeats: {veces}). Use at least {minimo} s of music: a longer file or a lower audio.musica.desde.',
-  RITMO_DUDOSO:'The frase has {ritmo} letters per second of speech, outside {minimo} to {maximo}. Check that the recording says this frase.',
+  MUSICA_REPITE_MUCHO:'The video is longer than the music: {dura} s of the file are used and the same {cada} s repeat, which is easy to notice (repeats: {veces}). Use at least {minimo} s of music: a longer file or a lower {=audio.musica.desde}.',
+  RITMO_DUDOSO:'The {=voz/frase} has {ritmo} letters per second of speech, outside {minimo} to {maximo}. Check that the recording says this {=voz/frase}.',
   CARPETA_FALTA:'This folder does not exist. Check the path.',
   ARCHIVO_FALTA:'The file {archivo} is missing. Add it to this folder.',
   JSON_INVALIDO:'The file {archivo} is not valid JSON{posicion}. Check commas, quotes and brackets.',
@@ -96,40 +98,40 @@ export const catalogo = Object.freeze({
   PLAZO_VENCIDO:'{programa} made no progress for {ms} ms during {paso}. Close other applications or increase the timeout.',
   PROCESO_FALLIDO:'{programa} failed during {paso}. Check the installation and available disk space, then retry.',
   ENTRADA_NO_COPIABLE:'Could not copy {campo}. Use plain JSON data without functions.',
-  TRABAJO_FALTA:'The output folder is missing. Set trabajo to a folder path.',
-  LETRA_FALTA:'Cannot find the font {archivo}. Put it next to escenas.json or correct estilo.letra.',
+  TRABAJO_FALTA:'The output folder is missing. Set {option:trabajo} to a folder path.',
+  LETRA_FALTA:'Cannot find the font {archivo}. Put it next to {file:escenas.json} or correct {=estilo.letra}.',
   LETRA_ILEGIBLE:'Cannot open the font {archivo}. Use a .ttf or .otf file that opens on this computer.',
   LETRA_PESADA:'The font {archivo} is {pesa} MB and the limit is {tope} MB. Use a version of the font with fewer characters.',
-  COLOR_SIN_CONTRASTE:'{color} is hard to read against the outline {contorno}: contrast {contraste}, minimum {minimo}. Use a lighter or darker color, or change contorno.',
+  COLOR_SIN_CONTRASTE:'{color} is hard to read against the outline {contorno}: contrast {contraste}, minimum {minimo}. Use a lighter or darker color, or change {=estilo/colores/contorno}.',
   COLOR_IGUAL:'{color} looks almost the same as the text color {otro}, so the highlight would not show. Choose a more different color.',
   DESTACADO_NO_ENCONTRADO:'“{trozo}” is not in {en}. Copy the words as they appear there.',
-  LUGAR_FUERA:'Captions do not fit in the safe area at {lugar}% of the height. Set estilo.lugar from {minimo} to {maximo}.',
-  TITULO_CON_SUBTITULOS:'The title and the captions are on screen at the same time. Check that both can be read, or remove estilo.titulo to let the title leave before the first caption.',
-  VOZ_SIN_SUBTITULO:'The voice says “{dicho}” while the title is on screen, and the title does not have it word for word, so both the title and those captions are shown. Write those words in titulo, or shorten estilo.titulo.dura.',
-  DECIMALES_DE_MAS:'This number has more than 3 decimal places. Round valor, or set decimales (0 to 3) to choose how many to show.',
-  NUMERO_SIN_RECONOCER:'Could not tell which spoken words say the number {valor}, so its caption stays: “{dicho}”. Copy those words into dice, for example “nine hundred thirty degrees”.',
-  DICE_NO_ENCONTRADO:'“{dicho}” is not said while the number is on screen. Copy the words exactly as they appear in frase, or move en earlier.',
-  DICE_REPETIDO:'“{dicho}” is said more than once while the number {valor} is on screen, so its caption stays. Copy more of the words that say it into dice, such as its unit.',
+  LUGAR_FUERA:'Captions do not fit in the safe area at {lugar}% of the height. Set {=estilo.lugar} from {minimo} to {maximo}.',
+  TITULO_CON_SUBTITULOS:'The title and the captions are on screen at the same time. Check that both can be read, or remove {=estilo.titulo} to let the title leave before the first caption.',
+  VOZ_SIN_SUBTITULO:'The voice says “{dicho}” while the title is on screen, and the title does not have it word for word, so both the title and those captions are shown. Write those words in {=parametros/titulo}, or shorten {=estilo.titulo.dura}.',
+  DECIMALES_DE_MAS:'This number has more than 3 decimal places. Round {=parametros/valor}, or set {=parametros/decimales} (0 to 3) to choose how many to show.',
+  NUMERO_SIN_RECONOCER:'Could not tell which spoken words say the number {valor}, so its caption stays: “{dicho}”. Copy those words into {=parametros/dice}, for example “nine hundred thirty degrees”.',
+  DICE_NO_ENCONTRADO:'“{dicho}” is not said while the number is on screen. Copy the words exactly as they appear in {=voz/frase}, or move {=parametros/en} earlier.',
+  DICE_REPETIDO:'“{dicho}” is said more than once while the number {valor} is on screen, so its caption stays. Copy more of the words that say it into {=parametros/dice}, such as its unit.',
   NUMERO_CON_SUBTITULOS:'The number {valor} shares the screen with captions of other words, because the voice goes on before it has been up long enough to read. Check that both can be read, or give the number its own sentence.',
-  CUENTA_SIN_LUGAR:'The voice says {valor} too soon after it appears, so it does not count up. Move en earlier or remove contar.',
+  CUENTA_SIN_LUGAR:'The voice says {valor} too soon after it appears, so it does not count up. Move {=parametros/en} earlier or remove {=parametros/contar}.',
   FUENTE_FALTA:'The bundled font is missing. Reinstall the engine.',
   FUENTE_INVALIDA:'The bundled font has changed. Reinstall the engine.',
   FUENTE_INCOMPATIBLE:'The font cannot display the expected characters. Reinstall the bundled font.',
   FUENTE_REGISTRO:'The font could not be loaded. Check that the bundled font is readable.',
-  ZONA_FALTA:'No safe area is defined. Add at least one entry to zonas.',
+  ZONA_FALTA:'No safe area is defined. Add at least one entry to {=salidas/zonas}.',
   ZONA_VACIA:'The margins leave no room. Reduce them until there is space for the text.',
   SALIDA_REPETIDA:'This output ID is already in use. Give each output a unique ID.',
   ESCENA_REPETIDA:'This scene ID is already in use. Give each scene a unique ID.',
   TIEMPOS_TOMA:'Word times overlap or run backwards. Give each word a positive duration after the previous word.',
   GLIFO_FALTA:'The font cannot display {faltan}. Replace these characters.',
-  VENTANA_CORTA:'The scene is shorter than one frame. Increase ventana.',
-  PAUSA_CON_VENTANA:'The last pause conflicts with the fixed duration. Remove the final pausa or omit ventana.',
-  RECORTE_SIN_VENTANA:'Trimming needs a duration. Set ventana or remove recortarVoz.',
-  VENTANA_FALTA:'A silent scene needs a duration. Set ventana in samples.',
-  SUBTITULOS_SIN_VOZ:'Captions need speech. Add a voice take or remove subtitulos.',
+  VENTANA_CORTA:'The scene is shorter than one frame. Increase {=ventana}.',
+  PAUSA_CON_VENTANA:'The last pause conflicts with the fixed duration. Remove the final {=voz/pausa} or omit {=ventana}.',
+  RECORTE_SIN_VENTANA:'Trimming needs a duration. Set {=ventana} or remove {=recortarVoz}.',
+  VENTANA_FALTA:'A silent scene needs a duration. Set {=ventana} in samples.',
+  SUBTITULOS_SIN_VOZ:'Captions need speech. Add a voice take or remove {=subtitulos}.',
   TOMA_REPETIDA:'A take appears twice. Use each take only once per scene.',
-  TOMA_DESCONOCIDA:'This take is missing. Add it to palabras or correct the take ID.',
-  FRASE_EQUIVOCADA:'Expected {esperada} but found {actual}. Match frase to the words in palabras.',
+  TOMA_DESCONOCIDA:'This take is missing. Add it to {option:palabras} or correct the take ID.',
+  FRASE_EQUIVOCADA:'Expected {esperada} but found {actual}. Match {=voz/frase} to the words in {option:palabras}.',
   VOZ_NO_ENTRA:'Speech lasts {vozSeg} s and the scene allows {escenaSeg} s. Extend the scene or shorten the voice track.',
   CAMPO_FALTA:'A required field is missing. Add it to the input.',
   NAME_CONFLICT:'{nombre} and {otro} are two names for the same setting and have different values. Keep only one.',
@@ -164,7 +166,7 @@ export const catalogo = Object.freeze({
   BLOQUE_NO_ENTRA:'The text needs {lineas} lines and the limit is {maximo}. Shorten it or allow more lines.',
   SOLAPE:'Text overlaps another element. Move the elements apart or shorten the text.',
   TEXTO_DESBORDA:'Text extends beyond the safe area. Shorten it or reduce the margins.',
-  TEXTO_SOBRE_BORDE:'Text sits on the edge of the picture {imagen}, which does not fill the height of the frame, so half of it is over the picture and half over the blurred fill. Let the picture fill the frame (modo llena), crop it with recorte so it is taller, or move the text with lugar or estilo.lugar.',
+  TEXTO_SOBRE_BORDE:'Text sits on the edge of the picture {imagen}, which does not fill the height of the frame, so half of it is over the picture and half over the blurred fill. Let the picture fill the frame ({=parametros/modo} {=parametros/modo=llena}), crop it with {=parametros/recorte} so it is taller, or move the text with {=parametros/lugar} or {=estilo.lugar}.',
   RESTORE_SIN_SAVE:'The animation restores an unsaved state. Save it before restoring.',
   SAVE_SIN_RESTORE:'The animation left a saved state open. Restore it after drawing.',
   ESCALA_DESPAREJA:'The text is distorted (scale {sx} by {sy}). Use equal scales without reflection or skew.',
@@ -175,11 +177,33 @@ export const catalogo = Object.freeze({
   BLOQUE_LEJOS_DE_LA_VOZ:'The caption misses the spoken words. Adjust its start and end times.',
   VERSION_NO_PROBADA:'{programa} version: {version}. The engine is tested with version 9.1. If rendering fails, install version 9.1.',
   CANDADO_RECUPERADO:'An abandoned render lock was recovered. No action is needed.',
-  INDICADOR_ILEGIBLE:'Cleanup stopped because the approval file is unreadable. Check aprobado.json.',
+  INDICADOR_ILEGIBLE:'Cleanup stopped because the approval file is unreadable. Check {file:aprobado.json}.',
   CORRIDA_AUSENTE:'Cleanup stopped because an approved run is missing. Check the output folder.',
   ORDEN_SIN_VERIFICAR:'{dudas} Watch those parts of the video before publishing it.',
   LIMPIEZA_FALLIDA:'Old files could not be removed. Close open files and check folder permissions.',
 })
+
+// The names the person wrote, from names.mjs, for every error and warning made while fn runs.
+// Without them, or with a script that has no English name, texts use the Spanish names.
+const contexto=new AsyncLocalStorage()
+export const withNames=(names,fn)=>contexto.run(names,fn)
+const escritos=()=>contexto.getStore()
+
+// A text names what the person writes with a marker, never directly:
+//   {=ventana} {=parametros/modo}   a field of the scene, or of the script: shows its last name
+//   {=estilo.titulo.dura}           the same with dots: shows the whole place
+//   {=parametros/modo=llena}        a fixed value of that field
+//   {file:escenas.json} {option:trabajo}   a file, or an option of the API
+// Anything else between braces is a value of the message.
+function conNombres(texto,d,valor=k=>'{'+k+'}') {
+  return texto.replace(/\{(?:=([\w/.]+)(?:=([^{}]+))?|(?:file|option):([^{}]+)|(\w+))\}/g,(_,lugar,fijo,literal,k)=>{
+    if (k) return valor(k)
+    if (literal) return literal
+    const nombres=escritos()
+    if (fijo) return nombres?.value(lugar,fijo,d)??fijo
+    return nombres?.field(lugar,d)??lugar.split('/').at(-1)
+  })
+}
 
 export const ayudaAncla = "Usá @cierto o comillas simples para signos y números, como @'C++'#2+0.3. Un apóstrofo al principio va entre comillas: @''cause'"
 const camposEvento={subtitulos:'subtitulo','subtitulos/enfasis':'enfasis','veredicto/en':'veredicto'}
@@ -332,13 +356,14 @@ const parte=id=>PARTES[id]??(id.startsWith('marcador-')?'the score counter':
   /^numero(-\d+)?$/.test(id)?'the number':id)
 
 // Lo que el chequeo probó contra un título que tapa la región, y pasó.
-function remedios({id,remedios:{lugares,letras,velocidad}}) {
+function remedios({id,remedios:{lugares,letras,velocidad}},t) {
   const nombre=id==='pregunta' ? 'question' : 'title'
-  const puestos=lugares.filter(Boolean)
-  const lista=[puestos.length && 'set lugar to '+puestos.join(' or '),lugares.includes(null) && 'remove lugar',
+  const puestos=lugares.filter(Boolean).map(l=>t('{=parametros/lugar='+l+'}'))
+  const lista=[puestos.length && t('set {=parametros/lugar} to ')+puestos.join(' or '),
+    lugares.includes(null) && t('remove {=parametros/lugar}'),
     letras && 'cut the '+nombre+' to its first '+letras+' characters',
-    velocidad && 'use a lower velocidad, such as '+velocidad].filter(Boolean)
-  return 'The text covers the proteger region. '+(lista.length ? 'Tried and passing: '+lista.join('; or ')+'.' :
+    velocidad && t('use a lower {=parametros/movimiento/velocidad}, such as ')+velocidad].filter(Boolean)
+  return t('The text covers the {=parametros/proteger} region. ')+(lista.length ? 'Tried and passing: '+lista.join('; or ')+'.' :
     'Move the region off the text or use another image for this format.')
 }
 function probado({id,remedios:{lugares,letras,velocidad}},formato) {
@@ -350,6 +375,7 @@ function probado({id,remedios:{lugares,letras,velocidad}},formato) {
 }
 
 function guia(codigo,d) {
+  const t=texto=>conNombres(texto,d)
   const choque=d.con?'It overlaps '+parte(d.con)+'. ':''
   // Un bloque escrito repite lo que se dice: no se acorta, se parte. Si no se
   // puede partir, va el mensaje general.
@@ -357,30 +383,30 @@ function guia(codigo,d) {
   if (d.entran!==undefined && (!bloque || d.partible))
     return choque+d.letras+' characters, about '+d.entran+' fit depending on the letters.'+
       (d.larga?' The first word is too long.':'')+
-      (bloque?' Split this block into two or more blocks.':d.bajar?' Lower subtitulos.palabras.':' Shorten the text.')
-  if (d.remedios) return remedios(d)
+      (bloque?' Split this block into two or more blocks.':d.bajar?t(' Lower {=subtitulos.palabras}.'):' Shorten the text.')
+  if (d.remedios) return remedios(d,t)
   // Los subtítulos no se corren: el arreglo está en lo demás.
   if (codigo==='REGION_TAPADA' && d.id?.startsWith('subtitulo-'))
-    return 'The captions cover the proteger region. They stay at one height in the whole video: change estilo.lugar, use a smaller region or another image for this format.'
+    return t('The captions cover the {=parametros/proteger} region. They stay at one height in the whole video: change {=estilo.lugar}, use a smaller region or another image for this format.')
   if (codigo==='SOLAPE' && [d.id,d.con].some(id=>id?.startsWith('subtitulo-')))
-    return choque+'The captions stay at one height in the whole video and there is no room left for this text. Shorten it, change estilo.lugar or make the captions shorter.'
+    return choque+t('The captions stay at one height in the whole video and there is no room left for this text. Shorten it, change {=estilo.lugar} or make the captions shorter.')
   if (codigo==='SOLAPE' && d.con) return choque+'Move the elements apart or shorten the text.'
   if(codigo==='VOLUMEN_INVALIDO' && !Number.isFinite(d.lufs))
     return 'Could not measure loudness. Check the audio track and render again.'
   if(codigo==='PICO_ALTO' && !Number.isFinite(d.pico))
     return 'Could not measure the audio peak. Check the audio track and render again.'
-  if (d.motivo && /^[A-Z][A-Z0-9_]+$/.test(d.motivo)) return '('+d.motivo+') '+catalogo[codigo]
+  if (d.motivo && /^[A-Z][A-Z0-9_]+$/.test(d.motivo)) return '('+d.motivo+') '+t(catalogo[codigo])
   if (codigo==='GLIFO_FALTA' && d.faltan?.every(c=>/[\t\r\n]/.test(c)))
     return 'The text has a tab or a line break that the font cannot draw. Replace it with a space.'
   if (codigo==='GLIFO_FALTA' && d.letra)
-    return 'Your font cannot display '+d.faltan.map(citar).join(', ')+'. Replace these characters or choose another font in estilo.letra.'
+    return 'Your font cannot display '+d.faltan.map(citar).join(', ')+t('. Replace these characters or choose another font in {=estilo.letra}.')
   if (codigo==='CAMPO_DESCONOCIDO' && d.additionalProperty==='placa')
-    return 'Text has no box behind it anymore. Remove placa; change the look with estilo.'
+    return t('Text has no box behind it anymore. Remove placa; change the look with {=estilo}.')
   if (codigo==='PATRON_INVALIDO' && d.campo.startsWith('estilo/colores')) return 'Write the color as # and six digits, such as #4CC9FF.'
   if (d.puntuacion) return 'An anchor cannot contain punctuation alone. Choose a spoken word.'
   if (codigo==='PALABRA_SIN_CUADRO' && d.cuadro===undefined)
     return 'The word starts after the last frame. Extend the scene or move the word earlier.'
-  if (d.alternativas) return 'Choose one caption format. Set either palabras or bloques in subtitulos.'
+  if (d.alternativas) return t('Choose one caption format. Set either {=subtitulos/palabras} or {=subtitulos/bloques} in {=subtitulos}.')
   if (d.minItems) return 'The list is too short. Add at least '+d.minItems+(d.minItems===1?' item.':' items.')
   const valores={...d}
   if(codigo==='CORTES_DUDOSOS') valores.pistas=pistas(d,'Check these possible locations first. They are uncertain: ','phrase')
@@ -395,34 +421,37 @@ function guia(codigo,d) {
     valores.vozSeg=voz.toFixed(cifras)
     valores.escenaSeg=escena.toFixed(cifras)
   }
-  if (codigo.startsWith('REGION_')) valores.alternativa=(d.movimiento?', a lower velocidad, another tipo':'')+
-    (d.modo==='llena'?', modo "entera"'+(d.movimiento?' without movimiento':''):'')
+  if (codigo.startsWith('REGION_')) valores.alternativa=(d.movimiento?t(', a lower {=parametros/movimiento/velocidad}, another {=parametros/movimiento/tipo}'):'')+
+    (d.modo==='llena'?t(', {=parametros/modo} "{=parametros/modo=entera}"')+(d.movimiento?t(' without {=parametros/movimiento}'):''):'')
   if (codigo==='IMAGEN_ORDEN') valores.parecido=d.corridos ? 'The picture is about '+d.corridos+' frames away from its place.' :
     'The picture matches frame '+d.j+' as well as or better than its reference.'
   if (codigo==='ORDEN_SIN_VERIFICAR') valores.dudas=(d.total===undefined?'':'Frame order was not fully checked for '+d.total.toFixed(2)+
     ' s of this video, in '+(d.escenas.length===1?'scene ':'scenes ')+d.escenas.join(', ')+'. ')+dudas(d,['from','to','for up to','for','or more','and others:'],
     'The image changes too little to check frame order','The image could freeze or run late unnoticed')
   if (codigo==='IMAGEN_DETALLE') valores.arreglo=d.movimiento ?
-    'Try another velocidad, another tipo of movimiento or another image.' : 'Check the picture and render again.'
+    t('Try another {=parametros/movimiento/velocidad}, another {=parametros/movimiento/tipo} of {=parametros/movimiento} or another image.') : 'Check the picture and render again.'
   if (codigo==='IMAGEN_FALTA') valores.destino=d.formato?' for '+d.formato:''
   if (codigo==='CLIP_CORTO') valores.problema=d.ultimo ?
-    'This shot starts at '+d.segundos+' s and the last frame of the clip is at '+d.ultimo+' s. Set inicio to '+d.ultimo+' or less.' :
-    'This shot needs the clip up to '+d.segundos+' s and the clip is '+d.duracion+' s long. Start earlier, lower velocidad, shorten the shot or set final to "congelar" to hold the last frame.'
+    'This shot starts at '+d.segundos+' s and the last frame of the clip is at '+d.ultimo+t(' s. Set {=parametros/inicio} to ')+d.ultimo+' or less.' :
+    'This shot needs the clip up to '+d.segundos+' s and the clip is '+d.duracion+t(' s long. Start earlier, lower {=parametros/velocidad}, shorten the shot or set {=parametros/final} to "{=parametros/final=congelar}" to hold the last frame.')
   if (codigo==='CLIP_FALTA') valores.alternativa=d.archivos?' Convert '+d.archivos+' to MP4 or WebM.':''
   if (codigo==='IMAGEN_FALTA') valores.alternativa=d.archivos?' Convert '+d.archivos+' to JPEG, PNG or WebP.':''
   if (d.faltan) valores.faltan=d.faltan.map(citar).join(', ')
   if (d.despues) {
     valores.orden=d.juntos?'to or before':'before'
     valores.segundoCuadro=instante(d.hasta,d.fps)
+    valores.despues=escritos()?.path(d.despues,d)??d.despues
   }
   if (codigo==='EVENTO_FUERA_DE_ESCENA')
     valores.rango=instante(d.inicio,d.fps)+' through '+instante(d.final?d.fin:d.fin-1,d.fps)
-  return catalogo[codigo].replace(/\{(\w+)\}/g,(_,k)=>k==='esperada'||k==='actual'?citar(d[k]):valores[k])
+  if (codigo==='DESTACADO_NO_ENCONTRADO') valores.en=t('{=parametros/'+d.en+'}')
+  if (codigo==='VALOR_INVALIDO') valores.opciones=escritos()?.options(d.campo,d.allowedValues??[d.allowedValue],d).join(', ')??d.opciones
+  return conNombres(catalogo[codigo],d,k=>k==='esperada'||k==='actual'?citar(d[k]):valores[k])
 }
 
 export function diagnostico(codigo,datos={},mensaje=mensajes[codigo](datos)) {
   const ubicacion=Object.entries(etiquetas).filter(([k])=>datos[k]!==undefined && codigo!=='ENTRADA_NO_COPIABLE')
-    .map(([k,n])=>n+' '+(k==='cuadro'?instante(datos[k],datos.fps):datos[k]))
+    .map(([k,n])=>n+' '+(k==='cuadro'?instante(datos[k],datos.fps):escritos()?.label(k,datos)??datos[k]))
   const numeros=datos.numeros??[datos.numero,datos.numeroSiguiente].filter(Boolean)
   if(numeros.length) {
     const frases=(nombre,y)=>nombre+(numeros.length>1?'s '+numeros.slice(0,-1).join(', ')+y:' ')+numeros.at(-1)

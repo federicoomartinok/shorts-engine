@@ -1,9 +1,9 @@
-import { error, ejecutar } from './errores.mjs'
+import { error, ejecutar, withNames } from './errores.mjs'
 import { cargar, validarEsquemas } from './leer.mjs'
 import { cargarImagenes, carpetaImagenes } from './imagenes.mjs'
 import { cargarClips, carpetaClips } from './clip.mjs'
 import { preparar, senal } from './grabacion.mjs'
-import { toInternal } from './names.mjs'
+import { toInternal, writtenBefore } from './names.mjs'
 import { prepararMusica } from './musica.mjs'
 import { componer } from './componer.mjs'
 import { revisar, trabajo } from './trabajo.mjs'
@@ -24,16 +24,18 @@ function copiar(valor,campo) {
   }
 }
 
+// The input with the Spanish names, and do with it. Its errors and warnings use the names that were written.
+async function withInput(escenas,opciones,hacer) {
+  const copias={escenas:copiar(escenas,'escenas')}
+  for(const campo of ['palabras','voces','imagenes','clips']) copias[campo]=copiar(opciones[campo],campo)
+  const [script,timings,names]=toInternal(copias.escenas,copias.palabras,opciones.modulos)
+  return withNames(names??opciones[writtenBefore],()=>hacer({...copias,escenas:script,palabras:timings}))
+}
+
 // Sin voces, los datos salen de las palabras escritas. Con voces, las grabaciones
 // se comprueban y completan lo que falte.
-async function datosDe(escenas,opciones) {
-  escenas=copiar(escenas,'escenas')
-  let palabras=copiar(opciones.palabras,'palabras')
-  const voces=copiar(opciones.voces,'voces')
-  const imagenes=copiar(opciones.imagenes,'imagenes')
-  const clips=copiar(opciones.clips,'clips')
+async function datosDe({escenas,palabras,voces,imagenes,clips},opciones) {
   const {modulos,grabacion,ffmpeg,ffprobe,signal,plazo}=opciones
-  ;[escenas,palabras]=toInternal(escenas,palabras,modulos)
   let musica
   const entrada=async huellas=>cargarClips(await cargarImagenes(cargar(escenas,palabras,modulos,huellas,musica?.ficha),
     modulos,imagenes,opciones[carpetaImagenes]),modulos,clips,opciones[carpetaClips],{ffmpeg,ffprobe,signal,plazo})
@@ -56,17 +58,21 @@ async function datosDe(escenas,opciones) {
 
 async function chequeo(escenas,opciones={}) {
   const {modulos,signal,alAvanzar,alAvisar}=opciones
-  const {datos,musica}=await datosDe(escenas,opciones)
-  return revisar(datos,{modulos,musica,signal,alAvanzar,alAvisar})
+  return withInput(escenas,opciones,async entrada=>{
+    const {datos,musica}=await datosDe(entrada,opciones)
+    return revisar(datos,{modulos,musica,signal,alAvanzar,alAvisar})
+  })
 }
 
 async function render(escenas,opciones={}) {
   const {trabajo:dir,modulos,ffmpeg,ffprobe,plazo,signal,alAvanzar,alAvisar,candado}=opciones
   if(typeof dir!=='string' || !dir.trim()) throw error('TRABAJO_FALTA',{campo:'trabajo'})
-  const {datos,grabadas,musica}=await datosDe(escenas,opciones)
-  const conVoz=grabadas && (async(l,carpeta,config)=>componer(l,carpeta,config,await senal(l,grabadas,config)))
-  const informes=await trabajo(dir,datos,conVoz,{modulos,musica,ffmpeg,ffprobe,plazo,signal,
-    alAvanzar,alAvisar,candado:candado??dir+'/render.lock',devolverLote:true})
+  const informes=await withInput(escenas,opciones,async entrada=>{
+    const {datos,grabadas,musica}=await datosDe(entrada,opciones)
+    const conVoz=grabadas && (async(l,carpeta,config)=>componer(l,carpeta,config,await senal(l,grabadas,config)))
+    return trabajo(dir,datos,conVoz,{modulos,musica,ffmpeg,ffprobe,plazo,signal,
+      alAvanzar,alAvisar,candado:candado??dir+'/render.lock',devolverLote:true})
+  })
   return {version:VERSION,salidas:informes.map(({id,sha256,informe})=>
     ({id,mp4:informe.mp4,sha256:sha256['salida.mp4'],informe}))}
 }
