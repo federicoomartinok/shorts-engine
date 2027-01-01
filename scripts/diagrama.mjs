@@ -1,8 +1,8 @@
-// Escribe assets/diagramas/recorrido.svg: el recorrido del motor, animado solo
+// Escribe assets/diagrams/how-it-works.svg: el recorrido del motor, animado solo
 // con CSS para que funcione dentro del README. Tarjeta oscura propia: se ve igual
 // en tema claro y oscuro. Sin dependencias.
 //
-//   npm run diagrama
+//   npm run diagram
 //
 // Después, copiar en assets.json el sha256 que imprime.
 import { mkdirSync, writeFileSync } from 'node:fs'
@@ -14,11 +14,12 @@ const azul = '#4f93e6', claro = '#6aaaf5', ambar = '#e0a82e'
 const fondo = '#0b111c', panel = '#121b2a', borde = '#2b4566'
 const texto = '#e6edf6', tenue = '#95a5bb'
 
-const descripcion = 'La demo usa escenas.json y los tiempos de palabras.json. Se chequean las dos salidas antes de ' +
-  'renderizar. Para cada una, primero horizontal 16:9 y después vertical 9:16, se mezcla el audio ' +
-  'al volumen del proyecto, se dibuja, se codifica y se verifica el mp4. Solo si ambas pasan se ' +
-  'aprueban las dos. Un solo aprobado.json nombra, para cada salida, la corrida de corridas/{id}/salida.mp4. ' +
-  'Si falla una verificación, no se publica ninguna y se conservan las anteriores.'
+// La misma que el alt de docs/how-a-render-works.md.
+const descripcion = 'The demo uses escenas.json and the word timings of palabras.json. Both outputs are checked before ' +
+  'rendering. For each one, horizontal 16:9 first and then vertical 9:16, the audio is mixed ' +
+  'at the project\'s volume, the frames are drawn, encoded, and the mp4 is verified. Only if both pass are both ' +
+  'approved. A single aprobado.json names, for each output, the run in corridas/{id}/salida.mp4. ' +
+  'If a check fails, nothing is published and the previous runs are kept.'
 
 const redondo = n => +n.toFixed(2)
 const t = (x, y, clase, contenido) => `<text x="${x}" y="${y}" class="${clase}">${contenido}</text>`
@@ -89,21 +90,21 @@ const nodos = []
 // Un solo archivo.
 nodos.push(paso(190, 62, 340, 92, PASOS.proyecto), icono('archivo', 210, 78),
   t(360, 96, 't', 'escenas.json'),
-  t(360, 119, 's', 'un solo archivo: guion y salidas'),
-  t(360, 141, 'm', '+ palabras.json (tiempos)'))
+  t(360, 119, 's', 'one file: script and outputs'),
+  t(360, 141, 'm', '+ palabras.json (timings)'))
 
 // Chequeos, antes del primer render.
 linea([[360, 154], [360, 184]])
 punto([[360, 154], [360, 184]], PASOS.chequeos)
 nodos.push(paso(150, 184, 420, 92, PASOS.chequeos, true), icono('lista', 170, 200, 'i ia'),
-  t(360, 213, 't', 'Chequeos antes de renderizar'),
-  t(360, 237, 's', 'datos · voz · texto en zona segura'),
-  t(360, 261, 's ambar', 'si algo falla, no se renderiza nada'))
+  t(360, 213, 't', 'Checks before rendering'),
+  t(360, 237, 's', 'data · voice · text in the safe area'),
+  t(360, 261, 's ambar', 'if anything fails, nothing is rendered'))
 
 // Dos salidas. Los carriles se recorren uno después del otro.
 const CARRILES = [
-  { x: 24, turno: PASOS.h, titulo: 'Horizontal · 16:9', marco: [64, 36], orden: 'primero' },
-  { x: 464, turno: PASOS.v, titulo: 'Vertical · 9:16', marco: [28, 50], orden: 'después' }
+  { x: 24, turno: PASOS.h, titulo: 'Horizontal · 16:9', marco: [64, 36], orden: 'first' },
+  { x: 464, turno: PASOS.v, titulo: 'Vertical · 9:16', marco: [28, 50], orden: 'then' }
 ]
 for (const { x, turno, titulo, marco: [mw, mh], orden } of CARRILES) {
   const cx = x + 116
@@ -113,18 +114,18 @@ for (const { x, turno, titulo, marco: [mw, mh], orden } of CARRILES) {
   nodos.push(caja(cx - 90, 314, 180, 30, 'chip', 15), t(cx, 334, 'g', titulo))
 
   nodos.push(paso(x, 362, 232, 96, turno[0]), icono('onda', cx - 12, 374),
-    t(cx, 421, 't', 'Mezcla de audio'), t(cx, 443, 's', 'volumen del proyecto'))
+    t(cx, 421, 't', 'Audio mix'), t(cx, 443, 's', 'volume of the project'))
 
   linea([[cx, 458], [cx, 484]])
   punto([[cx, 458], [cx, 484]], turno[1])
   nodos.push(paso(x, 484, 232, 96, turno[1]), icono('cuadros', cx - 12, 496),
-    t(cx, 543, 't', 'Dibujo y codificación'), t(cx, 565, 's', 'cuadro a cuadro, a mp4'))
+    t(cx, 543, 't', 'Drawing and encoding'), t(cx, 565, 's', 'frame by frame, to mp4'))
 
   linea([[cx, 580], [cx, 606]])
   punto([[cx, 580], [cx, 606]], turno[2])
   nodos.push(paso(x, 606, 232, 112, turno[2], true), icono('lupa', cx - 12, 618, 'i ia'),
-    t(cx, 665, 't', 'Verificación del mp4'),
-    t(cx, 687, 's', 'pistas, volumen,'), t(cx, 705, 's', 'imagen y audio'))
+    t(cx, 665, 't', 'Check of the mp4'),
+    t(cx, 687, 's', 'tracks, loudness,'), t(cx, 705, 's', 'picture and sound'))
 
   linea([[cx, 718], [cx, 750]])
   punto([[cx, 718], [cx, 750]], turno[3])
@@ -132,9 +133,9 @@ for (const { x, turno, titulo, marco: [mw, mh], orden } of CARRILES) {
   nodos.push(paso(x, 750, 232, 96, turno[3]),
     caja(x + 46 - mw / 2, 798 - mh / 2, mw, mh, 'marco', 3),
     `<path d="M${x + 42} 792l10 6-10 6z" class="a"/>`,
-    t(x + 154, 784, 't', 'Video final'), t(x + 154, 807, 's', 'corridas/{id}/'),
+    t(x + 154, 784, 't', 'Final video'), t(x + 154, 807, 's', 'corridas/{id}/'),
     t(x + 154, 827, 'm', 'salida.mp4'))
-  nodos.push(t(cx + 12, 738, 'n l', 'pasan ambas'))
+  nodos.push(t(cx + 12, 738, 'n l', 'both pass'))
   // Orden real de las salidas, en el hueco del medio.
   nodos.push(t(cx, 294, 'n', orden))
 }
@@ -144,9 +145,9 @@ linea([[256, 662], [280, 662]], { clase: 'f' })
 linea([[464, 662], [440, 662]], { clase: 'f' })
 nodos.push(caja(280, 606, 160, 112, 'falla'),
   `<path d="M352 620l16 16M368 620l-16 16" class="i ia"/>`,
-  t(360, 665, 't ambar', 'Si falla'), t(360, 687, 's', 'no se publica nada'),
-  t(360, 705, 's', 'quedan los anteriores'))
-nodos.push(t(360, 400, 's', 'Una salida'), t(360, 420, 's', 'por vez'))
+  t(360, 665, 't ambar', 'If it fails'), t(360, 687, 's', 'nothing is published'),
+  t(360, 705, 's', 'previous runs stay'))
+nodos.push(t(360, 400, 's', 'One output'), t(360, 420, 's', 'at a time'))
 
 const css = [
   `text{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif;` +
@@ -169,17 +170,17 @@ const css = [
 const svg = [
   `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${ANCHO} ${ALTO}" width="${ANCHO}" ` +
     `height="${ALTO}" role="img" aria-label="${descripcion}">`,
-  '<title>Del proyecto al video</title>',
+  '<title>From project to video</title>',
   `<style>${css}${estilos.join('')}</style>`,
   `<defs>${Object.entries(ICONOS).map(([id, d]) => `<symbol id="${id}" viewBox="0 0 24 24">${d}</symbol>`).join('')}</defs>`,
   `<rect width="${ANCHO}" height="${ALTO}" rx="12" fill="${fondo}"/>`,
-  t(360, 38, 'h', 'Del proyecto al video'),
+  t(360, 38, 'h', 'From project to video'),
   ...lineas, ...nodos, ...puntos,
   '</svg>',
   ''
 ].join('\n')
 
-mkdirSync('assets/diagramas', { recursive: true })
-writeFileSync('assets/diagramas/recorrido.svg', svg)
-console.log('assets/diagramas/recorrido.svg', Buffer.byteLength(svg), 'bytes')
+mkdirSync('assets/diagrams', { recursive: true })
+writeFileSync('assets/diagrams/how-it-works.svg', svg)
+console.log('assets/diagrams/how-it-works.svg', Buffer.byteLength(svg), 'bytes')
 console.log('sha256', hash(svg))

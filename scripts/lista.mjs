@@ -10,7 +10,7 @@ export default async function* lista(eventos) {
     const archivo=relative(process.cwd(),d.file).replaceAll('\\','/')
     const nombre=[...padres.slice(0,d.nesting),d.name]
     const resultado=d.skip!==undefined ? 'skip' : d.todo!==undefined ? 'todo' :
-      type==='test:pass' ? 'pass' : d.details.error?.failureType==='cancelledByParent' ? 'cancelada' : 'fail'
+      type==='test:pass' ? 'pass' : d.details.error?.failureType==='cancelledByParent' ? 'canceled' : 'fail'
     pruebas.push({archivo,nombre,resultado})
   }
   yield JSON.stringify(pruebas)

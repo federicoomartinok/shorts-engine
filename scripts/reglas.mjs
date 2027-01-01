@@ -65,7 +65,7 @@ export function tamano(ruta, bytes, registrado) {
 export function licencias(lock) {
   for (const [nombre,p] of Object.entries(lock.packages)) {
     if (!['Apache-2.0','MIT','BSD-3-Clause','ISC','BSD-2-Clause','0BSD'].includes(p.license)
-        || (nombre && !p.integrity)) throw Error('Licencia o integridad ' + nombre)
+        || (nombre && !p.integrity)) throw Error('License or integrity: ' + nombre)
   }
 }
 
@@ -92,5 +92,5 @@ export function cambiosEnTests(archivos, cuerpo) {
   const explica = seccion.split(/\r?\n/)
     .map(linea=>linea.replace(/^\s*#{1,6}(?:\s.*)?$/,'').replace(/^\s*(?:(?:[-*+>]|\d+[.)])\s+)*(?:\[[ xX]?\])?/,''))
     .some(linea=>/[\p{L}\p{N}]/u.test(linea) && !/^[\W_]*(?:tbd|todo|n\/?a|none|ninguno|nada)[\W_]*$/i.test(linea))
-  if (!explica) throw Error('Tocaste tests/: completá la sección "Test changes" de la descripción del PR y volvé a subir')
+  if (!explica) throw Error('You changed tests/: fill in the "Test changes" section of the pull request description and push again')
 }

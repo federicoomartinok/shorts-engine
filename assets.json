@@ -12,161 +12,161 @@
     "origen": "https://github.com/Omnibus-Type/Archivo"
   },
   {
-    "ruta": "assets/diagramas/recorrido.svg",
-    "sha256": "76e5333ca227cd7d036b8a36b05ed5ae85c4258321d3089e0a25871d50aa2967",
+    "ruta": "assets/diagrams/how-it-works.svg",
+    "sha256": "eb9e62df2ff9145021ff9ea8ccdeaeb4469495ec582653ddf1087c6b67830441",
     "spdx": "Apache-2.0",
-    "origen": "Generado con scripts/diagrama.mjs"
+    "origen": "Made with scripts/diagrama.mjs"
   },
   {
     "ruta": "assets/diagramas/recorrido.gif",
     "sha256": "df0640787863da7ae2447464b011850be5673a9c34e9c5200ad363dc835d3176",
     "spdx": "LicenseRef-NASA-Media-Guidelines",
     "condiciones": "https://www.nasa.gov/nasa-brand-center/images-and-media/",
-    "origen": "Generado con scripts/gif.mjs. Imágenes de NASA: NASA/GSFC/SDO y NASA GSFC/CIL/Brian Monroe, ver THIRD_PARTY_NOTICES.md"
+    "origen": "Made with scripts/gif.mjs. NASA images: NASA/GSFC/SDO y NASA GSFC/CIL/Brian Monroe, see THIRD_PARTY_NOTICES.md"
   },
   {
     "ruta": "tests/oro/win32-x64/30.png",
     "sha256": "47ec5eba9aee614202200b431f0bd40e0b493ea642a4d994dc14b3b43fc7d662",
     "spdx": "Apache-2.0",
-    "origen": "Demo sintética, cuadro 30"
+    "origen": "Synthetic demo, frame 30"
   },
   {
     "ruta": "tests/oro/win32-x64/180.png",
     "sha256": "1818abd55d9e63bf892d84168ed29c690d9f01af0c8faf7b3e3413f03d6464f3",
     "spdx": "Apache-2.0",
-    "origen": "Demo sintética, cuadro 180"
+    "origen": "Synthetic demo, frame 180"
   },
   {
     "ruta": "tests/oro/win32-x64/329.png",
     "sha256": "87ba07383e0214d51f51462096cf280a42f6c383362f3d65c986997d47230843",
     "spdx": "Apache-2.0",
-    "origen": "Demo sintética, cuadro 329"
+    "origen": "Synthetic demo, frame 329"
   },
   {
     "ruta": "tests/oro/win32-x64/330.png",
     "sha256": "ef95108314c89b29aaf38c3490f7078d0cd2d4c5510379ad404388ef8e74820d",
     "spdx": "Apache-2.0",
-    "origen": "Demo sintética, cuadro 330"
+    "origen": "Synthetic demo, frame 330"
   },
   {
     "ruta": "tests/oro/win32-x64/331.png",
     "sha256": "b0562333e759be98930e2f0fef8fa1353ea2408b0dfac238f9d8c91900722fa2",
     "spdx": "Apache-2.0",
-    "origen": "Demo sintética, cuadro 331"
+    "origen": "Synthetic demo, frame 331"
   },
   {
     "ruta": "tests/oro/win32-x64/vertical/30.png",
     "sha256": "cd2e64d3e1c022d447d09b1febf3c899f6b398333c374d4ec82cae8b629f04cc",
     "spdx": "Apache-2.0",
-    "origen": "Demo sintética en vertical, cuadro 30"
+    "origen": "Synthetic demo, vertical, frame 30"
   },
   {
     "ruta": "tests/oro/win32-x64/vertical/180.png",
     "sha256": "8ce33b91cdaeca92f95e7cfc5a2f141063a725ba784651889222275a515f60ac",
     "spdx": "Apache-2.0",
-    "origen": "Demo sintética en vertical, cuadro 180"
+    "origen": "Synthetic demo, vertical, frame 180"
   },
   {
     "ruta": "tests/oro/win32-x64/vertical/329.png",
     "sha256": "5eb4a1d891589af378c1087e08c5c0eb2cae002d7192b5c3c8efaafb7a5ad0c7",
     "spdx": "Apache-2.0",
-    "origen": "Demo sintética en vertical, cuadro 329"
+    "origen": "Synthetic demo, vertical, frame 329"
   },
   {
     "ruta": "tests/oro/win32-x64/vertical/330.png",
     "sha256": "032fdb47fcef6327621ccc7e983b666c969fa514b529ac47457d4a1d31a2cc91",
     "spdx": "Apache-2.0",
-    "origen": "Demo sintética en vertical, cuadro 330"
+    "origen": "Synthetic demo, vertical, frame 330"
   },
   {
     "ruta": "tests/oro/win32-x64/vertical/331.png",
     "sha256": "2541f9f8b08219aeae8246c0f390d7ea3939c72e4c96a3579532a7e696f09f6e",
     "spdx": "Apache-2.0",
-    "origen": "Demo sintética en vertical, cuadro 331"
+    "origen": "Synthetic demo, vertical, frame 331"
   },
   {
     "ruta": "tests/oro/win32-x64/es-30.png",
     "sha256": "d9fe6cce93c7a4f8b4092733ac6322543da33223e7e33037e46138e514b1b394",
     "spdx": "Apache-2.0",
-    "origen": "Guion de tests/guion, cuadro 30"
+    "origen": "Script of tests/guion, frame 30"
   },
   {
     "ruta": "tests/oro/win32-x64/es-330.png",
     "sha256": "ee04d10784612794888a9eb7136ba0089a35c8495f0d416f24245204848a8be6",
     "spdx": "Apache-2.0",
-    "origen": "Guion de tests/guion, cuadro 330"
+    "origen": "Script of tests/guion, frame 330"
   },
   {
     "ruta": "tests/oro/win32-x64/vertical/es-30.png",
     "sha256": "f2f3b3e39641624983338c6d26fefc9de33e5b620d1e624b631cf79a25d541e7",
     "spdx": "Apache-2.0",
-    "origen": "Guion de tests/guion en vertical, cuadro 30"
+    "origen": "Script of tests/guion, vertical, frame 30"
   },
   {
     "ruta": "tests/oro/win32-x64/vertical/es-330.png",
     "sha256": "2408b0e4ccd0ab874ae22d0bc2033d76ee6234b93a6e3fa3ce21daa46e42c3d3",
     "spdx": "Apache-2.0",
-    "origen": "Guion de tests/guion en vertical, cuadro 330"
+    "origen": "Script of tests/guion, vertical, frame 330"
   },
   {
     "ruta": "tests/oro/win32-x64/imagen/horizontal-alta.png",
     "sha256": "001f643f686945a32c439a3a3094b6a34996c6e74985741eb53557ae2b97ac84",
     "spdx": "Apache-2.0",
-    "origen": "Paisaje sintético de tests/oro.test.mjs (horizontal-alta)"
+    "origen": "Synthetic landscape of tests/oro.test.mjs (horizontal-alta)"
   },
   {
     "ruta": "tests/oro/win32-x64/imagen/horizontal-ancha.png",
     "sha256": "7e246dea840248160294f57deff2af0a20f6848fca08325ca4eca39d88a780c2",
     "spdx": "Apache-2.0",
-    "origen": "Paisaje sintético de tests/oro.test.mjs (horizontal-ancha)"
+    "origen": "Synthetic landscape of tests/oro.test.mjs (horizontal-ancha)"
   },
   {
     "ruta": "tests/oro/win32-x64/imagen/horizontal-dibujo.png",
     "sha256": "a334faf5011559bdf3c7f102beea837ff20f685914a62468c8e4de530543f79c",
     "spdx": "Apache-2.0",
-    "origen": "Paisaje sintético de tests/oro.test.mjs (horizontal-dibujo)"
+    "origen": "Synthetic landscape of tests/oro.test.mjs (horizontal-dibujo)"
   },
   {
     "ruta": "tests/oro/win32-x64/imagen/vertical-alta.png",
     "sha256": "59f74300d35a2b8f4543cc3a8dda5913ec64aef83c56ed7ad57e6d8286bc0183",
     "spdx": "Apache-2.0",
-    "origen": "Paisaje sintético de tests/oro.test.mjs (vertical-alta)"
+    "origen": "Synthetic landscape of tests/oro.test.mjs (vertical-alta)"
   },
   {
     "ruta": "tests/oro/win32-x64/imagen/vertical-ancha.png",
     "sha256": "1bf5f6f89b2c9c35eca2ccba0308cb7b0a585c95df9a5a8cd5e25a3b5df84c63",
     "spdx": "Apache-2.0",
-    "origen": "Paisaje sintético de tests/oro.test.mjs (vertical-ancha)"
+    "origen": "Synthetic landscape of tests/oro.test.mjs (vertical-ancha)"
   },
   {
     "ruta": "tests/oro/win32-x64/imagen/vertical-dibujo.png",
     "sha256": "01599f0903849214ad15d8683a867808c4cb39487f060a6bc24be6163c9ccea3",
     "spdx": "Apache-2.0",
-    "origen": "Paisaje sintético de tests/oro.test.mjs (vertical-dibujo)"
+    "origen": "Synthetic landscape of tests/oro.test.mjs (vertical-dibujo)"
   },
   {
     "ruta": "tests/oro/win32-x64/imagen/horizontal-dato.png",
     "sha256": "123aa26b0898558a878ce53119e8183651658f4f31350dd81eadf4b76428ec41",
     "spdx": "Apache-2.0",
-    "origen": "Paisaje sintético de tests/oro.test.mjs (horizontal-dato)"
+    "origen": "Synthetic landscape of tests/oro.test.mjs (horizontal-dato)"
   },
   {
     "ruta": "tests/oro/win32-x64/imagen/horizontal-cierre.png",
     "sha256": "d370dc5e161353d675aa9a21033c3c54da8c8d7d1b64b6b004aace44840e5242",
     "spdx": "Apache-2.0",
-    "origen": "Paisaje sintético de tests/oro.test.mjs (horizontal-cierre)"
+    "origen": "Synthetic landscape of tests/oro.test.mjs (horizontal-cierre)"
   },
   {
     "ruta": "tests/oro/win32-x64/imagen/vertical-dato.png",
     "sha256": "3847972e778ed9f77c7af1973b81f55f668e3444552b07bb3b51bc7448ec2298",
     "spdx": "Apache-2.0",
-    "origen": "Paisaje sintético de tests/oro.test.mjs (vertical-dato)"
+    "origen": "Synthetic landscape of tests/oro.test.mjs (vertical-dato)"
   },
   {
     "ruta": "tests/oro/win32-x64/imagen/vertical-cierre.png",
     "sha256": "2c163c805a6ac4363e910dc3409b9c08c72a7a36eee90cc5d727486b22f26dac",
     "spdx": "Apache-2.0",
-    "origen": "Paisaje sintético de tests/oro.test.mjs (vertical-cierre)"
+    "origen": "Synthetic landscape of tests/oro.test.mjs (vertical-cierre)"
   },
   {
     "ruta": "tests/publicado/shorts-engine-0.4.0.tgz",
