@@ -25,7 +25,7 @@ The length check compares what each shot needs (`inicio` plus its length times `
 The size error gives the minimum size at the same aspect ratio when fitting or filling the frame would require more than 2× enlargement.
 Each error identifies the scene and image. For duplicate names keep one supported file.
 The four region codes are about `proteger`: missing with `llena`, outside the image or without size, partly outside the safe area, or covered by the text the error names.
-When that text is a title or the question of `cierre`, the error lists only changes the engine tried on that scene and that pass the layout checks.
+When that text is a title or the question of `cierre`, the error lists only changes the engine tried on that scene and that pass the layout checks. Not released yet: 0.4.0 does not list them.
 The last two are about `movimiento`: the format shows the whole image, and it needs `llena`; or it was set on a clip, and it only works with images.
 
 ## Style
