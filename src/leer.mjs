@@ -3,6 +3,7 @@ import Ajv from 'ajv/dist/2020.js'
 import { readFileSync } from 'node:fs'
 import { hash, recurso } from '../scripts/reglas.mjs'
 import { MODULOS } from './modulos.mjs'
+import { toInternal } from './names.mjs'
 import { conAnclas, revisarParametros, capasSinDibujo } from './registro.mjs'
 import { VISIBLE, glifoDe, letraPropia, rutaPaquete } from './texto.mjs'
 import { COLORES, CONTRASTE, DISTANCIA, ENTRADAS, contraste, distancia, estiloDe, FORMATOS, LUGARES, TAMANOS, zonaSegura } from './formatos.mjs'
@@ -172,7 +173,7 @@ export function validar(datos, palabras, modulos=MODULOS) {
 
 export function leer(dir='ejemplos/demo') {
   const json = ruta => JSON.parse(readFileSync(ruta))
-  return cargar(json(dir+'/escenas.json'),json(dir+'/palabras.json'))
+  return cargar(...toInternal(json(dir+'/escenas.json'),json(dir+'/palabras.json')))
 }
 
 // voces y musica: las huellas de los archivos, que entran en la de la corrida.

@@ -7,6 +7,7 @@ import { carpetaImagenes } from './imagenes.mjs'
 import { carpetaClips } from './clip.mjs'
 import { setPriority } from 'node:os'
 import { parseArgs } from 'node:util'
+import { toInternal } from './names.mjs'
 import { chequear,renderizar,VERSION } from './index.mjs'
 import { diagnostico,conjunto,error,inesperado,salidaDemo } from './errores.mjs'
 
@@ -92,7 +93,7 @@ function leerProyecto(ruta) {
   const musicas=readdirSync(ruta).filter(n=>/^musica\.(wav|m4a|mp3)$/i.test(n)).sort()
   if(musicas.length>1) throw error('MUSICA_REPETIDA',{archivos:musicas.join(', ')})
   const errores=[]
-  const [escenas,palabras]=['escenas.json','palabras.json'].map(archivo=>{
+  const leidos=['escenas.json','palabras.json'].map(archivo=>{
     let texto
     try { texto=readFileSync(join(ruta,archivo),'utf8') }
     catch(e) {
@@ -108,6 +109,7 @@ function leerProyecto(ruta) {
     catch(e) { errores.push(diagnostico('JSON_INVALIDO',{ruta,archivo,...lugar(e.message,texto)})) }
   })
   if(errores.length) throw conjunto(errores)
+  const [escenas,palabras]=toInternal(...leidos)
   // La letra propia va al lado de escenas.json.
   if(typeof escenas?.estilo?.letra==='string') escenas.estilo.letra=resolve(ruta,escenas.estilo.letra)
   return {escenas,palabras,voces:leerVoces(ruta,escenas),grabacion,

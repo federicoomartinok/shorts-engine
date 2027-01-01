@@ -3,6 +3,7 @@ import { cargar, validarEsquemas } from './leer.mjs'
 import { cargarImagenes, carpetaImagenes } from './imagenes.mjs'
 import { cargarClips, carpetaClips } from './clip.mjs'
 import { preparar, senal } from './grabacion.mjs'
+import { toInternal } from './names.mjs'
 import { prepararMusica } from './musica.mjs'
 import { componer } from './componer.mjs'
 import { revisar, trabajo } from './trabajo.mjs'
@@ -32,6 +33,7 @@ async function datosDe(escenas,opciones) {
   const imagenes=copiar(opciones.imagenes,'imagenes')
   const clips=copiar(opciones.clips,'clips')
   const {modulos,grabacion,ffmpeg,ffprobe,signal,plazo}=opciones
+  ;[escenas,palabras]=toInternal(escenas,palabras,modulos)
   let musica
   const entrada=async huellas=>cargarClips(await cargarImagenes(cargar(escenas,palabras,modulos,huellas,musica?.ficha),
     modulos,imagenes,opciones[carpetaImagenes]),modulos,clips,opciones[carpetaClips],{ffmpeg,ffprobe,signal,plazo})
