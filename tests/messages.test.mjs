@@ -3,7 +3,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { mkdirSync,mkdtempSync,readFileSync,rmSync,writeFileSync } from 'node:fs'
+import { mkdirSync,mkdtempSync,readFileSync,readdirSync,rmSync,writeFileSync } from 'node:fs'
 import { setPriority,tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -290,29 +290,68 @@ const unmarked=(text,allowed=[])=>text.replace(/\{[^{}]*\}/g,' ').match(/[\p{L}]
   ?.flatMap(w=>[...new Set([w,...w.split('.')])]).filter(w=>forbidden.has(w) && !allowed.includes(w))??[]
 test('no text names a Spanish field, value or file without the marker',()=>{
   for (const [codigo,text] of Object.entries(catalogo)) assert.deepEqual(unmarked(text,WORDS[codigo]),[],codigo)
-  // The texts that are put together, from the source: the strings of the functions that make them.
-  const source=readFileSync('src/errores.mjs','utf8')
-  for (const [from,to] of [['function remedios(','function probado('],['function guia(','export function diagnostico(']]) {
-    const body=source.slice(source.indexOf(from),source.indexOf(to)).replace(/^\s*\/\/.*$/gm,'')
-    assert.ok(body.length>500,from)
-    // A string with a space is a sentence; the others are keys and codes.
-    const sentences=body.match(/'(?:[^'\\\n]|\\.)*'/g).filter(s=>/ /.test(s))
-    assert.ok(sentences.length>5,from)
-    assert.deepEqual(sentences.flatMap(s=>unmarked(s)),[],from)
+  // The texts that are put together: every string of the functions that make them, whatever its quotes.
+  // A string that is only compared with something is not shown.
+  const source=readFileSync('src/errores.mjs','utf8').replace(/^\s*\/\/.*$/gm,'')
+  const shown=code=>[...code.matchAll(/'(?:[^'\\\n]|\\.)*'|"(?:[^"\\\n]|\\.)*"|`(?:[^`\\]|\\.)*`/g)]
+    .filter(m=>!/(?:[!=]==|startsWith\(|includes\()\s*$/.test(code.slice(0,m.index))).map(m=>m[0].slice(1,-1).replace(/\{=[^{}]*$/,' '))
+  // The word for a phrase in the Spanish text, and the default of the campo field.
+  const DATA=['frase','escenas']
+  for (const [from,to] of [['const etiquetas=','function dudas('],['const parte=','function probado('],['function guia(','export function aviso('],
+    ['export function esquema(','export const deAjuste'],['export function enSalida(','export function falloHijo(']]) {
+    assert.ok(source.includes(from) && source.indexOf(from)<source.indexOf(to),from)
+    const strings=shown(source.slice(source.indexOf(from),source.indexOf(to)))
+    assert.ok(strings.length>1,from)
+    assert.deepEqual(strings.filter(s=>!DATA.includes(s)).flatMap(s=>unmarked(s)),[],from)
   }
+  assert.deepEqual(shown(`a==='ventana' ? 'voz' : "set zonas"+\`\${x} pausa\`+t('{=parametros/'+k+'}')`).flatMap(s=>unmarked(s)),
+    ['voz','zonas','pausa'])
   // The check sees what it has to see.
   assert.deepEqual(unmarked('Set ventana, {=ventana}, modo "llena", estilo.lugar or voz/ in escenas.json.'),
     ['ventana','modo','llena','estilo','lugar','voz','escenas.json','escenas'])
 })
-test('every marker of the catalog has an English name',()=>{
+test('every marker has an English name',()=>{
   const names=toInternal({language:'en'})[2]
   let n=0
-  for (const [codigo,text] of Object.entries(catalogo)) for (const [marker,place,value] of text.matchAll(/\{=([^{}=]+)(?:=([^{}]+))?\}/g)) {
+  // The catalog, and the markers written whole in the texts that are put together.
+  const source=readFileSync('src/errores.mjs','utf8').replace(/^\s*\/\/.*$/gm,'')
+  for (const [codigo,text] of [...Object.entries(catalogo),['src/errores.mjs',source]]) for (const [marker,place,value] of text.matchAll(/\{=([^{}=']+)(?:=([^{}']+))?\}/g)) {
     n++
+    const last=value??place.split(/[/.]/).at(-1)
+    assert.ok(spanishNames().has(last),codigo+' '+marker+': '+last+' is not a field or a value')
     const shown=value ? names.value(place,value,{}) : names.field(place,{})
     for (const word of shown.split('.')) assert.ok(word==='audio' || !forbidden.has(word),codigo+' '+marker+' '+shown)
   }
   assert.ok(n>50)
+})
+
+// Fields of a text that are not written where its error is created: guia makes them, or they come with
+// other data that is added there.
+const ADDED={IMAGEN_FALTA:['destino','alternativa'],IMAGEN_CHICA:['formato'],REGION_FALTA:['formato'],REGION_INVALIDA:['formato'],
+  REGION_FUERA:['alternativa'],REGION_TAPADA:['alternativa'],MOVIMIENTO_SIN_LLENA:['formato'],MOVIMIENTO_EN_CLIP:['formato'],
+  CLIP_FALTA:['alternativa'],CLIP_CHICO:['formato'],CLIP_CORTO:['problema'],FRASES_JUNTAS:['segundo','comienzo'],
+  FRASE_PARTIDA:['segundo','comienzo'],CORTES_DUDOSOS:['pistas'],RITMO_DUDOSO:['minimo','maximo'],JSON_INVALIDO:['posicion'],
+  IMAGEN_DETALLE:['arreglo'],IMAGEN_ORDEN:['parecido'],LETRA_FALTA:['archivo'],LETRA_ILEGIBLE:['archivo'],LETRA_PESADA:['archivo'],
+  VOZ_NO_ENTRA:['vozSeg','escenaSeg'],NAME_CONFLICT:['nombre','otro'],TIPO_INVALIDO:['tipo'],VALOR_INVALIDO:['opciones'],
+  LIMITE_INVALIDO:['limite'],EVENTO_FUERA_DE_ESCENA:['rango'],TIEMPOS_DESORDENADOS:['orden','segundoCuadro'],ORDEN_SIN_VERIFICAR:['dudas']}
+test('every value of a text is in the data of its error',()=>{
+  const sources=readdirSync('src').filter(f=>f.endsWith('.mjs') && f!=='errores.mjs').map(f=>readFileSync('src/'+f,'utf8'))
+  // From the code to the end of its call or its object: the data is written there.
+  const creations=codigo=>sources.flatMap(source=>[...source.matchAll(new RegExp("'"+codigo+"'",'g'))].map(({index})=>{
+    let open=0, i=index
+    for (;i<source.length;i++) {
+      if ('([{'.includes(source[i])) open++
+      else if (')]}'.includes(source[i]) && --open<0) break
+    }
+    return source.slice(index,i)
+  }))
+  let n=0
+  for (const [codigo,text] of Object.entries(catalogo)) {
+    const calls=creations(codigo)
+    const missing=[...text.matchAll(/\{(\w+)\}/g)].map(m=>m[1]).filter(k=>++n && !calls.some(c=>new RegExp('[{,]\\s*'+k+'\\s*[,:}]').test(c)))
+    assert.deepEqual([...new Set(missing)],ADDED[codigo]??[],codigo)
+  }
+  assert.ok(n>100)
 })
 
 test('the command and a folder read from code show the names of the project',()=>{
