@@ -9,8 +9,9 @@ import { comprobar, error } from './errores.mjs'
 import { COLORES } from './formatos.mjs'
 
 // The picture is square and larger than both formats, which show its middle. The square is centered a little
-// above the center, where the safe area of the vertical format is centered.
-const PICTURE=1920, SIDE=960, CENTER={x:960,y:860}
+// above the center, where the safe area of the vertical format is centered. With its dots and marks it stays
+// inside the margins of both formats.
+const PICTURE=1920, SIDE=750, CENTER={x:960,y:860}
 const FOCUS='{"x": 0.5, "y": '+(CENTER.y/PICTURE).toFixed(4)+'}'
 const BACKGROUND='"image": "square", "mode": "fill", "focus": '+FOCUS
 
@@ -18,6 +19,7 @@ const SCRIPT=`{
   "version": 1,
   "fps": 30,
   "language": "en",
+  "style": {"position": 72},
   "total": 0,
   "outputs": [
     {"id": "wide", "format": "horizontal", "margins": [
@@ -39,10 +41,9 @@ const SCRIPT=`{
         "label": "Sides", "value": 4, "detail": "all equal", "spoken": "It has four equal sides.",
         "position": "center"},
       "voice": [{"take": "sides", "phrase": "It has four equal sides.", "pause": 28800}]},
-    {"id": "question", "anim": "closing",
-      "params": {${BACKGROUND},
-        "question": "How many corners?", "highlight": "corners?", "position": "center"},
-      "voice": [{"take": "corners", "phrase": "How many corners?", "pause": 72000}]}
+    {"id": "question", "anim": "card",
+      "params": {"label": "Your turn", "text": "How many corners?", "highlight": "corners?"},
+      "voice": [{"take": "corners", "phrase": "Count them all.", "pause": 72000}]}
   ]
 }
 `
@@ -52,7 +53,7 @@ const TIMES={
   meet:[['Meet',0.2,0.5],['a',0.55,0.65],['familiar',0.7,1.2],['shape.',1.25,1.7]],
   draw:[['You',0.2,0.4],['can',0.45,0.65],['draw',0.7,1],['it',1.05,1.15],['with',1.2,1.4],['four',1.45,1.75],['lines.',1.8,2.25]],
   sides:[['It',0.2,0.35],['has',0.4,0.65],['four',0.7,1.05],['equal',1.1,1.5],['sides.',1.55,2.05]],
-  corners:[['How',0.2,0.45],['many',0.5,0.8],['corners?',0.85,1.45]]
+  corners:[['Count',0.2,0.55],['them',0.6,0.8],['all.',0.85,1.25]]
 }
 // One word on each line, in samples at 48000 per second.
 const words=()=>'{\n'+Object.entries(TIMES).map(([take,list])=>'  "'+take+'": [\n'+list.map(([word,start,end])=>
@@ -73,8 +74,8 @@ function picture() {
   ctx.lineCap='round'
   for (const [dx,dy] of [[0,-1],[1,0],[0,1],[-1,0]]) {
     ctx.beginPath()
-    ctx.moveTo(x+dx*(half-26),y+dy*(half-26))
-    ctx.lineTo(x+dx*(half+26),y+dy*(half+26))
+    ctx.moveTo(x+dx*(half-20),y+dy*(half-20))
+    ctx.lineTo(x+dx*(half+16),y+dy*(half+16))
     ctx.stroke()
   }
   ctx.fillStyle=COLORES.texto
@@ -106,7 +107,7 @@ ADD YOUR OWN VOICE
      Meet a familiar shape.
      You can draw it with four lines.
      It has four equal sides.
-     How many corners?
+     Count them all.
 2. Delete words.json.
 3. Save your recording in this folder as voice.wav, voice.m4a or voice.mp3.
 4. Check and render again.
