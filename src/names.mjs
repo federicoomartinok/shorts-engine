@@ -218,8 +218,11 @@ function writtenNames({script,fields,values,english,modules,api}) {
       const path=full(parts,data), skipped=path.length-parts.length
       return parts.map((_,i)=>nameAt(path.slice(0,skipped+i+1))).join(campo.includes('/') ? '/' : '.')
     },
-    // Only for the English entry: an option, or the script, and the id of a drawn text.
+    // Only for the English entry and a script.json project: an option, or the script, the same in a text, a
+    // file, and the id of a drawn text.
     option:name=>api?.option(name)??name,
+    setting:name=>(api?.setting??api?.option)?.(name)??name,
+    file:name=>api?.file?.(name)??name,
     input:name=>api && name==='escenas' ? 'script' : api?.option(name)??name,
     textId:(id,{escena})=>api ? api.textId(id,isBuiltIn(escena)) : id,
     isBuiltIn,
@@ -239,7 +242,8 @@ function writtenNames({script,fields,values,english,modules,api}) {
 
 // How the command hands over the names of a script it has already translated.
 export const writtenBefore=Symbol('names')
-// How the English entry says that it is the one calling: see src/api.mjs.
+// How the English entry says that it is the one calling: see src/api.mjs. The command gives the same to
+// toInternal for a script.json project: see src/files.mjs.
 export const fromApi=Symbol('api')
 
 // The script and the word timings with the Spanish names, in the same order, because the hash

@@ -3,6 +3,7 @@ import { trabajo } from './trabajo.mjs'
 import { leer } from './leer.mjs'
 import { componer } from './componer.mjs'
 import { marcasDemo } from './formatos.mjs'
+import { settings } from './files.mjs'
 
 import { setPriority } from 'node:os'
 
@@ -19,8 +20,7 @@ try {
       process.on('SIGTERM',abortar)
     },
     marcas:marcasDemo(datos.fps),candado:'build/render.lock',signal:control.signal,
-    ffmpeg:process.env.MOTOR_FFMPEG || 'ffmpeg',ffprobe:process.env.MOTOR_FFPROBE || 'ffprobe',
-    plazo:Number(process.env.MOTOR_PLAZO_MS??30000),alAvisar:({mensaje})=>console.warn(mensaje),
+    ...settings(),alAvisar:({mensaje})=>console.warn(mensaje),
     alAvanzar({etapa,tipo,tp}) { if(etapa==='loudnorm') console.log(etapa,tipo,'TP',tp) }
   }
   for(const informe of await trabajo('build/demo',datos,componer,config)) {

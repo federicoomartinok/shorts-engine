@@ -82,6 +82,8 @@ Two of these are warnings: `GRABACION_SIN_USO` (a recording no take uses) and
 
 `CAMPO_FALTA`, `CAMPO_DESCONOCIDO`, `TIPO_INVALIDO`, `VALOR_INVALIDO`, `PATRON_INVALIDO`, `LIMITE_INVALIDO`, `ESTRUCTURA_INVALIDA`, `NAME_CONFLICT`
 
+`FILES_NOT_USED` is a warning: a project with `escenas.json` also has files with the English names, such as `voice.wav` or `images/`, and they are not read.
+
 ## Animation modules
 
 `ANCLA_FUERA_DE_LUGAR`, `ESQUEMA_ABIERTO`, `NOMBRE_DISTINTO`, `CAPA_SIN_DIBUJO`
