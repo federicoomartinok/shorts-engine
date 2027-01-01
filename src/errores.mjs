@@ -135,6 +135,7 @@ export const catalogo = Object.freeze({
   VOZ_NO_ENTRA:'Speech lasts {vozSeg} s and the scene allows {escenaSeg} s. Extend the scene or shorten the voice track.',
   CAMPO_FALTA:'A required field is missing. Add it to the input.',
   NAME_CONFLICT:'{nombre} and {otro} are two names for the same setting and have different values. Keep only one.',
+  FILES_NOT_USED:'These are not used: {archivos}. Their names are for projects with a script.json, and this one has {file:escenas.json}. Rename {file:escenas.json} to script.json to use them, or remove them.',
   CAMPO_DESCONOCIDO:'This field is not supported. Remove it or correct its spelling.',
   TIPO_INVALIDO:'The value has the wrong type. Use {tipo}.',
   VALOR_INVALIDO:'This value is not supported. Choose from {opciones}.',
@@ -193,13 +194,13 @@ const escritos=()=>contexto.getStore()
 //   {=ventana} {=parametros/modo}   a field of the scene, or of the script: shows its last name
 //   {=estilo.titulo.dura}           the same with dots: shows the whole place
 //   {=parametros/modo=llena}        a fixed value of that field
-//   {file:escenas.json} {option:trabajo}   a file, or an option of the API
+//   {file:escenas.json} {option:trabajo}   a file, or an option of the API (in the command, its file)
 // Anything else between braces is a value of the message.
 function conNombres(texto,d,valor=k=>'{'+k+'}') {
   return texto.replace(/\{(?:=([\w/.]+)(?:=([^{}]+))?|(file|option):([^{}]+)|(\w+))\}/g,(_,lugar,fijo,tipo,literal,k)=>{
     if (k) return valor(k)
     const nombres=escritos()
-    if (literal) return tipo==='option' ? nombres?.option(literal)??literal : literal
+    if (literal) return (tipo==='option' ? nombres?.setting(literal) : nombres?.file(literal))??literal
     if (fijo) return nombres?.value(lugar,fijo,d)??fijo
     return nombres?.field(lugar,d)??lugar.split('/').at(-1)
   })
@@ -284,7 +285,8 @@ export const mensajes={
   ZONA_FALTA:d=>d.salida+' ZONA_FALTA',
   ZONA_VACIA:d=>d.salida+' ZONA_VACIA',
   SALIDA_REPETIDA:d=>d.salida+' ID de salida repetido',
-  NAME_CONFLICT:d=>[d.escena??d.salida,d.campo,'NAME_CONFLICT'].filter(Boolean).join(' ')+': '+d.nombre+' and '+d.otro+' have different values',
+  FILES_NOT_USED:d=>d.archivos+' not used beside escenas.json',
+  NAME_CONFLICT:d=>d.archivos ? 'NAME_CONFLICT: '+d.archivos : [d.escena??d.salida,d.campo,'NAME_CONFLICT'].filter(Boolean).join(' ')+': '+d.nombre+' and '+d.otro+' have different values',
   ESCENA_REPETIDA:d=>d.escena+' ID repetido',
   TIEMPOS_TOMA:d=>d.toma+' tiempos desordenados',
   GLIFO_FALTA:d=>d.escena+' '+(d.toma??(d.campo==='subtitulos.bloques'?'bloque':d.campo))+' GLIFO_FALTA',
@@ -444,6 +446,8 @@ function guia(codigo,d) {
   }
   if (codigo==='EVENTO_FUERA_DE_ESCENA')
     valores.rango=instante(d.inicio,d.fps)+' through '+instante(d.final?d.fin:d.fin-1,d.fps)
+  if (codigo==='FILES_NOT_USED' && d.otro) return 'These are not used: '+d.archivos+t('. Their names are for projects with a script.json of this engine, and this one has {file:escenas.json}. If they are for this video, give them the names that go with {file:escenas.json}.')
+  if (codigo==='NAME_CONFLICT' && d.archivos) return d.archivos+' are two names for the same thing. Keep only one.'
   if (codigo==='ENTRADA_NO_COPIABLE') valores.campo=escritos()?.input(d.campo)??d.campo
   if (codigo==='FUENTES_DE_VOZ') valores.archivos=d.archivos?.split(', ').map(n=>escritos()?.option(n)??n).join(', ')
   if (codigo==='DESTACADO_NO_ENCONTRADO') valores.en=t('{=parametros/'+d.en+'}')

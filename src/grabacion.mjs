@@ -356,6 +356,9 @@ async function escucharArchivo(toma,ruta,config,numero) {
   return oido ? {sha256,oido} : {falla:diagnostico('GRABACION_MUDA',{toma,numero})}
 }
 
+// What errors call the only recording, when the command gives a name that is not voz.
+export const recordingName=Symbol('recording')
+
 // Comprueba las grabaciones de un guion ya validado contra su esquema y completa
 // las palabras que no estén escritas.
 export async function preparar(guion,palabras,voces,{alAvisar,grabacion,...config}) {
@@ -367,7 +370,7 @@ export async function preparar(guion,palabras,voces,{alAvisar,grabacion,...confi
     for(const toma of frases.keys())
       if(Object.hasOwn(palabras,toma)) throw error('TIEMPOS_SIN_ORIGEN',{toma,numero:numeros.get(toma)})
     const ruta=resolve(grabacion)
-    const {falla,sha256,oido}=await escucharArchivo('voz',ruta,config)
+    const {falla,sha256,oido}=await escucharArchivo(config[recordingName]??'voz',ruta,config)
     if(falla) throw conjunto([falla])
     const lista=Array.from(frases,([toma,frase])=>({toma,frase}))
     const resultado=separarGrabacion(lista,oido,guion.idioma)

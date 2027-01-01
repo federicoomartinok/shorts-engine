@@ -2,9 +2,12 @@
 // El comando shorts-engine. El motor se usa por su API pública; de errores.mjs
 // salen el catálogo y los códigos de salida, los mismos de la demo.
 import { readFileSync,readdirSync,statSync } from 'node:fs'
-import { dirname,join,resolve } from 'node:path'
+import { dirname,join,parse,resolve } from 'node:path'
+import { CODES,toEnglish } from './english.mjs'
+import { filesOf,isFolder,settings } from './files.mjs'
 import { carpetaImagenes } from './imagenes.mjs'
 import { carpetaClips } from './clip.mjs'
+import { recordingName } from './grabacion.mjs'
 import { setPriority } from 'node:os'
 import { parseArgs } from 'node:util'
 import { toInternal,writtenBefore } from './names.mjs'
@@ -52,8 +55,6 @@ function lugar(mensaje,texto) {
   return {linea:antes.length,columna:antes.at(-1).length+1}
 }
 
-const hayCarpeta=ruta=>statSync(ruta,{throwIfNoEntry:false})?.isDirectory()===true
-
 // El archivo que la ruta atraviesa o nombra: el primer tramo que existe, si no es
 // una carpeta.
 function archivoEnRuta(ruta) {
@@ -66,10 +67,8 @@ function archivoEnRuta(ruta) {
   if(padre!==ruta) return archivoEnRuta(padre)
 }
 
-// De cada toma, su archivo en voz/.
-function leerVoces(ruta,guion) {
-  const dir=join(ruta,'voz')
-  if(!hayCarpeta(dir)) return
+// De cada toma, su archivo en la carpeta de voces.
+function leerVoces(dir,guion) {
   const tomas=new Map()
   for(const nombre of readdirSync(dir).sort()) {
     const toma=/^([^.].*)\.(?:wav|m4a|mp3)$/i.exec(nombre)?.[1]
@@ -85,21 +84,20 @@ function leerVoces(ruta,guion) {
 
 // Lee los archivos y junta las fallas de todos.
 function leerProyecto(ruta) {
-  if(!statSync(ruta,{throwIfNoEntry:false})?.isDirectory()) throw error('CARPETA_FALTA',{ruta})
-  const fuentes=readdirSync(ruta).filter(n=>/^voz\.(wav|m4a|mp3)$/i.test(n)).sort()
-  const grabacion=fuentes.length?join(ruta,fuentes[0]):undefined
-  if(hayCarpeta(join(ruta,'voz'))) fuentes.push('voz/')
+  if(!isFolder(ruta)) throw error('CARPETA_FALTA',{ruta})
+  const archivos=filesOf(ruta), fuentes=archivos.sources, musicas=archivos.music
+  english=archivos.english
+  if(archivos.warning) avisar(archivos.warning)
   if(fuentes.length>1) throw error('FUENTES_DE_VOZ',{archivos:fuentes.join(', ')})
-  const musicas=readdirSync(ruta).filter(n=>/^musica\.(wav|m4a|mp3)$/i.test(n)).sort()
   if(musicas.length>1) throw error('MUSICA_REPETIDA',{archivos:musicas.join(', ')})
   const errores=[]
-  const leidos=['escenas.json','palabras.json'].map(archivo=>{
+  const leidos=[archivos.script,archivos.words].map(archivo=>{
     let texto
     try { texto=readFileSync(join(ruta,archivo),'utf8') }
     catch(e) {
-      if(e.code!=='ENOENT') throw e
+      if(e.code!=='ENOENT' && !(english && e.code==='EISDIR')) throw e
       // Con grabaciones, los tiempos se estiman.
-      if(archivo==='palabras.json' && fuentes.length) return
+      if(archivo===archivos.words && fuentes.length) return
       errores.push(diagnostico('ARCHIVO_FALTA',{ruta,archivo}))
       return
     }
@@ -109,14 +107,19 @@ function leerProyecto(ruta) {
     catch(e) { errores.push(diagnostico('JSON_INVALIDO',{ruta,archivo,...lugar(e.message,texto)})) }
   })
   if(errores.length) throw conjunto(errores)
-  const [escenas,palabras,names]=toInternal(...leidos)
+  const [escenas,palabras,names]=toInternal(...leidos,undefined,archivos.names)
   // La letra propia va al lado de escenas.json.
   if(typeof escenas?.estilo?.letra==='string') escenas.estilo.letra=resolve(ruta,escenas.estilo.letra)
-  return {escenas,palabras,names,voces:leerVoces(ruta,escenas),grabacion,
-    musica:musicas.length?join(ruta,musicas[0]):undefined}
+  const en=nombre=>nombre && join(ruta,nombre)
+  return {escenas,palabras,names,voces:archivos.voices && leerVoces(en(archivos.voices),escenas),grabacion:en(archivos.recording),
+    musica:en(musicas[0]),imagenes:en(archivos.images),clips:en(archivos.clips)}
 }
 
 const linea=texto=>process.stderr.write(texto+'\n')
+// The codes of a script.json project are shown in English.
+let english=false
+const nombre=codigo=>english ? toEnglish(codigo,CODES) : codigo
+const avisar=aviso=>linea('Warning '+nombre(aviso.codigo)+': '+guia(aviso))
 
 function avance() {
   let id, anterior
@@ -137,25 +140,24 @@ function guia({codigo,ingles}) {
 }
 
 function mostrar(e) {
-  for(const d of e.errores) linea(d.codigo+': '+guia(d))
+  for(const d of e.errores) linea(nombre(d.codigo)+': '+guia(d))
   if(e.codigo==='INESPERADO') linea('Original message: '+String(e.cause?.message??e.message).split('\n')[0])
   else if(e.codigo!=='CANCELADO' && e.detalle)
     linea('Technical details:\n'+e.detalle.split('\n').slice(-5).map(l=>'  '+l.trimEnd()).join('\n'))
 }
 
 async function ejecutar({orden,carpeta,out},signal) {
-  const opciones={signal,alAvanzar:avance(),alAvisar:aviso=>linea('Warning '+aviso.codigo+': '+guia(aviso)),
-    ffmpeg:process.env.MOTOR_FFMPEG || 'ffmpeg',ffprobe:process.env.MOTOR_FFPROBE || 'ffprobe',
-    plazo:Number(process.env.MOTOR_PLAZO_MS??30000)}
-  const {escenas,palabras,names,voces,grabacion,musica}=leerProyecto(carpeta)
+  const opciones={signal,alAvanzar:avance(),alAvisar:avisar,...settings()}
+  const {escenas,palabras,names,voces,grabacion,musica,imagenes,clips}=leerProyecto(carpeta)
   // Con música y sin frases suena la música sola.
   const sola=musica && Array.isArray(escenas?.escenas) && !escenas.escenas.some(e=>e?.voz?.length)
   if(orden==='render' && !voces && !grabacion && !sola) linea(TONOS)
   opciones.grabacion=grabacion
   opciones.musica=musica
   opciones[writtenBefore]=names
-  opciones[carpetaImagenes]=join(carpeta,'imagenes')
-  opciones[carpetaClips]=join(carpeta,'clips')
+  if(english && grabacion) opciones[recordingName]=parse(grabacion).name
+  opciones[carpetaImagenes]=imagenes
+  opciones[carpetaClips]=clips
   const archivo=out && archivoEnRuta(out)
   if(archivo) throw error('DESTINO_ES_ARCHIVO',{destino:archivo})
   if(orden==='check') {
