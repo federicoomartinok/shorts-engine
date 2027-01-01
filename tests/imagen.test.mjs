@@ -204,7 +204,7 @@ test('marcador, título, sello y dos líneas de subtítulos',async t=>{
     const componer=()=>imagen.componer[l.formato]({escena:e,linea:l,parametros:e.parametros,fps:l.fps},l.zona,rec)
     const cajas=()=>Object.fromEntries(componer().map(t=>[t.id,t.rect??tinta(t,e,rec)]))
     assert.deepEqual(componer().map(t=>[t.id,t.renglones.length,!!t.rect]),
-      [['marcador-0',1,false],['titulo',3,false],['subtitulo-0',2,false],['sello',1,true]])
+      [['marcador-0',1,false],['titulo',vertical?4:3,false],['subtitulo-0',2,false],['sello',1,true]])
     const arriba=cajas()
     assert.ok(arriba.titulo.c>=arriba['marcador-0'].d+27)
     e.parametros.lugar='abajo'
