@@ -8,6 +8,7 @@ import { prepararMusica } from './musica.mjs'
 import { componer } from './componer.mjs'
 import { revisar, trabajo } from './trabajo.mjs'
 import { VERSION } from './compilar.mjs'
+import { englishOutputs,formOf } from './outputs.mjs'
 
 export { VERSION }
 import { entorno as herramientas } from './proceso.mjs'
@@ -67,12 +68,14 @@ async function chequeo(escenas,opciones={}) {
 async function render(escenas,opciones={}) {
   const {trabajo:dir,modulos,ffmpeg,ffprobe,plazo,signal,alAvanzar,alAvisar,candado}=opciones
   if(typeof dir!=='string' || !dir.trim()) throw error('TRABAJO_FALTA',{campo:'trabajo'})
+  // The command says it for a script.json project.
+  const english=!!(opciones[fromApi] || opciones[englishOutputs])
   const informes=await withInput(escenas,opciones,async entrada=>{
     const {datos,grabadas,musica}=await datosDe(entrada,opciones)
     const conVoz=grabadas && (async(l,carpeta,config)=>componer(l,carpeta,config,await senal(l,grabadas,config)))
     return trabajo(dir,datos,conVoz,{modulos,musica,ffmpeg,ffprobe,plazo,signal,
-      alAvanzar,alAvisar,candado:candado??dir+'/render.lock',devolverLote:true})
+      alAvanzar,alAvisar,candado:candado??dir+'/render.lock',english,devolverLote:true})
   })
   return {version:VERSION,salidas:informes.map(({id,sha256,informe})=>
-    ({id,mp4:informe.mp4,sha256:sha256['salida.mp4'],informe}))}
+    ({id,mp4:informe.mp4,sha256:sha256[formOf(english).files[0]],informe}))}
 }

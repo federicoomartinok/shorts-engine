@@ -178,7 +178,7 @@ export const catalogo = Object.freeze({
   BLOQUE_LEJOS_DE_LA_VOZ:'The caption misses the spoken words. Adjust its start and end times.',
   VERSION_NO_PROBADA:'{programa} version: {version}. The engine is tested with version 9.1. If rendering fails, install version 9.1.',
   CANDADO_RECUPERADO:'An abandoned render lock was recovered. No action is needed.',
-  INDICADOR_ILEGIBLE:'Cleanup stopped because the approval file is unreadable. Check {file:aprobado.json}.',
+  INDICADOR_ILEGIBLE:'Cleanup stopped because the approval file is unreadable. Check {archivo}.',
   CORRIDA_AUSENTE:'Cleanup stopped because an approved run is missing. Check the output folder.',
   ORDEN_SIN_VERIFICAR:'{dudas} Watch those parts of the video before publishing it.',
   LIMPIEZA_FALLIDA:'Old files could not be removed. Close open files and check folder permissions.',
@@ -397,7 +397,7 @@ function guia(codigo,d) {
     return 'Could not measure loudness. Check the audio track and render again.'
   if(codigo==='PICO_ALTO' && !Number.isFinite(d.pico))
     return 'Could not measure the audio peak. Check the audio track and render again.'
-  if (d.motivo && /^[A-Z][A-Z0-9_]+$/.test(d.motivo)) return '('+d.motivo+') '+t(catalogo[codigo])
+  if (d.motivo && /^[A-Z][A-Z0-9_]+$/.test(d.motivo)) return '('+d.motivo+') '+conNombres(catalogo[codigo],d,k=>d[k])
   if (codigo==='GLIFO_FALTA' && d.faltan?.every(c=>/[\t\r\n]/.test(c)))
     return 'The text has a tab or a line break that the font cannot draw. Replace it with a space.'
   if (codigo==='GLIFO_FALTA' && d.letra)

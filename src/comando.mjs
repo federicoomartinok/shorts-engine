@@ -8,6 +8,7 @@ import { filesOf,isFolder,settings } from './files.mjs'
 import { carpetaImagenes } from './imagenes.mjs'
 import { carpetaClips } from './clip.mjs'
 import { recordingName } from './grabacion.mjs'
+import { englishOutputs } from './outputs.mjs'
 import { setPriority } from 'node:os'
 import { parseArgs } from 'node:util'
 import { toInternal,writtenBefore } from './names.mjs'
@@ -155,6 +156,7 @@ async function ejecutar({orden,carpeta,out},signal) {
   opciones.grabacion=grabacion
   opciones.musica=musica
   opciones[writtenBefore]=names
+  opciones[englishOutputs]=english
   if(english && grabacion) opciones[recordingName]=parse(grabacion).name
   opciones[carpetaImagenes]=imagenes
   opciones[carpetaClips]=clips
