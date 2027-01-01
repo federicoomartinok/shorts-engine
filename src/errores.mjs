@@ -196,10 +196,10 @@ const escritos=()=>contexto.getStore()
 //   {file:escenas.json} {option:trabajo}   a file, or an option of the API
 // Anything else between braces is a value of the message.
 function conNombres(texto,d,valor=k=>'{'+k+'}') {
-  return texto.replace(/\{(?:=([\w/.]+)(?:=([^{}]+))?|(?:file|option):([^{}]+)|(\w+))\}/g,(_,lugar,fijo,literal,k)=>{
+  return texto.replace(/\{(?:=([\w/.]+)(?:=([^{}]+))?|(file|option):([^{}]+)|(\w+))\}/g,(_,lugar,fijo,tipo,literal,k)=>{
     if (k) return valor(k)
-    if (literal) return literal
     const nombres=escritos()
+    if (literal) return tipo==='option' ? nombres?.option(literal)??literal : literal
     if (fijo) return nombres?.value(lugar,fijo,d)??fijo
     return nombres?.field(lugar,d)??lugar.split('/').at(-1)
   })
@@ -444,6 +444,8 @@ function guia(codigo,d) {
   }
   if (codigo==='EVENTO_FUERA_DE_ESCENA')
     valores.rango=instante(d.inicio,d.fps)+' through '+instante(d.final?d.fin:d.fin-1,d.fps)
+  if (codigo==='ENTRADA_NO_COPIABLE') valores.campo=escritos()?.input(d.campo)??d.campo
+  if (codigo==='FUENTES_DE_VOZ') valores.archivos=d.archivos?.split(', ').map(n=>escritos()?.option(n)??n).join(', ')
   if (codigo==='DESTACADO_NO_ENCONTRADO') valores.en=t('{=parametros/'+d.en+'}')
   if (codigo==='VALOR_INVALIDO') valores.opciones=escritos()?.options(d.campo,d.allowedValues??[d.allowedValue],d).join(', ')??d.opciones
   return conNombres(catalogo[codigo],d,k=>k==='esperada'||k==='actual'?citar(d[k]):valores[k])
@@ -538,8 +540,9 @@ export function comprobar(signal) {
 
 class DeCallback extends Error {}
 export async function ejecutar(fn,opciones,...args) {
+  // What a callback calls is another call, with its own names.
   const proteger=cb=>cb && (async valor=>{
-    try { return await cb(valor) }
+    try { return await withNames(undefined,()=>cb(valor)) }
     catch(cause) { throw new DeCallback('callback',{cause}) }
   })
   try {
@@ -550,6 +553,17 @@ export async function ejecutar(fn,opciones,...args) {
     if(e instanceof DeCallback) throw e.cause
     throw propios.has(e)?e:inesperado(e)
   }
+}
+
+// An error of the engine for the English entry: a new one, with its code, message and errors in English and
+// the same cause, pid and details. data makes each of its errors. The reason of a cancellation stays as it is.
+export function inEnglish(e,data) {
+  if(!propios.has(e)) e=inesperado(e)
+  const errors=e.errores.map(data)
+  const out=Object.assign(Error(e.ingles),{code:errors[0].code,errors})
+  for(const key of ['cause','pid']) if(key in e) out[key]=e.name==='Error' && propios.has(e[key]) ? inEnglish(e[key],data) : e[key]
+  if('detalle' in e) out.detail=e.detalle
+  return e.name==='Error' ? out : Object.assign(out,{name:e.name})
 }
 
 export function enSalida(e,salida,publico=false) {
