@@ -113,11 +113,12 @@ ADD YOUR OWN VOICE
 
 // The commands to copy. The folder goes in them only if it is made of letters, numbers, spaces, . _ - and
 // path separators: then one form, in double quotes if needed, works in PowerShell, cmd and sh. For any other
-// name, and for a doubled backslash, which sh reads as one, they are run from inside the folder.
+// name, for a doubled backslash, which sh reads as one, and for a root, which ends in the separator that stays,
+// they are run from inside the folder.
 export function commandsFor(written) {
   let name=written.replace(/(?<=[^\\/:])[\\/]+$/,'')
   if (name.startsWith('-')) name='./'+name
-  const inside=!/^(?!.*\\\\)[\p{L}\p{M}\p{N} ._/\\:-]+$/u.test(name)
+  const inside=!/^(?!.*\\\\)[\p{L}\p{M}\p{N} ._/\\:-]+$/u.test(name) || /[\\/]$/.test(name)
   if (inside) name='.'
   else if (/[ \\]/.test(name)) name='"'+name+'"'
   return {inside,commands:['check','render'].map(order=>'npx --no-install shorts-engine '+order+' '+name)}

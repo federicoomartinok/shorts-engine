@@ -266,7 +266,8 @@ test('the commands name the folder when one form works everywhere, and else are 
     ['my video/','"my video"'],['my video\\','"my video"'],['sub\\dir','"sub\\dir"'],['C:\\videos\\one','"C:\\videos\\one"'],
     ['-x','./-x'],['.','.'],['v1.2_final','v1.2_final']])
     assert.deepEqual(commandsFor(written),lines(name),written)
-  for (const written of ['a&b','a^b','a$b','a`b','a!b','a"b',"it's",'100%','%TEMP%','one (2)','a;b','a=b','\\\\server\\videos'])
+  for (const written of ['a&b','a^b','a$b','a`b','a!b','a"b',"it's",'100%','%TEMP%','one (2)','a;b','a=b','\\\\server\\videos',
+    'D:\\','D:/','/'])
     assert.deepEqual(commandsFor(written),lines('.',true),written)
 })
 
