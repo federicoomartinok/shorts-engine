@@ -6,6 +6,16 @@ The files and the script of a project can have English names. The video is the s
 
 You need [Node.js](https://nodejs.org) 22+ and [FFmpeg with libx264](install-and-run.md#get-ffmpeg). `check` can pass without FFmpeg, but `render` needs it.
 
+## Start from an example
+
+**Not released yet.** `init` writes a short example project, ready to check and render, in a new or empty folder:
+
+```sh
+npx --no-install shorts-engine init my-video
+```
+
+It says what to run next, and `my-video/README.txt` says how to add your voice.
+
 ## Make one
 
 Create a folder named `first-video` with these two files. You can copy them as they are.
